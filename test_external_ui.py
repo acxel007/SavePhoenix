@@ -34,6 +34,7 @@ class ExternalLaunchUI(unittest.TestCase):
                 buttons[kw['text']]=kw['command']
                 return widget
             window=MagicMock()
+            window.grab_current.return_value=None
             language,pick,versions=MagicMock(),MagicMock(),MagicMock()
             pick.get.return_value='Demo'
             versions.curselection.return_value=(0,)
@@ -58,12 +59,24 @@ class ExternalLaunchUI(unittest.TestCase):
                     patch.object(messagebox,'showerror') as error, \
                     patch('nube.credentials_path',return_value=home/'absent.json'), \
                     patch('nube.sync') as cloud:
-                Partidas.main()
+                with patch('arcade.shell'),patch('arcade.History',return_value=versions):
+                    Partidas.main()
                 buttons['Elegir ejecutable del juego']()
                 buttons['Respaldar al cerrar, incluso desde Steam u otro acceso']()
                 prefs=json.loads(cfg.read_text())['Demo']
                 self.assertTrue(prefs['observe'])
                 self.assertEqual(prefs['exe'],str(exe.resolve()))
+                # Exercise the reversible startup command without touching HKCU.
+                registry=MagicMock()
+                registry.QueryValueEx.side_effect=[FileNotFoundError(),('existing',1)]
+                with patch.dict('sys.modules',winreg=registry), patch.dict('os.environ',SAVEPHOENIX_PORTABLE_HOME=str(home)):
+                    (home/'SavePhoenix.exe').touch()
+                    buttons['Alternar inicio con Windows']()
+                    command=registry.SetValueEx.call_args.args[-1]
+                    self.assertIn('SavePhoenix.exe',command)
+                    self.assertTrue(command.endswith('--minimized'))
+                    buttons['Alternar inicio con Windows']()
+                    self.assertEqual('PartidasPG',registry.DeleteValue.call_args.args[-1])
                 # Launch the application outside SavePhoenix.
                 running[0]=True
                 callbacks[-1]()

@@ -1,4 +1,8 @@
-# SavePhoenix · Windows Beta 06
+# SavePhoenix · Windows Beta 07
+
+[**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [Validation notes](docs/PRUEBAS.md)
+
+Use **F11** for full screen and **Esc** to return to the medium window. In Game settings choose automatic, manual or disabled. Use a private local cache and a separate synced folder. Before playing on the other PC, wait for New version ready, then apply it while the game is closed.
 
 [Español](README.md) · **English** · [Português](README.pt.md)
 

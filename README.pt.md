@@ -1,4 +1,8 @@
-# SavePhoenix · Beta 06 para Windows
+# SavePhoenix · Beta 07 para Windows
+
+[Guia em espanhol](docs/GUIA.md) · [Guide in English](docs/GUIDE.en.md)
+
+**F11** alterna a tela cheia. **Esc** volta à janela média. Em Configurar jogo, escolha o modo automático, manual ou desativado. Mantenha o histórico local separado da pasta sincronizada. Antes de jogar no outro dispositivo, aguarde Nova versão pronta e aplique com o jogo fechado.
 
 [Español](README.md) · [English](README.en.md) · **Português (Brasil)**
 

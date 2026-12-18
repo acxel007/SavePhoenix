@@ -1,0 +1,37 @@
+name: "Fallo / Bug · SavePhoenix"
+description: "Sin datos personales, credenciales ni partidas / No personal data, credentials or saves"
+title: "[Beta 07] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Este informe es público. Usá datos ficticios. Omití correos, rutas personales, partidas, archivos de perfil, tokens, enlaces de acceso y credenciales.
+
+        This report is public. Use dummy data. Omit email addresses, personal paths, saves, profiles, tokens, sign-in links and credentials.
+  - type: input
+    id: system
+    attributes:
+      label: "Versión de Windows y SavePhoenix / Windows and SavePhoenix version"
+      placeholder: "Windows 11 x64 · Beta 07"
+    validations:
+      required: true
+  - type: dropdown
+    id: sync
+    attributes:
+      label: "Destino / Destination"
+      options:
+        - "Local"
+        - "Carpeta sincronizada / Synced folder"
+        - "Google Drive API"
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Pasos con una partida ficticia / Steps with a dummy save"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "Qué esperabas y qué ocurrió / Expected and actual behavior"
+    validations:
+      required: true
