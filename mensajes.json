@@ -402,5 +402,29 @@
   "Demostración completa. Se eliminaron los datos temporales.": {
     "en": "Demo complete. Temporary data removed.",
     "pt": "Demonstração concluída. Dados temporários removidos."
+  },
+  "Hay una restauración pendiente. Revisá la carpeta de partidas.": {
+    "en": "A restore is pending. Check the save folder.",
+    "pt": "Há uma restauração pendente. Confira a pasta de saves."
+  },
+  "Restauración manual activa: al jugar se conserva tu elección.": {
+    "en": "Manual restore active: playing will keep your selection.",
+    "pt": "Restauração manual ativa: sua escolha será mantida ao jogar."
+  },
+  "No hay una partida local y Google Drive no está disponible.": {
+    "en": "No local save is available and Google Drive is unavailable.",
+    "pt": "Não há save local e o Google Drive está indisponível."
+  },
+  "Jugar sin sincronizar": {
+    "en": "Play without syncing",
+    "pt": "Jogar sem sincronizar"
+  },
+  "Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?": {
+    "en": "Google Drive is unavailable. Play the local save without downloading other versions?",
+    "pt": "O Google Drive está indisponível. Jogar com o save local sem baixar outras versões?"
+  },
+  "Respaldo local listo. Sincronizá cuando vuelva Google Drive.": {
+    "en": "Local backup ready. Sync when Google Drive is available.",
+    "pt": "Backup local pronto. Sincronize quando o Google Drive estiver disponível."
   }
 }

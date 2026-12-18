@@ -1,68 +1,219 @@
 from idiomas import tr
 from pathlib import Path
-import hashlib,json,re,os
-def connect(interactive):
-    import keyring,requests
-    from google_auth_oauthlib.flow import InstalledAppFlow
-    from google.auth.transport.requests import AuthorizedSession,Request
-    from google.oauth2.credentials import Credentials
-    client=Path(__file__).with_name('credentials.json')
-    if not client.exists():raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
-    service='PartidasPG-'+hashlib.sha256(client.read_bytes()).hexdigest()
-    raw=keyring.get_password(service,'drive')
-    c=None
-    if raw:
-        data=json.loads(client.read_text())['installed']
-        c=Credentials(None,refresh_token=raw,token_uri='https://oauth2.googleapis.com/token',client_id=data['client_id'],client_secret=data['client_secret'])
-        try:c.refresh(Request())
-        except Exception:
-            if not interactive:raise
-            c=None
-    if not c:
-        if not interactive:return
-        flow=InstalledAppFlow.from_client_secrets_file(str(client),['https://www.googleapis.com/auth/drive.file'],autogenerate_code_verifier=True)
-        c=flow.run_local_server(host='127.0.0.1',port=0,prompt='consent',timeout_seconds=180)
-        if not c.refresh_token:raise ValueError(tr('Google no devolvió una sesión persistente.'))
-        keyring.set_password(service,'drive',c.refresh_token)
-    session=AuthorizedSession(c)
-    r=session.get('https://www.googleapis.com/drive/v3/about',params={'fields':'user(emailAddress,permissionId)'},timeout=20)
-    r.raise_for_status()
-    return session,r.json()['user']
+import hashlib
+import json
+import os
+import re
+import tempfile
+from contextlib import closing
+from urllib.parse import urlsplit
 
-def sync(connection,g):
-    if not connection or connection[1]['permissionId']!=g['account']:raise ValueError(tr('Conectá la cuenta de Google original.'))
-    session=connection[0]
-    key=g['key']
-    folder=Path(g['cloud'])
-    url='https://www.googleapis.com/drive/v3/files'
-    params={'q':"trashed=false and appProperties has { key='pg' and value='"+key+"' }",'fields':'nextPageToken,files(id,name,md5Checksum)'}
-    seen=set()
-    def md5(p):return hashlib.md5(p.read_bytes()).hexdigest()
-    while True:
-        r=session.get(url,params=params,timeout=30)
+VERSION = re.compile(r'PG-[0-9]{8}-[0-9]{6}-[a-f0-9]{10}\.zip')
+HASH = re.compile(r'[a-f0-9]{32}')
+DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+CHUNK = 1024 * 1024
+UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
+
+
+def credentials_path():
+    import sys
+    home_config = Path(os.getenv('LOCALAPPDATA') or Path.home()) / 'SavePhoenix' / 'credentials.json'
+    beside_exe = Path(sys.executable).with_name('credentials.json') if getattr(sys, 'frozen', False) else None
+    launcher = os.environ.get('SAVEPHOENIX_PORTABLE_HOME')
+    beside_launcher = Path(launcher) / 'credentials.json' if launcher else None
+    current = Path(__file__).with_name('credentials.json')
+    return next((p for p in (home_config, beside_exe, beside_launcher, current) if p and p.is_file()), home_config)
+
+
+def connect(interactive):
+    client = credentials_path()
+    if not client.is_file():
+        if not interactive:
+            return None
+        raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
+    import keyring
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    from google.auth.transport.requests import AuthorizedSession, Request
+    from google.oauth2.credentials import Credentials
+    service = 'PartidasPG-' + hashlib.sha256(client.read_bytes()).hexdigest()
+    raw = keyring.get_password(service, 'drive')
+    c = None
+    if raw:
+        data = json.loads(client.read_text(encoding='utf-8-sig'))['installed']
+        c = Credentials(None, refresh_token=raw, token_uri='https://oauth2.googleapis.com/token',
+                        client_id=data['client_id'], client_secret=data['client_secret'], scopes=[DRIVE_SCOPE])
+        try:
+            c.refresh(Request())
+        except Exception:
+            if not interactive:
+                raise
+            c = None
+    if not c:
+        if not interactive:
+            return None
+        flow = InstalledAppFlow.from_client_secrets_file(
+            str(client), [DRIVE_SCOPE], autogenerate_code_verifier=True)
+        c = flow.run_local_server(host='127.0.0.1', port=0, prompt='consent', timeout_seconds=180)
+        if not c.refresh_token:
+            raise ValueError(tr('Google no devolvió una sesión persistente.'))
+        keyring.set_password(service, 'drive', c.refresh_token)
+    session = AuthorizedSession(c)
+    with closing(session.get('https://www.googleapis.com/drive/v3/about',
+                             params={'fields': 'user(emailAddress,permissionId)'}, timeout=20)) as r:
         r.raise_for_status()
-        page=r.json()
-        for f in page.get('files',[]):
-            name=f['name']
-            if not re.fullmatch(r'PG-[0-9]{8}-[0-9]{6}-[a-f0-9]{10}\.zip',name):continue
-            p=folder/name
-            if not p.exists():
-                r=session.get(url+'/'+f['id'],params={'alt':'media'},timeout=120)
+        return session, r.json()['user']
+
+
+def _checksum(path):
+    with path.open('rb') as src:
+        return hashlib.file_digest(src, 'md5').hexdigest()
+
+
+def _ordinary_file(path):
+    stat = path.lstat()
+    if path.is_symlink() or getattr(stat, 'st_file_attributes', 0) & 1024 or not path.is_file():
+        raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+
+
+def _download(session, url, target, expected):
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.sp-', suffix='.download',
+                                         delete=False) as out:
+            temp = Path(out.name)
+            check = hashlib.md5()
+            with closing(session.get(url, params={'alt': 'media'}, timeout=(20, 120), stream=True)) as r:
                 r.raise_for_status()
-                if hashlib.md5(r.content).hexdigest()!=f['md5Checksum']:raise ValueError(tr('Descarga incompleta'))
-                tmp=p.with_suffix('.download')
-                tmp.write_bytes(r.content)
-                tmp.replace(p)
-            if md5(p)!=f['md5Checksum']:raise ValueError(tr('Copia diferente con el mismo nombre.'))
-            seen.add(name)
-        if not page.get('nextPageToken'):break
-        params['pageToken']=page['nextPageToken']
-    for p in folder.glob('PG-*.zip'):
-        if p.name in seen:continue
-        meta={'name':p.name,'appProperties':{'pg':key}}
-        boundary=os.urandom(20).hex()
-        typ='multipart/related; boundary='+boundary
-        body=(('--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json.dumps(meta)+'\r\n--'+boundary+'\r\nContent-Type: application/zip\r\n\r\n').encode()+p.read_bytes()+('\r\n--'+boundary+'--\r\n').encode())
-        r=session.post('https://www.googleapis.com/upload/drive/v3/files',params={'uploadType':'multipart','fields':'id,md5Checksum'},data=body,headers={'Content-Type':typ},timeout=180)
-        r.raise_for_status()
-        if r.json()['md5Checksum']!=md5(p):raise ValueError(tr('Subida sin verificar'))
+                for chunk in r.iter_content(chunk_size=CHUNK):
+                    if chunk:
+                        out.write(chunk)
+                        check.update(chunk)
+            if check.hexdigest() != expected:
+                raise ValueError(tr('Descarga incompleta'))
+            out.flush()
+            os.fsync(out.fileno())
+        # Another instance or folder sync may have populated this exact snapshot.
+        if target.exists() or target.is_symlink():
+            _ordinary_file(target)
+            if _checksum(target) != expected:
+                raise ValueError(tr('Copia diferente con el mismo nombre.'))
+        else:
+            temp.replace(target)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
+def _upload_large(session, path, meta, total):
+    # Google Drive recommends resumable uploads above 5 MB.
+    with path.open('rb') as body:
+        expected = hashlib.file_digest(body, 'md5').hexdigest()
+        body.seek(0)
+        with closing(session.post(UPLOAD, params={'uploadType': 'resumable', 'fields': 'id,md5Checksum'},
+                                  data=meta, headers={'Content-Type': 'application/json; charset=UTF-8',
+                                                      'X-Upload-Content-Type': 'application/zip',
+                                                      'X-Upload-Content-Length': str(total)},
+                                  timeout=(20, 30), allow_redirects=False)) as r:
+            r.raise_for_status()
+            url = r.headers.get('Location', '')
+            dest = urlsplit(url)
+            if (dest.scheme != 'https' or dest.netloc not in ('www.googleapis.com', 'content.googleapis.com')
+                    or not dest.path.startswith('/upload/drive/v3/')):
+                raise ValueError(tr('Subida sin verificar'))
+
+        start = 0
+        while start < total:
+            body.seek(start)
+            chunk = body.read(min(4 * CHUNK, total - start))
+            if not chunk:
+                raise ValueError(tr('Subida sin verificar'))
+            end = start + len(chunk) - 1
+            with closing(session.put(url, data=chunk,
+                                     headers={'Content-Type': 'application/zip',
+                                              'Content-Length': str(len(chunk)),
+                                              'Content-Range': f'bytes {start}-{end}/{total}'},
+                                     timeout=(20, 120), allow_redirects=False)) as r:
+                if r.status_code == 308:
+                    progress = re.fullmatch(r'bytes=0-([0-9]+)', r.headers.get('Range', ''))
+                    if not progress or not start <= int(progress[1]) <= end or int(progress[1]) >= total - 1:
+                        raise ValueError(tr('Subida sin verificar'))
+                    start = int(progress[1]) + 1
+                    continue
+                r.raise_for_status()
+                if r.status_code not in (200, 201) or end != total - 1 or r.json().get('md5Checksum') != expected:
+                    raise ValueError(tr('Subida sin verificar'))
+                return
+        raise ValueError(tr('Subida sin verificar'))
+
+
+def _upload(session, path, key):
+    _ordinary_file(path)
+    meta = json.dumps({'name': path.name, 'appProperties': {'pg': key}}).encode('utf-8')
+    size = path.stat().st_size
+    if size > 5_000_000:
+        return _upload_large(session, path, meta, size)
+    boundary = os.urandom(20).hex()
+    mark = ('--' + boundary).encode()
+    # Spools to disk for large copies: no whole ZIP or response in app memory.
+    check = hashlib.md5()
+    with tempfile.SpooledTemporaryFile(max_size=4 * CHUNK, mode='w+b') as body:
+        body.write(mark + b'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta
+                   + b'\r\n' + mark + b'\r\nContent-Type: application/zip\r\n\r\n')
+        with path.open('rb') as src:
+            for chunk in iter(lambda: src.read(CHUNK), b''):
+                check.update(chunk)
+                body.write(chunk)
+        body.write(b'\r\n' + mark + b'--\r\n')
+        size = body.tell()
+        body.seek(0)
+        with closing(session.post(UPLOAD,
+                                  params={'uploadType': 'multipart', 'fields': 'id,md5Checksum'},
+                                  data=body, headers={'Content-Type': 'multipart/related; boundary=' + boundary,
+                                                      'Content-Length': str(size)},
+                                  timeout=(20, 180))) as r:
+            r.raise_for_status()
+            if r.json().get('md5Checksum') != check.hexdigest():
+                raise ValueError(tr('Subida sin verificar'))
+
+
+def sync(connection, g):
+    if not connection or connection[1]['permissionId'] != g['account']:
+        raise ValueError(tr('Conectá la cuenta de Google original.'))
+    session = connection[0]
+    key = g['key']
+    if not re.fullmatch(r'[a-f0-9]{64}', key):
+        raise ValueError(tr('Historial inválido.'))
+    folder = Path(g['cloud'])
+    url = 'https://www.googleapis.com/drive/v3/files'
+    params = {'q': "trashed=false and appProperties has { key='pg' and value='" + key + "' }",
+              'fields': 'nextPageToken,files(id,name,md5Checksum)'}
+    seen = {}
+    while True:
+        with closing(session.get(url, params=params.copy(), timeout=30)) as r:
+            r.raise_for_status()
+            page = r.json()
+        for f in page.get('files', []):
+            name = f['name']
+            if not VERSION.fullmatch(name):
+                continue
+            expected = f.get('md5Checksum', '').lower()
+            if not HASH.fullmatch(expected):
+                raise ValueError(tr('Descarga incompleta'))
+            if name in seen:
+                if seen[name] != expected:
+                    raise ValueError(tr('Copia diferente con el mismo nombre.'))
+                continue
+            p = folder / name
+            if p.exists() or p.is_symlink():
+                _ordinary_file(p)
+                if _checksum(p) != expected:
+                    raise ValueError(tr('Copia diferente con el mismo nombre.'))
+            else:
+                _download(session, url + '/' + f['id'], p, expected)
+            seen[name] = expected
+        if not page.get('nextPageToken'):
+            break
+        params['pageToken'] = page['nextPageToken']
+    for p in sorted(folder.glob('PG-*.zip')):
+        if VERSION.fullmatch(p.name) and p.name not in seen:
+            _upload(session, p, key)

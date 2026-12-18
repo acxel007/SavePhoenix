@@ -1,0 +1,22 @@
+SavePhoenix | Beta 05 portable | Windows 10/11 x64
+
+1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
+2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.
+   Conservá app, runtime y el .exe juntos.
+3. Empezá con una carpeta de partidas ficticias y otra carpeta para las copias.
+   No uses esta beta como único respaldo de partidas que te importen.
+4. Para nube podés usar una carpeta sincronizada por Drive para escritorio.
+   Google Drive directo es opcional y requiere tus propias credenciales OAuth.
+   La guía completa en tres idiomas está en la carpeta Guías.
+
+Este ejecutable beta no tiene firma Authenticode. No desactivés las
+protecciones de Windows ni el antivirus para ejecutarlo.
+Los avisos de inicio, si existen, se guardan en
+%LOCALAPPDATA%\SavePhoenix\startup-error.txt (sin rutas del usuario ni tokens).
+
+EN: Extract the entire ZIP, then open SavePhoenix.exe. No admin or Python
+installation is required. Use test saves first. See Guías/README.en.md.
+
+PT: Extraia todo o ZIP e depois abra SavePhoenix.exe. Não é necessário
+instalar Python nem usar privilégios de administrador. Use partidas de
+teste primeiro. Veja Guías/README.pt.md.

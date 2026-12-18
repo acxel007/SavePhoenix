@@ -1,6 +1,6 @@
 import idiomas
 from idiomas import tr
-import hashlib,json,os,shutil,subprocess,tempfile,uuid,zipfile,datetime
+import hashlib,json,os,re,shutil,subprocess,tempfile,uuid,zipfile,datetime
 from pathlib import Path
 
 def digest(data):
@@ -23,16 +23,79 @@ def scan(folder):
     walk(folder)
     return result
 
+def restore_marker(s):
+    key=digest(os.fsencode(os.path.normcase(str(s))))[:24]
+    return s.parent/('.savephoenix-restore-'+key+'.json')
+
+def fsync_directory(p):
+    # Windows does not expose portable directory fsync through os.open.
+    if os.name!='nt':
+        try:
+            fd=os.open(p,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+            try: os.fsync(fd)
+            finally: os.close(fd)
+        except OSError:
+            pass
+
+def write_restore_marker(s,old):
+    marker=restore_marker(s)
+    fd,name=tempfile.mkstemp(prefix='.savephoenix-journal-',dir=s.parent)
+    tmp=Path(name)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f:
+            json.dump({'previous':old.name},f)
+            f.flush()
+            os.fsync(f.fileno())
+        # Never silently replace an outstanding record.
+        if os.path.lexists(marker):
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        tmp.replace(marker)
+        fsync_directory(s.parent)
+        return marker
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def recover_interrupted_restore(s):
+    marker=restore_marker(s)
+    if not os.path.lexists(marker): return False
+    check(marker)
+    try:
+        name=json.loads(marker.read_text(encoding='utf-8'))['previous']
+        if not isinstance(name,str) or not re.fullmatch(re.escape(s.name)+r'\.previa-[a-f0-9]{8}',name):
+            raise ValueError()
+    except (OSError,KeyError,TypeError,ValueError) as exc:
+        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')) from exc
+    old=s.with_name(name)
+    if not os.path.lexists(s):
+        if not os.path.lexists(old):
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        check(old)
+        if not old.is_dir():
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        # Restore the known previous directory; do not promote an incomplete staging directory.
+        old.rename(s)
+        fsync_directory(s.parent)
+        marker.unlink()
+        return True
+    check(s)
+    if not s.is_dir():
+        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+    # The first rename never happened, or the replacement already completed.
+    # Keep an existing save and any previous copy exactly as they are.
+    marker.unlink()
+    return False
+
 def paths(g):
     s,b=map(Path,(g['save'],g['cloud']))
-    check(s)
-    check(b)
-    if not s.is_dir() or not b.is_dir() or s.resolve()==Path.home().resolve() or s.parent==s:
-        raise ValueError(tr('Elegí carpetas específicas disponibles.'))
+    for p in (s,b):
+        if os.path.lexists(p): check(p)
     s,b=s.resolve(),b.resolve()
     if s==s.parent or s==Path.home().resolve() or s in Path(__file__).resolve().parents:
         raise ValueError(tr('Elegí solo la carpeta del juego.'))
     if s==b or s in b.parents or b in s.parents: raise ValueError(tr('Separá las carpetas.'))
+    recover_interrupted_restore(s)
+    if not s.is_dir() or not b.is_dir():
+        raise ValueError(tr('Elegí carpetas específicas disponibles.'))
     return s,b
 
 def history(g):
@@ -59,6 +122,7 @@ def backup(g, merge=None):
                 raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
         tmp.rename(target)
         g.update(base=files,id=target.name)
+        g.pop('manual_restore',None)
     finally: tmp.unlink(missing_ok=True)
 
 def info(p):
@@ -90,6 +154,7 @@ def graph(g):
 
 def candidate(g):
     if g.get('trial'): raise ValueError(tr('Prueba activa.'))
+    if g.get('manual_restore'): return
     heads,nodes=graph(g)
     if not heads: return
     if len(heads)!=1: raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
@@ -127,11 +192,11 @@ def persist(cfg,games):
     tmp.write_text(json.dumps(games),encoding='utf-8')
     tmp.replace(cfg)
 
-def restore(g,p):
+def restore(g,p,manual=False):
     s,b=paths(g)
     check(p)
     before=scan(s)
-    stage=Path(tempfile.mkdtemp(dir=s.parent))
+    stage=Path(tempfile.mkdtemp(prefix='.savephoenix-stage-',dir=s.parent))
     old=s.with_name(s.name+'.previa-'+uuid.uuid4().hex[:8])
     try:
         files=info(p)['files']
@@ -147,12 +212,21 @@ def restore(g,p):
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 with z.open('data/'+n) as src,dest.open('xb') as out: shutil.copyfileobj(src,out)
         if scan(stage)!=files or scan(s)!=before: raise ValueError(tr('Falló la verificación.'))
-        s.rename(old)
-        try: stage.rename(s)
+        marker=write_restore_marker(s,old)
+        try:
+            s.rename(old)
+            fsync_directory(s.parent)
+            stage.rename(s)
+            fsync_directory(s.parent)
         except Exception:
-            old.rename(s)
+            recover_interrupted_restore(s)
             raise
         g.update(base=files,id=p.name)
+        if manual:
+            g['manual_restore']=True
+        else:
+            g.pop('manual_restore',None)
+        marker.unlink()
         return old
     finally:
         if stage.exists(): shutil.rmtree(stage)
@@ -175,20 +249,43 @@ def rollback(g):
     del g['trial']
     return old
 
+def prepare_to_play(g,connection,sync,confirm_offline):
+    """Return local/online mode, or None if the user declines offline play."""
+    s,_=paths(g)
+    if not g.get('auto') or g.get('trial') or g.get('manual_restore'):
+        return 'normal'
+    available=True
+    if 'account' in g and connection is None:
+        available=False
+    elif 'account' in g:
+        from requests.exceptions import ConnectionError,Timeout
+        try: sync()
+        except (ConnectionError,Timeout): available=False
+    else:
+        sync()
+    if available:
+        p=candidate(g)
+        if p:restore(g,p)
+        return 'normal'
+    if not scan(s):
+        raise ValueError(tr('No hay una partida local y Google Drive no está disponible.'))
+    return 'offline' if confirm_offline() else None
+
 def main():
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
     root=tk.Tk()
-    root.title('SavePhoenix  •  Beta 04')
+    root.title('SavePhoenix  •  Beta 05')
     cfg=Path.home()/'.partidas-pg.json'
     if os.name=='nt':
         import msvcrt
         lock=cfg.with_suffix('.lock').open('a+b')
+        lock.seek(0)
         try: msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:
             msg.showwarning('SavePhoenix',tr('Ya hay una ventana de SavePhoenix abierta.'))
             return
-    games=json.loads(cfg.read_text()) if cfg.exists() else {}
+    games=json.loads(cfg.read_text(encoding='utf-8')) if cfg.exists() else {}
     frame=ttk.Frame(root,padding=14)
     frame.pack(fill='both',expand=True)
     fixed=[]
@@ -216,7 +313,7 @@ def main():
             g=game()
             auto.set(g.get('auto',False))
             trial_button.config(text=tr('Terminar prueba · volver o conservar') if g.get('trial') else tr('Crear respaldo e iniciar modo de prueba'))
-            details.config(text=tr('Local   {save}\nCopias   {cloud}').format(**g))
+            details.config(text=tr('Local   {save}\nCopias   {cloud}').format(**g)+(('\n'+tr('Restauración manual activa: al jugar se conserva tu elección.')) if g.get('manual_restore') else ''))
             on_exit.set(g.get('on_exit',True))
             launch.config(text=tr('Jugar en modo de prueba') if g.get('trial') else (tr('Jugar y respaldar al salir') if on_exit.get() else tr('Jugar sin respaldo al salir')))
             versions.delete(0,'end')
@@ -262,7 +359,15 @@ def main():
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run',0,winreg.KEY_SET_VALUE|winreg.KEY_QUERY_VALUE) as k:
             try:winreg.QueryValueEx(k,'PartidasPG')
             except FileNotFoundError:
-                cmd=subprocess.list2cmdline([str(Path(sys.executable).with_name('pythonw.exe')),str(Path(__file__).resolve())])
+                portable=os.environ.get('SAVEPHOENIX_PORTABLE_HOME')
+                launcher=Path(portable)/'SavePhoenix.exe' if portable else None
+                if launcher and launcher.is_file():
+                    args=[str(launcher)]
+                elif getattr(sys,'frozen',False):
+                    args=[sys.executable]
+                else:
+                    args=[str(Path(sys.executable).with_name('pythonw.exe')),str(Path(__file__).resolve())]
+                cmd=subprocess.list2cmdline(args)
                 winreg.SetValueEx(k,'PartidasPG',0,winreg.REG_SZ,cmd)
                 status.config(text=tr('Inicio con Windows activado.'))
             else:
@@ -328,7 +433,7 @@ def main():
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
         if msg.askyesno(tr('Restaurar'),tr('¿Juego cerrado? Se reemplazará toda la carpeta {folder} por {copy}. Se conservará la anterior.').format(folder=g['save'],copy=p.name)):
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p)))
+            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True)))
     def choose():
         g=game()
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
@@ -344,14 +449,14 @@ def main():
     def play():
         nonlocal active
         g=game()
-        if not g.get('exe'):
+        if not g.get('exe') or not Path(g['exe']).is_file():
             exe=fd.askopenfilename(title=tr('Ejecutable directo del juego'),filetypes=[(tr('Juego'),'*.exe')])
             if not exe:return
             g['exe']=exe
-        if g.get('auto') and not g.get('trial'):
-            sync()
-            p=candidate(g)
-            if p:restore(g,p)
+        mode=prepare_to_play(
+            g,connection,sync,
+            lambda:msg.askyesno(tr('Jugar sin sincronizar'),tr('Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?')))
+        if mode is None:return
         persist(cfg,games)
         proc=subprocess.Popen([g['exe']],cwd=Path(g['exe']).parent)
         active=True
@@ -365,7 +470,12 @@ def main():
                 for w in controls:w.config(state='normal')
                 pick.config(state='readonly')
                 language.config(state='readonly')
-                if g.get('on_exit',True): run(save)
+                if g.get('on_exit',True) and mode=='offline':
+                    def save_offline():
+                        backup(g)
+                        status.config(text=tr('Respaldo local listo. Sincronizá cuando vuelva Google Drive.'))
+                    run(save_offline)
+                elif g.get('on_exit',True): run(save)
                 else:
                     status.config(text=tr('Juego cerrado. Respaldo manual seleccionado.'))
                     run(lambda:None)
@@ -390,7 +500,13 @@ def main():
     button('Sincronizar y actualizar historial',sync,bar)
     trial_button=button('Crear respaldo e iniciar modo de prueba',trial)
     def option(title,key,var):
-        cb=ttk.Checkbutton(frame,text=tr(title),variable=var,command=lambda:run(lambda:game().update({key:var.get()})))
+        def update():
+            g=game()
+            g[key]=var.get()
+            if key=='auto' and var.get():
+                # Explicitly re-enabling automatic restore resumes syncing before playing.
+                g.pop('manual_restore',None)
+        cb=ttk.Checkbutton(frame,text=tr(title),variable=var,command=lambda:run(update))
         cb.pack(anchor='w',pady=3)
         fixed.append((cb,title))
         controls.append(cb)
@@ -429,6 +545,7 @@ def main():
     root.protocol('WM_DELETE_WINDOW',close)
     pick.bind('<<ComboboxSelected>>',lambda e:run(lambda:status.config(text=tr('Perfil seleccionado.'))))
     if games:pick.current(0);run(lambda:None)
-    if Path(__file__).with_name('credentials.json').exists():root.after(300,lambda:run(lambda:login(False)))
+    import nube
+    if nube.credentials_path().is_file():root.after(300,lambda:run(lambda:login(False)))
     root.mainloop()
 if __name__=='__main__':main()

@@ -1,0 +1,157 @@
+"""Build SavePhoenix for x64 Windows from a Unix host with Python 3.12+ and Go."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import struct
+import subprocess
+import tarfile
+import tempfile
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parent
+RUNTIME_SHA256 = "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932"
+LAUNCHER = "SavePhoenix.exe"
+APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py")
+
+
+def hash_file(p):
+    with p.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def pe_type(p, gui=False):
+    with p.open("rb") as f:
+        assert f.read(2) == b"MZ", p
+        f.seek(60)
+        f.seek(struct.unpack("<I", f.read(4))[0])
+        header = f.read(94)
+    assert header[:6] == b"PE\0\0\x64\x86" and header[24:26] == b"\x0b\x02", p
+    if gui:
+        assert header[92:94] == b"\x02\x00", p
+
+
+def wheel_install(path, folder):
+    with zipfile.ZipFile(path) as archive:
+        for member in archive.infolist():
+            p = PurePosixPath(member.filename)
+            if p.is_absolute() or ".." in p.parts or "\\" in member.filename or any(
+                part.endswith(".data") for part in p.parts
+            ):
+                raise ValueError(f"Unsupported wheel layout: {path.name}")
+        archive.extractall(folder)
+
+
+def assemble(opts):
+    output = opts.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    lock = json.loads((HERE / "wheels-win-amd64.json").read_text(encoding="utf-8"))
+    if hash_file(opts.runtime) != RUNTIME_SHA256:
+        raise ValueError("Downloaded CPython archive SHA-256 mismatch")
+    for row in lock:
+        wheel = opts.wheels / row["name"]
+        if hash_file(wheel) != row["sha256"]:
+            raise ValueError(f"Wheel SHA-256 mismatch: {wheel.name}")
+    with tempfile.TemporaryDirectory(dir=output) as scratch:
+        scratch = Path(scratch)
+        stage = scratch / "SavePhoenix"
+        stage.mkdir()
+        runtime = stage / "runtime"
+        with tarfile.open(opts.runtime, "r:gz") as source:
+            source.extractall(scratch, filter="data")
+        (scratch / "python").rename(runtime)
+        lib = runtime / "Lib"
+        dlls = runtime / "DLLs"
+        site = lib / "site-packages"
+        for relative in (
+            "include", "libs", "Scripts", "Lib/idlelib", "Lib/turtledemo", "Lib/ensurepip",
+            "Lib/site-packages/pip", "tcl/tix8.4.3", "tcl/tk8.6/demos", "tcl/nmake",
+        ):
+            target = runtime / relative
+            if target.exists():
+                shutil.rmtree(target)
+        for d in sorted(runtime.rglob("__pycache__"), key=lambda x: len(x.parts), reverse=True):
+            shutil.rmtree(d)
+        for d in site.glob("pip-*.dist-info"):
+            shutil.rmtree(d)
+        for d in dlls.glob("_test*.pyd"):
+            d.unlink()
+        for d in (runtime / "tcl").rglob("*.lib"):
+            d.unlink()
+        for row in lock:
+            wheel_install(opts.wheels / row["name"], site)
+        app = stage / "app"
+        app.mkdir()
+        for name in APP:
+            shutil.copy2(SOURCE / name, app / name)
+        shutil.copy2(HERE / "boot_savephoenix.py", app)
+        docs = stage / "Guías"
+        docs.mkdir()
+        for name in ("LEEME.txt", "README.md", "README.en.md", "README.pt.md"):
+            shutil.copy2(SOURCE / name, docs / name)
+        shutil.copy2(HERE / "ABRIR.txt", stage)
+        notices = stage / "Licencias"
+        shutil.copytree(HERE / "notices", notices)
+        shutil.copy2(runtime / "LICENSE.txt", notices / "CPython-LICENSE.txt")
+        shutil.copy2(runtime / "tcl" / "tk8.6" / "license.terms", notices / "Tk-LICENSE.txt")
+        for info in site.glob("*.dist-info"):
+            candidates = [p for p in info.rglob("*") if p.is_file() and any(
+                q in p.name.casefold() for q in ("license", "copying", "notice", "copyright")
+            )]
+            if not candidates:
+                raise RuntimeError(f"No license notice in shipped distribution: {info.name}")
+            for p in candidates:
+                dest = notices / info.name / p.relative_to(info)
+                dest.parent.mkdir(exist_ok=True, parents=True)
+                shutil.copy2(p, dest)
+        shutil.copy2(HERE / "wheels-win-amd64.json", notices / "wheels.json")
+        env = os.environ | {
+            "GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0", "GOTOOLCHAIN": "local",
+            "GOCACHE": str(scratch / "go-cache"),
+        }
+        subprocess.run(
+            [opts.go, "build", "-trimpath", "-ldflags", "-s -w -H windowsgui",
+             "-o", str(stage / LAUNCHER), str(HERE / "main_windows.go")],
+            env=env, check=True,
+        )
+        for p in (stage / LAUNCHER, runtime / "pythonw.exe"):
+            pe_type(p, gui=True)
+        for p in (
+            runtime / "python.exe", runtime / "python313.dll", runtime / "vcruntime140.dll",
+            dlls / "_tkinter.pyd", dlls / "_ssl.pyd", dlls / "libssl-3-x64.dll",
+            dlls / "libcrypto-3-x64.dll", dlls / "tcl86t.dll", dlls / "tk86t.dll",
+        ):
+            pe_type(p)
+        for p in (
+            runtime / "tcl" / "tcl8.6" / "init.tcl", runtime / "tcl" / "tk8.6" / "tk.tcl",
+            lib / "encodings" / "__init__.py", site / "certifi" / "cacert.pem",
+        ):
+            assert p.is_file(), p
+        assert not list(stage.rglob("credentials.json"))
+        names = [p.relative_to(scratch).as_posix() for p in stage.rglob("*") if p.is_file()]
+        final = output / "SavePhoenix-Beta05-Windows-x64-Portable.zip"
+        with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for name in sorted(names):
+                z.write(scratch / name, name)
+        with zipfile.ZipFile(final) as z:
+            assert z.testzip() is None
+        (output / "SHA256SUMS.txt").write_text(f"{hash_file(final)}  {final.name}\n", encoding="ascii")
+        if opts.keep_stage:
+            target = output / "SavePhoenix"
+            if target.exists():
+                shutil.rmtree(target)
+            stage.rename(target)
+        print(f"{final} {final.stat().st_size:,} bytes | SHA256 {hash_file(final)}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", type=Path, required=True)
+    parser.add_argument("--wheels", type=Path, required=True)
+    parser.add_argument("--go", default="go")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--keep-stage", action="store_true")
+    assemble(parser.parse_args())

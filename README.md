@@ -1,62 +1,41 @@
-# SavePhoenix • Beta 04 para Windows
+# SavePhoenix · Beta 05 para Windows
 
 **Español** · [English](README.en.md) · [Português](README.pt.md)
 
-La Beta 04 detecta el idioma del sistema. Cambialo arriba a la derecha sin reiniciar. La elección se guarda en `%USERPROFILE%\.savephoenix-lang` y también se usa en la demostración. Los diálogos del sistema y algunos errores externos pueden usar otro idioma. Los perfiles y las copias se mantienen al cambiar de idioma.
+Respalda partidas de PC, conserva versiones anteriores y permite mover el progreso entre una computadora y una Legion Go. La beta no requiere una cuenta de SavePhoenix, no cobra y no tiene fecha de vencimiento incorporada.
 
-Respaldá, sincronizá y recuperá tus partidas entre equipos.
+## Descargas e instalación
 
-[Descargar la beta para Windows](https://github.com/acxel007/SavePhoenix/archive/refs/heads/main.zip) · [Reportar un problema](https://github.com/acxel007/SavePhoenix/issues/new)
+- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta05-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
+- **Código fuente de GitHub:** **Code → Download ZIP** descarga el código, no el ejecutable. Para ejecutarlo desde el código, usá Python 3.11 o posterior con Tcl/Tk y abrí `Iniciar.cmd`.
+- **Compilar el portable:** seguí la [guía de compilación](build_windows/README.md), con versiones y huellas verificadas de las dependencias.
+- **Reportar un fallo:** [abrí un issue](https://github.com/acxel007/SavePhoenix/issues/new) con el resultado esperado, lo que ocurrió, tu versión de Windows y los pasos. No adjuntes partidas, perfiles, credenciales ni capturas con correos.
 
-¿Jugás en una PC y querés seguir en otra o en una Legion Go? SavePhoenix guarda versiones de la carpeta que elijas y te permite volver a una partida anterior.
+## Empezá por una partida de prueba
 
-**Prueba gratuita por tiempo limitado.** Todavía no hay una fecha de cierre definida. Esta compilación no tiene bloqueo por fecha. Podés probarla sin cuenta de Google. No solicita pagos.
+1. **Extraé todo el ZIP portable** a una carpeta que podás conservar. Abrí **SavePhoenix.exe** desde esa carpeta. No necesita instalar Python. No muevas el .exe separado de sus carpetas.
+2. Creá dos carpetas **fuera del ZIP y de la carpeta de la aplicación**: `PartidaDemo` y `CopiasDemo`. En la primera creá un archivo de texto que diga «Nivel 1».
+3. En **Agregar juego**, elegí las carpetas y llamalo «Demo». Pulsá **Respaldar ahora**. Cambiá el texto a «Nivel 2» y volvé a respaldar.
+4. Con el juego cerrado, elegí la primera copia en el historial y pulsá **Restaurar versión seleccionada**. El texto debería volver a «Nivel 1». El avance anterior queda en una carpeta hermana `.previa-…`.
 
-> Usá archivos de prueba al comenzar. Restaurar reemplaza toda la carpeta elegida. Conservá una copia independiente de tus partidas reales y cerrá el juego antes de restaurar.
+**Antes de usar partidas reales**, conservá una copia independiente y cerrá el juego. Restaurar reemplaza la carpeta de partidas completa. Usá una carpeta exclusiva por juego, no Documentos, tu perfil ni toda la instalación del juego.
 
-## Empezá en cinco minutos
+## De la PC a la Legion Go
 
-1. Descargá el ZIP de la beta y extraelo en una carpeta permanente. Si estás en GitHub y ves los archivos de la aplicación, podés usar **Code → Download ZIP**.
-2. Instalá [Python para Windows](https://www.python.org/downloads/windows/) 3.11 o posterior con Tcl/Tk y el lanzador de Python. La aplicación necesita el comando `py -3` o `python`.
-3. Abrí **Demostracion.cmd**. Simula dos equipos usando una carpeta compartida temporal. Tendrías que ver que la PC recuperó el nivel 7 y quedaron dos versiones. Al terminar se eliminan los datos de ejemplo.
-4. Abrí **Iniciar.cmd** para probar la interfaz. Si falla, copiá el error de la consola sin datos personales.
+- **Carpeta sincronizada:** podés usar una carpeta de Google Drive para escritorio disponible sin conexión. Elegí un destino distinto por juego, compartí esa carpeta de copias entre equipos y mantené las partidas locales separadas. Esperá a que Drive termine antes de cambiar de equipo.
+- **Google Drive directo:** el botón **Vincular Google Drive** abre el navegador. Esta beta no trae un cliente de Google preconfigurado. Para habilitarlo, seguí [LEEME.txt](LEEME.txt): ambos equipos necesitan el mismo cliente OAuth, la misma cuenta y el mismo nombre para el juego. Los perfiles locales existentes no se convierten automáticamente.
+- **Conflictos:** si avanzaste en los dos equipos, sincronizá ambos historiales con los juegos cerrados. Elegí **Continuar desde esta rama** en un solo equipo. Se conserva el historial de ambas ramas, pero los avances no se mezclan dentro del juego.
 
-## Primera prueba manual
+## Automatización y recuperación
 
-Creá dos carpetas independientes, **PartidaDemo** y **CopiasDemo**. En la primera guardá un archivo de texto con la frase «Nivel 1».
+- Podés elegir si se revisa la versión más reciente antes de abrir el juego y si se respalda al cerrarlo. Esto funciona con el **ejecutable directo** abierto desde SavePhoenix, no con todos los lanzadores. Mantené la app abierta mientras jugás. Iniciar con Windows solo abre SavePhoenix.
+- Tras **restaurar a mano**, se respeta tu elección: el inicio automático no vuelve a aplicar otra copia encima. Esa pausa termina al crear un respaldo nuevo o al desactivar y reactivar la restauración automática.
+- Si Drive no está disponible y ya tenés una partida local, la app puede ofrecerte jugar sin descargar. Tu respaldo se crea localmente antes del intento de subirlo. Volvé a sincronizar cuando haya conexión.
+- Si el proceso se cierra entre los dos movimientos de una restauración, SavePhoenix intenta recuperar la carpeta anterior al volver a acceder al perfil. No borres carpetas `.previa-…` hasta revisar tu partida.
+- Para experimentar, usá **Crear respaldo e iniciar modo de prueba**. Pausá Steam Cloud u otras nubes de ese juego por separado. El modo no revierte logros ni datos guardados en servidores.
 
-1. Pulsá **Agregar juego**, escribí «Demo» y elegí PartidaDemo como origen y CopiasDemo como destino. Si aparece la opción de Google, elegí No.
-2. Pulsá **Respaldar ahora**. Cambiá el texto a «Nivel 2», guardalo y volvé a respaldar. Deberías ver dos versiones. Repetir sin cambios no debería agregar otra.
-3. Seleccioná la primera copia por hora y pulsá **Restaurar versión seleccionada**. El texto debería volver a «Nivel 1». La carpeta previa queda al lado con el sufijo `.previa-…`.
-4. Probá **Crear respaldo e iniciar modo de prueba**. Editá el archivo y elegí **Terminar prueba**. Sí vuelve al punto inicial, No conserva los cambios y Cancelar mantiene activa la prueba. Otros servicios pueden seguir sincronizando por su cuenta. Pausalos antes de empezar.
+Las copias no se cifran ni se borran automáticamente. No borres ZIP sueltos del historial: las versiones nuevas pueden depender de versiones anteriores. No compartás tus partidas, credenciales ni el archivo de perfiles cuando reportés un fallo.
 
-## Jugar y sincronizar
+## Código y verificaciones
 
-- Para cada juego podés activar por separado la restauración antes de abrirlo y el respaldo al salir. Para control manual desactivá ambas casillas.
-- La automatización sigue el ejecutable que abrís desde SavePhoenix. Elegí el EXE del juego, mantené SavePhoenix abierto y evitá lanzadores que se cierren antes. El inicio con Windows solo abre SavePhoenix.
-- Para usar dos equipos, elegí una carpeta de copias sincronizada, distinta por juego, y esperá a que termine la transferencia antes de cambiar de equipo. Cada equipo debe tener su propia carpeta de partidas. Evitá enlaces y archivos disponibles solo en línea.
-- Para **Google Drive directo**, seguí [LEEME.txt](LEEME.txt). Cada tester configura su propio cliente OAuth de escritorio. Usá la misma cuenta, el mismo proyecto y el mismo nombre de juego en ambos equipos. No hay credenciales incluidas.
-- Si aparecen varias filas **Rama**, cerrá el juego en ambos equipos y sincronizá ambos historiales. En un solo equipo seleccioná el avance deseado y pulsá **Continuar desde esta rama**. Se crea una nueva versión a partir de esa partida y se conservan las demás. Sincronizá el otro equipo antes de jugar. Los avances no se combinan dentro del juego.
-- Si el historial está incompleto, recuperá los ZIP faltantes antes de volver a usar la restauración automática. No borres ni renombres copias a mano.
-
-## Qué falta validar
-
-Las pruebas automatizadas usaron archivos temporales y un servicio de Drive simulado. Falta validar la ventana, el inicio automático y el acceso real a Google en Windows. Las copias ZIP no se cifran ni se eliminan automáticamente. Usá carpetas pequeñas y vigilá el espacio disponible. No se restauran logros ni partidas guardadas en servidores del juego.
-
-Si venís de Beta 02 o 03, cerrala y respaldá tu archivo de perfil `%USERPROFILE%\.partidas-pg.json`. La nueva versión lee ese perfil. Actualizá ambos equipos antes de resolver conflictos y revisá el inicio con Windows si cambiaste la ubicación de la app.
-
-## Contanos cómo te fue
-
-En **Issues → New issue** compartí estos datos, o enviáselos a quien te pasó la beta si no tenés acceso a Issues.
-
-- Idioma elegido, versión de SavePhoenix, Windows y Python
-- Juego, dispositivo y modo de respaldo
-- Pasos para reproducir el problema
-- Resultado esperado y resultado observado
-- Mensaje de error sin nombres, correos ni rutas personales
-
-Nunca adjuntes partidas, tokens, credenciales, el archivo de perfiles ni capturas con datos privados. La beta no envía reportes automáticamente.
-
-## Autorrevisión
-
-Ejecutá **Revisar.cmd** para probar el catálogo de idiomas, los cambios de idioma con controles simulados, las copias y la sincronización simulada. Los ejercicios usan archivos temporales. No requieren credenciales de Google.
+En la versión de código fuente, `Iniciar.cmd` abre la interfaz con Python 3.11 o posterior; `Revisar.cmd` corre las pruebas. Incluyen dos equipos simulados, conflictos, restauración interrumpida, transferencias interrumpidas e idiomas (español, inglés y portugués). La primera prueba en Windows real debe usar datos ficticios. No se necesita iniciar sesión en Google para el modo local.

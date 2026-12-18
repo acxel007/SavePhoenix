@@ -1,26 +1,13 @@
-# SavePhoenix • Windows Beta 04
+# SavePhoenix · Windows Beta 05
 
-[Español](README.md) · **English** · [Português](README.pt.md) · [Download ZIP](https://github.com/acxel007/SavePhoenix/archive/refs/heads/main.zip)
+[Español](README.md) · **English** · [Português](README.pt.md)
 
-Back up PC game saves, try a different path in a game and restore previous progress. Free testing is open for a limited period with no end date set. This build has no expiration lock.
+Back up PC game saves, keep previous versions, and move your progress between a PC and a Legion Go.
 
-## First run
+**Code → Download ZIP** is source code, not the Windows executable. To run the source, use Python 3.11+ with Tcl/Tk and open `Iniciar.cmd`. To build the portable ZIP, see the [build guide](build_windows/README.md).
 
-1. Extract the ZIP to a permanent folder. Install [Python 3.11 or newer](https://www.python.org/downloads/windows/) with Tk and the Python launcher.
-2. Open **Iniciar.cmd**. Choose English at the top. The app remembers your selection for future launches and for **Demostracion.cmd**, an offline demo using temporary files. Windows controls may follow your system language.
-3. Create two unrelated folders, SavesDemo and BackupDemo. Put a text file containing “Level 1” in SavesDemo. Use **Add game**, name the game Demo, then choose SavesDemo and BackupDemo. Decline direct Drive linking for this exercise.
-4. Click **Back up now**, edit the text to “Level 2” and back up again. Select the earlier row and click **Restore selected version**. Verify the file says “Level 1”.
+1. Extract the entire portable ZIP into a permanent folder and open **SavePhoenix.exe**. Keep the executable and bundled folders together; no separate Python installation is needed for the portable package.
+2. Create separate sample save and backup folders. Add them as a game, save two versions of a sample file, and try restoring the first version with the game closed. SavePhoenix keeps the previous folder beside the restored folder as `.previa-…`.
+3. For cloud use, choose a backup folder synced by Google Drive for desktop or configure a desktop OAuth client for **Link Google Drive**. Direct Drive access uses the same account, OAuth client and game name on both devices. See [LEEME.txt](LEEME.txt) for setup.
 
-**Close the game before restoring. The entire save folder is replaced.** The old folder stays beside it with a .previa- suffix. Keep an independent copy. Never select a whole user profile or Documents folder. Use small, dedicated folders and trusted backups only. ZIPs are unencrypted and kept indefinitely.
-
-## Playing and switching devices
-
-Use the two checkboxes independently to restore before launch and back up on exit. Start the game's own EXE through SavePhoenix and keep the app open. Launchers that exit early can trigger a backup too soon.
-
-For trial mode, pause other cloud services first. Choose **Back up and start trial mode**. After playing, close the game and select **End trial**. Yes restores the previous folder, No keeps your changes and Cancel continues the trial. Server progress and achievements are unaffected.
-
-Use a dedicated synced folder per game and wait for sync to finish before switching devices. For direct Google Drive access, enable Drive API in [Google Cloud](https://console.cloud.google.com/), configure consent, add your test user and request the drive.file scope. Create a desktop OAuth client. Put its JSON next to Partidas.py as credentials.json on both PCs. Never share it. Run **PrepararGoogle.cmd**, then **Link Google Drive** before adding the game. Use the same account, project and game name on both devices. Changing languages does not rename games.
-
-Sync both devices before resolving conflicts. On one device select a row marked Branch and choose **Continue from this branch**. Both backups remain available. Sync the other device before playing. Missing backups must be recovered before automatic restore can resume.
-
-[Report a bug](https://github.com/acxel007/SavePhoenix/issues/new) with language, Windows and Python versions, game, steps and expected vs actual results. Remove personal paths, credentials and save data. Automated testing uses simulated Drive and UI controls. Real Windows and Google sign-in testing is still needed.
+Manual restores are respected when you next launch the game from the app. Make a new backup or turn automatic restore off and back on to resume it. Keep an independent copy of any real saves, do not run competing cloud restore tools for the same game, and wait for sync before switching devices. SavePhoenix keeps conflicting saves; it cannot merge gameplay progress. ZIP backups are not encrypted or automatically pruned. This beta needs hands-on validation on real Windows and Google Drive accounts. The source package includes `Revisar.cmd` to run the automated tests.
