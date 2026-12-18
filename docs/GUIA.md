@@ -2,7 +2,7 @@
 
 [English](GUIDE.en.md) · [Inicio](../README.md) · [Pruebas realizadas](PRUEBAS.md)
 
-![Pantalla inicial de SavePhoenix Beta 07 en Windows](arcade.png)
+![Referencia histórica: pantalla de Beta 07 en Windows](arcade.png)
 
 ## 1. Prepará los dos dispositivos
 
@@ -10,7 +10,7 @@ Extraé **todo** el ZIP portable de Windows x64 en una ubicación permanente de 
 
 Seleccioná el idioma arriba a la derecha. **Ventana media** vuelve a la vista de escritorio. **F11** alterna pantalla completa y **Esc** sale de ella. **Minimizar** deja activo el monitor. Para que arranque minimizado al iniciar sesión, usá **Alternar inicio con Windows**. Volvé a pulsarlo para desactivarlo. Desactivalo antes de mover la aplicación.
 
-Si venís de Beta 06, cerrá la anterior antes de abrir esta. Los perfiles siguen en `%USERPROFILE%\.partidas-pg.json`. Conservá una copia privada de ese archivo y de tus partidas. La configuración es local en cada equipo. No sincronices ese archivo ni la carpeta del programa.
+Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al abrir Beta 08 se importan los perfiles de `%USERPROFILE%\.partidas-pg.json` a SQLite sin cambiar el JSON original. Conservá una copia privada de ese archivo y de tus partidas. La configuración es local en cada equipo. No sincronices ese archivo ni la carpeta del programa.
 
 ## 2. Hacé una prueba sin arriesgar tu progreso
 
@@ -26,7 +26,7 @@ Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en
 | Campo | Qué elegir |
 | --- | --- |
 | Ejecutable | El archivo real del juego. En Steam podés buscarlo en Propiedades → Archivos instalados → Explorar. Evitá Steam.exe, Epic, GOG Galaxy, actualizadores y accesos .lnk. |
-| Partidas | Una carpeta exclusiva del juego o archivos individuales. Si agregás varias ubicaciones, mantené el mismo orden y tipo en ambos equipos. Para archivos sueltos usá el mismo nombre. Las rutas locales pueden diferir. |
+| Partidas | Una carpeta exclusiva del juego o archivos individuales. Si agregás varias ubicaciones, asigná los mismos identificadores y tipos en ambos equipos (no importa el orden). Para archivos sueltos usá el mismo nombre. Las rutas locales pueden diferir. |
 | Historial local | Dejalo vacío para usar la caché local. Si lo personalizás, elegí una carpeta exclusiva, disponible sin conexión. |
 | Respaldo | **Automático al cerrar** observa el ejecutable. **Solo manual** espera a que pulses Respaldar ahora. **Desactivado** pausa el respaldo y la sincronización del perfil. |
 
@@ -36,7 +36,16 @@ Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en
 
 - **Solo local.** Dejá la carpeta sincronizada vacía y Drive directo desmarcado.
 - **Google Drive para escritorio.** Creá una carpeta exclusiva del juego en Drive y dejala disponible sin conexión en ambas máquinas. Seleccionala en **Carpeta sincronizada** en las dos. Mantené el historial local separado. El mensaje «Carpeta actualizada» confirma la entrega a esa carpeta. Revisá en Drive que la subida y la descarga hayan terminado.
-- **Google Drive directo.** Requiere tu propio cliente OAuth de escritorio. Habilitá Google Drive API en Google Cloud, configurá el consentimiento y descargá el JSON del cliente. Guardalo como `%LOCALAPPDATA%\SavePhoenix\credentials.json` en ambos equipos. Pulsá **Vincular Google Drive**, autorizá en el navegador y activá **Google Drive directo** en el perfil. Usá el mismo cliente, la misma cuenta y el mismo nombre de juego. Dejá vacía la carpeta sincronizada. El permiso es `drive.file`. El token de renovación se guarda en el Administrador de credenciales de Windows. [Pasos detallados](../LEEME.txt).
+- **Google Drive directo.** Seguí estos pasos.
+
+1. Instalá el mismo cliente OAuth de escritorio en los dos equipos: habilitá Drive API en Google Cloud y guardá su JSON como `%LOCALAPPDATA%\SavePhoenix\credentials.json`. También podés elegir el JSON descargado con **Importar cliente OAuth de Google** en **Configurar juego**. Esto no sustituye la configuración en Google Cloud. Ningún cliente ni secreto viene en el ZIP. [Configuración detallada](../LEEME.txt).
+2. Pulsá **Vincular Google Drive** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
+3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Luego editá o agregá cada juego con **Google Drive directo**. SavePhoenix crea una subcarpeta propia por juego; usá el mismo nombre al configurarlo en ambos equipos.
+4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
+
+Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
+
+**Ubicaciones múltiples:** asigná a cada carpeta o archivo el mismo identificador lógico en ambos equipos (por ejemplo, «campaña» y «ajustes»). El orden y las rutas locales pueden diferir. Las copias viejas con varias ubicaciones identificadas solo por posición no se restauran en esta beta; conservá sus ZIP y verificá cualquier migración por separado. Una copia vieja de una ubicación sigue siendo compatible si coincide con el tipo de ubicación.
 
 Al cambiar el destino no se migran automáticamente los historiales anteriores. Revisá que se hayan enviado las copias pendientes. Si ya tenías una carpeta compartida en Beta 06, conservá sus ZIP, elegí un historial local separado y usá la carpeta anterior como **Carpeta sincronizada**. Actualizá y revisá las versiones antes de continuar.
 
@@ -65,3 +74,7 @@ Una restauración manual detiene la sustitución automática al iniciar desde Sa
 Pulsá **Reportar fallo** o [abrí el formulario](https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml). Usá nombres ficticios y contá qué esperabas y qué ocurrió. El formulario es público. No adjuntes partidas, perfiles, correos, capturas con rutas personales, archivos de credenciales ni tokens.
 
 Para el diagnóstico básico, ejecutá `.\SavePhoenix.exe --self-test` desde PowerShell en la carpeta extraída. Revisá `%LOCALAPPDATA%\SavePhoenix\self-test.txt`. Esta comprobación no inicia sesión en Google.
+
+## Informe de diagnóstico privado
+
+Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico, agregar hasta tres fotos PNG o JPG de hasta 5 MiB cada una y explicar qué pasó. Revisá cualquier foto antes de incluirla y ocultá datos personales; los archivos seleccionados se incluyen tal cual. El diagnóstico no agrega partidas, rutas, identificadores de Drive ni credenciales. **Revisar y exportar** crea un ZIP local. No se envía solo. Si tenés una dirección de soporte, **Abrir borrador de correo** abre tu cliente de correo; adjuntá vos el ZIP revisado y decidí si enviarlo. El formulario de GitHub es público.

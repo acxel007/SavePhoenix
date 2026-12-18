@@ -18,13 +18,14 @@ class Languages(unittest.TestCase):
         self.home = Path(tmp.name)
         for ctx in (patch.object(idiomas, 'settings', self.home/'.savephoenix-lang'),
                     patch.object(idiomas, 'current', 'es'),
-                    patch.object(Path, 'home', return_value=self.home)):
+                    patch.object(Path, 'home', return_value=self.home),
+                    patch.dict(os.environ,LOCALAPPDATA=str(self.home))):
             ctx.start()
             self.addCleanup(ctx.stop)
 
     def test_catalog(self):
         used = set()
-        for name in ['Partidas.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py']:
+        for name in ['Partidas.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py', 'drive_folders.py', 'report_ui.py']:
             tree = ast.parse(Path(__file__).with_name(name).read_text(encoding='utf-8'))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('tr','label','option','button'):

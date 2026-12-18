@@ -3,12 +3,12 @@ import hashlib
 import os
 import re
 import tkinter as tk
-from tkinter import ttk, filedialog as fd, messagebox as msg
+from tkinter import ttk, filedialog as fd, messagebox as msg, simpledialog
 from pathlib import Path
 from types import SimpleNamespace
 
 from idiomas import tr
-from ubicaciones import roots, layout
+from ubicaciones import layout, location_rows, location_label
 
 BG, PANEL, EDGE = '#0d1023', '#171c36', '#323957'
 TEXT, SOFT, AQUA, GOLD = '#f4f5ff', '#b5bfdf', '#56f0d6', '#ffbd65'
@@ -232,27 +232,45 @@ def editor(parent, original, profile, connection, accept):
     ttk.Checkbutton(block,text=tr('Google Drive directo con la cuenta vinculada'),variable=drive).grid(row=6,column=0,columnspan=3,sticky='w')
     ttk.Label(block,text=tr('Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.'),
               wraplength=620).grid(row=7,column=0,columnspan=3,sticky='w',pady=3)
-    ttk.Label(block,text=tr('Partidas · mismo orden en ambos equipos'),foreground=AQUA,font=HEAVY).grid(row=8,column=0,columnspan=3,sticky='w',pady=5)
-    items=roots(profile) if original else []
+    ttk.Label(block,text=tr('Partidas · mismos identificadores en ambos equipos'),foreground=AQUA,font=HEAVY).grid(row=8,column=0,columnspan=3,sticky='w',pady=5)
+    items=[dict(row) for row in location_rows(profile)] if original else []
     box=tk.Listbox(block,font=FONT,height=4,width=65,background=PANEL,foreground=TEXT,selectbackground='#504c9e',
                    highlightthickness=0,borderwidth=0,exportselection=False)
     box.grid(row=9,columnspan=3,sticky='ew')
     def redraw():
         box.delete(0,'end')
-        for i,(p,k) in enumerate(items):
-            box.insert('end',f'{i+1:02}   {p}')
+        for item in items:
+            label=item.get('label') or Path(item['path']).name
+            box.insert('end',f"{label}   ·   {item['path']}")
     redraw()
     def append(kind):
         values=[fd.askdirectory(parent=win)] if kind=='folder' else fd.askopenfilenames(parent=win)
-        items.extend((Path(v),kind) for v in values if v)
+        items.extend(dict(path=str(Path(v)),kind=kind) for v in values if v)
         redraw()
+    def change_id():
+        selection=box.curselection()
+        if not selection:return
+        item=items[selection[0]]
+        title=tr('Cambiar ID')
+        label=simpledialog.askstring(
+            title,tr('Usá el mismo identificador en ambos equipos. No incluyas rutas ni datos privados.'),
+            initialvalue=item.get('label') or Path(item['path']).name,parent=win)
+        if label is not None:
+            try: location_label(dict(item,label=label.strip()))
+            except ValueError as exc:
+                msg.showerror('SavePhoenix',str(exc),parent=win)
+                return
+            item['label']=label.strip()
+            redraw()
+            box.selection_set(selection[0])
     def remove():
         if box.curselection():
             items.pop(box.curselection()[0])
             redraw()
     bar=ttk.Frame(block)
     bar.grid(row=10,columnspan=3,sticky='ew',pady=6)
-    for caption,action in [(tr('+ Carpeta'),lambda:append('folder')),(tr('+ Archivos'),lambda:append('file')),(tr('Quitar selección'),remove)]:
+    for caption,action in [(tr('+ Carpeta'),lambda:append('folder')),(tr('+ Archivos'),lambda:append('file')),
+                           (tr('Cambiar ID'),change_id),(tr('Quitar selección'),remove)]:
         ttk.Button(bar,text=caption,command=action).pack(side='left',padx=(0,5))
     def suggest():
         results=suggestions()
@@ -269,7 +287,7 @@ def editor(parent, original, profile, connection, accept):
             path,image=results[names.get()]
             name.set(names.get())
             if image:exe.set(image)
-            if path and not items:items.append((Path(path),'folder'))
+            if path and not items:items.append(dict(path=str(Path(path)),kind='folder'))
             redraw()
             popup.destroy()
         ttk.Button(popup,text=tr('Usar sugerencia'),command=select).pack(pady=10)
@@ -291,7 +309,7 @@ def editor(parent, original, profile, connection, accept):
                 image=str(Path(image).resolve())
             key=hashlib.sha256(n.casefold().encode()).hexdigest()
             default=Path.home()/'.partidas-cache'
-            g=dict(profile,save=str(items[0][0]),locations=[dict(path=str(p),kind=k) for p,k in items],
+            g=dict(profile,save=items[0]['path'],locations=[dict(item) for item in items],
                    mode=policy,observe=policy=='auto',on_exit=policy=='auto',
                    exe=image,device=device.get().strip()[:32] or 'PC')
             if policy!='auto':g['auto']=False

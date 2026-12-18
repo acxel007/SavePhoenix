@@ -15,9 +15,13 @@ CHUNK = 1024 * 1024
 UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 
 
+def user_credentials_path():
+    return Path(os.getenv('LOCALAPPDATA') or Path.home()) / 'SavePhoenix' / 'credentials.json'
+
+
 def credentials_path():
     import sys
-    home_config = Path(os.getenv('LOCALAPPDATA') or Path.home()) / 'SavePhoenix' / 'credentials.json'
+    home_config = user_credentials_path()
     beside_exe = Path(sys.executable).with_name('credentials.json') if getattr(sys, 'frozen', False) else None
     launcher = os.environ.get('SAVEPHOENIX_PORTABLE_HOME')
     beside_launcher = Path(launcher) / 'credentials.json' if launcher else None
@@ -25,12 +29,47 @@ def credentials_path():
     return next((p for p in (home_config, beside_exe, beside_launcher, current) if p and p.is_file()), home_config)
 
 
-def connect(interactive):
-    client = credentials_path()
-    if not client.is_file():
-        if not interactive:
-            return None
-        raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
+def _installed_config(blob):
+    try:
+        installed = json.loads(blob.decode('utf-8-sig'))['installed']
+        client = installed['client_id']
+        secret = installed['client_secret']
+        if not isinstance(client, str) or not client.endswith('.apps.googleusercontent.com'):
+            raise ValueError()
+        if not isinstance(secret, str) or not secret.strip():
+            raise ValueError()
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(tr('Elegí el JSON de un cliente OAuth de escritorio de Google Cloud.')) from exc
+    return {'installed': {
+        'client_id': client, 'client_secret': secret,
+        'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+        'token_uri': 'https://oauth2.googleapis.com/token',
+        'redirect_uris': ['http://localhost'],
+    }}
+
+
+def import_client(source):
+    source = Path(source)
+    if source.stat().st_size > 65536:
+        raise ValueError(tr('Elegí el JSON de un cliente OAuth de escritorio de Google Cloud.'))
+    blob = source.read_bytes()
+    _installed_config(blob)
+    target = user_credentials_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, prefix='.oauth-') as file:
+            temp = Path(file.name)
+            file.write(blob)
+            file.flush()
+            os.fsync(file.fileno())
+        temp.replace(target)
+    finally:
+        if 'temp' in locals():
+            temp.unlink(missing_ok=True)
+    return target
+
+
+def _oauth_components():
     if os.name == 'nt':
         from keyring.backends.Windows import WinVaultKeyring
         keyring = WinVaultKeyring()
@@ -39,33 +78,52 @@ def connect(interactive):
     from google_auth_oauthlib.flow import InstalledAppFlow
     from google.auth.transport.requests import AuthorizedSession, Request
     from google.oauth2.credentials import Credentials
-    service = 'PartidasPG-' + hashlib.sha256(client.read_bytes()).hexdigest()
-    raw = keyring.get_password(service, 'drive')
-    c = None
-    if raw:
-        data = json.loads(client.read_text(encoding='utf-8-sig'))['installed']
-        c = Credentials(None, refresh_token=raw, token_uri='https://oauth2.googleapis.com/token',
-                        client_id=data['client_id'], client_secret=data['client_secret'], scopes=[DRIVE_SCOPE])
-        try:
-            c.refresh(Request())
-        except Exception:
-            if not interactive:
-                raise
-            c = None
-    if not c:
+    return keyring, InstalledAppFlow, AuthorizedSession, Request, Credentials
+
+
+def connect(interactive, expected_account=None):
+    """Use the browser only on request. Verify the Drive account before saving access."""
+    client = credentials_path()
+    if not client.is_file():
         if not interactive:
             return None
-        flow = InstalledAppFlow.from_client_secrets_file(
-            str(client), [DRIVE_SCOPE], autogenerate_code_verifier=True)
-        c = flow.run_local_server(host='127.0.0.1', port=0, prompt='consent', timeout_seconds=180)
-        if not c.refresh_token:
-            raise ValueError(tr('Google no devolvió una sesión persistente.'))
-        keyring.set_password(service, 'drive', c.refresh_token)
-    session = AuthorizedSession(c)
-    with closing(session.get('https://www.googleapis.com/drive/v3/about',
-                             params={'fields': 'user(emailAddress,permissionId)'}, timeout=20)) as r:
-        r.raise_for_status()
-        return session, r.json()['user']
+        raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
+    keyring, Flow, Session, Request, Credentials = _oauth_components()
+    blob=client.read_bytes()
+    config=_installed_config(blob)
+    service = 'PartidasPG-' + hashlib.sha256(blob).hexdigest()
+    if interactive:
+        flow = Flow.from_client_config(config, [DRIVE_SCOPE],
+                                            autogenerate_code_verifier=True)
+        c = flow.run_local_server(host='127.0.0.1', port=0, prompt='select_account consent',
+                                  timeout_seconds=180)
+    else:
+        # The old single-account token is only accepted after checking account identity.
+        raw = (keyring.get_password(service, 'drive:' + expected_account)
+               if expected_account else None) or keyring.get_password(service, 'drive')
+        if not raw:
+            return None
+        data = config['installed']
+        c = Credentials(None, refresh_token=raw, token_uri='https://oauth2.googleapis.com/token',
+                        client_id=data['client_id'], client_secret=data['client_secret'],
+                        scopes=[DRIVE_SCOPE])
+        c.refresh(Request())
+    if not c.refresh_token:
+        raise ValueError(tr('Google no devolvió una sesión persistente.'))
+    session = Session(c)
+    try:
+        with closing(session.get('https://www.googleapis.com/drive/v3/about',
+                                 params={'fields': 'user(emailAddress,permissionId)'}, timeout=20)) as r:
+            r.raise_for_status()
+            account = r.json()['user']
+        owner = account['permissionId']
+        if expected_account and owner != expected_account:
+            raise ValueError(tr('Conectá la cuenta de Google original.'))
+        keyring.set_password(service, 'drive:' + owner, c.refresh_token)
+        return session, account
+    except Exception:
+        session.close()
+        raise
 
 
 def _checksum(path):
@@ -152,9 +210,12 @@ def _upload_large(session, path, meta, total, guard):
         raise ValueError(tr('Subida sin verificar'))
 
 
-def _upload(session, path, key, guard):
+def _upload(session, path, key, guard, *, parent=None):
     _ordinary_file(path)
-    meta = json.dumps({'name': path.name, 'appProperties': {'pg': key}}).encode('utf-8')
+    metadata = {'name': path.name, 'appProperties': {'pg': key}}
+    if parent is not None:
+        metadata['parents'] = [parent]
+    meta = json.dumps(metadata).encode('utf-8')
     size = path.stat().st_size
     if size > 5_000_000:
         return _upload_large(session, path, meta, size, guard)
@@ -183,7 +244,7 @@ def _upload(session, path, key, guard):
                 raise ValueError(tr('Subida sin verificar'))
 
 
-def sync(connection, g, guard=lambda: None):
+def sync(connection, g, guard=lambda: None, *, parent=None):
     guard()
     from ubicaciones import check
     check(Path(g['cloud']))
@@ -197,6 +258,10 @@ def sync(connection, g, guard=lambda: None):
     url = 'https://www.googleapis.com/drive/v3/files'
     params = {'q': "trashed=false and appProperties has { key='pg' and value='" + key + "' }",
               'fields': 'nextPageToken,files(id,name,md5Checksum)'}
+    if parent is not None:
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,200}', parent):
+            raise ValueError(tr('Historial inválido.'))
+        params['q'] += " and '" + parent + "' in parents"
     seen = {}
     # An archive created during this sync belongs to the next pass.
     outgoing = sorted(folder.glob('PG-*.zip'))
@@ -231,4 +296,4 @@ def sync(connection, g, guard=lambda: None):
     for p in outgoing:
         if VERSION.fullmatch(p.name) and p.name not in seen:
             guard()
-            _upload(session, p, key, guard)
+            _upload(session, p, key, guard, parent=parent)

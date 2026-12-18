@@ -1,6 +1,5 @@
 """Windows only. Use a temporary profile and two short-lived external processes."""
 import ctypes as ct
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -15,6 +14,7 @@ import Partidas
 import arcade
 import idiomas
 import vigilancia
+from perfil_db import ProfileDB
 
 
 def counters():
@@ -45,9 +45,12 @@ def main():
         for folder in [save,cache,mirror]:
             folder.mkdir()
         cfg=home/'.partidas-pg.json'
+        appdata=home/'local-app-data'
+        db_path=appdata/'SavePhoenix'/'settings.sqlite3'
         g=dict(save=str(save),cloud=str(cache),mirror=str(mirror),device='Demo',
                mode='auto',observe=True,exe=str(exe))
         Partidas.persist(cfg,{'Arcade demo':g})
+        legacy=cfg.read_bytes()
         (save/'slot.sav').write_bytes(b'level 1')
         errors=[]
         children=[]
@@ -67,7 +70,11 @@ def main():
                 root.after(4000,begin)
             def begin():
                 assert vigilancia.snapshot([str(exe)])[str(exe)] is True
-                assert json.loads(cfg.read_text())['Arcade demo']['pending_backup']
+                assert db_path.is_file()
+                with patch.dict(os.environ, {'LOCALAPPDATA':str(appdata)}):
+                    database=ProfileDB(legacy_path=cfg)
+                    assert database.load_games()['Arcade demo']['pending_backup']
+                assert cfg.read_bytes()==legacy
                 for mock in heavy:mock.reset_mock()
                 timings.append(counters())
                 root.after(8000,sample)
@@ -106,9 +113,12 @@ def main():
             original(root)
             root.destroy()
         import intercambio
+        import nube
         try:
-            with patch.object(Path,'home',return_value=home),patch.object(tk.Tk,'mainloop',run), \
+            with patch.dict(os.environ, {'LOCALAPPDATA':str(appdata)}), \
+                 patch.object(Path,'home',return_value=home),patch.object(tk.Tk,'mainloop',run), \
                  patch.object(sys,'argv',['SavePhoenix.exe','--minimized']), \
+                 patch.object(nube,'credentials_path',return_value=appdata/'no-live-credentials.json'), \
                  patch.object(Partidas,'history',wraps=Partidas.history) as history, \
                  patch.object(Partidas,'backup',wraps=Partidas.backup) as backup, \
                  patch.object(Partidas,'source_files',wraps=Partidas.source_files) as files, \

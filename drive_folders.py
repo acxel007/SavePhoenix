@@ -1,0 +1,147 @@
+"""SavePhoenix's folder-aware Drive sync using the existing drive.file grant."""
+
+import hashlib
+import re
+import unicodedata
+from contextlib import closing
+
+import nube
+from idiomas import tr
+
+FILES = 'https://www.googleapis.com/drive/v3/files'
+FOLDER = 'application/vnd.google-apps.folder'
+FIELDS = 'id,name,mimeType,trashed,parents,appProperties,capabilities(canAddChildren)'
+ID = re.compile(r'[A-Za-z0-9_-]{1,200}')
+GAME = re.compile(r'[0-9a-f]{64}')
+
+
+def _id(value):
+    if not isinstance(value, str) or not ID.fullmatch(value):
+        raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+    return value
+
+
+def _session(connection):
+    if not connection or not connection[1].get('permissionId'):
+        raise ValueError(tr('Conectá la cuenta de Google original.'))
+    return connection[0]
+
+
+def _name(name):
+    name = name.strip()
+    if not name or len(name) > 180 or any(unicodedata.category(c) == 'Cc' for c in name):
+        raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+    return name
+
+
+def _writable(folder):
+    return (folder.get('mimeType') == FOLDER and not folder.get('trashed')
+            and folder.get('capabilities', {}).get('canAddChildren') is True)
+
+
+def _entry(folder):
+    if not _writable(folder):
+        raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
+    return dict(id=_id(folder.get('id')), name=folder['name'])
+
+
+def _folders(session, query, guard):
+    params = {'q': f"trashed = false and mimeType = '{FOLDER}' and ({query})",
+              'fields': f'nextPageToken,files({FIELDS})', 'pageSize': 1000}
+    page_tokens = set()
+    while True:
+        guard()
+        with closing(session.get(FILES, params=params.copy(), timeout=30)) as response:
+            response.raise_for_status()
+            page = response.json()
+        yield from page.get('files', [])
+        token = page.get('nextPageToken')
+        if not token:
+            return
+        if token in page_tokens:
+            raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
+        page_tokens.add(token)
+        params['pageToken'] = token
+
+
+def list_folders(connection, guard=lambda: None):
+    """Only returns app-visible writable folders; no access broadening."""
+    session = _session(connection)
+    # Query is deliberately limited to app-visible My Drive search results.
+    folders = {}
+    for row in _folders(session, 'trashed = false', guard):
+        if _writable(row) and row.get('appProperties', {}).get('sp_game') is None:
+            item = _entry(row)
+            folders[item['id']] = item
+    return sorted(folders.values(), key=lambda item: (item['name'].casefold(), item['id']))
+
+
+def _get_root(session, root_id, guard):
+    root_id = _id(root_id)
+    guard()
+    with closing(session.get(f'{FILES}/{root_id}', params={'fields': FIELDS}, timeout=30)) as response:
+        response.raise_for_status()
+        row = response.json()
+    if row.get('appProperties', {}).get('sp_game') is not None:
+        raise ValueError(tr('Elegí una carpeta de Google Drive.'))
+    item = _entry(row)
+    if root_id != 'root' and item['id'] != root_id:
+        raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
+    return item
+
+
+def _create(session, name, props, parent, guard):
+    data = {'name': _name(name), 'mimeType': FOLDER, 'appProperties': props}
+    if parent is not None:
+        data['parents'] = [_id(parent)]
+    guard()
+    with closing(session.post(FILES, json=data, params={'fields': FIELDS}, timeout=30)) as response:
+        response.raise_for_status()
+        row = response.json()
+    if any(row.get('appProperties', {}).get(k) != v for k, v in props.items()):
+        raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
+    if parent is not None and parent not in row.get('parents', []):
+        raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
+    return _entry(row)
+
+
+def create_root(connection, name, parent_id=None, guard=lambda: None):
+    """Creates a chooser destination, optionally nested under an accessible folder."""
+    session = _session(connection)
+    parent = _get_root(session, parent_id, guard)['id'] if parent_id else None
+    return _create(session, name, {'sp_root': '1'}, parent, guard)
+
+
+def ensure_game_folder(connection, root_id, game_id, name, guard=lambda: None):
+    """Uses a unique scoped property; refuses ambiguous concurrent copies."""
+    session = _session(connection)
+    if not isinstance(game_id, str) or not GAME.fullmatch(game_id):
+        raise ValueError(tr('Historial inválido.'))
+    root = _get_root(session, root_id, guard)
+    key = hashlib.sha256(f"{connection[1]['permissionId']}:{root['id']}:{game_id}".encode()).hexdigest()
+    query = f"'{root['id']}' in parents and appProperties has {{ key='sp_game' and value='{key}' }}"
+    found = {}
+    for row in _folders(session, query, guard):
+        if root['id'] not in row.get('parents', []) or row.get('appProperties', {}).get('sp_game') != key:
+            raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
+        item = _entry(row)
+        found[item['id']] = item
+    if len(found) > 1:
+        raise ValueError(tr('Hay varias carpetas de Drive para el mismo juego. Revisá el destino.'))
+    if found:
+        return next(iter(found.values()))
+    return _create(session, name, {'sp_game': key}, root['id'], guard)
+
+
+def sync(connection, profile, guard=lambda: None):
+    """Sync only the explicitly selected game destination, never legacy flat Drive."""
+    _session(connection)
+    if connection[1]['permissionId'] != profile.get('account'):
+        raise ValueError(tr('Conectá la cuenta de Google original.'))
+    root = profile.get('drive_root')
+    if not root:
+        raise ValueError(tr('Elegí una carpeta de Google Drive.'))
+    game = profile.get('game_id') or profile['key']
+    folder = ensure_game_folder(connection, root, game, profile.get('game_name') or 'SavePhoenix', guard)
+    nube.sync(connection, profile, guard, parent=folder['id'])
+    return folder
