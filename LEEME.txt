@@ -1,4 +1,4 @@
-SavePhoenix | Beta 03 para Windows
+SavePhoenix | Beta 04 para Windows
 Leé README.md para empezar y probar el modo manual.
 Extraé el ZIP en una carpeta permanente. Requiere Python 3.11 o posterior con Tk y el lanzador py. https://www.python.org/downloads/windows/
 Abrí Iniciar.cmd. Para probar sin cuenta, agregá un juego y elegí dos carpetas independientes, una de partidas ficticias y otra de copias. Podés usar una carpeta sincronizada con Drive para escritorio. El botón de inicio registra o elimina la apertura al entrar en Windows para tu usuario.
@@ -12,5 +12,5 @@ VINCULACIÓN DIRECTA
 6. Con la casilla automática activada, Jugar y respaldar al salir revisa las versiones antes de abrir el EXE y respalda al terminar el proceso. Mantené la app abierta. Evitá lanzadores que cierran antes que el juego y otros sistemas de sincronización simultáneos. Si falla una subida reintentá Sincronizar. Ante un conflicto, sincronizá ambos equipos y elegí Continuar desde esta rama en uno solo. Consultá README.md.
 Restaurar sustituye TODA la carpeta y deja la anterior al lado con sufijo .previa-. Conservá una copia independiente. Usá solo archivos propios y pequeños. La ventana puede tardar en responder durante la transferencia. No ejecutes dos instancias. Probá primero con carpetas de prueba. Para correr las pruebas simuladas ejecutá py -3 prueba.py.
 
-BETA 03 · MODO DE PRUEBA
+BETA 04 · MODO DE PRUEBA
 Con el juego cerrado, pausá Steam Cloud u otras nubes y elegí Crear respaldo e iniciar modo de prueba. Usá una carpeta de copias local fuera de otras sincronizaciones. La copia queda en Pruebas. Jugá y cerrá el juego. En Terminar prueba elegí Sí para volver, No para conservar o Cancelar para seguir probando. Al volver se conserva la carpeta experimental junto a la original. Si conservás, sincronizá manualmente. Solo cubre archivos de la carpeta configurada. No revierte logros ni datos de servidores.

@@ -1,0 +1,406 @@
+{
+  "Evitá enlaces y carpetas redirigidas.": {
+    "en": "Avoid links and redirected folders.",
+    "pt": "Evite links e pastas redirecionadas."
+  },
+  "Elegí carpetas específicas disponibles.": {
+    "en": "Choose specific, accessible folders.",
+    "pt": "Escolha pastas específicas e acessíveis."
+  },
+  "Elegí solo la carpeta del juego.": {
+    "en": "Choose only the game's save folder.",
+    "pt": "Escolha apenas a pasta de saves do jogo."
+  },
+  "Separá las carpetas.": {
+    "en": "Use separate folders.",
+    "pt": "Use pastas separadas."
+  },
+  "No hay partidas para respaldar.": {
+    "en": "No saves to back up.",
+    "pt": "Não há saves para copiar."
+  },
+  "La partida cambió durante la copia. Reintentá.": {
+    "en": "The save changed during backup. Try again.",
+    "pt": "O save mudou durante a cópia. Tente novamente."
+  },
+  "Historial inválido.": {
+    "en": "Invalid history.",
+    "pt": "Histórico inválido."
+  },
+  "Historial incompleto. Sincronizá las copias faltantes.": {
+    "en": "Incomplete history. Sync the missing backups.",
+    "pt": "Histórico incompleto. Sincronize as cópias que faltam."
+  },
+  "Historial circular. Revisá las copias.": {
+    "en": "Circular history. Check your backups.",
+    "pt": "Histórico circular. Confira os backups."
+  },
+  "Prueba activa.": {
+    "en": "Trial active.",
+    "pt": "Teste ativo."
+  },
+  "Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.": {
+    "en": "Conflicting versions. Check the history and choose one to continue.",
+    "pt": "Versões em conflito. Confira o histórico e escolha uma para continuar."
+  },
+  "Hay cambios locales. Revisá las versiones antes de jugar.": {
+    "en": "Local changes detected. Check versions before playing.",
+    "pt": "Alterações locais detectadas. Confira as versões antes de jogar."
+  },
+  "La carpeta quedó vacía. Restaurá manualmente.": {
+    "en": "The folder is now empty. Restore manually.",
+    "pt": "A pasta ficou vazia. Restaure manualmente."
+  },
+  "Terminá la prueba primero.": {
+    "en": "End the trial first.",
+    "pt": "Encerre o teste primeiro."
+  },
+  "Seleccioná una de las versiones en conflicto.": {
+    "en": "Select a conflicting version.",
+    "pt": "Selecione uma versão em conflito."
+  },
+  "Ya existe un juego con ese nombre.": {
+    "en": "A game with this name already exists.",
+    "pt": "Já existe um jogo com esse nome."
+  },
+  "Esa carpeta se cruza con otra de {title}. Elegí carpetas independientes.": {
+    "en": "This folder overlaps with a folder used by {title}. Choose separate folders.",
+    "pt": "Esta pasta se sobrepõe a uma pasta de {title}. Escolha pastas separadas."
+  },
+  "Respaldo vacío": {
+    "en": "Empty backup",
+    "pt": "Backup vazio"
+  },
+  "Ruta no válida": {
+    "en": "Invalid path",
+    "pt": "Caminho inválido"
+  },
+  "Falló la verificación.": {
+    "en": "Verification failed.",
+    "pt": "Falha na verificação."
+  },
+  "Ya hay una prueba activa.": {
+    "en": "A trial is already active.",
+    "pt": "Já existe um teste ativo."
+  },
+  "Falta la copia de prueba.": {
+    "en": "Trial backup missing.",
+    "pt": "Backup do teste não encontrado."
+  },
+  "Ya hay una ventana de SavePhoenix abierta.": {
+    "en": "SavePhoenix is already open.",
+    "pt": "O SavePhoenix já está aberto."
+  },
+  "Mis partidas": {
+    "en": "My saves",
+    "pt": "Meus saves"
+  },
+  "Agregá un juego primero.": {
+    "en": "Add a game first.",
+    "pt": "Adicione um jogo primeiro."
+  },
+  "Terminar prueba · volver o conservar": {
+    "en": "End trial · revert or keep",
+    "pt": "Encerrar teste · voltar ou manter"
+  },
+  "Crear respaldo e iniciar modo de prueba": {
+    "en": "Back up and start trial mode",
+    "pt": "Criar backup e iniciar modo de teste"
+  },
+  "Local   {save}\nCopias   {cloud}": {
+    "en": "Local   {save}\nBackups   {cloud}",
+    "pt": "Local   {save}\nBackups   {cloud}"
+  },
+  "Jugar en modo de prueba": {
+    "en": "Play in trial mode",
+    "pt": "Jogar no modo de teste"
+  },
+  "Jugar y respaldar al salir": {
+    "en": "Play and back up on exit",
+    "pt": "Jogar e fazer backup ao sair"
+  },
+  "Jugar sin respaldo al salir": {
+    "en": "Play without backup on exit",
+    "pt": "Jogar sem backup ao sair"
+  },
+  "Elegí una rama para continuar": {
+    "en": "Choose a branch to continue",
+    "pt": "Escolha um ramo para continuar"
+  },
+  "Historial · hora local": {
+    "en": "History · local time",
+    "pt": "Histórico · hora local"
+  },
+  "Historial incompleto o dañado · revisá las copias": {
+    "en": "Incomplete or damaged history · check backups",
+    "pt": "Histórico incompleto ou danificado · confira os backups"
+  },
+  "   • Rama": {
+    "en": "   • Branch",
+    "pt": "   • Ramo"
+  },
+  "   • Base local": {
+    "en": "   • Local base",
+    "pt": "   • Base local"
+  },
+  "Operación interrumpida. Revisá el historial antes de jugar.": {
+    "en": "Operation interrupted. Check the history before playing.",
+    "pt": "Operação interrompida. Confira o histórico antes de jogar."
+  },
+  "Modo local": {
+    "en": "Local mode",
+    "pt": "Modo local"
+  },
+  "Inicio con Windows activado.": {
+    "en": "Launch at Windows startup enabled.",
+    "pt": "Início com o Windows ativado."
+  },
+  "Inicio con Windows desactivado.": {
+    "en": "Launch at Windows startup disabled.",
+    "pt": "Início com o Windows desativado."
+  },
+  "Modo de prueba": {
+    "en": "Trial mode",
+    "pt": "Modo de teste"
+  },
+  "Cerrá el juego y pausá otras nubes como Steam Cloud. SavePhoenix pausará su sincronización. ¿Respaldar la partida local actual?": {
+    "en": "Close the game and pause services like Steam Cloud. SavePhoenix will pause its own sync. Back up the current local save?",
+    "pt": "Feche o jogo e pause serviços como o Steam Cloud. O SavePhoenix pausará a própria sincronização. Criar backup do save local atual?"
+  },
+  "Prueba activa. Jugá y luego elegí Terminar prueba.": {
+    "en": "Trial active. Play, then select End trial.",
+    "pt": "Teste ativo. Jogue e depois selecione Encerrar teste."
+  },
+  "Terminar prueba": {
+    "en": "End trial",
+    "pt": "Encerrar teste"
+  },
+  "Con el juego cerrado, ¿volver al respaldo anterior?\nSí · Restaurar la carpeta completa y guardar aparte el progreso de prueba.\nNo · Conservar los cambios y crear un respaldo local.\nCancelar · Seguir en prueba.": {
+    "en": "With the game closed, revert to the previous backup?\nYes · Restore the whole folder and keep trial progress separately.\nNo · Keep changes and create a local backup.\nCancel · Stay in trial mode.",
+    "pt": "Com o jogo fechado, voltar ao backup anterior?\nSim · Restaurar a pasta inteira e guardar o progresso do teste separadamente.\nNão · Manter as alterações e criar um backup local.\nCancelar · Continuar em teste."
+  },
+  "Restaurada. Progreso de prueba en ": {
+    "en": "Restored. Trial progress saved in ",
+    "pt": "Restaurado. Progresso do teste em "
+  },
+  "Cambios conservados. Sincronizá para subirlos a Drive.": {
+    "en": "Changes kept. Sync to upload to Drive.",
+    "pt": "Alterações mantidas. Sincronize para enviar ao Drive."
+  },
+  "Sincronización pausada durante la prueba.": {
+    "en": "Sync paused during trial.",
+    "pt": "Sincronização pausada durante o teste."
+  },
+  "Copias sincronizadas con Google Drive.": {
+    "en": "Backups synced with Google Drive.",
+    "pt": "Backups sincronizados com o Google Drive."
+  },
+  "Historial local actualizado.": {
+    "en": "Local history updated.",
+    "pt": "Histórico local atualizado."
+  },
+  "Perfil": {
+    "en": "Profile",
+    "pt": "Perfil"
+  },
+  "Nombre del juego": {
+    "en": "Game name",
+    "pt": "Nome do jogo"
+  },
+  "Ese nombre ya existe.": {
+    "en": "This name is already in use.",
+    "pt": "Esse nome já está em uso."
+  },
+  "Solo la carpeta de partidas del juego": {
+    "en": "Choose only the game's save folder",
+    "pt": "Selecione apenas a pasta de saves do jogo"
+  },
+  "¿Vincular este juego directamente a Google Drive?": {
+    "en": "Link this game directly to Google Drive?",
+    "pt": "Vincular este jogo diretamente ao Google Drive?"
+  },
+  "Carpeta sincronizada exclusiva de este juego": {
+    "en": "Dedicated sync folder for this game",
+    "pt": "Pasta sincronizada exclusiva deste jogo"
+  },
+  "Escribí el nombre del juego.": {
+    "en": "Enter the game name.",
+    "pt": "Digite o nome do jogo."
+  },
+  "Juego agregado. Ya podés hacer el primer respaldo.": {
+    "en": "Game added. You can now create a backup.",
+    "pt": "Jogo adicionado. Agora você pode criar um backup."
+  },
+  "Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.": {
+    "en": "Trial active. Your initial backup is protected. End the trial to save changes.",
+    "pt": "Teste ativo. O backup inicial está protegido. Encerre o teste para salvar as alterações."
+  },
+  "Copia local verificada o sin cambios. ": {
+    "en": "Local backup verified or unchanged.",
+    "pt": "Backup local verificado ou sem alterações."
+  },
+  "Seleccioná una versión.": {
+    "en": "Select a version.",
+    "pt": "Selecione uma versão."
+  },
+  "Restaurar": {
+    "en": "Restore",
+    "pt": "Restaurar"
+  },
+  "¿Juego cerrado? Se reemplazará toda la carpeta {folder} por {copy}. Se conservará la anterior.": {
+    "en": "Is the game closed? The entire folder {folder} will be replaced with {copy}. The previous folder will be kept.",
+    "pt": "O jogo está fechado? A pasta inteira {folder} será substituída por {copy}. A pasta anterior será mantida."
+  },
+  "Carpeta anterior en ": {
+    "en": "Previous folder saved in ",
+    "pt": "Pasta anterior em "
+  },
+  "Seleccioná una fila marcada como Rama.": {
+    "en": "Select a row marked Branch.",
+    "pt": "Selecione uma linha marcada como Ramo."
+  },
+  "Resolver conflicto": {
+    "en": "Resolve conflict",
+    "pt": "Resolver conflito"
+  },
+  "¿Cerraste el juego y sincronizaste ambos equipos? Se reemplazará toda la carpeta {folder} con {copy}. La carpeta actual quedará aparte. Se conservarán las dos ramas y se creará una copia para continuar.": {
+    "en": "Have you closed the game and synced both devices? The entire folder {folder} will be replaced with {copy}. The current folder will be kept separately. Both branches will be kept and a new backup created.",
+    "pt": "Você fechou o jogo e sincronizou os dois dispositivos? A pasta inteira {folder} será substituída por {copy}. A pasta atual ficará separada. Ambos os ramos serão mantidos e um novo backup será criado."
+  },
+  "Llegaron nuevas versiones. Volvé a elegir.": {
+    "en": "New versions arrived. Choose again.",
+    "pt": "Há novas versões. Escolha novamente."
+  },
+  "Conflicto resuelto. Carpeta anterior en ": {
+    "en": "Conflict resolved. Previous folder saved in ",
+    "pt": "Conflito resolvido. Pasta anterior em "
+  },
+  "Ejecutable directo del juego": {
+    "en": "Game executable",
+    "pt": "Executável do jogo"
+  },
+  "Juego": {
+    "en": "Game",
+    "pt": "Jogo"
+  },
+  "Esperando el cierre del juego…": {
+    "en": "Waiting for the game to close…",
+    "pt": "Aguardando o fechamento do jogo…"
+  },
+  "Juego cerrado. Respaldo manual seleccionado.": {
+    "en": "Game closed. Manual backup selected.",
+    "pt": "Jogo fechado. Backup manual selecionado."
+  },
+  "Vincular Google Drive": {
+    "en": "Link Google Drive",
+    "pt": "Vincular Google Drive"
+  },
+  "Alternar inicio con Windows": {
+    "en": "Toggle launch at startup",
+    "pt": "Alternar início com o Windows"
+  },
+  "Agregar juego": {
+    "en": "Add game",
+    "pt": "Adicionar jogo"
+  },
+  "Respaldar ahora": {
+    "en": "Back up now",
+    "pt": "Fazer backup agora"
+  },
+  "Sincronizar y actualizar historial": {
+    "en": "Sync and refresh history",
+    "pt": "Sincronizar e atualizar histórico"
+  },
+  "Restaurar antes de jugar si no hay conflicto": {
+    "en": "Restore before playing if there is no conflict",
+    "pt": "Restaurar antes de jogar se não houver conflito"
+  },
+  "Respaldar al cerrar el juego iniciado desde aquí": {
+    "en": "Back up when a game started here closes",
+    "pt": "Fazer backup ao fechar o jogo iniciado aqui"
+  },
+  "Restaurar versión seleccionada": {
+    "en": "Restore selected version",
+    "pt": "Restaurar versão selecionada"
+  },
+  "Continuar desde esta rama": {
+    "en": "Continue from this branch",
+    "pt": "Continuar a partir deste ramo"
+  },
+  "Elegí una carpeta exclusiva de copias para cada juego.": {
+    "en": "Choose a dedicated backup folder for each game.",
+    "pt": "Escolha uma pasta de backup exclusiva para cada jogo."
+  },
+  "Juego abierto": {
+    "en": "Game running",
+    "pt": "Jogo aberto"
+  },
+  "Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?": {
+    "en": "Leaving now skips the automatic backup. Exit anyway?",
+    "pt": "Se sair agora, o backup automático não será feito. Sair mesmo assim?"
+  },
+  "Perfil seleccionado.": {
+    "en": "Profile selected.",
+    "pt": "Perfil selecionado."
+  },
+  "Falta credentials.json de Google Cloud. Consultá LEEME.txt.": {
+    "en": "Missing Google Cloud credentials.json. See README.en.md.",
+    "pt": "Falta o credentials.json do Google Cloud. Consulte README.pt.md."
+  },
+  "Google no devolvió una sesión persistente.": {
+    "en": "Google did not return a persistent session.",
+    "pt": "O Google não retornou uma sessão persistente."
+  },
+  "Conectá la cuenta de Google original.": {
+    "en": "Connect the original Google account.",
+    "pt": "Conecte a conta original do Google."
+  },
+  "Descarga incompleta": {
+    "en": "Incomplete download",
+    "pt": "Download incompleto"
+  },
+  "Copia diferente con el mismo nombre.": {
+    "en": "Different backup with the same name.",
+    "pt": "Backup diferente com o mesmo nome."
+  },
+  "Subida sin verificar": {
+    "en": "Upload not verified",
+    "pt": "Envio não verificado"
+  },
+  "Nivel 5": {
+    "en": "Level 5",
+    "pt": "Nível 5"
+  },
+  "1. PC guardó el nivel 5 en una carpeta temporal compartida.": {
+    "en": "1. PC saved level 5 to a temporary shared folder.",
+    "pt": "1. O PC salvou o nível 5 em uma pasta compartilhada temporária."
+  },
+  "2. Legion Go recuperó la partida.": {
+    "en": "2. Legion Go restored the save.",
+    "pt": "2. O Legion Go restaurou o save."
+  },
+  "Nivel 6 experimental": {
+    "en": "Experimental level 6",
+    "pt": "Nível 6 experimental"
+  },
+  "3. Partida de prueba.": {
+    "en": "3. Trial save.",
+    "pt": "3. Save de teste."
+  },
+  "4. Al deshacer la prueba volvimos a": {
+    "en": "4. Reverting the trial returned us to",
+    "pt": "4. Ao desfazer o teste voltamos ao"
+  },
+  "Nivel 7": {
+    "en": "Level 7",
+    "pt": "Nível 7"
+  },
+  "5. La PC recuperó el nivel 7. Quedaron dos versiones en el historial.": {
+    "en": "5. PC restored level 7. Two versions remain in history.",
+    "pt": "5. O PC restaurou o nível 7. Duas versões ficaram no histórico."
+  },
+  "Demostración completa. Se eliminaron los datos temporales.": {
+    "en": "Demo complete. Temporary data removed.",
+    "pt": "Demonstração concluída. Dados temporários removidos."
+  }
+}

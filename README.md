@@ -1,6 +1,10 @@
-# SavePhoenix • Beta 03 para Windows
+# SavePhoenix • Beta 04 para Windows
 
-Back up, sync and restore your PC game saves across devices. Your progress, always protected.
+**Español** · [English](README.en.md) · [Português](README.pt.md)
+
+La Beta 04 detecta el idioma del sistema. Cambialo arriba a la derecha sin reiniciar. La elección se guarda en `%USERPROFILE%\.savephoenix-lang` y también se usa en la demostración. Los diálogos del sistema y algunos errores externos pueden usar otro idioma. Los perfiles y las copias se mantienen al cambiar de idioma.
+
+Respaldá, sincronizá y recuperá tus partidas entre equipos.
 
 [Descargar la beta para Windows](https://github.com/acxel007/SavePhoenix/archive/refs/heads/main.zip) · [Reportar un problema](https://github.com/acxel007/SavePhoenix/issues/new)
 
@@ -39,16 +43,20 @@ Creá dos carpetas independientes, **PartidaDemo** y **CopiasDemo**. En la prime
 
 Las pruebas automatizadas usaron archivos temporales y un servicio de Drive simulado. Falta validar la ventana, el inicio automático y el acceso real a Google en Windows. Las copias ZIP no se cifran ni se eliminan automáticamente. Usá carpetas pequeñas y vigilá el espacio disponible. No se restauran logros ni partidas guardadas en servidores del juego.
 
-Si venís de Beta 02, cerrala y respaldá tu archivo de perfil `%USERPROFILE%\.partidas-pg.json`. La nueva versión lee ese perfil. Actualizá ambos equipos antes de resolver conflictos y revisá el inicio con Windows si cambiaste la ubicación de la app.
+Si venís de Beta 02 o 03, cerrala y respaldá tu archivo de perfil `%USERPROFILE%\.partidas-pg.json`. La nueva versión lee ese perfil. Actualizá ambos equipos antes de resolver conflictos y revisá el inicio con Windows si cambiaste la ubicación de la app.
 
 ## Contanos cómo te fue
 
 En **Issues → New issue** compartí estos datos, o enviáselos a quien te pasó la beta si no tenés acceso a Issues.
 
-- Versión de SavePhoenix, Windows y Python
+- Idioma elegido, versión de SavePhoenix, Windows y Python
 - Juego, dispositivo y modo de respaldo
 - Pasos para reproducir el problema
 - Resultado esperado y resultado observado
 - Mensaje de error sin nombres, correos ni rutas personales
 
 Nunca adjuntes partidas, tokens, credenciales, el archivo de perfiles ni capturas con datos privados. La beta no envía reportes automáticamente.
+
+## Autorrevisión
+
+Ejecutá **Revisar.cmd** para probar el catálogo de idiomas, los cambios de idioma con controles simulados, las copias y la sincronización simulada. Los ejercicios usan archivos temporales. No requieren credenciales de Google.

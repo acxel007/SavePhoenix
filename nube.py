@@ -1,3 +1,4 @@
+from idiomas import tr
 from pathlib import Path
 import hashlib,json,re,os
 def connect(interactive):
@@ -6,7 +7,7 @@ def connect(interactive):
     from google.auth.transport.requests import AuthorizedSession,Request
     from google.oauth2.credentials import Credentials
     client=Path(__file__).with_name('credentials.json')
-    if not client.exists():raise ValueError('Falta credentials.json de Google Cloud. Consultá LEEME.txt.')
+    if not client.exists():raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
     service='PartidasPG-'+hashlib.sha256(client.read_bytes()).hexdigest()
     raw=keyring.get_password(service,'drive')
     c=None
@@ -21,7 +22,7 @@ def connect(interactive):
         if not interactive:return
         flow=InstalledAppFlow.from_client_secrets_file(str(client),['https://www.googleapis.com/auth/drive.file'],autogenerate_code_verifier=True)
         c=flow.run_local_server(host='127.0.0.1',port=0,prompt='consent',timeout_seconds=180)
-        if not c.refresh_token:raise ValueError('Google no devolvió una sesión persistente.')
+        if not c.refresh_token:raise ValueError(tr('Google no devolvió una sesión persistente.'))
         keyring.set_password(service,'drive',c.refresh_token)
     session=AuthorizedSession(c)
     r=session.get('https://www.googleapis.com/drive/v3/about',params={'fields':'user(emailAddress,permissionId)'},timeout=20)
@@ -29,7 +30,7 @@ def connect(interactive):
     return session,r.json()['user']
 
 def sync(connection,g):
-    if not connection or connection[1]['permissionId']!=g['account']:raise ValueError('Conectá la cuenta de Google original.')
+    if not connection or connection[1]['permissionId']!=g['account']:raise ValueError(tr('Conectá la cuenta de Google original.'))
     session=connection[0]
     key=g['key']
     folder=Path(g['cloud'])
@@ -48,11 +49,11 @@ def sync(connection,g):
             if not p.exists():
                 r=session.get(url+'/'+f['id'],params={'alt':'media'},timeout=120)
                 r.raise_for_status()
-                if hashlib.md5(r.content).hexdigest()!=f['md5Checksum']:raise ValueError('Descarga incompleta')
+                if hashlib.md5(r.content).hexdigest()!=f['md5Checksum']:raise ValueError(tr('Descarga incompleta'))
                 tmp=p.with_suffix('.download')
                 tmp.write_bytes(r.content)
                 tmp.replace(p)
-            if md5(p)!=f['md5Checksum']:raise ValueError('Copia diferente con el mismo nombre.')
+            if md5(p)!=f['md5Checksum']:raise ValueError(tr('Copia diferente con el mismo nombre.'))
             seen.add(name)
         if not page.get('nextPageToken'):break
         params['pageToken']=page['nextPageToken']
@@ -64,4 +65,4 @@ def sync(connection,g):
         body=(('--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json.dumps(meta)+'\r\n--'+boundary+'\r\nContent-Type: application/zip\r\n\r\n').encode()+p.read_bytes()+('\r\n--'+boundary+'--\r\n').encode())
         r=session.post('https://www.googleapis.com/upload/drive/v3/files',params={'uploadType':'multipart','fields':'id,md5Checksum'},data=body,headers={'Content-Type':typ},timeout=180)
         r.raise_for_status()
-        if r.json()['md5Checksum']!=md5(p):raise ValueError('Subida sin verificar')
+        if r.json()['md5Checksum']!=md5(p):raise ValueError(tr('Subida sin verificar'))

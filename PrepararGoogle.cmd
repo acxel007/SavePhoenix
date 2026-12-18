@@ -6,7 +6,8 @@ if not errorlevel 1 (
 ) else (
     python -c "import sys,tkinter;sys.exit(sys.version_info < (3,11))" >nul 2>&1
     if errorlevel 1 (
-        echo Instala Python 3.11 o superior con Tk y el lanzador py. Consulta LEEME.txt.
+        echo Python 3.11+ with Tk required / Se requiere Python 3.11+ con Tk / Requer Python 3.11+ com Tk.
+        echo README.md - README.en.md - README.pt.md
         pause
         exit /b 1
     )
