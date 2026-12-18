@@ -555,6 +555,10 @@
     "en": "No local save is available and Google Drive is unavailable.",
     "pt": "Não há save local e o Google Drive está indisponível."
   },
+  "No se encontró la sesión guardada. Elegí «Vincular Google Drive».": {
+    "en": "Saved session not found. Select “Link Google Drive”.",
+    "pt": "Sessão salva não encontrada. Escolha “Vincular Google Drive”."
+  },
   "No se guardó el ZIP. Revisá el comentario y el tamaño de los archivos.": {
     "en": "The ZIP was not saved. Check the comment and file sizes.",
     "pt": "O ZIP não foi salvo. Confira o comentário e o tamanho dos arquivos."

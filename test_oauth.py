@@ -84,6 +84,38 @@ class OAuthTests(unittest.TestCase):
             with self.assertRaises(ValueError):nube.import_client(self.client)
             self.assertEqual(target.read_bytes(),before)
 
+    def test_startup_without_vault_secret_only_prompts_remembered_account(self):
+        import os
+        import tkinter as tk
+        from tkinter import ttk
+        import idiomas, Partidas
+        from perfil_db import ProfileDB
+
+        self.vault.get_password.return_value=None
+        home=self.client.parent
+        with patch.dict(os.environ,LOCALAPPDATA=str(home)), patch.object(Path,'home',return_value=home), \
+             patch.object(idiomas,'current','es'), patch('arcade.shell'), \
+             patch.multiple(tk,Tk=MagicMock(),Listbox=MagicMock(),BooleanVar=MagicMock()), \
+             patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),
+                            Button=MagicMock(),Checkbutton=MagicMock(),Combobox=MagicMock()), \
+             patch('threading.Thread') as worker:
+            worker.side_effect=lambda target,**kw: MagicMock(start=target)
+            for remembered in (False,True):
+                if remembered:
+                    db=ProfileDB()
+                    db.remember_account('A')
+                    db.close()
+                window=tk.Tk.return_value
+                window.after.side_effect=lambda delay,callback: callback() if delay in (700,300) else None
+                ttk.Label.return_value.config.reset_mock()
+                Partidas.main()
+                texts=[c.kwargs.get('text') for c in ttk.Label.return_value.config.call_args_list]
+                expected=('No se encontró la sesión guardada. Elegí «Vincular Google Drive».'
+                          if remembered else 'Modo local')
+                self.assertEqual(texts[-1],expected)
+                self.vault.get_password.assert_called()
+                self.flow.from_client_config.assert_not_called()
+
     def test_missing_credentials_never_opens_browser_at_startup(self):
         self.client.unlink()
         self.assertIsNone(nube.connect(False,'A'))

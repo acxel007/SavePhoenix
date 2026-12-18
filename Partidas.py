@@ -549,6 +549,8 @@ def main():
                 status.config(text=tr('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.'))
             else:
                 status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
+        elif not connection and db.last_account():
+            account.config(text=tr('No se encontró la sesión guardada. Elegí «Vincular Google Drive».'))
     def login(interactive=True):
         nonlocal login_job
         try:
