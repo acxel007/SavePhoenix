@@ -135,6 +135,65 @@ def welcome(parent):
     return panel
 
 
+def profile_menu(root, top):
+    # Pixel art drawn once by Tk, independent of installed fonts.
+    sprites = {
+        'phoenix': ('R          R','RO    OO  OR',' RY  OYO YO ',' ROY O Y OY ','  ROYOOOYR  ',
+                    '   RROOOR   ','  RROYYORR  ','    OYRO    ','   OR R O   ','  R   R  R  '),
+        'ghost': ('    VVVV    ','  VVWWVVVV  ',' VVWWVVVVVV ',' VVVVVVVVVV ',' VVNAVVNAVV ',
+                  ' VVNAVVNAVV ',' VPPVVVVPPV ',' VVVVNNVVVV ',' VVVVVVVVVV ',' VV  VV  VV '),
+        'robot': ('     YY     ','     AA     ','  AAAAAAAA  ',' AWAAAAAAAB ',' ABNANNANBB ',
+                  'YABNANNANBBY','YABNNNNNNBBY',' AAAAAAAAAB ','  BBBBBBBB  ','   A    A   '),
+        'pad': ('            ','  AA    AA  ',' BBBBBBBBBB ','BWWWBBBBBYPB','WWNWWBBBPBPB',
+                'BWWWBBBBBPBB','BBBBBBBBBBBB','BBB      BBB','BB        BB','            '),
+    }
+    colors=dict(R='#ff525e',O='#ff923b',Y='#ffe777',A=AQUA,B='#658aff',
+                W=TEXT,N=BG,V='#b693ff',P='#ff79ab')
+    images={}
+    for name,rows in sprites.items():
+        art=tk.PhotoImage(master=root,width=12,height=10)
+        for y,row in enumerate(rows):
+            for x,pixel in enumerate(row):
+                if pixel!=' ':art.put(colors[pixel],(x,y))
+        images[name]=art.zoom(3,3)
+    ttk.Style(root).configure('Avatar.TButton',background='#514388',foreground=TEXT,
+                              bordercolor=AQUA,lightcolor=AQUA,darkcolor=AQUA)
+    panel=ttk.Frame(root,padding=12,relief='solid',borderwidth=1)
+    def toggle():
+        if panel.winfo_ismapped():
+            panel.place_forget()
+        else:
+            panel.place(in_=top,relx=1,rely=1,y=4,anchor='ne')
+            panel.lift()
+    trigger=ttk.Button(top,image=images['phoenix'],command=toggle,cursor='hand2')
+    trigger.pack(side='right',padx=(8,0))
+    def dismiss(event):
+        widget=event.widget
+        while widget is not None:
+            if widget in (trigger,panel):return
+            widget=getattr(widget,'master',None)
+        panel.place_forget()
+    root.bind('<Button-1>',dismiss,add='+')
+    root.bind('<Escape>',lambda e:panel.place_forget(),add='+')
+    row=ttk.Frame(panel)
+    row.pack(side='bottom',pady=(8,0))
+    menu=SimpleNamespace(panel=panel)
+    buttons={}
+    for name,image in images.items():
+        button=ttk.Button(row,image=image,compound='top',width=9,
+                          command=lambda key=name:menu.choose(key))
+        button.pack(side='left',padx=2)
+        buttons[name]=button
+    def render(selected):
+        trigger.config(image=images.get(selected,images['phoenix']))
+        names=(tr('Fénix'),tr('Fantasma'),tr('Robot'),tr('Control'))
+        for (name,button),caption in zip(buttons.items(),names):
+            button.config(text=caption,
+                          style='Avatar.TButton' if name==selected else 'TButton')
+    menu.render=render
+    return menu
+
+
 def shell(root):
     theme(root)
     def medium(event=None):
@@ -167,7 +226,7 @@ def shell(root):
     book.add(log,text=tr('Historial'))
     book.add(settings,text=tr('Automatización'))
     intro=welcome(right)
-    return SimpleNamespace(side=side, top=top, log=log, settings=settings, banner=banner,
+    return SimpleNamespace(side=side, top=top, profile=profile_menu(root,top), log=log, settings=settings, banner=banner,
                            book=book, intro=intro, foot=foot, toggle=toggle, medium=medium)
 
 

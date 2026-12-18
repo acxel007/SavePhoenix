@@ -171,6 +171,10 @@
     "en": "Continue from this branch",
     "pt": "Continuar a partir deste ramo"
   },
+  "Control": {
+    "en": "Gamepad",
+    "pt": "Controle"
+  },
   "Contá qué pasó y qué esperabas que ocurriera.": {
     "en": "Describe what happened and what you expected.",
     "pt": "Descreva o que aconteceu e o que você esperava."
@@ -347,6 +351,10 @@
     "en": "Trial backup missing.",
     "pt": "Backup do teste não encontrado."
   },
+  "Fantasma": {
+    "en": "Ghost",
+    "pt": "Fantasma"
+  },
   "Formulario público de GitHub": {
     "en": "Public GitHub form",
     "pt": "Formulário público do GitHub"
@@ -354,6 +362,10 @@
   "Fotos incluidas en el ZIP:": {
     "en": "Photos included in the ZIP:",
     "pt": "Fotos incluídas no ZIP:"
+  },
+  "Fénix": {
+    "en": "Phoenix",
+    "pt": "Fênix"
   },
   "Google Drive conectado.": {
     "en": "Google Drive connected.",
@@ -575,6 +587,10 @@
     "en": "The ZIP was not saved. Check the comment and file sizes.",
     "pt": "O ZIP não foi salvo. Confira o comentário e o tamanho dos arquivos."
   },
+  "No se pudo guardar el avatar.": {
+    "en": "Could not save the avatar.",
+    "pt": "Não foi possível salvar o avatar."
+  },
   "No se pudo guardar la carpeta de Drive.": {
     "en": "Could not save the Drive folder.",
     "pt": "Não foi possível salvar a pasta do Drive."
@@ -630,6 +646,10 @@
   "Quitar selección": {
     "en": "Remove selected",
     "pt": "Remover seleção"
+  },
+  "Reconectando con Google…": {
+    "en": "Reconnecting to Google…",
+    "pt": "Reconectando ao Google…"
   },
   "Reintentar conexión": {
     "en": "Retry connection",
@@ -714,6 +734,10 @@
   "Revisá las ubicaciones y su orden.": {
     "en": "Check the save locations and their order.",
     "pt": "Confira os locais e a ordem deles."
+  },
+  "Robot": {
+    "en": "Robot",
+    "pt": "Robô"
   },
   "Ruta no válida": {
     "en": "Invalid path",
@@ -803,6 +827,10 @@
     "en": "Use suggestion",
     "pt": "Usar sugestão"
   },
+  "Usuario actual": {
+    "en": "Current user",
+    "pt": "Usuário atual"
+  },
   "Usá el mismo identificador en ambos equipos. No incluyas rutas ni datos privados.": {
     "en": "Use the same ID on both devices. Do not include paths or private data.",
     "pt": "Use o mesmo ID nos dois dispositivos. Não inclua caminhos nem dados privados."
@@ -822,6 +850,10 @@
   "Versión nueva lista": {
     "en": "New version ready",
     "pt": "Nova versão pronta"
+  },
+  "Volvé a autorizar Google Drive.": {
+    "en": "Authorize Google Drive again.",
+    "pt": "Autorize o Google Drive novamente."
   },
   "Ya existe un juego con ese nombre.": {
     "en": "A game with this name already exists.",

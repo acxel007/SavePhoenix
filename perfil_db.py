@@ -134,6 +134,22 @@ class ProfileDB:
             conn.execute('INSERT INTO drive_roots VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET '
                          'folder_id=excluded.folder_id,name=excluded.name', args)
 
+    def _avatar_key(self, account_id):
+        return 'avatar/' + json.dumps([self.device, account_id])
+
+    def avatar(self, account_id):
+        with self._connect() as conn:
+            row = conn.execute('SELECT value FROM meta WHERE key=?',
+                               (self._avatar_key(account_id),)).fetchone()
+        return row[0] if row else 'phoenix'
+
+    def save_avatar(self, account_id, avatar):
+        if avatar not in ('phoenix', 'ghost', 'robot', 'pad'):
+            raise ValueError('Invalid avatar')
+        with self._connect() as conn:
+            conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
+                         (self._avatar_key(account_id), avatar))
+
     def remember_account(self, account_id):
         if account_id is not None:
             self._text(account_id, 'account ID')

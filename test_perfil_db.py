@@ -20,6 +20,20 @@ class ProfilesTest(unittest.TestCase):
     def db(self, **kw):
         return ProfileDB(self.db_file, self.old, **kw)
 
+    def test_avatars_persist_separately_for_local_and_remembered_accounts(self):
+        db=self.db()
+        self.assertEqual(db.avatar(None),'phoenix')
+        db.save_avatar(None,'ghost')
+        db.remember_account('A')
+        db.save_avatar(db.last_account(),'robot')
+        db.save_avatar('B','pad')
+        reopened=self.db()
+        self.assertEqual(reopened.avatar(reopened.last_account()),'robot')
+        self.assertEqual(reopened.avatar('B'),'pad')
+        self.assertEqual(reopened.avatar(None),'ghost')
+        self.assertEqual(reopened.avatar('C'),'phoenix')
+        with self.assertRaises(ValueError):reopened.save_avatar('A','invalid')
+
     def test_non_destructive_migration_runs_once(self):
         profiles = {'Pokémon': {'save': 'P:/juego', 'locations': [{'kind': 'folder', 'path': 'P:/juego'}],
                                 'folder_id': 'drive-folder', 'game_key': 'ID123', 'pending': True},

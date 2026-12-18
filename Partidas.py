@@ -408,9 +408,6 @@ def main():
         if pick.get():
             g=game()
             title.config(text=pick.get())
-            if not connection:
-                account.config(text=tr('Carpeta sincronizada') if g.get('mirror') else
-                               'Google Drive' if 'account' in g else tr('Modo local'))
             auto.set(g.get('auto',False))
             trial_button.config(text=tr('Terminar prueba · volver o conservar') if g.get('trial') else tr('Crear respaldo e iniciar modo de prueba'))
             details.config(text=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+tr('Ejecutable: {name}').format(name=g.get('exe') or '—')+(('\n'+tr('Restauración manual activa: al jugar se conserva tu elección.')) if g.get('manual_restore') else ''))
@@ -468,18 +465,38 @@ def main():
         try: refresh()
         except Exception as e: status.config(text=str(e))
     connection=None
-    account=label('Modo local',bar=ui.side)
-    account.config(wraplength=224)
+    label('Usuario actual',16,ui.profile.panel).config(foreground=arcade.TEXT)
+    account=label('',bar=ui.profile.panel)
+    account_state='pending' if db.last_account() else 'local'
+    account.config(wraplength=320)
     login_job=False
     login_results=queue.SimpleQueue()
+    def choose_avatar(name):
+        import sqlite3
+        try:
+            db.save_avatar(db.last_account(),name)
+        except sqlite3.Error:
+            msg.showerror('SavePhoenix',tr('No se pudo guardar el avatar.'))
+            return
+        ui.profile.render(name)
+    ui.profile.choose=choose_avatar
     def show_account():
+        ui.profile.render(db.avatar(db.last_account()))
         if connection:
             user=connection[1]
             folder=db.root_for(user['permissionId'])
-            account.config(text='Google Drive  ·  '+user.get('emailAddress','')+
+            account.config(text=(user.get('emailAddress') or tr('Google Drive conectado.'))+
                            ('\n'+folder['name'] if folder else ''))
+        elif account_state=='reconnecting':
+            account.config(text=tr('Reconectando con Google…'))
+        elif account_state=='authorize':
+            account.config(text=tr('Volvé a autorizar Google Drive.'))
+        elif account_state=='missing':
+            account.config(text=tr('No se encontró la sesión guardada. Elegí «Conectar con Google».'))
+        elif account_state=='pending':
+            account.config(text=tr('Google Drive pendiente de reconexión.'))
         else:
-            account.config(text=tr('Google Drive pendiente de reconexión.') if db.last_account() else tr('Modo local'))
+            account.config(text=tr('Modo local'))
     def choose_cloud_root():
         guard_idle()
         if upload_job or login_job:
@@ -520,7 +537,7 @@ def main():
         pane.grab_set()
         root.wait_window(pane)
     def finish_login():
-        nonlocal connection,login_job
+        nonlocal connection,login_job,account_state
         try: result,failure,interactive=login_results.get_nowait()
         except queue.Empty:
             root.after(300,finish_login)
@@ -539,6 +556,9 @@ def main():
                 status.config(text=tr('Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».'))
         elif failure or interactive:
             diagnostico.record('sin_conexion')
+            account_state='pending' if db.last_account() else 'local'
+            if failure=='authorization':
+                account_state='authorize'
             show_account()
             if failure=='cancelled':
                 status.config(text=tr('Conexión con Google cancelada. Las copias locales siguen funcionando.'))
@@ -551,9 +571,10 @@ def main():
             else:
                 status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
         elif not connection and db.last_account():
-            account.config(text=tr('No se encontró la sesión guardada. Elegí «Conectar con Google».'))
+            account_state='missing'
+            show_account()
     def login(interactive=True):
-        nonlocal login_job
+        nonlocal login_job,account_state
         try:
             guard_idle()
         except ValueError:
@@ -567,6 +588,9 @@ def main():
         expected=None if interactive else db.last_account()
         if interactive:
             status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
+        elif expected:
+            account_state='reconnecting'
+            show_account()
         login_job=True
         def authorize():
             try: result=nube.connect(interactive,expected)
@@ -575,7 +599,7 @@ def main():
         threading.Thread(target=authorize,daemon=True,name='SavePhoenix-OAuth').start()
         root.after(300,finish_login)
     def configure_client():
-        nonlocal connection
+        nonlocal connection,account_state
         if upload_job or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         selection=fd.askopenfilename(title=tr('Importar cliente OAuth de Google'),filetypes=[('JSON','*.json')])
@@ -587,7 +611,8 @@ def main():
         if connection:
             connection[0].close()
             connection=None
-            show_account()
+        account_state='authorize'
+        show_account()
         status.config(text=tr('Cliente OAuth importado. Ahora podés vincular Google Drive.'))
     def choose_executable(g):
         selected=fd.askopenfilename(title=tr('Ejecutable directo del juego'),filetypes=[(tr('Juego'),'*.exe')])
@@ -905,8 +930,9 @@ def main():
         ui.book.tab(ui.settings,text=tr('Automatización'))
         empty_hint()
         for widget,key in fixed:
-            if (widget is account and connection) or (widget is summary and not games): continue
+            if widget is summary and not games: continue
             widget.config(text=tr(key))
+        show_account()
         try: refresh()
         except Exception as e: status.config(text=str(e))
     language.bind('<<ComboboxSelected>>',switch)
