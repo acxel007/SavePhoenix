@@ -116,6 +116,17 @@ El archivo `PG-*.zip` contiene solo esa versión. No necesita los ZIP anteriores
 
 Si el historial ya tiene versiones, usá otro perfil local independiente en un equipo limpio. No borres tus copias para vaciarlo. La exportación es manual y necesita espacio temporal en la PC y en el destino.
 
+## Copia externa al cerrar en Windows
+
+1. Creá una carpeta para el juego en la unidad externa, fuera de las partidas, el historial y las carpetas sincronizadas. Mantené el historial local en la PC.
+2. En **Automatización**, elegí el ejecutable y activá el respaldo al cerrar. Para jugar desde Steam u otro acceso, activá la detección. Sin detección, iniciá el juego desde SavePhoenix.
+3. Pulsá **Copia externa al cerrar**, elegí la carpeta existente y confirmá el juego y la ruta. Dejá SavePhoenix abierto. Al cerrar, primero verifica la copia local. Después exporta un ZIP independiente en segundo plano. Esperá la confirmación antes de retirar la unidad.
+4. **Copia externa pendiente** indica que falta completar al menos una versión. Reconectá la misma unidad, comprobá la carpeta y dejá espacio libre en ambos discos. Con los juegos cerrados, SavePhoenix reintenta unos 30 segundos después de un fallo. Los pendientes se guardan al reiniciar. Para desactivar, pulsá el mismo botón y confirmá. Se olvida la cola y se conservan los archivos.
+
+El portable usa el identificador de volumen de Windows. Puede cambiar la letra. Otra unidad con la letra anterior no sirve. Si cambia el identificador al formatear, volvé a configurar el destino. Se requiere una unidad local con letra al elegirla y Python 3.12 o superior si ejecutás el código fuente. No se crean carpetas ausentes. Evitá enlaces y ubicaciones de red.
+
+Los ZIP no están cifrados. Se verifican antes de publicarse, sin reemplazar versiones existentes. Una desconexión brusca puede dejar un archivo `.partial` que no se usa para restaurar. Si la versión local está dañada o tiene nombres de archivo restringidos, revisala con **Exportar respaldo**. Drive y la exportación manual funcionan por separado. Para recuperar el progreso usá **Importar respaldo** como se explica arriba.
+
 ## 5. Jugá y cambiá de equipo
 
 1. Dejá SavePhoenix abierto o minimizado y abrí el juego desde Steam, Epic, GOG o tu acceso habitual.

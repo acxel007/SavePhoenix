@@ -131,6 +131,12 @@ def backup(g, merge=None, guard=None):
         return True
     finally: tmp.unlink(missing_ok=True)
 
+def backup_on_close(g,guard):
+    backup(g,guard=guard)
+    external=g.get('external')
+    if external and g['id']!=external.get('last') and g['id'] not in external['pending']:
+        external['pending'].append(g['id'])
+
 def info(p):
     with zipfile.ZipFile(p) as z: return json.loads(z.read('index.json'))
 
@@ -241,6 +247,17 @@ def verified_index(g,archive):
             raise ValueError(tr('Ruta no válida'))
     return index
 
+def validate_external_folder(folder,profiles):
+    # GUID paths and ordinary drive paths may refer to the same directory.
+    ancestors=[p.stat() for p in (folder,*folder.parents)]
+    for profile in profiles:
+        protected=[p for p,_ in roots(profile)]+[Path(profile[k]) for k in ('cloud','mirror') if profile.get(k)]
+        for path in protected:
+            try: info=path.stat()
+            except FileNotFoundError:continue
+            if any(os.path.samestat(info,ancestor) for ancestor in ancestors):
+                raise ValueError(tr('Separá las carpetas.'))
+
 def portable_zip(g, source, destination, guard, *, importing=False, profiles=()):
     """Rebuild one self-contained snapshot, then publish with the existing verified copy."""
     import intercambio, nube
@@ -292,7 +309,8 @@ def portable_zip(g, source, destination, guard, *, importing=False, profiles=())
                 member.compress_type=zipfile.ZIP_DEFLATED
                 h=hashlib.sha256()
                 with archive.open(member.filename) as src,out.open(member,'w',force_zip64=True) as dst:
-                    for chunk in iter(lambda:src.read(1024*1024),b''):
+                    for i,chunk in enumerate(iter(lambda:src.read(1024*1024),b'')):
+                        if i and i%8==0:guard()
                         h.update(chunk)
                         dst.write(chunk)
                 if h.hexdigest()!=files[path]:
@@ -452,6 +470,7 @@ def main():
     monitor_states={}
     retry_backup={}
     retry_upload={}
+    retry_external={}
     monitor_timer=None
     upload_job=None
     zip_job=False
@@ -940,6 +959,8 @@ def main():
                 g.pop('drive_folder',None)
             if upload_job:
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            if old.get('external',{}).get('pending') and (g['cloud']!=old['cloud'] or layout(g)!=layout(old)):
+                raise ValueError(tr('Primero completá o desactivá la copia externa.'))
             if old.get('pending_backup') and (g['save']!=old['save'] or roots(g)!=roots(old) or g['cloud']!=old['cloud']):
                 raise ValueError(tr('Primero respaldá el progreso pendiente.'))
             if not g.get('observe'):g.pop('pending_backup',None)
@@ -983,30 +1004,62 @@ def main():
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version)
-    def save():
+    def save(closing=False):
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
             return
         g=game()
         enabled(g)
-        backup(g,guard=guard_idle)
+        if closing:backup_on_close(g,guard_idle)
+        else:backup(g,guard=guard_idle)
         g.pop('pending_backup',None)
         retry_upload.pop(pick.get(),None)
         save_settings()
         status.config(text=tr('Copia local verificada o sin cambios. '))
-    def transfer_zip(importing=False):
+    def configure_external():
+        nonlocal zip_job
+        g=game()
+        guard_idle()
+        if upload_job or login_job:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        zip_job=True
+        try:
+            if g.get('external'):
+                if msg.askyesno('SavePhoenix',tr('¿Desactivar la copia externa y olvidar los envíos pendientes? Se conservan los archivos.')):
+                    g.pop('external')
+                return
+            if not supported or not hasattr(os,'listvolumes'):
+                raise ValueError(tr('La copia externa requiere Windows y Python 3.12 o superior.'))
+            if not g.get('exe') or not (g.get('observe') or g.get('on_exit',True)):
+                raise ValueError(tr('Elegí el ejecutable y activá el respaldo al cerrar.'))
+            folder=fd.askdirectory(parent=root,title=tr('Copia externa al cerrar'),mustexist=True)
+            if not folder:return
+            try:
+                binding=intercambio.bind_external(Path(folder))
+            except (OSError,ValueError):
+                raise ValueError(tr('No se pudo verificar el volumen y la carpeta.'))
+            validate_external_folder(Path(folder),games.values())
+            if msg.askyesno('SavePhoenix',tr('¿Copiar los respaldos de {game} al cerrar en {folder}?').format(game=pick.get(),folder=folder)):
+                g['external']=binding
+                retry_external.pop(pick.get(),None)
+        finally:
+            zip_job=False
+    def transfer_zip(importing=False,*,external_name=None):
         nonlocal zip_job
         from copy import deepcopy
-        g=game()
+        automatic=external_name is not None
+        name=external_name if automatic else pick.get()
+        g=games[name] if automatic else game()
         guard_closed(g)
         if zip_job or upload_job is not None or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if g.get('trial'):raise ValueError(tr('Terminá la prueba primero.'))
-        name=pick.get()
         profile=deepcopy(g)
         profiles=deepcopy(list(games.values())) if not importing else ()
         executables=tuple(observed())
-        if not importing:
+        if automatic:
+            source=Path(profile['cloud'])/profile['external']['pending'][0]
+        elif not importing:
             if not versions.curselection():raise ValueError(tr('Seleccioná una versión.'))
             source=rows[versions.curselection()[0]]
         results=queue.SimpleQueue()
@@ -1014,7 +1067,11 @@ def main():
             guard_processes(executables)
         def worker():
             try:
-                path=portable_zip(profile,source,destination,guard,importing=importing,profiles=profiles)
+                target=intercambio.external_folder(profile['external']) if automatic else destination
+                if automatic:
+                    guard()
+                    validate_external_folder(target,profiles)
+                path=portable_zip(profile,source,target,guard,importing=importing,profiles=profiles)
             except Exception as exc:
                 results.put((None,str(exc) if type(exc) is ValueError else tr('Falló la verificación.')))
             else:
@@ -1030,6 +1087,19 @@ def main():
                 root.after(100,finish)
                 return
             release()
+            if automatic:
+                binding=g['external']
+                if error is None:
+                    binding['last']=binding['pending'].pop(0)
+                    retry_external.pop(name,None)
+                    save_settings()
+                    show_monitor()
+                else:
+                    # A damaged version must not strand subsequent snapshots.
+                    binding['pending'].append(binding['pending'].pop(0))
+                    retry_external[name]=time.monotonic()+30
+                    status.config(text=name+' · '+tr('Copia externa pendiente. Revisá la unidad y el espacio disponible.'))
+                    return
             if error is not None:
                 status.config(text=name+' · '+error)
                 msg.showerror('SavePhoenix',name+' · '+error,parent=root)
@@ -1050,7 +1120,7 @@ def main():
                 if not selected:return
                 if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return
                 source,destination=Path(selected),Path(profile['cloud'])
-            else:
+            elif not automatic:
                 folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
                 if not folder:return
                 destination=Path(folder)
@@ -1120,11 +1190,11 @@ def main():
                 elif g.get('trial'):run(lambda:None)
                 elif g.get('on_exit',True) and mode=='offline':
                     def save_offline():
-                        backup(g)
+                        backup_on_close(g,guard_idle)
                         if 'account' in g:g['pending_upload']=True
                         status.config(text=tr('Respaldo local listo. Sincronizá cuando vuelva Google Drive.'))
                     run(save_offline)
-                elif g.get('on_exit',True): run(save)
+                elif g.get('on_exit',True): run(lambda:save(closing=True))
                 else:
                     status.config(text=tr('Juego cerrado. Respaldo manual seleccionado.'))
                     run(lambda:None)
@@ -1168,7 +1238,9 @@ def main():
     bar=line()
     button('Respaldar ahora',save,bar,'Action.TButton')
     button('Sincronizar y actualizar historial',sync,bar)
-    button('Elegir ejecutable del juego',configure_exe,ui.settings)
+    settings_bar=line(ui.settings)
+    button('Elegir ejecutable del juego',configure_exe,settings_bar)
+    button('Copia externa al cerrar',configure_external,settings_bar)
     trial_button=button('Crear respaldo e iniciar modo de prueba',trial,ui.settings)
     def option(title,key,var):
         def update():
@@ -1274,6 +1346,8 @@ def main():
                 if 'account' in g:notes.append(tr('Copias sincronizadas con Google Drive.'))
                 elif g.get('mirror'):notes.append(tr('Carpeta actualizada. Confirmá la subida en tu proveedor.'))
             if name in notices:notes.append(notices[name])
+        if g.get('external'):
+            notes.append(tr('Copia externa pendiente') if g['external']['pending'] else tr('Copia externa activada'))
         note='  /  '.join(notes)
         if note!=last_monitor_note:
             monitor_note.config(text=note)
@@ -1350,7 +1424,7 @@ def main():
             if g.get('pending_backup') and g.get('observe') and states.get(exe) is False and now>=retry_backup.get(name,0):
                 try:
                     guard_closed(g)
-                    backup(g,guard=guard_idle)
+                    backup_on_close(g,guard_idle)
                     g.pop('pending_backup',None)
                     retry_upload.pop(name,None)
                     save_settings()
@@ -1361,6 +1435,11 @@ def main():
                     status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
         for name,g in games.items():
             if login_job or upload_job is not None or root.grab_current() is not None:break
+            if (g.get('external',{}).get('pending') and g.get('mode')!='off' and not g.get('trial')
+                    and states.get(g.get('exe')) is False and now>=retry_external.get(name,0)):
+                retry_external[name]=now+30
+                transfer_zip(external_name=name)
+                break
             if g.get('account') and not db.allows_drive(g['account'],g.get('drive_root')):
                 continue
             if intercambio.due(g,now,retry_upload.get(name,0)):

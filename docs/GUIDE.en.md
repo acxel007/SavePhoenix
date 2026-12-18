@@ -107,6 +107,17 @@ The `PG-*.zip` file contains one independent version. It needs no earlier ZIPs. 
 
 If the history already contains versions, use a separate local profile on a clean PC. Keep your existing backups. Export is manual and requires temporary space on the PC and free space at the destination.
 
+## External backup on exit in Windows
+
+1. Create a folder for the game on your external drive outside save, history and synced folders. Keep local history on the PC.
+2. Under **Automation**, select the executable and enable backup on exit. Enable detection for Steam and other shortcuts. Without detection, start the game from SavePhoenix.
+3. Select **External backup on exit**, choose the existing folder and confirm the game and path. Keep SavePhoenix open. On exit, it verifies the local backup first, then exports a standalone ZIP in the background. Wait for confirmation before disconnecting the drive.
+4. **External backup pending** means at least one version still needs copying. Reconnect the same drive, check the folder and free space on both disks. With games closed, SavePhoenix retries about 30 seconds after a failure. Pending versions survive restarts. To disable, select the same button and confirm. This clears the queue and keeps all files.
+
+The portable app uses the Windows volume ID. The drive letter can change. Another drive assigned the old letter will not receive backups. Configure the destination again if formatting changes its ID. Choose a local volume with a drive letter. Running from source requires Python 3.12 or later. Missing folders are never created. Avoid links and network shares.
+
+ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and keeps existing versions. Sudden removal may leave a `.partial` file, which cannot be used for recovery. If a local version is damaged or contains restricted filenames, check it with **Export backup**. Drive and manual export work independently. Use **Import backup** as described above to recover progress.
+
 ## Play and switch devices
 
 1. Keep SavePhoenix running and open your game from Steam, Epic, GOG or your usual shortcut. Verify detection once.

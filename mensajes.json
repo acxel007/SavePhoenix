@@ -195,6 +195,22 @@
     "en": "Different backup with the same name.",
     "pt": "Backup diferente com o mesmo nome."
   },
+  "Copia externa activada": {
+    "en": "External backup enabled",
+    "pt": "Cópia externa ativada"
+  },
+  "Copia externa al cerrar": {
+    "en": "External backup on exit",
+    "pt": "Cópia externa ao fechar"
+  },
+  "Copia externa pendiente": {
+    "en": "External backup pending",
+    "pt": "Cópia externa pendente"
+  },
+  "Copia externa pendiente. Revisá la unidad y el espacio disponible.": {
+    "en": "External backup pending. Check the drive and free space.",
+    "pt": "Cópia externa pendente. Verifique a unidade e o espaço livre."
+  },
   "Copia importada. Revisá el historial antes de restaurar.": {
     "en": "Backup imported. Review the history before restoring.",
     "pt": "Backup importado. Confira o histórico antes de restaurar."
@@ -310,6 +326,10 @@
   "Elegí el archivo .exe del juego, no el lanzador de la tienda.": {
     "en": "Choose the game .exe file, not the store launcher.",
     "pt": "Selecione o .exe do jogo, não o iniciador da loja."
+  },
+  "Elegí el ejecutable y activá el respaldo al cerrar.": {
+    "en": "Choose the executable and enable backup on exit.",
+    "pt": "Escolha o executável e ative a cópia ao fechar."
   },
   "Elegí hasta tres fotos para el informe.": {
     "en": "Choose up to three photos for the report.",
@@ -571,6 +591,10 @@
     "en": "This backup contains potentially private names. Review your selection.",
     "pt": "O backup contém nomes possivelmente privados. Confira a seleção."
   },
+  "La copia externa requiere Windows y Python 3.12 o superior.": {
+    "en": "External backup requires Windows and Python 3.12 or later.",
+    "pt": "A cópia externa requer Windows e Python 3.12 ou superior."
+  },
   "La copia pertenece a otro juego. Revisá el destino.": {
     "en": "This backup belongs to another game. Check the destination.",
     "pt": "Este backup pertence a outro jogo. Confira o destino."
@@ -675,6 +699,10 @@
     "en": "Could not save the Google session.",
     "pt": "Não foi possível salvar a sessão do Google."
   },
+  "No se pudo verificar el volumen y la carpeta.": {
+    "en": "Could not verify the volume and folder.",
+    "pt": "Não foi possível verificar o volume e a pasta."
+  },
   "No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.": {
     "en": "Could not verify the library. Check the connection and Drive folder.",
     "pt": "Não foi possível verificar a biblioteca. Confira a conexão e a pasta do Drive."
@@ -706,6 +734,10 @@
   "Perfil seleccionado.": {
     "en": "Profile selected.",
     "pt": "Perfil selecionado."
+  },
+  "Primero completá o desactivá la copia externa.": {
+    "en": "Complete or disable the external backup first.",
+    "pt": "Conclua ou desative primeiro a cópia externa."
   },
   "Primero respaldá el progreso pendiente.": {
     "en": "Back up pending progress first.",
@@ -986,6 +1018,14 @@
   "¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?": {
     "en": "Do the location IDs match those on the other computer?",
     "pt": "Os IDs dos locais correspondem aos do outro computador?"
+  },
+  "¿Copiar los respaldos de {game} al cerrar en {folder}?": {
+    "en": "Copy backups of {game} to {folder} on exit?",
+    "pt": "Copiar os backups de {game} para {folder} ao fechar?"
+  },
+  "¿Desactivar la copia externa y olvidar los envíos pendientes? Se conservan los archivos.": {
+    "en": "Disable external backup and forget pending transfers? Files will be kept.",
+    "pt": "Desativar a cópia externa e esquecer as transferências pendentes? Os arquivos serão mantidos."
   },
   "¿Importar esta copia de confianza al historial local sin aplicarla?": {
     "en": "Import this trusted backup into local history without applying it?",

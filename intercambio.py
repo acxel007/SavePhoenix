@@ -1,5 +1,6 @@
 """Append-only folder exchange and background session handling."""
 import os
+import re
 from pathlib import Path
 import tempfile
 
@@ -32,6 +33,7 @@ def copy_missing(source, target, guard):
                         out.write(chunk)
                 out.flush()
                 os.fsync(out.fileno())
+            guard()
             if hash_file(tmp) != hash_file(original):
                 raise ValueError(tr('Falló la verificación.'))
             guard()
@@ -83,3 +85,35 @@ def due(g, now, retry):
     return (connected(g) and not g.get('trial') and g.get('mode') != 'off'
             and not g.get('pending_backup') and now >= retry
             and (g.get('pending_upload') or g.get('mode') != 'manual'))
+
+
+def external_folder(binding):
+    """Address the existing directory by Windows volume GUID, never by drive letter."""
+    volume = binding['volume']
+    if volume not in os.listvolumes():
+        raise OSError('Volume unavailable')
+    folder = Path(volume)
+    for part in binding['parts']:
+        if not part or part in ('.', '..') or any(c in part for c in '/\\:'):
+            raise ValueError('Invalid volume path')
+        folder /= part
+        check(folder)
+    if not folder.is_dir():
+        raise OSError('Directory unavailable')
+    return folder
+
+
+def bind_external(folder):
+    """Only accept an ordinary drive mount and an existing, unredirected folder."""
+    if not re.fullmatch(r'[A-Za-z]:\\', folder.anchor):
+        raise ValueError('Invalid drive')
+    for volume in os.listvolumes():
+        try:
+            mounts = os.listmounts(volume)
+        except OSError:
+            continue
+        if folder.anchor.lower() in (m.lower() for m in mounts):
+            binding = dict(volume=volume, parts=list(folder.parts[1:]), pending=[])
+            if external_folder(binding).samefile(folder):
+                return binding
+    raise OSError('Unknown volume')
