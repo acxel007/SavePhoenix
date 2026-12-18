@@ -225,6 +225,84 @@ def persist(cfg,games):
         os.fsync(f.fileno())
     tmp.replace(cfg)
 
+def verified_index(g,archive):
+    index=json.loads(archive.read('index.json'))
+    check_layout(g,index)
+    files=index['files']
+    if not isinstance(files,dict):raise ValueError(tr('Historial inválido.'))
+    if not files: raise ValueError(tr('Respaldo vacío'))
+    names=archive.namelist()
+    if len(set(names))!=len(names) or set(names)!={'index.json',*('data/'+n for n in files)}:
+        raise ValueError(tr('Falló la verificación.'))
+    for n in files:
+        if (any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
+                ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
+                for x in n.split('/')) or any(c in n for c in ':\\')):
+            raise ValueError(tr('Ruta no válida'))
+    return index
+
+def portable_zip(g, source, destination, guard, *, importing=False, profiles=()):
+    """Rebuild one self-contained snapshot, then publish with the existing verified copy."""
+    import intercambio, nube
+    guard()
+    check(source)
+    check(destination)
+    if not nube.VERSION.fullmatch(source.name) or not source.is_file() or not destination.is_dir():
+        raise ValueError(tr('Historial inválido.'))
+    cache=Path(g['cloud']).resolve()
+    target=destination.resolve()
+    if importing:
+        if (target!=cache or intercambio.connected(g) or g.get('auto') or g.get('observe')
+                or g.get('mode','manual')!='manual' or g.get('id') or any(target.iterdir())):
+            raise ValueError(tr('Usá un perfil local en modo manual con el historial vacío.'))
+        validate_roots(g)
+        from ubicaciones import journal,location_rows
+        original=[(Path(r['path']),r['kind']) for r in location_rows(g)]
+        if any(os.path.lexists(p) for p in (restore_marker(Path(g['save'])),journal(roots(g)),journal(original))):
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+    else:
+        if source.resolve().parent!=cache:
+            raise ValueError(tr('Historial inválido.'))
+        for profile in (g,*profiles):
+            protected=[p for p,_ in roots(profile)]+[Path(profile[k]) for k in ('cloud','mirror') if profile.get(k)]
+            if any(target.is_relative_to(p.resolve()) for p in protected):
+                raise ValueError(tr('Separá las carpetas.'))
+    with tempfile.TemporaryDirectory() as scratch, zipfile.ZipFile(source) as archive:
+        if len(archive.infolist())<2 or 'index.json' not in archive.namelist():
+            raise ValueError(tr('Historial inválido.'))
+        index=verified_index(g,archive)
+        key=index.get('game_key','')
+        if not isinstance(key,str) or not re.fullmatch('[a-f0-9]{64}',key) or key!=g.get('game_key'):
+            raise ValueError(tr('La copia pertenece a otro juego. Revisá el destino.'))
+        files=index['files']
+        stamp=source.name[3:18]
+        created=datetime.datetime.strptime(stamp,'%Y%m%d-%H%M%S').replace(tzinfo=datetime.timezone.utc)
+        manifest=dict(files=files,game_key=key,layout=layout(g),parent=None,created=created.isoformat())
+        data=json.dumps(manifest,sort_keys=True).encode()
+        name='PG-'+stamp+'-'+digest(data)[:10]+'.zip'
+        staged=Path(scratch)/name
+        with zipfile.ZipFile(staged,'x') as out:
+            out.writestr(zipfile.ZipInfo('index.json'),data)
+            for path in sorted(files):
+                if any('@' in part or re.fullmatch(r'(?i)(credentials|client_secret|token)([._-].*)?|\.env.*|.*\.(pem|pfx|key)',part)
+                       for part in path.split('/')):
+                    raise ValueError(tr('La copia contiene nombres potencialmente privados. Revisá la selección.'))
+                guard()
+                member=zipfile.ZipInfo('data/'+path)
+                member.compress_type=zipfile.ZIP_DEFLATED
+                h=hashlib.sha256()
+                with archive.open(member.filename) as src,out.open(member,'w',force_zip64=True) as dst:
+                    for chunk in iter(lambda:src.read(1024*1024),b''):
+                        h.update(chunk)
+                        dst.write(chunk)
+                if h.hexdigest()!=files[path]:
+                    raise ValueError(tr('Falló la verificación.'))
+        guard()
+        if not os.path.lexists(target/name) and shutil.disk_usage(target).free<staged.stat().st_size:
+            raise ValueError(tr('No hay espacio suficiente para la copia.'))
+        intercambio.copy_missing(Path(scratch),destination,guard)
+        return destination/name
+
 def restore(g,p,manual=False,require_closed=None,clean=False):
     if require_closed: require_closed()
     s,b=paths(g)
@@ -233,18 +311,7 @@ def restore(g,p,manual=False,require_closed=None,clean=False):
     if clean and before!=g.get('base',{}):
         raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
     with zipfile.ZipFile(p) as archive:
-        index=json.loads(archive.read('index.json'))
-        check_layout(g,index)
-        files=index['files']
-        if not files: raise ValueError(tr('Respaldo vacío'))
-        names=archive.namelist()
-        if len(set(names))!=len(names) or set(names)!={'index.json',*('data/'+n for n in files)}:
-            raise ValueError(tr('Falló la verificación.'))
-        for n in files:
-            if (any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
-                    ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
-                    for x in n.split('/')) or any(c in n for c in ':\\')):
-                raise ValueError(tr('Ruta no válida'))
+        files=verified_index(g,archive)['files']
         if layout(g)!=['/']:
             old=restore_set(roots(g),archive,files,before,require_closed)
             g.update(base=files,id=p.name)
@@ -916,6 +983,28 @@ def main():
         retry_upload.pop(pick.get(),None)
         save_settings()
         status.config(text=tr('Copia local verificada o sin cambios. '))
+    def transfer_zip(importing=False):
+        g=game()
+        def guard():
+            guard_closed(g)
+            if upload_job is not None or login_job:
+                raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            if g.get('trial'):raise ValueError(tr('Terminá la prueba primero.'))
+        guard()
+        if importing:
+            selected=fd.askopenfilename(parent=root,title=tr('Importar respaldo'),filetypes=[('SavePhoenix','PG-*.zip')])
+            if not selected:return
+            if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return
+            portable_zip(g,Path(selected),Path(g['cloud']),guard,importing=True)
+            refresh()
+            status.config(text=tr('Copia importada. Revisá el historial antes de restaurar.'))
+        else:
+            if not versions.curselection():raise ValueError(tr('Seleccioná una versión.'))
+            source=rows[versions.curselection()[0]]
+            folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
+            if not folder:return
+            result=portable_zip(g,source,Path(folder),guard,profiles=games.values())
+            status.config(text=tr('Respaldo exportado y verificado: {name}').format(name=result.name))
     def recover():
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
@@ -1056,8 +1145,13 @@ def main():
     option('Restaurar antes de jugar desde aquí si no hay conflicto','auto',auto)
     option('Respaldar al cerrar si inicio desde aquí sin detección','on_exit',on_exit)
     launch=button('Jugar y respaldar al salir',play,ui.settings)
+    bar=line()
+    button('Exportar respaldo',transfer_zip,bar,standalone=True)
+    button('Importar respaldo',lambda:transfer_zip(True),bar,standalone=True)
     summary=label('Historial · hora local',17)
     summary.config(foreground=arcade.TEXT)
+    actions=line()
+    actions.pack(side='bottom')
     bar=ttk.Frame(frame)
     bar.pack(fill='both',expand=True,pady=6)
     versions=tk.Listbox(bar,height=4,width=45,exportselection=False,bg=arcade.PANEL,fg=arcade.TEXT,
@@ -1066,9 +1160,8 @@ def main():
     scroll.pack(side='right',fill='y')
     versions.config(yscrollcommand=scroll.set)
     versions.pack(fill='both',expand=True)
-    bar=line()
-    button('Restaurar versión seleccionada',recover,bar)
-    resolve_btn=button('Continuar desde esta rama',choose,bar)
+    button('Restaurar versión seleccionada',recover,actions)
+    resolve_btn=button('Continuar desde esta rama',choose,actions)
     resolve_btn.config(state='disabled')
     status=label('Elegí una carpeta exclusiva de copias para cada juego.',bar=ui.foot)
     status.config(wraplength=640)

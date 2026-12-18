@@ -89,6 +89,24 @@ Select **Sync and refresh history** to fetch the archives into the local cache. 
 | Mismatched IDs or local changes | Review the locations and protect local progress before replacing anything. |
 | Two branches | Sync both devices. Review [Recovery and support](#recovery-and-support) before selecting a branch. |
 
+## Transfer one backup as a ZIP without Google
+
+Close the game, choose its profile and select **one row** in **History**. Select **Export backup** and choose an existing folder on the PC or a USB drive outside save and history folders. Wait for verification to finish before unplugging the drive.
+
+![Spanish History tab showing the second of three versions selected and the Export backup and Import backup buttons](portable-zip.png)
+
+*Actual Linux interface with three fictional saves.*
+
+The `PG-*.zip` file contains one independent version. It needs no earlier ZIPs. Relative save paths, the timestamp, checksums, game ID and location IDs are retained for compatibility checks. The device alias, Google account and configured absolute paths are omitted. **The ZIP is unencrypted.** Check what the game stores in its own files before sharing. Android can store or transport the ZIP. Restore PC saves on a PC.
+
+### Recover the backup on another PC
+
+1. Keep the ZIP filename unchanged. Create a local profile for the same game using its original profile name, **Manual only**, an empty history and no sync. Paths may differ. Match the original location types and IDs.
+2. Under **History**, select **Import backup** and choose a trusted ZIP. Confirm the import. This only adds the version to history. If game, location or integrity checks fail, verify the source. Older ZIPs without a game ID cannot use this transfer.
+3. Review the imported version. To replace local saves, choose **Restore selected version**, review the paths and changes, then confirm. SavePhoenix keeps the previous state.
+
+If the history already contains versions, use a separate local profile on a clean PC. Keep your existing backups. Export is manual and requires temporary space on the PC and free space at the destination.
+
 ## Play and switch devices
 
 1. Keep SavePhoenix running and open your game from Steam, Epic, GOG or your usual shortcut. Verify detection once.

@@ -98,6 +98,24 @@ Pulsá **Sincronizar y actualizar historial**. Los ZIP llegan a la caché local.
 | ID incompatibles o cambios locales | No fuerces el reemplazo. Comprobá las ubicaciones y protegé el progreso local. |
 | Dos ramas | Sincronizá ambos equipos y revisá [Conflictos y vuelta atrás](#6-conflictos-y-vuelta-atrás) antes de elegir una rama. |
 
+## Llevá una versión en ZIP sin Google
+
+Con el juego cerrado, elegí el perfil y seleccioná **una fila** de **Historial**. Pulsá **Exportar respaldo** y elegí una carpeta existente en la PC o en una unidad USB, fuera de las partidas y de los historiales. Esperá la confirmación de verificación antes de desconectar la unidad.
+
+![Historial con la segunda de tres versiones seleccionada y los botones Exportar respaldo e Importar respaldo](portable-zip.png)
+
+*Captura real de la interfaz en Linux con tres partidas ficticias.*
+
+El archivo `PG-*.zip` contiene solo esa versión. No necesita los ZIP anteriores. Se conservan las rutas relativas de la partida, la fecha, las sumas de verificación y los identificadores de juego y ubicaciones para comprobar compatibilidad. Se omiten el alias del equipo, la cuenta de Google y las rutas de configuración. **El ZIP no está cifrado.** Revisá qué guarda el juego dentro de sus propios archivos antes de compartirlo. Android puede almacenar o transportar el ZIP. La restauración de partidas de PC se hace en la PC.
+
+### Recuperá la copia en otra PC
+
+1. Conservá el nombre del ZIP. Creá un perfil local del mismo juego, con el nombre original usado al crear el perfil, **Solo manual**, historial vacío y sin sincronización. Las rutas pueden cambiar. Conservá el tipo y los ID de las ubicaciones.
+2. En **Historial**, pulsá **Importar respaldo** y elegí un ZIP de confianza. Confirmá la importación. Solo se agrega al historial. Si el juego, los ID o la integridad no coinciden, revisá el origen. Los ZIP antiguos sin identificador de juego no son compatibles con esta transferencia.
+3. Revisá la versión importada. Para reemplazar la partida, elegí **Restaurar versión seleccionada**, comprobá las rutas y los cambios, y confirmá. Se conserva el estado anterior.
+
+Si el historial ya tiene versiones, usá otro perfil local independiente en un equipo limpio. No borres tus copias para vaciarlo. La exportación es manual y necesita espacio temporal en la PC y en el destino.
+
 ## 5. Jugá y cambiá de equipo
 
 1. Dejá SavePhoenix abierto o minimizado y abrí el juego desde Steam, Epic, GOG o tu acceso habitual.

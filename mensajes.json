@@ -195,6 +195,10 @@
     "en": "Different backup with the same name.",
     "pt": "Backup diferente com o mesmo nome."
   },
+  "Copia importada. Revisá el historial antes de restaurar.": {
+    "en": "Backup imported. Review the history before restoring.",
+    "pt": "Backup importado. Confira o histórico antes de restaurar."
+  },
   "Copia local verificada o sin cambios. ": {
     "en": "Local backup verified or unchanged.",
     "pt": "Backup local verificado ou sem alterações."
@@ -379,6 +383,10 @@
     "en": "Avoid links and redirected folders.",
     "pt": "Evite links e pastas redirecionadas."
   },
+  "Exportar respaldo": {
+    "en": "Export backup",
+    "pt": "Exportar backup"
+  },
   "Falló la verificación.": {
     "en": "Verification failed.",
     "pt": "Falha na verificação."
@@ -495,6 +503,10 @@
     "en": "Import Google OAuth client",
     "pt": "Importar cliente OAuth do Google"
   },
+  "Importar respaldo": {
+    "en": "Import backup",
+    "pt": "Importar backup"
+  },
   "Informe de diagnóstico": {
     "en": "Diagnostic report",
     "pt": "Relatório de diagnóstico"
@@ -546,6 +558,10 @@
   "La carpeta quedó vacía. Restaurá manualmente.": {
     "en": "The folder is now empty. Restore manually.",
     "pt": "A pasta ficou vazia. Restaure manualmente."
+  },
+  "La copia contiene nombres potencialmente privados. Revisá la selección.": {
+    "en": "This backup contains potentially private names. Review your selection.",
+    "pt": "O backup contém nomes possivelmente privados. Confira a seleção."
   },
   "La copia pertenece a otro juego. Revisá el destino.": {
     "en": "This backup belongs to another game. Check the destination.",
@@ -606,6 +622,10 @@
   "No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?": {
     "en": "No executable configured. Is the game closed?",
     "pt": "Nenhum executável configurado. O jogo está fechado?"
+  },
+  "No hay espacio suficiente para la copia.": {
+    "en": "Not enough space for the backup.",
+    "pt": "Não há espaço suficiente para o backup."
   },
   "No hay partidas para respaldar.": {
     "en": "No saves to back up.",
@@ -738,6 +758,10 @@
   "Respaldo automático listo: {name}": {
     "en": "Automatic backup ready: {name}",
     "pt": "Backup automático pronto: {name}"
+  },
+  "Respaldo exportado y verificado: {name}": {
+    "en": "Backup exported and verified: {name}",
+    "pt": "Backup exportado e verificado: {name}"
   },
   "Respaldo local listo. Sincronizá cuando vuelva Google Drive.": {
     "en": "Local backup ready. Sync when Google Drive is available.",
@@ -903,6 +927,10 @@
     "en": "Use a separate destination per game. Leave history blank to create a local cache.",
     "pt": "Use um destino por jogo. Deixe o histórico vazio para criar um cache local."
   },
+  "Usá un perfil local en modo manual con el historial vacío.": {
+    "en": "Use a manual local profile with an empty history.",
+    "pt": "Use um perfil local em modo manual com o histórico vazio."
+  },
   "Ventana media": {
     "en": "Medium window",
     "pt": "Janela média"
@@ -950,6 +978,10 @@
   "¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?": {
     "en": "Do the location IDs match those on the other computer?",
     "pt": "Os IDs dos locais correspondem aos do outro computador?"
+  },
+  "¿Importar esta copia de confianza al historial local sin aplicarla?": {
+    "en": "Import this trusted backup into local history without applying it?",
+    "pt": "Importar este backup confiável para o histórico local sem aplicá-lo?"
   },
   "¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.": {
     "en": "Minimize to keep monitoring games?\nYes · Minimize. No · Exit and stop monitoring.",
