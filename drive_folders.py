@@ -46,8 +46,12 @@ def _entry(folder):
 
 
 def _folders(session, query, guard):
-    params = {'q': f"trashed = false and mimeType = '{FOLDER}' and ({query})",
-              'fields': f'nextPageToken,files({FIELDS})', 'pageSize': 1000}
+    query = f"trashed = false and mimeType = '{FOLDER}' and ({query})"
+    return _pages(session, query, FIELDS, guard)
+
+
+def _pages(session, query, fields, guard, page_size=1000):
+    params = {'q': query, 'fields': f'nextPageToken,files({fields})', 'pageSize': page_size}
     page_tokens = set()
     while True:
         guard()
@@ -112,13 +116,74 @@ def create_root(connection, name, parent_id=None, guard=lambda: None):
     return _create(session, name, {'sp_root': '1'}, parent, guard)
 
 
-def ensure_game_folder(connection, root_id, game_id, name, guard=lambda: None):
+def _scope(account, root, game):
+    return hashlib.sha256(f'{account}:{root}:{game}'.encode()).hexdigest()
+
+
+def discover(connection, account, root_id, guard=lambda: None, *, game_id=None):
+    """Read only folder and archive metadata. Never create a missing destination."""
+    session = _session(connection)
+    if connection[1]['permissionId'] != account:
+        raise ValueError(tr('Conectá la cuenta de Google original.'))
+    root = _get_root(session, root_id, guard)['id']
+    if root != root_id:
+        raise ValueError(tr('Elegí una carpeta de Google Drive.'))
+    candidates = {}
+    query = f"'{root}' in parents"
+    if game_id is not None:
+        key = _scope(account, root, game_id)
+        query += f" and appProperties has {{ key='sp_game' and value='{key}' }}"
+    for row in _folders(session, query, guard):
+        if not isinstance(row, dict):
+            continue
+        props = row.get('appProperties') or {}
+        scope = props.get('sp_game') if isinstance(props, dict) else None
+        if (not isinstance(scope, str) or not GAME.fullmatch(scope)
+                or game_id is not None and scope != key):
+            continue
+        # Ambiguous scopes cannot be safely resolved, even by folder name.
+        candidates[scope] = None if scope in candidates else row
+    games = []
+    for scope, row in candidates.items():
+        if (not row or row.get('parents') != [root] or row.get('trashed') is not False
+                or not isinstance(row.get('capabilities'), dict) or not _writable(row)):
+            continue
+        try:
+            folder = _id(row.get('id'))
+            name = _name(row['name'])
+        except (KeyError, AttributeError, ValueError):
+            continue
+        if not name.isprintable() or '/' in name or '\\' in name or re.match(r'^[A-Za-z]:', name):
+            continue
+        query = (f"trashed = false and '{folder}' in parents and "
+                 "mimeType = 'application/zip' and name contains 'PG-'")
+        fields = 'id,name,mimeType,trashed,parents,appProperties,md5Checksum'
+        for archive in _pages(session, query, fields, guard, page_size=10):
+            if not isinstance(archive, dict):
+                continue
+            props = archive.get('appProperties') or {}
+            game = props.get('pg') if isinstance(props, dict) else None
+            if (archive.get('parents') == [folder] and archive.get('trashed') is False
+                    and archive.get('mimeType') == 'application/zip'
+                    and isinstance(game, str) and GAME.fullmatch(game)
+                    and _scope(account, root, game) == scope
+                    and all(isinstance(archive.get(k), str) for k in ('id', 'name', 'md5Checksum'))
+                    and ID.fullmatch(archive['id'])
+                    and nube.VERSION.fullmatch(archive['name'])
+                    and nube.HASH.fullmatch(archive['md5Checksum'])):
+                games.append(dict(name=name, game_id=game, drive_folder=folder,
+                                  drive_root=root, account=account))
+                break
+    return sorted(games, key=lambda game: (game['name'].casefold(), game['game_id']))
+
+
+def ensure_game_folder(connection, root_id, game_id, name, guard=lambda: None, *, expected=None):
     """Uses a unique scoped property; refuses ambiguous concurrent copies."""
     session = _session(connection)
     if not isinstance(game_id, str) or not GAME.fullmatch(game_id):
         raise ValueError(tr('Historial inválido.'))
     root = _get_root(session, root_id, guard)
-    key = hashlib.sha256(f"{connection[1]['permissionId']}:{root['id']}:{game_id}".encode()).hexdigest()
+    key = _scope(connection[1]['permissionId'], root['id'], game_id)
     query = f"'{root['id']}' in parents and appProperties has {{ key='sp_game' and value='{key}' }}"
     found = {}
     for row in _folders(session, query, guard):
@@ -128,6 +193,8 @@ def ensure_game_folder(connection, root_id, game_id, name, guard=lambda: None):
         found[item['id']] = item
     if len(found) > 1:
         raise ValueError(tr('Hay varias carpetas de Drive para el mismo juego. Revisá el destino.'))
+    if expected is not None and expected not in found:
+        raise ValueError(tr('La copia pertenece a otro juego. Revisá el destino.'))
     if found:
         return next(iter(found.values()))
     return _create(session, name, {'sp_game': key}, root['id'], guard)
@@ -142,6 +209,9 @@ def sync(connection, profile, guard=lambda: None):
     if not root:
         raise ValueError(tr('Elegí una carpeta de Google Drive.'))
     game = profile.get('game_id') or profile['key']
-    folder = ensure_game_folder(connection, root, game, profile.get('game_name') or 'SavePhoenix', guard)
+    if profile.get('drive_folder') and profile['key'] != game:
+        raise ValueError(tr('Historial inválido.'))
+    folder = ensure_game_folder(connection, root, game, profile.get('game_name') or 'SavePhoenix',
+                                guard, expected=profile.get('drive_folder'))
     nube.sync(connection, profile, guard, parent=folder['id'])
     return folder

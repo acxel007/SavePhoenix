@@ -454,14 +454,17 @@ def main():
                 except Exception: device='?'
                 versions.insert('end',f'  {stamp}    {device}    {p.stat().st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
             if len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
-    def run(fn):
+    def run(fn, *, standalone=False):
+        # Library operations manage their own commit. Refresh can recover local files.
         try:
             try: fn()
-            finally: save_settings()
+            finally:
+                if not standalone:save_settings()
         except Exception as e:
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
+        if standalone:return
         try: refresh()
         except Exception as e: status.config(text=str(e))
     connection=None
@@ -685,34 +688,127 @@ def main():
         if intercambio.connected(g):g['synced_id']=g.get('id')
         status.config(text=tr('Copias sincronizadas con Google Drive.') if 'account' in g else
                       tr('Carpeta actualizada. Confirmá la subida en tu proveedor.') if g.get('mirror') else tr('Historial local actualizado.'))
-    def edit(original=''):
+    def library():
+        guard_idle()
+        if login_job or upload_job is not None:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        if not connection:
+            raise ValueError(tr('Conectá la cuenta de Google original.'))
+        session=connection
+        owner=session[1]['permissionId']
+        folder=db.root_for(owner)
+        if not folder:
+            raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+        pane=tk.Toplevel(root)
+        pane.title(tr('Biblioteca de Drive'))
+        pane.transient(root)
+        panel=ttk.Frame(pane,padding=16)
+        panel.pack()
+        ttk.Label(panel,text=tr('Biblioteca de Drive'),font=arcade.HEAVY,foreground=arcade.AQUA).pack(anchor='w')
+        ttk.Label(panel,text=folder['name'],wraplength=480).pack(anchor='w',pady=(4,0))
+        note=ttk.Label(panel,wraplength=480)
+        note.pack(anchor='w',pady=6)
+        choice=ttk.Combobox(panel,state='readonly',width=60)
+        choice.pack(pady=6)
+        results=queue.SimpleQueue()
+        items=[]
+        cancelled=threading.Event()
+        def cancel_library():
+            cancelled.set()
+            pane.destroy()
+        pane.protocol('WM_DELETE_WINDOW',cancel_library)
+        def guard_library():
+            if cancelled.is_set():raise InterruptedError()
+        def scan_library(selected=None):
+            nonlocal login_job
+            login_job=True
+            link.config(state='disabled')
+            choice.config(state='disabled')
+            note.config(text=tr('Verificando respaldos…'))
+            def worker():
+                try:
+                    found=drive_folders.discover(session,owner,folder['id'],guard_library,
+                                                 game_id=selected['game_id'] if selected else None)
+                except Exception: found=None
+                results.put(found)
+            def finish():
+                nonlocal login_job
+                try: found=results.get_nowait()
+                except queue.Empty:
+                    root.after(100,finish)
+                    return
+                login_job=False
+                if not pane.winfo_exists():return
+                if (found is None or connection is not session or db.root_for(owner)!=folder
+                        or selected is not None and selected not in found):
+                    note.config(text=tr('No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.'))
+                elif selected is not None:
+                    pane.destroy()
+                    run(lambda:edit(remote=selected),standalone=True)
+                elif not found:
+                    note.config(text=tr('No hay respaldos verificables en esta carpeta.'))
+                else:
+                    items.extend(found)
+                    choices=[f"{i}.  {g['name']}  ·  {g['game_id'][:12]}" for i,g in enumerate(items,1)]
+                    choice.config(state='readonly',values=choices)
+                    choice.current(0)
+                    link.config(state='normal')
+                    note.config(text=tr('Elegí un juego para vincularlo a esta PC.'))
+            threading.Thread(target=worker,daemon=True,name='SavePhoenix-DriveLibrary').start()
+            root.after(100,finish)
+        def select_game():
+            index=choice.current()
+            if 0<=index<len(items):scan_library(items[index])
+        link=ttk.Button(panel,text=tr('Vincular juego'),command=select_game)
+        link.pack(fill='x')
+        pane.grab_set()
+        scan_library()
+    def edit(original='',remote=None):
         guard_idle()
         old=games.get(original,{})
         if old.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
         if upload_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        if remote and any(g.get('account')==remote['account'] and g.get('game_key')==remote['game_id']
+                          for g in games.values()):
+            raise ValueError(tr('Este juego ya está vinculado en esta PC.'))
         def accept(name,g):
             guard_idle()
-            g['game_key']=old.get('game_key') or digest(name.strip().casefold().encode())
+            g['game_key']=remote['game_id'] if remote else old.get('game_key') or digest(name.strip().casefold().encode())
             g['game_name']=name
             g['game_id']=g['game_key']
             if 'account' in g:
                 if connection and connection[1]['permissionId']!=g['account']:
                     raise ValueError(tr('Conectá la cuenta de Google original.'))
                 folder=db.root_for(g['account'])
+                if remote:
+                    if (not connection or not folder or folder['id']!=remote['drive_root']
+                            or g['account']!=remote['account'] or g['key']!=remote['game_id']):
+                        raise ValueError(tr('La copia pertenece a otro juego. Revisá el destino.'))
+                    # The normal history reader recovers interrupted restores. Linking must not.
+                    from ubicaciones import journal,location_rows
+                    original_rows=[(Path(r['path']),r['kind']) for r in location_rows(g)]
+                    if any(os.path.lexists(p) for p in (restore_marker(Path(g['save'])),
+                                                       journal(roots(g)),journal(original_rows))):
+                        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+                    g['drive_folder']=remote['drive_folder']
+                    g['drive_root']=folder['id']
+                    g['drive_root_name']=folder['name']
                 if not (folder or old.get('drive_root')):
                     raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
-                if folder and folder['id']!=old.get('drive_root'):
+                if not remote and folder and folder['id']!=old.get('drive_root'):
                     if old and not msg.askyesno('SavePhoenix',
                         tr('¿Usar esta carpeta de Drive para este juego? Las copias anteriores no se borran.')):
                         raise ValueError(tr('Se conservó la configuración anterior.'))
                     g['drive_root']=folder['id']
                     g['drive_root_name']=folder['name']
+                    g.pop('drive_folder',None)
                     g.pop('synced_id',None)
                     g['pending_upload']=True
             else:
                 g.pop('drive_root',None)
                 g.pop('drive_root_name',None)
+                g.pop('drive_folder',None)
             if upload_job:
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             if old.get('pending_backup') and (g['save']!=old['save'] or roots(g)!=roots(old) or g['cloud']!=old['cloud']):
@@ -728,7 +824,12 @@ def main():
             retry_upload.pop(name,None)
             notices.pop(name,None)
             status.config(text=tr('Configuración guardada.'))
-        arcade.editor(root,original,old or {'device':alias},connection,accept)
+            if remote:refresh()
+        initial=old or {'device':alias}
+        if remote:
+            initial.update(account=remote['account'],game_key=remote['game_id'],
+                           game_name=remote['name'],drive_folder=remote['drive_folder'])
+        arcade.editor(root,original,initial,connection,accept)
     def add():
         edit()
     def apply():
@@ -837,8 +938,8 @@ def main():
         bar=ttk.Frame(parent)
         bar.pack(fill='x')
         return bar
-    def button(t,f,bar=frame,style='TButton',pack=True):
-        w=ttk.Button(bar,text=tr(t),style=style,command=lambda:run(f))
+    def button(t,f,bar=frame,style='TButton',pack=True,*,standalone=False):
+        w=ttk.Button(bar,text=tr(t),style=style,command=lambda:run(f,standalone=standalone))
         if pack:
             if bar in (frame,ui.side,ui.settings,ui.banner):
                 w.pack(fill='x',pady=3)
@@ -852,6 +953,7 @@ def main():
     link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Carpeta de Google Drive',choose_cloud_root,ui.side)
+    button('Biblioteca de Drive',library,ui.side,standalone=True)
     button('Importar cliente OAuth de Google',configure_client,ui.settings)
     button('Alternar inicio con Windows',startup,ui.side)
     button('Reportar fallo',report,ui.side)

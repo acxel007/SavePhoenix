@@ -91,6 +91,10 @@
     "en": "The game status could not be confirmed yet.",
     "pt": "Ainda não foi possível confirmar o estado do jogo."
   },
+  "Biblioteca de Drive": {
+    "en": "Drive library",
+    "pt": "Biblioteca do Drive"
+  },
   "Cada ubicación necesita un identificador distinto.": {
     "en": "Each location needs a unique ID.",
     "pt": "Cada localização precisa de um ID único."
@@ -255,6 +259,10 @@
     "en": "Executable: {name}",
     "pt": "Executável: {name}"
   },
+  "El historial local ya contiene datos. Revisá el destino.": {
+    "en": "Local history already contains data. Check the destination.",
+    "pt": "O histórico local já contém dados. Confira o destino."
+  },
   "El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.": {
     "en": "The game is running or could not be checked. Close it before continuing.",
     "pt": "O jogo está aberto ou não foi possível verificar seu estado. Feche antes de continuar."
@@ -294,6 +302,10 @@
   "Elegí solo la carpeta del juego.": {
     "en": "Choose only the game's save folder.",
     "pt": "Escolha apenas a pasta de saves do jogo."
+  },
+  "Elegí un juego para vincularlo a esta PC.": {
+    "en": "Choose a game to link to this PC.",
+    "pt": "Escolha um jogo para vincular a este computador."
   },
   "Elegí una carpeta de Google Drive.": {
     "en": "Choose a Google Drive folder.",
@@ -338,6 +350,10 @@
   "Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.": {
     "en": "Google is not configured. Ask the maintainer for the Google-enabled portable. Local backups still work. See LEEME.txt.",
     "pt": "Google não configurado. Peça ao mantenedor a edição portátil com Google. Os backups locais continuam funcionando. Consulte LEEME.txt."
+  },
+  "Este juego ya está vinculado en esta PC.": {
+    "en": "This game is already linked on this PC.",
+    "pt": "Este jogo já está vinculado neste computador."
   },
   "Evitá enlaces y carpetas redirigidas.": {
     "en": "Avoid links and redirected folders.",
@@ -575,6 +591,10 @@
     "en": "No saves to back up.",
     "pt": "Não há saves para copiar."
   },
+  "No hay respaldos verificables en esta carpeta.": {
+    "en": "No verifiable backups in this folder.",
+    "pt": "Nenhum backup verificável nesta pasta."
+  },
   "No hay una partida local y Google Drive no está disponible.": {
     "en": "No local save is available and Google Drive is unavailable.",
     "pt": "Não há save local e o Google Drive está indisponível."
@@ -594,6 +614,10 @@
   "No se pudo guardar la carpeta de Drive.": {
     "en": "Could not save the Drive folder.",
     "pt": "Não foi possível salvar a pasta do Drive."
+  },
+  "No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.": {
+    "en": "Could not verify the library. Check the connection and Drive folder.",
+    "pt": "Não foi possível verificar a biblioteca. Confira a conexão e a pasta do Drive."
   },
   "Nombre de la carpeta nueva": {
     "en": "New folder name",
@@ -847,9 +871,17 @@
     "en": "View diagnostics",
     "pt": "Ver diagnóstico"
   },
+  "Verificando respaldos…": {
+    "en": "Checking backups…",
+    "pt": "Verificando backups…"
+  },
   "Versión nueva lista": {
     "en": "New version ready",
     "pt": "Nova versão pronta"
+  },
+  "Vincular juego": {
+    "en": "Link game",
+    "pt": "Vincular jogo"
   },
   "Volvé a autorizar Google Drive.": {
     "en": "Authorize Google Drive again.",
@@ -870,6 +902,10 @@
   "¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.": {
     "en": "Both devices synced? Apply {copy} to the set starting at {folder}. Both branches and the previous state will be kept.",
     "pt": "Ambos sincronizados? Aplicar {copy} ao conjunto a partir de {folder}. Ambos os ramos e o estado anterior serão mantidos."
+  },
+  "¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?": {
+    "en": "Do the location IDs match those on the other computer?",
+    "pt": "Os IDs dos locais correspondem aos do outro computador?"
   },
   "¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.": {
     "en": "Minimize to keep monitoring games?\nYes · Minimize. No · Exit and stop monitoring.",

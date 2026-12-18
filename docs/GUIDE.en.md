@@ -34,11 +34,44 @@ Open **Game settings** or **Add game**. Use the same game name and a different d
 
 **Google Drive for desktop.** Set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
 
-**Direct Google Drive.** Use the Google-enabled portable on both PCs. No setup files are needed. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive per game and use the same configured game name on both computers so that they find the same per-game subfolder. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+**Direct Google Drive.** Use the Google-enabled portable on both PCs. No setup files are needed. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
 
 Local profiles now live in SQLite per Windows user/device; the older JSON file is imported once and retained. Drive root preferences are stored per Google account. Use the same location IDs and types on both devices; order can differ. Legacy position-only multi-location restores are blocked. A compatible old single-location backup is still supported. This candidate has not yet been validated on real Windows with a real Drive account.
 
 Changing destinations preserves the old archives in place. Complete pending transfers first. To migrate a shared Beta 06 directory, keep all ZIPs there, use it as the synced folder with a separate local history, then sync and review the history.
+
+## Recover a save on a second PC
+
+**Before you start**, finish syncing the first PC and close the game on both computers. Install the game on the second PC and connect SavePhoenix to the same Google account. In **Google Drive folder**, select the original folder. Creating another folder with the same name gives it a different identity.
+
+### 1. Find the backup
+
+Open **Drive library**. SavePhoenix checks metadata in the selected folder to match the archive ID to the account, folder and game. This step leaves your saves untouched and downloads no archives. For identical titles, compare the IDs beside them. If unsure, check the source before proceeding.
+
+![Drive library showing the fictional Órbita DEMO game and the Link game button](drive-library.png)
+
+*Actual Spanish interface on Linux with simulated Drive data. The code beside the title identifies the game.*
+
+### 2. Link the local installation
+
+Select **Link game**. You can rename the local profile without breaking the link. Choose the game executable on this PC and use **+ Folder** or **+ Files** to select its save locations. If a path is missing, check the [location guide in Spanish](UBICACIONES.md) and browse manually. Avoid broad folders and paths copied from another computer.
+
+Use **Change ID** to match location IDs and types to the first PC. Select **Save settings** and confirm the IDs. The profile starts in **Manual only** mode. You confirm the mapping here. SavePhoenix checks the archive contents after download.
+
+### 3. Download and review before applying
+
+Select **Sync and refresh history** to fetch the archives into the local cache. Review the history. When **New version ready** appears, keep the game closed and select **Apply new version**. This step can replace local saves. If this computer already has progress, keep an independent copy first.
+
+![Second PC displaying New version ready and the Apply new version button for Órbita DEMO](drive-ready.png)
+
+*The same simulated test after syncing. No save has been applied.*
+
+| What you see | What to do |
+| --- | --- |
+| Library verification failed | Check the network, account and Drive folder. Reopen the library. |
+| No verifiable backups | Check that uploads finished on the first PC. Legacy backups without a verifiable identity stay hidden. Keep their ZIPs and use the original profile without migrating it. |
+| Mismatched IDs or local changes | Review the locations and protect local progress before replacing anything. |
+| Two branches | Sync both devices. Review [Recovery and support](#recovery-and-support) before selecting a branch. |
 
 ## Play and switch devices
 

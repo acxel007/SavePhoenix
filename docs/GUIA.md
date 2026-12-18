@@ -40,7 +40,7 @@ Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en
 
 1. Usá el portable con Google configurado por el mantenedor en ambos equipos. No necesitás archivos de Google Cloud. Si ya importaste un cliente propio, se conserva su prioridad.
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
-3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Luego editá o agregá cada juego con **Google Drive directo**. SavePhoenix crea una subcarpeta propia por juego; usá el mismo nombre al configurarlo en ambos equipos.
+3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **Google Drive directo**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
 Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
@@ -48,6 +48,39 @@ Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoen
 **Ubicaciones múltiples:** asigná a cada carpeta o archivo el mismo identificador lógico en ambos equipos (por ejemplo, «campaña» y «ajustes»). El orden y las rutas locales pueden diferir. Las copias viejas con varias ubicaciones identificadas solo por posición no se restauran en esta beta; conservá sus ZIP y verificá cualquier migración por separado. Una copia vieja de una ubicación sigue siendo compatible si coincide con el tipo de ubicación.
 
 Al cambiar el destino no se migran automáticamente los historiales anteriores. Revisá que se hayan enviado las copias pendientes. Si ya tenías una carpeta compartida en Beta 06, conservá sus ZIP, elegí un historial local separado y usá la carpeta anterior como **Carpeta sincronizada**. Actualizá y revisá las versiones antes de continuar.
+
+## Recuperá una partida en otra PC
+
+**Antes de empezar**, sincronizá el equipo de origen y cerrá el juego en ambos equipos. En la nueva PC, instalá el juego y abrí SavePhoenix con la misma cuenta de Google. En **Carpeta de Google Drive**, elegí la carpeta que ya usabas. Crear otra con el mismo nombre genera un destino diferente.
+
+### 1. Detectá el respaldo
+
+Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida y comprueba que el identificador del ZIP corresponda a la cuenta, la carpeta y el juego. Todavía no se descarga el historial ni se modifica la partida. Si dos juegos tienen el mismo título, distinguí sus identificadores. Si no sabés cuál elegir, detenete y verificá el origen.
+
+![Biblioteca de Drive con Órbita DEMO seleccionado y el botón Vincular juego](drive-library.png)
+
+*Captura de la app en Linux con Drive simulado y un juego ficticio. El código junto al título identifica el juego.*
+
+### 2. Vinculá la instalación local
+
+Pulsá **Vincular juego**. Podés cambiar el nombre local sin perder el vínculo. Elegí el ejecutable del juego en esta PC y agregá sus ubicaciones con **+ Carpeta** o **+ Archivos**. Si la ruta no aparece, consultá [Ubicaciones](UBICACIONES.md) y seleccionala manualmente. No elijas una carpeta general ni copies la ruta del otro equipo.
+
+Usá **Cambiar ID** para igualar los identificadores y tipos de ubicación del equipo de origen. Pulsá **Guardar configuración** y confirmá los ID. El perfil empieza en **Solo manual**. La confirmación es tuya y la comprobación del contenido se hace después de descargarlo.
+
+### 3. Descargá y revisá antes de aplicar
+
+Pulsá **Sincronizar y actualizar historial**. Los ZIP llegan a la caché local. Revisá el historial y, si aparece **Versión nueva lista**, pulsá **Aplicar versión nueva** con el juego cerrado. Es el paso que puede sustituir partidas. Si en esta PC ya hay progreso, guardá primero una copia independiente.
+
+![Historial de Órbita DEMO en la segunda PC con Versión nueva lista y Aplicar versión nueva](drive-ready.png)
+
+*Captura de la misma prueba después de sincronizar. La partida aún no se aplicó.*
+
+| Qué ves | Qué hacer |
+| --- | --- |
+| Error al verificar la biblioteca | Revisá la red, la cuenta y la carpeta. Volvé a abrir la biblioteca. |
+| No hay respaldos verificables | Confirmá que el otro equipo terminó de subir. Las copias antiguas sin identidad verificable quedan fuera. Conservá sus ZIP y usá el perfil original sin migrarlo. |
+| ID incompatibles o cambios locales | No fuerces el reemplazo. Comprobá las ubicaciones y protegé el progreso local. |
+| Dos ramas | Sincronizá ambos equipos y revisá [Conflictos y vuelta atrás](#6-conflictos-y-vuelta-atrás) antes de elegir una rama. |
 
 ## 5. Jugá y cambiá de equipo
 

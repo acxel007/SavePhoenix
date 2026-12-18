@@ -146,6 +146,68 @@ class FolderTests(unittest.TestCase):
             self.assertEqual(len(archive), 1)
             self.assertEqual(archive[0]['parents'], [remote['id']])
 
+    def test_library_checks_scope_without_reading_history_or_creating_files(self):
+        self.drive.archive('flat', self.LEGACY, b'legacy', self.KEY)
+        for i, key in enumerate([self.KEY, 'b'*64, 'c'*64]):
+            folder = folders.ensure_game_folder(self.conn, 'chosen', key, 'Same')
+            self.drive.archive(str(i), self.SLOT, b'bytes', key, folder['id'])
+        self.drive.calls.clear()
+        items = folders.discover(self.conn, 'testAccount', 'chosen')
+        self.assertEqual([g['game_id'] for g in items], [self.KEY, 'b'*64, 'c'*64])
+        self.assertEqual(len({g['drive_folder'] for g in items}), 3)
+        self.assertEqual(folders.discover(self.conn, 'testAccount', 'chosen',
+                                          game_id=items[1]['game_id']), [items[1]])
+        self.assertEqual(folders.discover(self.conn, 'testAccount', 'other'), [])
+        self.assertEqual(folders.discover((self.drive, {'permissionId':'B'}), 'B', 'chosen'), [])
+        with self.assertRaises(ValueError):
+            folders.discover(self.conn, 'B', 'chosen')
+        for method, url, params in self.drive.calls:
+            self.assertEqual(method, 'get')
+            self.assertNotIn('alt', params)
+            if url == folders.FILES:
+                self.assertIn('in parents', params['q'])
+
+    def test_library_rejects_invalid_metadata_and_ambiguous_scope(self):
+        f = folders.ensure_game_folder(self.conn, 'chosen', self.KEY, 'Renamed')
+        row = self.drive.archive('zip', self.SLOT, b'bytes', self.KEY, f['id'])
+        for field, bad in [('md5Checksum', 123), ('appProperties', {'pg':'b'*64}),
+                           ('name', 'unrelated.zip'), ('parents', ['other']), ('trashed', True)]:
+            self.drive.entries['zip'] = row | {field:bad}
+            self.assertEqual(folders.discover(self.conn, 'testAccount', 'chosen'), [])
+        self.drive.entries['zip'] = row
+        self.drive.folder('duplicate', 'Other', 'chosen', self.drive.entries[f['id']]['appProperties'])
+        self.assertEqual(folders.discover(self.conn, 'testAccount', 'chosen'), [])
+
+    def test_library_link_two_pcs_and_refuse_replacement_folder(self):
+        import Partidas
+        import intercambio
+        with tempfile.TemporaryDirectory() as td:
+            a, b, first, second = [Path(td)/n for n in ('a','b','history1','history2')]
+            for p in (a, b, first, second):p.mkdir()
+            (a/'slot.sav').write_bytes(b'level 7')
+            source = dict(drive_root='chosen', account='testAccount', key=self.KEY,
+                          game_key=self.KEY, game_name='Game', save=str(a), cloud=str(first))
+            Partidas.backup(source)
+            folders.sync(self.conn, source)
+            item, = folders.discover(self.conn, 'testAccount', 'chosen')
+            target = dict(item, game_name='Alias', game_key=item['game_id'], key=item['game_id'],
+                          save=str(b), cloud=str(second), mode='manual')
+            self.assertFalse(intercambio.due(target, 100, 0))
+            self.assertEqual(list(second.iterdir()), [])
+            folders.sync(self.conn, target)
+            self.assertEqual(Partidas.candidate(target).name, source['id'])
+            self.assertEqual(list(b.iterdir()), [])
+            self.drive.entries[item['drive_folder']]['trashed'] = True
+            self.drive.calls.clear()
+            with self.assertRaises(ValueError):folders.sync(self.conn, target)
+            self.assertTrue(all(c[0]=='get' for c in self.drive.calls))
+
+    def test_library_connection_failure_is_not_an_empty_library(self):
+        from unittest.mock import patch
+        with patch.object(self.drive,'get',side_effect=ConnectionError):
+            with self.assertRaises(ConnectionError):
+                folders.discover(self.conn, 'testAccount', 'chosen')
+
     def test_wrong_account_requires_no_network(self):
         with self.assertRaises(ValueError):
             folders.sync(self.conn, {'account': 'different'})

@@ -277,18 +277,21 @@ def editor(parent, original, profile, connection, accept):
                 if value: var.set(value)
             ttk.Button(block,text='…',width=3,command=choose).grid(row=row,column=2,padx=(6,0))
         return var,widget
-    name,title=field(0,tr('Nombre del juego'),original)
+    linking=not original and bool(profile.get('drive_folder'))
+    name,title=field(0,tr('Nombre del juego'),original or profile.get('game_name',''))
     if original: title.configure(state='readonly')
     device,_=field(1,tr('Alias del dispositivo'),profile.get('device','PC'))
     exe,_=field(2,tr('Ejecutable directo del juego'),profile.get('exe',''),
                 browse=lambda:fd.askopenfilename(parent=win,filetypes=[(tr('Juego'),'*.exe')]))
     modes=[tr('Automático al cerrar'),tr('Solo manual'),tr('Desactivado')]
-    mode,_=field(3,tr('Respaldo'),modes[{'auto':0,'manual':1,'off':2}.get(profile.get('mode'),0 if profile.get('observe') else 1)],modes)
+    mode,mode_choice=field(3,tr('Respaldo'),modes[{'auto':0,'manual':1,'off':2}.get(profile.get('mode'),0 if profile.get('observe') else 1)],modes)
+    if linking:mode_choice.configure(state='disabled')
     local,_=field(4,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
                   browse=lambda:fd.askdirectory(parent=win))
     mirror,_=field(5,tr('Carpeta sincronizada'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
     drive=tk.BooleanVar(win,value='account' in profile)
-    ttk.Checkbutton(block,text=tr('Google Drive directo con la cuenta vinculada'),variable=drive).grid(row=6,column=0,columnspan=3,sticky='w')
+    ttk.Checkbutton(block,text=tr('Google Drive directo con la cuenta vinculada'),variable=drive,
+                    state='disabled' if linking else 'normal').grid(row=6,column=0,columnspan=3,sticky='w')
     ttk.Label(block,text=tr('Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.'),
               wraplength=620).grid(row=7,column=0,columnspan=3,sticky='w',pady=3)
     ttk.Label(block,text=tr('Partidas · mismos identificadores en ambos equipos'),foreground=AQUA,font=HEAVY).grid(row=8,column=0,columnspan=3,sticky='w',pady=5)
@@ -353,7 +356,7 @@ def editor(parent, original, profile, connection, accept):
         popup.grab_set()
         win.wait_window(popup)
         win.grab_set()
-    if not original:
+    if not original and not linking:
         ttk.Button(bar,text=tr('Sugerir juegos'),command=suggest).pack(side='right')
     def commit():
         try:
@@ -362,11 +365,12 @@ def editor(parent, original, profile, connection, accept):
             if not items:raise ValueError(tr('Revisá las ubicaciones y su orden.'))
             policy=('auto','manual','off')[modes.index(mode.get())]
             image=exe.get().strip().strip('"')
-            if image or policy=='auto':
+            if image or policy=='auto' or linking:
                 if not Path(image).is_file() or Path(image).suffix.lower()!='.exe':
                     raise ValueError(tr('Elegí el archivo .exe del juego, no el lanzador de la tienda.'))
                 image=str(Path(image).resolve())
             key=hashlib.sha256(n.casefold().encode()).hexdigest()
+            if profile.get('drive_folder'):key=profile['game_key']
             default=Path.home()/'.partidas-cache'
             g=dict(profile,save=items[0]['path'],locations=[dict(item) for item in items],
                    mode=policy,observe=policy=='auto',on_exit=policy=='auto',
@@ -380,6 +384,8 @@ def editor(parent, original, profile, connection, accept):
                 if mirror.get().strip():raise ValueError(tr('Elegí Drive directo o una carpeta sincronizada.'))
                 g.update(account=uid,key=key)
                 dest=default/uid/key
+                if profile.get('drive_folder'):
+                    dest=default/uid/('linked-'+hashlib.sha256(profile['drive_folder'].encode()).hexdigest())
             else:
                 dest=Path(local.get().strip()) if local.get().strip() else default/'local'/key
                 if mirror.get().strip():g['mirror']=mirror.get().strip()
@@ -392,6 +398,12 @@ def editor(parent, original, profile, connection, accept):
                     g.pop(k,None)
             from ubicaciones import validate_roots
             validate_roots(g)
+            if linking:
+                if dest.exists() and any(dest.iterdir()):
+                    raise ValueError(tr('El historial local ya contiene datos. Revisá el destino.'))
+                ids='\n'.join(location_label(item) for item in items)
+                if not msg.askyesno('SavePhoenix',tr('¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?')+'\n'+ids,parent=win):
+                    return
             if not local.get().strip() or drive.get():
                 dest.mkdir(parents=True,exist_ok=True)
             accept(n,g)
