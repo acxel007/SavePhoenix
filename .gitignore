@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Datos privados de SavePhoenix
+credentials*.json
+client_secret*.json
+token*.json
+.partidas-*
+*.sav
+*.zip
+*.partial
+*.download

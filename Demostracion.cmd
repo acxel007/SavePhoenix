@@ -1,0 +1,15 @@
+@echo off
+cd /d "%~dp0"
+py -3 -c "import sys,tkinter;sys.exit(sys.version_info < (3,11))" >nul 2>&1
+if not errorlevel 1 (
+    py -3 Demo.py
+) else (
+    python -c "import sys,tkinter;sys.exit(sys.version_info < (3,11))" >nul 2>&1
+    if errorlevel 1 (
+        echo Instala Python 3.11 o superior con Tk y el lanzador py. Consulta LEEME.txt.
+        pause
+        exit /b 1
+    )
+    python Demo.py
+)
+pause
