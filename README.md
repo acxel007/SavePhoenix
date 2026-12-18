@@ -1,4 +1,8 @@
-# SavePhoenix · Beta 06 para Windows
+# SavePhoenix · Beta 07 para Windows
+
+[**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Resultados y limitaciones](docs/PRUEBAS.md)
+
+![Inicio arcade](docs/arcade.png)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md)
 
@@ -6,7 +10,7 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 
 ## Descargas e instalación
 
-- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta06-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
+- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta07-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
 - **Código fuente de GitHub:** **Code → Download ZIP** descarga el código, no el ejecutable. Para ejecutarlo desde el código, usá Python 3.11 o posterior con Tcl/Tk y abrí `Iniciar.cmd`.
 - **Compilar el portable:** seguí la [guía de compilación](build_windows/README.md), con versiones y huellas verificadas de las dependencias.
 - **Reportar un fallo:** [abrí un issue](https://github.com/acxel007/SavePhoenix/issues/new) con el resultado esperado, lo que ocurrió, tu versión de Windows y los pasos. No adjuntes partidas, perfiles, credenciales ni capturas con correos.
@@ -23,17 +27,17 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 ## Respaldo automático sin abrir el juego desde SavePhoenix
 
 1. Agregá el juego y elegí su carpeta de partidas y su destino de copias.
-2. Pulsá **Elegir ejecutable del juego** y seleccioná el **.exe real del juego**, no `Steam.exe`, Epic ni un acceso directo. En Steam podés encontrar la carpeta desde las propiedades del juego.
-3. Marcá **Respaldar al cerrar, incluso desde Steam u otro acceso** y dejá SavePhoenix abierto o minimizado. Entrá al juego como de costumbre. Al cerrar todas sus ventanas, SavePhoenix espera unos segundos, verifica que el proceso terminó y crea la copia. Si vinculaste Drive, puede subir la copia en segundo plano; sin conexión conserva el respaldo local.
+2. En **Automatización**, pulsá **Elegir ejecutable del juego** y seleccioná el **.exe real del juego**, no `Steam.exe`, Epic ni un acceso directo. En Steam podés encontrar la carpeta desde las propiedades del juego.
+3. Elegí **Automático al cerrar** en **Configurar juego** y dejá SavePhoenix abierto o minimizado. Entrá al juego como de costumbre. Al cerrar todas sus ventanas, SavePhoenix espera unos segundos, verifica que el proceso terminó y crea la copia. Si vinculaste Drive, puede subir la copia en segundo plano; sin conexión conserva el respaldo local.
 4. Pulsá **Alternar inicio con Windows** en SavePhoenix para que se abra minimizado cuando iniciás sesión. La opción es reversible y no requiere permisos de administrador. Para activarla, guardá antes la app en una carpeta permanente.
 
 Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en cuando si el proceso sigue activo. Deja las nuevas copias y subidas para cuando los juegos vigilados estén cerrados. Si una subida empezó antes de que volvieras a jugar, puede terminar en segundo plano.
 
-**Respaldo y restauración son distintos.** Si abrís un juego por fuera, SavePhoenix no reemplaza tu partida tras detectar su arranque: el juego ya podría estar leyendo o escribiendo. Para traer progreso de otra PC, sincronizá y restaurá con el juego cerrado. El modo de abrirlo desde SavePhoenix sigue disponible si querés que revise una copia antes de lanzarlo. No cierres SavePhoenix por completo si querés que siga detectando juegos.
+**Respaldo y restauración son distintos.** Si abrís un juego por fuera, SavePhoenix no reemplaza tu partida tras detectar su arranque: el juego ya podría estar leyendo o escribiendo. Cuando veas **Versión nueva lista**, pulsá **Aplicar versión nueva** con el juego cerrado. El modo de abrirlo desde SavePhoenix sigue disponible si querés que revise una copia antes de lanzarlo. No cierres SavePhoenix por completo si querés que siga detectando juegos.
 
 ## De la PC a la Legion Go
 
-- **Carpeta sincronizada:** podés usar una carpeta de Google Drive para escritorio disponible sin conexión. Elegí un destino distinto por juego, compartí esa carpeta de copias entre equipos y mantené las partidas locales separadas. Esperá a que Drive termine antes de cambiar de equipo.
+- **Carpeta sincronizada:** podés usar una carpeta de Google Drive para escritorio disponible sin conexión. Indicá la carpeta compartida en **Carpeta sincronizada**. Usá una distinta por juego y mantené el historial local en otra ubicación. Esperá a que Drive termine antes de cambiar de equipo.
 - **Google Drive directo:** el botón **Vincular Google Drive** abre el navegador. Esta beta no trae un cliente de Google preconfigurado. Para habilitarlo, seguí [LEEME.txt](LEEME.txt): ambos equipos necesitan el mismo cliente OAuth, la misma cuenta y el mismo nombre para el juego. Los perfiles locales existentes no se convierten automáticamente.
 - **Conflictos:** si avanzaste en los dos equipos, sincronizá ambos historiales con los juegos cerrados. Elegí **Continuar desde esta rama** en un solo equipo. Se conserva el historial de ambas ramas, pero los avances no se mezclan dentro del juego.
 

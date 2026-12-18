@@ -1,4 +1,6 @@
-SavePhoenix | Beta 06 portable para Windows x64
+SavePhoenix | Beta 07 portable para Windows x64
+
+Guía ilustrada: docs/GUIA.md · English: docs/GUIDE.en.md
 
 Extraé todo el ZIP. Abrí SavePhoenix.exe. Probá primero en modo local con una
 carpeta de partidas ficticias y otra de copias. No necesitás instalar Python
@@ -22,7 +24,7 @@ sin hacer los pasos de abajo. Para conectar Drive directamente desde la app:
    El permiso es drive.file, para los archivos que gestiona la app.
    La sesión se guarda en el almacén de credenciales del sistema. Un proyecto
    externo en modo de pruebas puede requerir volver a autorizar a los 7 días.
-4. Agregá el juego después de conectar y aceptá Drive. Usá la misma cuenta y
+4. En Configurar juego, marcá Google Drive directo. Usá la misma cuenta y
    el mismo nombre del juego en ambos dispositivos. Seleccioná solo la carpeta
    exclusiva de partidas en cada uno. Los perfiles locales existentes no se
    convierten automáticamente.
