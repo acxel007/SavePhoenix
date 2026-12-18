@@ -59,7 +59,7 @@ class ExternalLaunchUI(unittest.TestCase):
                     patch.object(messagebox,'showerror') as error, \
                     patch('nube.credentials_path',return_value=home/'absent.json'), \
                     patch('nube.sync') as cloud:
-                with patch('arcade.shell'):
+                with patch('arcade.shell'),patch('arcade.History',return_value=versions):
                     Partidas.main()
                 buttons['Elegir ejecutable del juego']()
                 buttons['Respaldar al cerrar, incluso desde Steam u otro acceso']()

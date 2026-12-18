@@ -1,3 +1,4 @@
+import zlib
 import idiomas
 from idiomas import tr
 import hashlib,json,os,re,shutil,subprocess,tempfile,uuid,zipfile,datetime,sys,time,queue,threading
@@ -94,20 +95,50 @@ def history(g):
     for p in copies: check(p)
     return sorted(copies,reverse=True)
 
+def verified_base(g, files, folder):
+    """Never suppress a backup merely because the old filename still exists."""
+    name=g.get('id')
+    if not name or Path(name).name!=name or files!=g.get('base'):
+        return False
+    path=folder/name
+    if not path.exists(): return False
+    check(path)
+    try:
+        with zipfile.ZipFile(path) as archive:
+            index=json.loads(archive.read('index.json'))
+            check_layout(g,index)
+            if index['files']!=files: return False
+            members=archive.namelist()
+            if len(members)!=len(files)+1 or len(set(members))!=len(members):
+                return False
+            for key,expected in files.items():
+                with archive.open('data/'+key) as stream:
+                    if hashlib.file_digest(stream,'sha256').hexdigest()!=expected:
+                        return False
+    except (ValueError,KeyError,TypeError,RuntimeError,zipfile.BadZipFile,EOFError,zlib.error):
+        return False
+    return True
+
 def backup(g, merge=None, guard=None):
     s,b=paths(g)
     if guard: guard()
     sources=dict(source_files(roots(g)))
     files={name:hash_file(p) for name,p in sources.items()}
     if not files: raise ValueError(tr('No hay partidas para respaldar.'))
-    if merge is None and files==g.get('base') and any(p.name==g.get('id') for p in history(g)):
-        return False
+    parent=g.get('id')
+    if merge is None and files==g.get('base'):
+        if verified_base(g,files,b):
+            return False
+        # Preserve a damaged archive. The new full snapshot can stand alone.
+        parent=None
+    if parent and (Path(parent).name!=parent or not (b/parent).is_file()):
+        parent=None
     stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
     target=b/('PG-'+stamp+'-'+uuid.uuid4().hex[:10]+'.zip')
     tmp=target.with_suffix('.partial')
     try:
         with zipfile.ZipFile(tmp,'x',zipfile.ZIP_DEFLATED) as z:
-            index=dict(files=files,parent=g.get('id'),created=datetime.datetime.now(datetime.timezone.utc).isoformat())
+            index=dict(files=files,parent=parent,created=datetime.datetime.now(datetime.timezone.utc).isoformat())
             index.update(device=g.get('device') or 'PC',layout=layout(g))
             if g.get('game_key'): index['game_key']=g['game_key']
             if merge is not None: index['parents']=merge
@@ -134,11 +165,12 @@ def backup(g, merge=None, guard=None):
 def info(p):
     with zipfile.ZipFile(p) as z: return json.loads(z.read('index.json'))
 
-def graph(g):
+def graph(g,records=None):
     # Los ZIP antiguos registran un solo padre.
     nodes={}
-    for p in history(g):
-        data=info(p)
+    if records is None: records={p:info(p) for p in history(g)}
+    for p,data in records.items():
+        if not isinstance(data,dict): raise ValueError(tr('Historial inválido.'))
         parents=data.get('parents') if 'parents' in data else ([data['parent']] if data['parent'] else [])
         if not isinstance(parents,list) or any(not isinstance(n,str) for n in parents):
             raise ValueError(tr('Historial inválido.'))
@@ -187,23 +219,27 @@ def apply_ready(g,expected,guard):
     if not p or p.name!=expected: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
     return restore(g,p,require_closed=guard,clean=True)
 
-def preview(g,p):
+def preview(g,p,expected=None):
     index=info(p)
     check_layout(g,index)
-    before=local_files(g)
+    before=local_files(g) if expected is None else expected
     files=index['files']
     locations='\n'.join(str(p) for p,_ in roots(g))
-    return locations+'\n'+tr('Dispositivo {device} · {add} nuevos · {change} cambios · {remove} retirados').format(
+    changes=[tr('Se sustituye')+'  '+k for k in sorted(files.keys() & before.keys()) if before[k]!=files[k]]
+    changes.extend(tr('Se retira')+'  '+k for k in sorted(before.keys()-files.keys()))
+    changes.extend(tr('Se agrega')+'  '+k for k in sorted(files.keys()-before.keys()))
+    lines=changes[:7]+(['…'] if len(changes)>7 else [])
+    return locations+'\n'+'\n'.join(lines)+'\n'+tr('Dispositivo {device} · {add} nuevos · {change} cambios · {remove} retirados').format(
         device=index.get('device','—'),add=len(files.keys()-before.keys()),
         change=sum(files[k]!=before[k] for k in files.keys()&before.keys()),
         remove=len(before.keys()-files.keys()))
 
-def resolve(g,p,require_closed=None):
+def resolve(g,p,require_closed=None,expected=None):
     if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
     heads,_=graph(g)
     if len(heads)<2 or p.name not in heads or p.parent!=paths(g)[1]:
         raise ValueError(tr('Seleccioná una de las versiones en conflicto.'))
-    old=restore(g,p,require_closed=require_closed)
+    old=restore(g,p,require_closed=require_closed,expected=expected)
     backup(g,merge=heads,guard=require_closed)
     return old
 
@@ -219,17 +255,22 @@ def validate_profile(name,g,games):
 
 def persist(cfg,games):
     tmp=cfg.with_suffix('.tmp')
-    with tmp.open('w',encoding='utf-8') as f:
-        json.dump(games,f)
-        f.flush()
-        os.fsync(f.fileno())
-    tmp.replace(cfg)
+    try:
+        with tmp.open('w',encoding='utf-8') as f:
+            json.dump(games,f)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(cfg)
+    finally:
+        tmp.unlink(missing_ok=True)
 
-def restore(g,p,manual=False,require_closed=None,clean=False):
+def restore(g,p,manual=False,require_closed=None,clean=False,expected=None):
     if require_closed: require_closed()
     s,b=paths(g)
     check(p)
     before=local_files(g)
+    if expected is not None and before!=expected:
+        raise ValueError(tr('La partida cambió desde la vista previa. Revisala de nuevo.'))
     if clean and before!=g.get('base',{}):
         raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
     with zipfile.ZipFile(p) as archive:
@@ -330,7 +371,7 @@ def monitor_supported():
 
 def main():
     import tkinter as tk
-    from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
+    from tkinter import ttk,filedialog as fd,messagebox as msg
     import arcade, intercambio, nube, vigilancia
     root=tk.Tk()
     root.title('SavePhoenix  •  Beta 07')
@@ -390,7 +431,7 @@ def main():
         if pick.get() not in games: raise ValueError(tr('Agregá un juego primero.'))
         return games[pick.get()]
     def observed():
-        return [g['exe'] for g in games.values() if g.get('exe')]
+        return tuple({g['exe'] for g in games.values() if g.get('exe') and g.get('mode')!='off'})
     def guard_idle():
         if active or (supported and any(v is not False for v in vigilancia.snapshot(observed()).values())):
             raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
@@ -402,7 +443,10 @@ def main():
         nonlocal deferred_refresh
         if pick.get():
             g=game()
+            for action in (edit_btn,folder_btn):action.config(state='normal')
             title.config(text=pick.get())
+            sync_btn.config(text=tr('Sincronizar y actualizar historial') if intercambio.connected(g) else tr('Actualizar historial'))
+            hint.config(text=tr('Respaldar guarda tu progreso. Sincronizar comparte las copias sin cambiar tu partida.') if intercambio.connected(g) else tr('Respaldar crea una copia en esta PC. Para volver a una anterior, seleccioná una fila y revisá los cambios.'))
             if not connection:
                 account.config(text=tr('Carpeta sincronizada') if g.get('mirror') else
                                'Google Drive' if 'account' in g else tr('Modo local'))
@@ -413,9 +457,10 @@ def main():
             observe.set(g.get('observe',False))
             show_monitor()
             launch.config(text=tr('Jugar en modo de prueba') if g.get('trial') else (tr('Jugar y respaldar al salir') if on_exit.get() else tr('Jugar sin respaldo al salir')))
-            versions.delete(0,'end')
+            selected=versions.reset()
             rows.clear()
-            resolve_btn.config(state='disabled')
+            resolve_btn.pack_forget()
+            recover_btn.config(state='disabled')
             apply_btn.pack_forget()
             ready.pop(pick.get(),None)
             try: guard_idle()
@@ -424,32 +469,55 @@ def main():
                 return
             deferred_refresh=False
             copies=history(g)
+            records={}
+            for p in copies:
+                try:
+                    index=info(p)
+                    if not isinstance(index.get('files'),dict): raise ValueError()
+                    records[p]=index
+                except (OSError,AttributeError,KeyError,ValueError,RuntimeError,zipfile.BadZipFile,zlib.error):
+                    records[p]=None
             try:
-                heads,_=graph(g)
-                summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else tr('Historial · hora local'))
+                heads,_=graph(g,records)
+                summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else
+                               tr('Historial · hora local') if copies else tr('Sin versiones · creá tu primera copia'))
                 if (len(heads)==1 and heads[0]!=g.get('id') and not g.get('manual_restore')
                         and not g.get('trial') and g.get('mode')!='off'):
-                    check_layout(g,info(Path(g['cloud'])/heads[0]))
+                    check_layout(g,records[Path(g['cloud'])/heads[0]])
                     ready[pick.get()]=heads[0]
                     apply_btn.pack(fill='x',pady=3)
                     summary.config(text=tr('Versión nueva lista'))
-            except Exception:
+            except (KeyError,ValueError,TypeError):
                 heads=[]
                 summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
             def date(p):
-                try: return datetime.datetime.fromisoformat(info(p)['created']).timestamp()
-                except Exception:
-                    try: return datetime.datetime.strptime(p.name[3:18],'%Y%m%d-%H%M%S').replace(tzinfo=datetime.timezone.utc).timestamp()
-                    except ValueError: return p.stat().st_mtime
+                try: return datetime.datetime.fromisoformat(records[p]['created']).timestamp()
+                except (ValueError,KeyError,TypeError,OSError,OverflowError):
+                    return p.stat().st_mtime
             rows.extend(sorted(copies,key=date,reverse=True))
+            table=[]
             for p in rows:
-                stamp=datetime.datetime.fromtimestamp(date(p)).strftime('%d/%m/%Y   %H:%M:%S')
-                tag=tr('   • Rama') if len(heads)>1 and p.name in heads else ''
-                if p.name==g.get('id'): tag+=tr('   • Base local')
-                try: device=str(info(p).get('device','—'))[:20]
-                except Exception: device='?'
-                versions.insert('end',f'  {stamp}    {device}    {p.stat().st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
-            if len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
+                stamp=datetime.datetime.fromtimestamp(date(p)).strftime('%d/%m/%Y  %H:%M:%S')
+                tag,text='',p.stem[-6:]
+                if records[p] is None:
+                    tag,text='broken',tr('Índice dañado')
+                elif len(heads)>1 and p.name in heads:
+                    tag,text='branch',text+tr('   • Rama')
+                    if p.name==g.get('id'): text+='  ◆'
+                elif p.name==g.get('id'):
+                    tag,text='base',text+tr('   • Base local')
+                elif ready.get(pick.get())==p.name:
+                    tag,text='incoming',text+'  ↑'
+                device=str((records[p] or {}).get('device','—'))[:20]
+                size=p.stat().st_size
+                amount=f'{size/1048576:.1f} MB' if size>=1048576 else f'{size/1024:.1f} KB'
+                table.append((p.name,(stamp,device,amount,text),tag))
+            versions.populate(table,selected)
+            selection_changed()
+            if len(heads)>1 and not g.get('trial') and not active:
+                hint.config(text=tr('Hay avances distintos. Elegí una fila marcada como Rama para seguir desde ella sin perder las demás.'))
+                resolve_btn.config(state='normal')
+                resolve_btn.pack(side='left',fill='x',expand=True,padx=2)
     def run(fn):
         try:
             try: fn()
@@ -467,7 +535,6 @@ def main():
         guard_idle()
         if upload_job is not None:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-        import nube
         connection=nube.connect(interactive)
         retry_upload.clear()
         if connection:account.config(text='Google Drive  ·  '+connection[1]['emailAddress'])
@@ -586,29 +653,31 @@ def main():
             return
         g=game()
         enabled(g)
-        backup(g,guard=guard_idle)
+        created=backup(g,guard=guard_idle)
         g.pop('pending_backup',None)
         retry_upload.pop(pick.get(),None)
         persist(cfg,games)
-        status.config(text=tr('Copia local verificada o sin cambios. '))
+        status.config(text=tr('Copia local verificada.') if created else tr('Tu partida sigue igual. La última copia está verificada.'))
     def recover():
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
         enabled(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
-        if msg.askyesno(tr('Restaurar'),preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)):
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
+        expected=local_files(g)
+        if msg.askyesno(tr('Restaurar'),preview(g,p,expected)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)):
+            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g),expected=expected)))
     def choose():
         g=game()
         enabled(g)
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
         p=rows[versions.curselection()[0]]
-        if not msg.askyesno(tr('Resolver conflicto'),preview(g,p)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)): return
+        expected=local_files(g)
+        if not msg.askyesno(tr('Resolver conflicto'),preview(g,p,expected)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)): return
         original=graph(g)[0]
         if intercambio.connected(g): sync()
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        old=resolve(g,p,require_closed=lambda:guard_closed(g))
+        old=resolve(g,p,require_closed=lambda:guard_closed(g),expected=expected)
         persist(cfg,games)
         if intercambio.connected(g): sync()
         status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
@@ -665,7 +734,8 @@ def main():
         bar.pack(fill='x')
         return bar
     def button(t,f,bar=frame,style='TButton',pack=True):
-        w=ttk.Button(bar,text=tr(t),style=style,command=lambda:run(f))
+        command=f if bar is ui.top or f in (report,help_now) else lambda:run(f)
+        w=ttk.Button(bar,text=tr(t),style=style,command=command)
         if pack:
             if bar in (frame,ui.side,ui.settings,ui.banner):
                 w.pack(fill='x',pady=3)
@@ -674,10 +744,24 @@ def main():
         fixed.append((w,t))
         controls.append(w)
         return w
+    def help_now(event=None):
+        arcade.quick_help(root)
+    root.bind('<F1>',help_now)
     button('Agregar juego',add,ui.side,'Action.TButton')
-    button('Configurar juego',lambda:edit(pick.get()),ui.side)
+    edit_btn=button('Configurar juego',lambda:edit(pick.get()),ui.side)
     button('Vincular Google Drive',login,ui.side)
     button('Alternar inicio con Windows',startup,ui.side)
+    def open_folder():
+        g=game()
+        guard_idle()
+        path=Path(g['cloud'])
+        check(path)
+        if not path.is_dir():raise ValueError(tr('Elegí carpetas específicas disponibles.'))
+        os.startfile(path)
+    folder_btn=button('Abrir historial local',open_folder,ui.side)
+    if not games:
+        for action in (edit_btn,folder_btn):action.config(state='disabled')
+    button('Guía rápida · F1',help_now,ui.side)
     button('Reportar fallo',report,ui.side)
     button('Ventana media',ui.medium,ui.top)
     button('Pantalla completa · F11',ui.toggle,ui.top)
@@ -687,7 +771,9 @@ def main():
     apply_btn=button('Aplicar versión nueva',apply,ui.banner,'Ready.TButton',False)
     bar=line()
     button('Respaldar ahora',save,bar,'Action.TButton')
-    button('Sincronizar y actualizar historial',sync,bar)
+    sync_btn=button('Sincronizar y actualizar historial',sync,bar)
+    hint=label('')
+    hint.config(wraplength=540)
     button('Elegir ejecutable del juego',configure_exe,ui.settings)
     trial_button=button('Crear respaldo e iniciar modo de prueba',trial,ui.settings)
     def option(title,key,var):
@@ -724,14 +810,16 @@ def main():
     summary.config(foreground=arcade.TEXT)
     bar=ttk.Frame(frame)
     bar.pack(fill='both',expand=True,pady=6)
-    versions=tk.Listbox(bar,height=4,width=45,exportselection=False,bg=arcade.PANEL,fg=arcade.TEXT,
-                        highlightthickness=0,bd=0,selectbackground='#584fa8',font=('Consolas',-14))
+    versions=arcade.History(bar)
     scroll=ttk.Scrollbar(bar,orient='vertical',command=versions.yview)
     scroll.pack(side='right',fill='y')
     versions.config(yscrollcommand=scroll.set)
     versions.pack(fill='both',expand=True)
     bar=line()
-    button('Restaurar versión seleccionada',recover,bar)
+    recover_btn=button('Restaurar versión seleccionada',recover,bar)
+    def selection_changed(event=None):
+        recover_btn.config(state='normal' if versions.curselection() and not active else 'disabled')
+    versions.bind('<<TreeviewSelect>>',selection_changed)
     resolve_btn=button('Continuar desde esta rama',choose,bar)
     resolve_btn.config(state='disabled')
     status=label('Elegí una carpeta exclusiva de copias para cada juego.',bar=ui.foot)
@@ -750,6 +838,7 @@ def main():
             language.current(list(idiomas.names).index(idiomas.current))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
             return
+        versions.translate()
         ui.book.tab(ui.log,text=tr('Historial'))
         ui.book.tab(ui.settings,text=tr('Automatización'))
         empty_hint()
@@ -803,7 +892,7 @@ def main():
             try:
                 guard_idle()
                 before=set(Path(profile['cloud']).glob('PG-*.zip'))
-                result=intercambio.exchange(profile,session,guard_idle)
+                result=intercambio.exchange(profile,session,guard_idle,background=True)
                 guard_idle()
                 changed=before!=set(Path(profile['cloud']).glob('PG-*.zip'))
                 upload_outcomes.put((name,profile.get('id'),True,result,changed))
@@ -851,7 +940,7 @@ def main():
                         profile['synced_id']=version
                         persist(cfg,games)
                     if pick.get()==finished:
-                        deferred_refresh=True
+                        deferred_refresh=deferred_refresh or new_files
                     elif new_files:
                         status.config(text=tr('Hay versiones para revisar en {name}.').format(name=finished))
             else:
@@ -882,7 +971,8 @@ def main():
             if (g.get('observe') and not intercambio.connected(g) and not g.get('trial')
                     and pick.get()==name and now>=retry_upload.get(name,0)):
                 retry_upload[name]=now+90
-                refresh()
+                if {p.name for p in rows}!={p.name for p in history(g)}:
+                    refresh()
         show_monitor()
     def watch_tick():
         nonlocal monitor_timer

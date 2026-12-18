@@ -1,5 +1,4 @@
 import ast
-import os
 import string
 import tempfile
 import unittest
@@ -72,7 +71,7 @@ class Languages(unittest.TestCase):
              patch.object(filedialog,'askdirectory',side_effect=[str(save),str(copies)]), \
              patch.object(messagebox,'showerror',side_effect=AssertionError), \
              patch.object(messagebox,'askyesno',return_value=True) as confirm:
-            with patch('arcade.shell'):
+            with patch('arcade.shell'),patch('arcade.History',return_value=history):
                 Partidas.main()
             def add_game(parent,name,g,conn,accept):
                 accept(pick.get(),dict(save=str(save),cloud=str(copies)))

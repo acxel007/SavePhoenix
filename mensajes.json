@@ -207,10 +207,6 @@
     "en": "Trial active. Your initial backup is protected. End the trial to save changes.",
     "pt": "Teste ativo. O backup inicial está protegido. Encerre o teste para salvar as alterações."
   },
-  "Copia local verificada o sin cambios. ": {
-    "en": "Local backup verified or unchanged.",
-    "pt": "Backup local verificado ou sem alterações."
-  },
   "Seleccioná una versión.": {
     "en": "Select a version.",
     "pt": "Selecione uma versão."
@@ -503,10 +499,6 @@
     "en": "01   Choose the game executable and saves.",
     "pt": "01   Escolha o executável real e os dados salvos."
   },
-  "Quitar selección": {
-    "en": "Remove selected",
-    "pt": "Remover seleção"
-  },
   "Respaldo": {
     "en": "Backup",
     "pt": "Backup"
@@ -571,25 +563,13 @@
     "en": "Local history",
     "pt": "Histórico local"
   },
-  "Google Drive directo con la cuenta vinculada": {
-    "en": "Direct Google Drive with the linked account",
-    "pt": "Google Drive direto com a conta vinculada"
-  },
   "Copia pendiente · esperando cierre estable": {
     "en": "Backup pending · waiting for game exit",
     "pt": "Backup pendente · aguardando encerramento"
   },
-  "Alias del dispositivo": {
-    "en": "Device alias",
-    "pt": "Apelido do dispositivo"
-  },
   "Se iniciará otra base local. Las copias anteriores se conservan. ¿Continuar?": {
     "en": "Start a new local baseline and keep previous backups. Continue?",
     "pt": "Criar uma nova base local mantendo os backups anteriores. Continuar?"
-  },
-  "Partidas · mismo orden en ambos equipos": {
-    "en": "Saves · same order on both devices",
-    "pt": "Dados salvos · mesma ordem nos dois dispositivos"
   },
   "Empezá con Agregar juego": {
     "en": "Start with Add game",
@@ -611,10 +591,6 @@
     "en": "Sync error. Will retry.",
     "pt": "Erro de sincronização. Nova tentativa em breve."
   },
-  "Elegí Drive directo o una carpeta sincronizada.": {
-    "en": "Choose direct Drive or a synced folder.",
-    "pt": "Escolha o Drive direto ou uma pasta sincronizada."
-  },
   "Reportar fallo": {
     "en": "Report a problem",
     "pt": "Relatar problema"
@@ -635,10 +611,6 @@
     "en": "Review new versions for {name}.",
     "pt": "Revise as versões de {name}."
   },
-  "Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.": {
-    "en": "Use a separate destination per game. Leave history blank to create a local cache.",
-    "pt": "Use um destino por jogo. Deixe o histórico vazio para criar um cache local."
-  },
   "Primero respaldá el progreso pendiente.": {
     "en": "Back up pending progress first.",
     "pt": "Faça o backup do progresso pendente primeiro."
@@ -650,5 +622,241 @@
   "La copia pertenece a otro juego. Revisá el destino.": {
     "en": "This backup belongs to another game. Check the destination.",
     "pt": "Este backup pertence a outro jogo. Confira o destino."
+  },
+  "La partida cambió desde la vista previa. Revisala de nuevo.": {
+    "en": "Your save changed after the preview. Review it again.",
+    "pt": "A partida mudou após a prévia. Confira de novo."
+  },
+  "Fecha local": {
+    "en": "Local date",
+    "pt": "Data local"
+  },
+  "Dispositivo": {
+    "en": "Device",
+    "pt": "Dispositivo"
+  },
+  "Tamaño": {
+    "en": "Size",
+    "pt": "Tamanho"
+  },
+  "Versión": {
+    "en": "Version",
+    "pt": "Versão"
+  },
+  "Sin versiones · creá tu primera copia": {
+    "en": "No versions yet · create your first backup",
+    "pt": "Sem versões · crie seu primeiro backup"
+  },
+  "Índice dañado": {
+    "en": "Damaged index",
+    "pt": "Índice danificado"
+  },
+  "Abrir historial local": {
+    "en": "Open local history",
+    "pt": "Abrir histórico local"
+  },
+  "1   Juego": {
+    "en": "1   Game",
+    "pt": "1   Jogo"
+  },
+  "2   Partidas": {
+    "en": "2   Saves",
+    "pt": "2   Partidas"
+  },
+  "3   Destino": {
+    "en": "3   Destination",
+    "pt": "3   Destino"
+  },
+  "Buscar…": {
+    "en": "Browse…",
+    "pt": "Procurar…"
+  },
+  "¿Qué juego querés proteger?": {
+    "en": "Which game do you want to back up?",
+    "pt": "Qual jogo quer proteger?"
+  },
+  "Este equipo": {
+    "en": "This device",
+    "pt": "Este dispositivo"
+  },
+  "Usá el mismo nombre de juego en ambos equipos. Para distinguir las copias, llamá a uno «PC» y al otro «Legion Go».": {
+    "en": "Use the same game name on both devices. Name one device “PC” and the other “Legion Go” to tell their backups apart.",
+    "pt": "Use o mesmo nome de jogo nos dois dispositivos. Chame um de “PC” e o outro de “Legion Go” para distinguir os backups."
+  },
+  "Archivo del juego (.exe)": {
+    "en": "Game file (.exe)",
+    "pt": "Arquivo do jogo (.exe)"
+  },
+  "Elegí el .exe del juego, no el de la tienda. Dejá SavePhoenix minimizado. Al salir del juego se crea la copia.": {
+    "en": "Select the game EXE instead of the store launcher. Keep SavePhoenix minimized. It backs up when you exit the game.",
+    "pt": "Escolha o .exe do jogo em vez do inicializador da loja. Mantenha o SavePhoenix minimizado. O backup é feito ao sair do jogo."
+  },
+  "Pulsá Respaldar ahora cada vez que quieras guardar. El .exe es opcional y permite avisarte si el juego está abierto.": {
+    "en": "Click Back up now whenever you want a copy. The optional EXE lets us warn you when the game is running.",
+    "pt": "Clique em Fazer backup agora quando quiser uma cópia. O .exe opcional permite avisar se o jogo estiver aberto."
+  },
+  "Pausa las copias y la sincronización de este juego. El historial se conserva.": {
+    "en": "Pauses backup and sync for this game. Your history is kept.",
+    "pt": "Pausa os backups e a sincronização deste jogo e mantém o histórico."
+  },
+  "¿Dónde guarda el juego tu progreso?": {
+    "en": "Where does your game save progress?",
+    "pt": "Onde o jogo salva seu progresso?"
+  },
+  "Buscá la carpeta del juego en Documentos, My Games o Juegos guardados. Si solo necesitás algunos archivos, elegilos por separado.": {
+    "en": "Look in Documents, My Games or Saved Games. You can also select individual files.",
+    "pt": "Procure em Documentos, My Games ou Jogos Salvos. Também pode selecionar arquivos individuais."
+  },
+  "Quitar de la lista": {
+    "en": "Remove from list",
+    "pt": "Remover da lista"
+  },
+  "Al restaurar, se reemplaza cada carpeta completa. Elegí solo las partidas y usá el mismo orden en ambos equipos. Quitar de la lista no borra archivos.": {
+    "en": "Restore replaces entire folders. Select only saves, in the same order on both devices. Removing an entry keeps the files.",
+    "pt": "A restauração substitui pastas inteiras. Escolha só as partidas na mesma ordem nos dois dispositivos. Remover da lista preserva os arquivos."
+  },
+  "¿Dónde querés guardar tus copias?": {
+    "en": "Where should backups go?",
+    "pt": "Onde quer guardar os backups?"
+  },
+  "Solo en este equipo": {
+    "en": "Only on this device",
+    "pt": "Só neste dispositivo"
+  },
+  "Google Drive directo": {
+    "en": "Direct Google Drive",
+    "pt": "Google Drive direto"
+  },
+  "Guardar en": {
+    "en": "Save to",
+    "pt": "Salvar em"
+  },
+  "Carpeta compartida": {
+    "en": "Shared folder",
+    "pt": "Pasta compartilhada"
+  },
+  "Podés dejar vacío el historial local. SavePhoenix creará una carpeta privada para las copias de este juego.": {
+    "en": "Leave local history blank to create a dedicated folder for this game.",
+    "pt": "Deixe o histórico local vazio para criar uma pasta exclusiva deste jogo."
+  },
+  "Tus partidas quedan en esta PC. Podés sumar una nube después en Configurar juego.": {
+    "en": "Backups stay on this PC. You can add cloud storage later in Game settings.",
+    "pt": "Os backups ficam neste PC. Adicione a nuvem depois em Configurar jogo."
+  },
+  "Elegí una carpeta de Google Drive para escritorio u otro proveedor. Usá una por juego y mantenela disponible sin conexión.": {
+    "en": "Choose a Google Drive for desktop folder or another provider. Use one folder per game and keep it available offline.",
+    "pt": "Escolha uma pasta do Google Drive para computador ou outro provedor. Use uma por jogo e mantenha disponível offline."
+  },
+  "Requiere tu propio cliente de Google. Cerrá este editor y usá Vincular Google Drive antes de elegir esta opción.": {
+    "en": "Requires your own Google client. Close this editor and link Google Drive before choosing this option.",
+    "pt": "Requer seu próprio cliente Google. Feche este editor e vincule o Google Drive antes de escolher esta opção."
+  },
+  "Se crea una copia local primero y se envía a tu cuenta de Google cuando hay conexión.": {
+    "en": "Backups are saved locally first and sent to Google when online.",
+    "pt": "Os backups são salvos localmente primeiro e enviados ao Google quando houver conexão."
+  },
+  "Elegí una carpeta compartida disponible.": {
+    "en": "Choose an available shared folder.",
+    "pt": "Escolha uma pasta compartilhada disponível."
+  },
+  "Agregá una carpeta o un archivo para continuar.": {
+    "en": "Add a folder or file to continue.",
+    "pt": "Adicione uma pasta ou arquivo para continuar."
+  },
+  "Atrás": {
+    "en": "Back",
+    "pt": "Voltar"
+  },
+  "Siguiente": {
+    "en": "Next",
+    "pt": "Avançar"
+  },
+  "Se sustituye": {
+    "en": "Replace",
+    "pt": "Substituir"
+  },
+  "Se retira": {
+    "en": "Remove",
+    "pt": "Remover"
+  },
+  "Se agrega": {
+    "en": "Add",
+    "pt": "Adicionar"
+  },
+  "Actualizar historial": {
+    "en": "Refresh history",
+    "pt": "Atualizar histórico"
+  },
+  "Respaldar guarda tu progreso. Sincronizar comparte las copias sin cambiar tu partida.": {
+    "en": "Backup saves your progress. Sync shares backups without changing your current save.",
+    "pt": "O backup guarda seu progresso. A sincronização compartilha as cópias sem alterar a partida."
+  },
+  "Respaldar crea una copia en esta PC. Para volver a una anterior, seleccioná una fila y revisá los cambios.": {
+    "en": "Backup creates a copy on this PC. To go back, select a row and review the changes.",
+    "pt": "O backup cria uma cópia neste PC. Para voltar, selecione uma linha e confira as alterações."
+  },
+  "Copia local verificada.": {
+    "en": "Local backup verified.",
+    "pt": "Backup local verificado."
+  },
+  "Tu partida sigue igual. La última copia está verificada.": {
+    "en": "No changes. Your latest backup was verified.",
+    "pt": "Sem alterações. O backup mais recente foi verificado."
+  },
+  "Guía rápida": {
+    "en": "Quick guide",
+    "pt": "Guia rápido"
+  },
+  "Guía rápida · F1": {
+    "en": "Quick guide · F1",
+    "pt": "Guia rápido · F1"
+  },
+  "1   Crear una copia": {
+    "en": "1   Make a backup",
+    "pt": "1   Fazer backup"
+  },
+  "Cerrá el juego y pulsá Respaldar ahora. Si activaste Automático al cerrar, dejá SavePhoenix minimizado y jugá como siempre.": {
+    "en": "Close the game and click Back up now. With Automatic on exit enabled, minimize SavePhoenix and launch your game as usual.",
+    "pt": "Feche o jogo e clique em Fazer backup agora. Com o modo automático, minimize o SavePhoenix e jogue normalmente."
+  },
+  "2   Cambiar de equipo": {
+    "en": "2   Switch devices",
+    "pt": "2   Trocar de dispositivo"
+  },
+  "Esperá la subida. En el otro equipo, sincronizá y pulsá Aplicar versión nueva antes de abrir el juego. Sincronizar solo intercambia copias.": {
+    "en": "Wait for upload. On the other device, sync and apply the new version before opening the game. Sync only exchanges backups.",
+    "pt": "Aguarde o envio. No outro dispositivo, sincronize e aplique a nova versão antes de abrir o jogo. A sincronização só troca cópias."
+  },
+  "3   Volver atrás": {
+    "en": "3   Go back",
+    "pt": "3   Voltar"
+  },
+  "Elegí una fila del historial y pulsá Restaurar versión seleccionada. Revisá los archivos antes de aceptar. La copia anterior queda al lado de la partida.": {
+    "en": "Choose a history row and restore the selected version. Review the files before confirming. The previous version stays beside your save.",
+    "pt": "Selecione uma linha do histórico e restaure a versão selecionada. Confira os arquivos antes de confirmar. A versão anterior fica ao lado da partida."
+  },
+  "Si avanzaste en los dos equipos": {
+    "en": "If you progressed on both devices",
+    "pt": "Se avançou nos dois dispositivos"
+  },
+  "Respaldá y sincronizá ambos. Elegí una de las versiones marcadas como Rama y pulsá Continuar desde esta rama en un solo equipo. Ambas copias se conservan.": {
+    "en": "Back up and sync both devices. On one device only, choose a row marked Branch and continue from that branch. Both backups are kept.",
+    "pt": "Faça backup e sincronize os dois dispositivos. Escolha um ramo e continue a partir dele em um dispositivo só. Ambas as cópias são mantidas."
+  },
+  "Antes de experimentar": {
+    "en": "Before experimenting",
+    "pt": "Antes de experimentar"
+  },
+  "En Automatización, iniciá una prueba. Podrás volver al inicio de la prueba o conservar los cambios. Pausá por separado Steam Cloud y servicios similares.": {
+    "en": "Start a trial under Automation. Roll back or keep your changes afterwards. Pause Steam Cloud and similar services separately.",
+    "pt": "Inicie um teste em Automação. Depois, reverta ou mantenha as alterações. Pause o Steam Cloud e outros serviços separadamente."
+  },
+  "Entendido": {
+    "en": "Got it",
+    "pt": "Entendi"
+  },
+  "Hay avances distintos. Elegí una fila marcada como Rama para seguir desde ella sin perder las demás.": {
+    "en": "Progress differs. Pick a Branch row to continue from it while keeping the other versions.",
+    "pt": "O progresso é diferente. Escolha uma linha de ramo para continuar sem perder as outras versões."
   }
 }

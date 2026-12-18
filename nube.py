@@ -183,7 +183,7 @@ def _upload(session, path, key, guard):
                 raise ValueError(tr('Subida sin verificar'))
 
 
-def sync(connection, g, guard=lambda: None):
+def sync(connection, g, guard=lambda: None, checksum=_checksum):
     guard()
     from ubicaciones import check
     check(Path(g['cloud']))
@@ -220,7 +220,7 @@ def sync(connection, g, guard=lambda: None):
             p = folder / name
             if p.exists() or p.is_symlink():
                 _ordinary_file(p)
-                if _checksum(p) != expected:
+                if checksum(p) != expected:
                     raise ValueError(tr('Copia diferente con el mismo nombre.'))
             else:
                 _download(session, url + '/' + f['id'], p, expected)

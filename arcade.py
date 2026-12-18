@@ -77,6 +77,12 @@ def theme(root):
                         insertcolor=TEXT)
         style.map(name,fieldbackground=[('readonly',PANEL)], foreground=[('readonly',TEXT)],
                   selectbackground=[('readonly',PANEL)],selectforeground=[('readonly',TEXT)])
+    style.configure('Treeview',rowheight=38,background=PANEL,fieldbackground=PANEL,
+                    foreground=TEXT,borderwidth=0,font=('Segoe UI',-13))
+    style.map('Treeview',background=[('selected','#534298')],foreground=[('selected','white')])
+    style.configure('Treeview.Heading',background='#292f53',foreground=SOFT,
+                    font=('Segoe UI',-13,'bold'),padding=(6,7),relief='flat')
+    style.map('Treeview.Heading',background=[('active','#333b68')])
     style.configure('Vertical.TScrollbar',troughcolor=BG,background=EDGE,arrowcolor=AQUA)
 
 
@@ -135,6 +141,42 @@ def welcome(parent):
     return panel
 
 
+class History(ttk.Treeview):
+    """Keep selection tied to the snapshot ID when a newer version arrives."""
+    def __init__(self,parent):
+        super().__init__(parent,columns=('date','device','size','state'),show='headings',
+                         selectmode='browse',height=4)
+        for key,width,minimum in [('date',175,142),('device',124,84),('size',80,68),('state',180,150)]:
+            self.column(key,width=width,minwidth=minimum,anchor='w')
+        self.tag_configure('odd',background='#1d2341')
+        self.tag_configure('base',foreground=AQUA)
+        self.tag_configure('branch',foreground=GOLD)
+        self.tag_configure('broken',foreground='#ff8da3')
+        self.tag_configure('incoming',foreground='#bdaaff')
+        self.translate()
+
+    def translate(self):
+        for key,name in zip(self['columns'],(tr('Fecha local'),tr('Dispositivo'),tr('Tamaño'),tr('Versión'))):
+            self.heading(key,text=name,anchor='w')
+
+    def curselection(self):
+        return tuple(self.index(i) for i in self.selection())
+
+    def reset(self):
+        selected=self.selection()
+        self.delete(*self.get_children())
+        return selected
+
+    def populate(self,records,selected):
+        for i,(name,values,tag) in enumerate(records):
+            tags=[tag] if tag else []
+            if i%2:tags.append('odd')
+            self.insert('','end',iid=name,values=values,tags=tags)
+        if selected and self.exists(selected[0]):
+            self.selection_set(selected[0])
+            self.see(selected[0])
+
+
 def shell(root):
     theme(root)
     def medium(event=None):
@@ -171,6 +213,26 @@ def shell(root):
                            book=book, intro=intro, foot=foot, toggle=toggle, medium=medium)
 
 
+def quick_help(parent):
+    win=tk.Toplevel(parent)
+    win.title(tr('Guía rápida'))
+    win.transient(parent)
+    content=ttk.Frame(win,padding=20)
+    content.pack(fill='both',expand=True)
+    for caption,body in (
+        (tr('1   Crear una copia'),tr('Cerrá el juego y pulsá Respaldar ahora. Si activaste Automático al cerrar, dejá SavePhoenix minimizado y jugá como siempre.')),
+        (tr('2   Cambiar de equipo'),tr('Esperá la subida. En el otro equipo, sincronizá y pulsá Aplicar versión nueva antes de abrir el juego. Sincronizar solo intercambia copias.')),
+        (tr('3   Volver atrás'),tr('Elegí una fila del historial y pulsá Restaurar versión seleccionada. Revisá los archivos antes de aceptar. La copia anterior queda al lado de la partida.')),
+        (tr('Si avanzaste en los dos equipos'),tr('Respaldá y sincronizá ambos. Elegí una de las versiones marcadas como Rama y pulsá Continuar desde esta rama en un solo equipo. Ambas copias se conservan.')),
+        (tr('Antes de experimentar'),tr('En Automatización, iniciá una prueba. Podrás volver al inicio de la prueba o conservar los cambios. Pausá por separado Steam Cloud y servicios similares.'))
+    ):
+        ttk.Label(content,text=caption,font=HEAVY,foreground=AQUA).pack(anchor='w',pady=(7,3))
+        ttk.Label(content,text=body,wraplength=560).pack(anchor='w',pady=(0,6))
+    ttk.Button(content,text=tr('Entendido'),command=win.destroy,style='Action.TButton').pack(fill='x',pady=(10,0))
+    win.bind('<Escape>',lambda e:win.destroy())
+    win.grab_set()
+
+
 def suggestions():
     # User-triggered, bounded discovery. Never crawl an entire game or system drive.
     home=Path.home()
@@ -201,42 +263,65 @@ def editor(parent, original, profile, connection, accept):
     win.configure(bg=BG)
     win.title(tr('Configurar juego'))
     win.resizable(True,True)
-    block=ttk.Frame(win,padding=16)
-    block.pack(fill='both',expand=True)
-    block.columnconfigure(1,weight=1)
-    def field(row,title,initial='',values=None,browse=None):
-        ttk.Label(block,text=title).grid(row=row,column=0,sticky='w',padx=(0,10),pady=6)
+    outer=ttk.Frame(win,padding=18)
+    outer.pack(fill='both',expand=True)
+    steps=ttk.Notebook(outer)
+    steps.pack(fill='both',expand=True)
+    basic,saves,destination=[ttk.Frame(steps,padding=14) for _ in range(3)]
+    for page,heading in zip((basic,saves,destination),
+                            (tr('1   Juego'),tr('2   Partidas'),tr('3   Destino'))):
+        steps.add(page,text=heading)
+        page.columnconfigure(1,weight=1)
+
+    def note(page,row,text='',heading=False):
+        w=ttk.Label(page,text=text,wraplength=620,font=HEAVY if heading else FONT,
+                    foreground=AQUA if heading else SOFT,justify='left')
+        w.grid(row=row,column=0,columnspan=3,sticky='w',pady=(7,6))
+        return w
+
+    def field(page,row,caption,initial='',values=None,browse=None):
+        label=ttk.Label(page,text=caption)
+        label.grid(row=row,column=0,sticky='w',padx=(0,12),pady=6)
         var=tk.StringVar(win,value=initial)
         if values:
-            widget=ttk.Combobox(block,textvariable=var,values=values,state='readonly',width=40,font=FONT)
+            widget=ttk.Combobox(page,textvariable=var,values=values,state='readonly',width=33,font=FONT)
         else:
-            widget=ttk.Entry(block,textvariable=var,width=48,font=FONT)
-        widget.grid(row=row,column=1,sticky='ew',pady=4)
+            widget=ttk.Entry(page,textvariable=var,width=36,font=FONT)
+        widget.grid(row=row,column=1,sticky='ew',pady=5)
         if browse:
             def choose():
                 value=browse()
                 if value: var.set(value)
-            ttk.Button(block,text='…',width=3,command=choose).grid(row=row,column=2,padx=(6,0))
+            ttk.Button(page,text=tr('Buscar…'),command=choose).grid(row=row,column=2,padx=(8,0))
         return var,widget
-    name,title=field(0,tr('Nombre del juego'),original)
+
+    note(basic,0,tr('¿Qué juego querés proteger?'),True)
+    name,title=field(basic,1,tr('Nombre del juego'),original)
     if original: title.configure(state='readonly')
-    device,_=field(1,tr('Alias del dispositivo'),profile.get('device','PC'))
-    exe,_=field(2,tr('Ejecutable directo del juego'),profile.get('exe',''),
-                browse=lambda:fd.askopenfilename(parent=win,filetypes=[(tr('Juego'),'*.exe')]))
+    device,_=field(basic,2,tr('Este equipo'),profile.get('device','PC'))
+    note(basic,3,tr('Usá el mismo nombre de juego en ambos equipos. Para distinguir las copias, llamá a uno «PC» y al otro «Legion Go».'))
     modes=[tr('Automático al cerrar'),tr('Solo manual'),tr('Desactivado')]
-    mode,_=field(3,tr('Respaldo'),modes[{'auto':0,'manual':1,'off':2}.get(profile.get('mode'),0 if profile.get('observe') else 1)],modes)
-    local,_=field(4,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
-                  browse=lambda:fd.askdirectory(parent=win))
-    mirror,_=field(5,tr('Carpeta sincronizada'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
-    drive=tk.BooleanVar(win,value='account' in profile)
-    ttk.Checkbutton(block,text=tr('Google Drive directo con la cuenta vinculada'),variable=drive).grid(row=6,column=0,columnspan=3,sticky='w')
-    ttk.Label(block,text=tr('Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.'),
-              wraplength=620).grid(row=7,column=0,columnspan=3,sticky='w',pady=3)
-    ttk.Label(block,text=tr('Partidas · mismo orden en ambos equipos'),foreground=AQUA,font=HEAVY).grid(row=8,column=0,columnspan=3,sticky='w',pady=5)
+    mode,_=field(basic,4,tr('Respaldo'),modes[{'auto':0,'manual':1,'off':2}.get(profile.get('mode'),0 if profile.get('observe') else 1)],modes)
+    exe,_=field(basic,5,tr('Archivo del juego (.exe)'),profile.get('exe',''),
+                browse=lambda:fd.askopenfilename(parent=win,filetypes=[(tr('Juego'),'*.exe')]))
+    advice=note(basic,6)
+    def explain(*_):
+        advice.config(text={
+            modes[0]:tr('Elegí el .exe del juego, no el de la tienda. Dejá SavePhoenix minimizado. Al salir del juego se crea la copia.'),
+            modes[1]:tr('Pulsá Respaldar ahora cada vez que quieras guardar. El .exe es opcional y permite avisarte si el juego está abierto.'),
+            modes[2]:tr('Pausa las copias y la sincronización de este juego. El historial se conserva.')}[mode.get()])
+    mode.trace_add('write',explain)
+    explain()
+
+    note(saves,0,tr('¿Dónde guarda el juego tu progreso?'),True)
+    note(saves,1,tr('Buscá la carpeta del juego en Documentos, My Games o Juegos guardados. Si solo necesitás algunos archivos, elegilos por separado.'))
     items=roots(profile) if original else []
-    box=tk.Listbox(block,font=FONT,height=4,width=65,background=PANEL,foreground=TEXT,selectbackground='#504c9e',
-                   highlightthickness=0,borderwidth=0,exportselection=False)
-    box.grid(row=9,columnspan=3,sticky='ew')
+    box=tk.Listbox(saves,font=FONT,height=5,width=65,background=PANEL,foreground=TEXT,
+                   selectbackground='#504c9e',highlightthickness=0,borderwidth=0,exportselection=False)
+    box.grid(row=2,columnspan=3,sticky='ew')
+    scroll=ttk.Scrollbar(saves,orient='horizontal',command=box.xview)
+    scroll.grid(row=3,columnspan=3,sticky='ew')
+    box.configure(xscrollcommand=scroll.set)
     def redraw():
         box.delete(0,'end')
         for i,(p,k) in enumerate(items):
@@ -244,16 +329,46 @@ def editor(parent, original, profile, connection, accept):
     redraw()
     def append(kind):
         values=[fd.askdirectory(parent=win)] if kind=='folder' else fd.askopenfilenames(parent=win)
-        items.extend((Path(v),kind) for v in values if v)
+        for value in values:
+            if value and (Path(value),kind) not in items:
+                items.append((Path(value),kind))
         redraw()
+        box.see('end')
     def remove():
         if box.curselection():
             items.pop(box.curselection()[0])
             redraw()
-    bar=ttk.Frame(block)
-    bar.grid(row=10,columnspan=3,sticky='ew',pady=6)
-    for caption,action in [(tr('+ Carpeta'),lambda:append('folder')),(tr('+ Archivos'),lambda:append('file')),(tr('Quitar selección'),remove)]:
+    bar=ttk.Frame(saves)
+    bar.grid(row=4,columnspan=3,sticky='ew',pady=6)
+    for caption,action in [(tr('+ Carpeta'),lambda:append('folder')),(tr('+ Archivos'),lambda:append('file')),(tr('Quitar de la lista'),remove)]:
         ttk.Button(bar,text=caption,command=action).pack(side='left',padx=(0,5))
+    note(saves,5,tr('Al restaurar, se reemplaza cada carpeta completa. Elegí solo las partidas y usá el mismo orden en ambos equipos. Quitar de la lista no borra archivos.'))
+
+    note(destination,0,tr('¿Dónde querés guardar tus copias?'),True)
+    choices=[tr('Solo en este equipo'),tr('Carpeta sincronizada'),tr('Google Drive directo')]
+    choice,_=field(destination,1,tr('Guardar en'),choices[2 if profile.get('account') else 1 if profile.get('mirror') else 0],choices)
+    guide=note(destination,2)
+    mirror,_=field(destination,3,tr('Carpeta compartida'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
+    local,_=field(destination,4,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
+                  browse=lambda:fd.askdirectory(parent=win))
+    note(destination,5,tr('Podés dejar vacío el historial local. SavePhoenix creará una carpeta privada para las copias de este juego.'))
+    def show_destination(*_):
+        idx=choices.index(choice.get())
+        for row,visible in [(3,idx==1),(4,idx!=2),(5,idx!=2)]:
+            for widget in destination.winfo_children():
+                if getattr(widget,'_sp_row',None)==row:
+                    if visible: widget.grid()
+                    else: widget.grid_remove()
+        guide.config(text=[
+            tr('Tus partidas quedan en esta PC. Podés sumar una nube después en Configurar juego.'),
+            tr('Elegí una carpeta de Google Drive para escritorio u otro proveedor. Usá una por juego y mantenela disponible sin conexión.'),
+            tr('Requiere tu propio cliente de Google. Cerrá este editor y usá Vincular Google Drive antes de elegir esta opción.') if not connection and 'account' not in profile else
+            tr('Se crea una copia local primero y se envía a tu cuenta de Google cuando hay conexión.')
+        ][idx])
+    for widget in destination.winfo_children():
+        widget._sp_row=int(widget.grid_info()['row'])
+    choice.trace_add('write',show_destination)
+    show_destination()
     def suggest():
         results=suggestions()
         if not results:
@@ -277,7 +392,7 @@ def editor(parent, original, profile, connection, accept):
         win.wait_window(popup)
         win.grab_set()
     if not original:
-        ttk.Button(bar,text=tr('Sugerir juegos'),command=suggest).pack(side='right')
+        ttk.Button(basic,text=tr('Sugerir juegos'),command=suggest).grid(row=7,column=0,sticky='w')
     def commit():
         try:
             n=name.get().strip()
@@ -297,15 +412,18 @@ def editor(parent, original, profile, connection, accept):
             if policy!='auto':g['auto']=False
             for k in ('mirror','account','key'):
                 g.pop(k,None)
-            if drive.get():
+            if choice.get()==choices[2]:
                 if not connection and 'account' not in profile:raise ValueError(tr('Conectá la cuenta de Google original.'))
                 uid=profile.get('account') or connection[1]['permissionId']
-                if mirror.get().strip():raise ValueError(tr('Elegí Drive directo o una carpeta sincronizada.'))
+
                 g.update(account=uid,key=key)
                 dest=default/uid/key
             else:
                 dest=Path(local.get().strip()) if local.get().strip() else default/'local'/key
-                if mirror.get().strip():g['mirror']=mirror.get().strip()
+                if choice.get()==choices[1]:
+                    if not Path(mirror.get().strip()).is_absolute() or not Path(mirror.get().strip()).is_dir():
+                        raise ValueError(tr('Elegí una carpeta compartida disponible.'))
+                    g['mirror']=mirror.get().strip()
             g['cloud']=str(dest)
             if profile and profile.get('pending_upload') and any(g.get(k)!=profile.get(k) for k in ('account','cloud','mirror')):
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -315,13 +433,37 @@ def editor(parent, original, profile, connection, accept):
                     g.pop(k,None)
             from ubicaciones import validate_roots
             validate_roots(g)
-            if not local.get().strip() or drive.get():
+            if not local.get().strip() or choice.get()==choices[2]:
                 dest.mkdir(parents=True,exist_ok=True)
             accept(n,g)
             win.destroy()
         except (OSError,ValueError) as exc:
             msg.showerror('SavePhoenix',str(exc),parent=win)
-    ttk.Button(block,text=tr('Guardar configuración'),command=commit,style='Action.TButton').grid(row=11,columnspan=3,sticky='ew',pady=(4,0))
+    nav=ttk.Frame(outer)
+    nav.pack(fill='x',pady=(12,0))
+    def advance():
+        current=steps.index('current')
+        if current==0 and not name.get().strip():
+            msg.showinfo('SavePhoenix',tr('Escribí el nombre del juego.'),parent=win)
+            title.focus_set()
+        elif current==0 and mode.get()==modes[0] and not Path(exe.get().strip()).is_file():
+            msg.showinfo('SavePhoenix',tr('Elegí el archivo .exe del juego, no el lanzador de la tienda.'),parent=win)
+        elif current==1 and not items:
+            msg.showinfo('SavePhoenix',tr('Agregá una carpeta o un archivo para continuar.'),parent=win)
+        elif current<2:
+            steps.select(current+1)
+        else:
+            commit()
+    back=ttk.Button(nav,text=tr('Atrás'),command=lambda:steps.select(steps.index('current')-1))
+    back.pack(side='left')
+    forward=ttk.Button(nav,command=advance,style='Action.TButton')
+    forward.pack(side='right')
+    def update_nav(event=None):
+        current=steps.index('current')
+        forward.config(text=tr('Guardar configuración') if current==2 else tr('Siguiente'))
+        back.config(state='disabled' if current==0 else 'normal')
+    steps.bind('<<NotebookTabChanged>>',update_nav)
+    update_nav()
     win.update_idletasks()
     x=max(0,parent.winfo_rootx()+(parent.winfo_width()-win.winfo_reqwidth())//2)
     y=max(0,parent.winfo_rooty()+(parent.winfo_height()-win.winfo_reqheight())//2)
