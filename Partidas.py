@@ -6,22 +6,14 @@ from pathlib import Path
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
-def check(p):
-    if p.is_symlink() or getattr(p.lstat(),'st_file_attributes',0)&1024:
-        raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+from ubicaciones import (check, roots, layout, source_files, fingerprints, validate_roots,
+                         recover_set, restore_set, hash_file)
 
 def scan(folder):
-    check(folder)
-    result={}
-    def walk(d):
-        for p in d.iterdir():
-            check(p)
-            if p.is_dir(): walk(p)
-            elif p.is_file():
-                result[p.relative_to(folder).as_posix()]=digest(p.read_bytes())
-            else: raise ValueError(str(p))
-    walk(folder)
-    return result
+    return fingerprints([(folder,'folder')])
+
+def local_files(g):
+    return fingerprints(roots(g))
 
 def restore_marker(s):
     key=digest(os.fsencode(os.path.normcase(str(s))))[:24]
@@ -86,15 +78,14 @@ def recover_interrupted_restore(s):
     return False
 
 def paths(g):
-    s,b=map(Path,(g['save'],g['cloud']))
-    for p in (s,b):
-        if os.path.lexists(p): check(p)
-    s,b=s.resolve(),b.resolve()
-    if s==s.parent or s==Path.home().resolve() or s in Path(__file__).resolve().parents:
-        raise ValueError(tr('Elegí solo la carpeta del juego.'))
-    if s==b or s in b.parents or b in s.parents: raise ValueError(tr('Separá las carpetas.'))
-    recover_interrupted_restore(s)
-    if not s.is_dir() or not b.is_dir():
+    validate_roots(g)
+    s,b=Path(g['save']),Path(g['cloud'])
+    items=roots(g)
+    if layout(g)==['/']:
+        recover_interrupted_restore(s)
+    else:
+        recover_set(items)
+    if not b.is_dir() or any(not (p if k=='folder' else p.parent).is_dir() for p,k in items):
         raise ValueError(tr('Elegí carpetas específicas disponibles.'))
     return s,b
 
@@ -103,26 +94,40 @@ def history(g):
     for p in copies: check(p)
     return sorted(copies,reverse=True)
 
-def backup(g, merge=None):
+def backup(g, merge=None, guard=None):
     s,b=paths(g)
-    files=scan(s)
+    if guard: guard()
+    sources=dict(source_files(roots(g)))
+    files={name:hash_file(p) for name,p in sources.items()}
     if not files: raise ValueError(tr('No hay partidas para respaldar.'))
-    if merge is None and files==g.get('base') and any(p.name==g.get('id') for p in history(g)): return
+    if merge is None and files==g.get('base') and any(p.name==g.get('id') for p in history(g)):
+        return False
     stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
     target=b/('PG-'+stamp+'-'+uuid.uuid4().hex[:10]+'.zip')
     tmp=target.with_suffix('.partial')
     try:
         with zipfile.ZipFile(tmp,'x',zipfile.ZIP_DEFLATED) as z:
             index=dict(files=files,parent=g.get('id'),created=datetime.datetime.now(datetime.timezone.utc).isoformat())
+            index.update(device=g.get('device') or 'PC',layout=layout(g))
             if merge is not None: index['parents']=merge
             z.writestr('index.json',json.dumps(index))
-            for name in files: z.write(s/name,'data/'+name)
+            for name,source in sources.items():
+                if guard: guard()
+                z.write(source,'data/'+name)
         with zipfile.ZipFile(tmp) as z:
-            if any(digest(z.read('data/'+n))!=v for n,v in files.items()) or scan(s)!=files:
+            for name,expected in files.items():
+                with z.open('data/'+name) as stream:
+                    if hashlib.file_digest(stream,'sha256').hexdigest()!=expected:
+                        raise ValueError(tr('Falló la verificación.'))
+            if guard: guard()
+            if local_files(g)!=files:
                 raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+        with tmp.open('rb+') as stream: os.fsync(stream.fileno())
         tmp.rename(target)
         g.update(base=files,id=target.name)
         g.pop('manual_restore',None)
+        if 'account' in g or g.get('mirror'): g['pending_upload']=True
+        return True
     finally: tmp.unlink(missing_ok=True)
 
 def info(p):
@@ -160,12 +165,34 @@ def candidate(g):
     if len(heads)!=1: raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
     s,b=paths(g)
     if heads[0]==g.get('id'): return
-    local=scan(s)
+    local=local_files(g)
     if local and (local!=g.get('base') or g.get('id') not in nodes):
         raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
     if not local and g.get('base'):
         raise ValueError(tr('La carpeta quedó vacía. Restaurá manualmente.'))
-    return b/heads[0]
+    p=b/heads[0]
+    check_layout(g,info(p))
+    return p
+
+def check_layout(g,index):
+    if index.get('layout',['/'])!=layout(g):
+        raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+
+def apply_ready(g,expected,guard):
+    guard()
+    p=candidate(g)
+    if not p or p.name!=expected: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
+    return restore(g,p,require_closed=guard,clean=True)
+
+def preview(g,p):
+    index=info(p)
+    check_layout(g,index)
+    before=local_files(g)
+    files=index['files']
+    return tr('Dispositivo {device} · {add} nuevos · {change} cambios · {remove} retirados').format(
+        device=index.get('device','—'),add=len(files.keys()-before.keys()),
+        change=sum(files[k]!=before[k] for k in files.keys()&before.keys()),
+        remove=len(before.keys()-files.keys()))
 
 def resolve(g,p,require_closed=None):
     if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
@@ -181,36 +208,57 @@ def validate_profile(name,g,games):
     for title,other in games.items():
         if title.strip().casefold()==name.strip().casefold():
             raise ValueError(tr('Ya existe un juego con ese nombre.'))
-        for x in (s,b):
-            for k in ('save','cloud'):
-                y=Path(other[k]).resolve()
+        for x in validate_roots(g):
+            for y in [p.resolve() for p,_ in roots(other)]+[Path(other[k]).resolve() for k in ('cloud','mirror') if other.get(k)]:
                 if x==y or x in y.parents or y in x.parents:
                     raise ValueError(tr('Esa carpeta se cruza con otra de {title}. Elegí carpetas independientes.').format(title=title))
 
 def persist(cfg,games):
     tmp=cfg.with_suffix('.tmp')
-    tmp.write_text(json.dumps(games),encoding='utf-8')
+    with tmp.open('w',encoding='utf-8') as f:
+        json.dump(games,f)
+        f.flush()
+        os.fsync(f.fileno())
     tmp.replace(cfg)
 
-def restore(g,p,manual=False,require_closed=None):
+def restore(g,p,manual=False,require_closed=None,clean=False):
+    if require_closed: require_closed()
     s,b=paths(g)
     check(p)
-    before=scan(s)
+    before=local_files(g)
+    if clean and before!=g.get('base',{}):
+        raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
+    with zipfile.ZipFile(p) as archive:
+        index=json.loads(archive.read('index.json'))
+        check_layout(g,index)
+        files=index['files']
+        if not files: raise ValueError(tr('Respaldo vacío'))
+        names=archive.namelist()
+        if len(set(names))!=len(names) or set(names)!={'index.json',*('data/'+n for n in files)}:
+            raise ValueError(tr('Falló la verificación.'))
+        for n in files:
+            if (any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
+                    ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
+                    for x in n.split('/')) or any(c in n for c in ':\\')):
+                raise ValueError(tr('Ruta no válida'))
+        if layout(g)!=['/']:
+            old=restore_set(roots(g),archive,files,before,require_closed)
+            g.update(base=files,id=p.name)
+            if manual:g['manual_restore']=True
+            else:g.pop('manual_restore',None)
+            return old
     stage=Path(tempfile.mkdtemp(prefix='.savephoenix-stage-',dir=s.parent))
     old=s.with_name(s.name+'.previa-'+uuid.uuid4().hex[:8])
     try:
-        files=info(p)['files']
-        if not files: raise ValueError(tr('Respaldo vacío'))
         with zipfile.ZipFile(p) as z:
             for n,h in files.items():
-                if any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
-                       ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
-                       for x in n.split('/')) or any(c in n for c in ':\\'):
-                    raise ValueError(tr('Ruta no válida'))
                 dest=stage/n
                 if stage not in dest.resolve().parents: raise ValueError(n)
                 dest.parent.mkdir(parents=True,exist_ok=True)
-                with z.open('data/'+n) as src,dest.open('xb') as out: shutil.copyfileobj(src,out)
+                with z.open('data/'+n) as src,dest.open('xb') as out:
+                    shutil.copyfileobj(src,out)
+                    out.flush()
+                    os.fsync(out.fileno())
         if scan(stage)!=files or scan(s)!=before: raise ValueError(tr('Falló la verificación.'))
         if require_closed: require_closed()
         marker=write_restore_marker(s,old)
@@ -237,7 +285,8 @@ def begin_trial(g):
     folder=paths(g)[1]/'Pruebas'
     folder.mkdir(exist_ok=True)
     check(folder)
-    copy=dict(save=g['save'],cloud=str(folder))
+    copy={k:g[k] for k in ('save','locations','device') if k in g}
+    copy['cloud']=str(folder)
     backup(copy)
     g['trial']=copy['id']
 
@@ -266,9 +315,9 @@ def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
         sync()
     if available:
         p=candidate(g)
-        if p:restore(g,p,require_closed=require_closed)
+        if p:restore(g,p,require_closed=require_closed,clean=True)
         return 'normal'
-    if not scan(s):
+    if not local_files(g):
         raise ValueError(tr('No hay una partida local y Google Drive no está disponible.'))
     return 'offline' if confirm_offline() else None
 

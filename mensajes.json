@@ -510,5 +510,13 @@
   "Hay una transferencia en curso. Esperá un momento y volvé a intentar.": {
     "en": "A transfer is in progress. Wait a moment and try again.",
     "pt": "Há uma transferência em andamento. Aguarde um momento e tente novamente."
+  },
+  "Revisá las ubicaciones y su orden.": {
+    "en": "Check the save locations and their order.",
+    "pt": "Confira os locais e a ordem deles."
+  },
+  "Dispositivo {device} · {add} nuevos · {change} cambios · {remove} retirados": {
+    "en": "Device {device} · {add} new · {change} changed · {remove} removed",
+    "pt": "Dispositivo {device} · {add} novos · {change} alterados · {remove} removidos"
   }
 }
