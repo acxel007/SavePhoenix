@@ -29,6 +29,88 @@ class PortableZipTests(unittest.TestCase):
             if level == b'two':
                 self.selected = self.cache/self.g['id']
 
+    def test_history_stays_responsive_and_unlocks_after_cancel_and_error(self):
+        import threading
+        import time
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, ttk
+        import perfil_db
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        home = self.save.parent
+        real_transfer = app.portable_zip
+
+        def widgets(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from widgets(child)
+
+        def wait_idle():
+            deadline = time.monotonic() + 4
+            while export.instate(['disabled']) and time.monotonic() < deadline:
+                root.update()
+                time.sleep(.01)
+            self.assertFalse(export.instate(['disabled']))
+
+        with (patch.dict(os.environ, LOCALAPPDATA=str(home), HOME=str(home)),
+              patch.object(Path, 'home', return_value=home),
+              patch('idiomas.current', 'es'),
+              patch('nube.credentials_path', return_value=home/'absent'),
+              patch.object(app, 'monitor_supported', return_value=False),
+              patch.object(tk, 'Tk', return_value=root),
+              patch.object(root, 'mainloop'),
+              patch.object(filedialog, 'askdirectory', return_value='') as folder,
+              patch.object(messagebox, 'askyesno', return_value=True),
+              patch.object(messagebox, 'showerror') as error):
+            db = perfil_db.ProfileDB()
+            db.save_games({'Demo': dict(self.g, mode='manual'), 'Destino': self.target})
+            db.close()
+            app.main()
+            root.update()
+            buttons = {w.cget('text'): w for w in widgets(root) if isinstance(w, ttk.Button)}
+            export = buttons['Exportar respaldo']
+            versions = next(w for w in widgets(root) if isinstance(w, tk.Listbox))
+            versions.selection_set(1)
+            export.invoke()
+            self.assertFalse(export.instate(['disabled']))
+            folder.return_value = str(self.usb)
+            with patch.object(app, 'portable_zip', side_effect=OSError):
+                export.invoke()
+                wait_idle()
+            error.assert_called_once()
+
+            def exercise(button):
+                tick = threading.Event()
+                responsive = []
+
+                def slow(*args, **kwargs):
+                    responsive.append(tick.wait(2))
+                    return real_transfer(*args, **kwargs)
+
+                with patch.object(app, 'portable_zip', side_effect=slow):
+                    root.after(100, tick.set)
+                    button.invoke()
+                    for label in ('Restaurar versión seleccionada', 'Cambiar de cuenta de Google',
+                                  'Importar respaldo', 'Exportar respaldo'):
+                        self.assertTrue(buttons[label].instate(['disabled']))
+                    wait_idle()
+                    self.assertEqual(responsive, [True])
+
+            exercise(export)
+            picker = next(w for w in widgets(root) if isinstance(w, ttk.Combobox) and w.get() == 'Demo')
+            picker.set('Destino')
+            picker.event_generate('<<ComboboxSelected>>')
+            root.update()
+            with patch.object(filedialog, 'askopenfilename', return_value=str(next(self.usb.iterdir()))):
+                exercise(buttons['Importar respaldo'])
+            self.assertEqual(versions.size(), 1)
+            error.assert_called_once()
+            self.assertEqual(self.slot.read_bytes(), b'three')
+
     def export(self, guard=lambda:None):
         return app.portable_zip(self.g, self.selected, self.usb, guard)
 

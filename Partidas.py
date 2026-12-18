@@ -454,6 +454,7 @@ def main():
     retry_upload={}
     monitor_timer=None
     upload_job=None
+    zip_job=False
     upload_outcomes=queue.SimpleQueue()
     last_monitor_note=None
     if supported:
@@ -463,9 +464,15 @@ def main():
         return games[pick.get()]
     def observed():
         return [g['exe'] for g in games.values() if g.get('exe')]
-    def guard_idle():
-        if active or (supported and any(v is not False for v in vigilancia.snapshot(observed()).values())):
+    def guard_processes(executables):
+        if not supported or not executables:return
+        states=vigilancia.snapshot(executables)
+        if any(states.get(exe) is not False for exe in executables):
             raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+    def guard_idle():
+        if active:
+            raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+        guard_processes(observed())
     def enabled(g):
         if g.get('mode')=='off':
             raise ValueError(tr('Perfil desactivado. Editalo para continuar.'))
@@ -522,6 +529,7 @@ def main():
                 versions.insert('end',f'  {stamp}    {device}    {p.stat().st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
             if len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
     def run(fn, *, standalone=False):
+        if zip_job:return
         # Library operations manage their own commit. Refresh can recover local files.
         try:
             try: fn()
@@ -657,6 +665,9 @@ def main():
             show_account()
     def login(interactive=True):
         nonlocal login_job,account_state
+        if zip_job:
+            if not interactive:root.after(500,lambda:login(False))
+            return
         try:
             guard_idle()
         except ValueError:
@@ -984,27 +995,71 @@ def main():
         save_settings()
         status.config(text=tr('Copia local verificada o sin cambios. '))
     def transfer_zip(importing=False):
+        nonlocal zip_job
+        from copy import deepcopy
         g=game()
-        def guard():
-            guard_closed(g)
-            if upload_job is not None or login_job:
-                raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-            if g.get('trial'):raise ValueError(tr('Terminá la prueba primero.'))
-        guard()
-        if importing:
-            selected=fd.askopenfilename(parent=root,title=tr('Importar respaldo'),filetypes=[('SavePhoenix','PG-*.zip')])
-            if not selected:return
-            if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return
-            portable_zip(g,Path(selected),Path(g['cloud']),guard,importing=True)
-            refresh()
-            status.config(text=tr('Copia importada. Revisá el historial antes de restaurar.'))
-        else:
+        guard_closed(g)
+        if zip_job or upload_job is not None or login_job:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        if g.get('trial'):raise ValueError(tr('Terminá la prueba primero.'))
+        name=pick.get()
+        profile=deepcopy(g)
+        profiles=deepcopy(list(games.values())) if not importing else ()
+        executables=tuple(observed())
+        if not importing:
             if not versions.curselection():raise ValueError(tr('Seleccioná una versión.'))
             source=rows[versions.curselection()[0]]
-            folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
-            if not folder:return
-            result=portable_zip(g,source,Path(folder),guard,profiles=games.values())
-            status.config(text=tr('Respaldo exportado y verificado: {name}').format(name=result.name))
+        results=queue.SimpleQueue()
+        def guard():
+            guard_processes(executables)
+        def worker():
+            try:
+                path=portable_zip(profile,source,destination,guard,importing=importing,profiles=profiles)
+            except Exception as exc:
+                results.put((None,str(exc) if type(exc) is ValueError else tr('Falló la verificación.')))
+            else:
+                results.put((path,None))
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        def release():
+            nonlocal zip_job
+            zip_job=False
+            for w,state in states:w.config(state=state)
+        def finish():
+            try:path,error=results.get_nowait()
+            except queue.Empty:
+                root.after(100,finish)
+                return
+            release()
+            if error is not None:
+                status.config(text=name+' · '+error)
+                msg.showerror('SavePhoenix',name+' · '+error,parent=root)
+                return
+            if importing:
+                if pick.get()==name and games.get(name) is g:refresh()
+                text=tr('Copia importada. Revisá el historial antes de restaurar.')
+            else:
+                text=tr('Respaldo exportado y verificado: {name}').format(name=path.name)
+            status.config(text=name+' · '+text)
+        # Native dialogs run nested event loops. Reserve the cache before opening them.
+        zip_job=True
+        started=False
+        try:
+            for w,_ in states:w.config(state='disabled')
+            if importing:
+                selected=fd.askopenfilename(parent=root,title=tr('Importar respaldo'),filetypes=[('SavePhoenix','PG-*.zip')])
+                if not selected:return
+                if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return
+                source,destination=Path(selected),Path(profile['cloud'])
+            else:
+                folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
+                if not folder:return
+                destination=Path(folder)
+            status.config(text=(tr('Importando…') if importing else tr('Exportando…'))+' · '+name)
+            threading.Thread(target=worker,daemon=True,name='SavePhoenix-ZIP').start()
+            started=True
+            root.after(100,finish)
+        finally:
+            if not started:release()
     def recover():
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
@@ -1263,7 +1318,7 @@ def main():
                 changed=True
         if changed:save_settings()
         show_monitor()
-        if active or watcher.waiting or any(v is not False for v in states.values()):
+        if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
             return
         try: finished,version,uploaded,session,new_files=upload_outcomes.get_nowait()
         except queue.Empty:pass
@@ -1325,6 +1380,9 @@ def main():
             status.config(text=tr('Error del monitor. Se reintentará.'))
         finally: monitor_timer=root.after(3500,watch_tick)
     def close():
+        if zip_job:
+            msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            return
         if active and not msg.askyesno(tr('Juego abierto'),tr('Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?')): return
         if watcher and any(g.get('observe') for g in games.values()):
             answer=msg.askyesnocancel(tr('Detección en segundo plano'),tr('¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.'))

@@ -383,6 +383,10 @@
     "en": "Avoid links and redirected folders.",
     "pt": "Evite links e pastas redirecionadas."
   },
+  "Exportando…": {
+    "en": "Exporting…",
+    "pt": "Exportando…"
+  },
   "Exportar respaldo": {
     "en": "Export backup",
     "pt": "Exportar backup"
@@ -498,6 +502,10 @@
   "Historial · hora local": {
     "en": "History · local time",
     "pt": "Histórico · hora local"
+  },
+  "Importando…": {
+    "en": "Importing…",
+    "pt": "Importando…"
   },
   "Importar cliente OAuth de Google": {
     "en": "Import Google OAuth client",
