@@ -11,8 +11,8 @@ Guías/docs/GUIA.md · Guías/docs/GUIDE.en.md · F11 / Esc
    respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.
    Activá el inicio con Windows para que SavePhoenix se abra minimizado.
 5. Para nube podés usar una carpeta sincronizada por Drive para escritorio.
-   Para Drive directo, usá tu propio cliente OAuth de escritorio; no viene
-   incluido. Después de vincular la cuenta, elegí o creá el destino con
+   En el portable con Google, pulsá Conectar con Google y autorizá en el
+   navegador. Después elegí o creá el destino con
    Carpeta de Google Drive. Consultá LEEME.txt en Guías.
    La guía completa en tres idiomas está en la carpeta Guías.
 

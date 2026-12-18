@@ -536,12 +536,13 @@ def main():
             show_account()
             status.config(text=tr('Google Drive conectado.'))
             if interactive and not db.root_for(connection[1]['permissionId']):
-                try: choose_cloud_root()
-                except Exception: status.config(text=tr('No se pudo guardar la carpeta de Drive.'))
+                status.config(text=tr('Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».'))
         elif failure or interactive:
             diagnostico.record('sin_conexion')
             show_account()
-            if failure=='network':
+            if failure=='cancelled':
+                status.config(text=tr('Conexión con Google cancelada. Las copias locales siguen funcionando.'))
+            elif failure=='network':
                 if not interactive:
                     retry_drive.pack(before=link_drive,fill='x',pady=3)
                 status.config(text=tr('Sin conexión con Drive. Las copias locales siguen funcionando.'))
@@ -550,7 +551,7 @@ def main():
             else:
                 status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
         elif not connection and db.last_account():
-            account.config(text=tr('No se encontró la sesión guardada. Elegí «Vincular Google Drive».'))
+            account.config(text=tr('No se encontró la sesión guardada. Elegí «Conectar con Google».'))
     def login(interactive=True):
         nonlocal login_job
         try:
@@ -562,7 +563,7 @@ def main():
             if not interactive:return
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if interactive and not nube.credentials_path().is_file():
-            raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
+            raise ValueError(tr('Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.'))
         expected=None if interactive else db.last_account()
         if interactive:
             status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
@@ -574,6 +575,7 @@ def main():
         threading.Thread(target=authorize,daemon=True,name='SavePhoenix-OAuth').start()
         root.after(300,finish_login)
     def configure_client():
+        nonlocal connection
         if upload_job or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         selection=fd.askopenfilename(title=tr('Importar cliente OAuth de Google'),filetypes=[('JSON','*.json')])
@@ -582,6 +584,10 @@ def main():
                 'SavePhoenix',tr('¿Reemplazar el cliente OAuth guardado en este equipo?')):
             return
         nube.import_client(selection)
+        if connection:
+            connection[0].close()
+            connection=None
+            show_account()
         status.config(text=tr('Cliente OAuth importado. Ahora podés vincular Google Drive.'))
     def choose_executable(g):
         selected=fd.askopenfilename(title=tr('Ejecutable directo del juego'),filetypes=[(tr('Juego'),'*.exe')])
@@ -818,7 +824,7 @@ def main():
         return w
     button('Agregar juego',add,ui.side,'Action.TButton')
     button('Configurar juego',lambda:edit(pick.get()),ui.side)
-    link_drive=button('Vincular Google Drive',login,ui.side)
+    link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Carpeta de Google Drive',choose_cloud_root,ui.side)
     button('Importar cliente OAuth de Google',configure_client,ui.settings)

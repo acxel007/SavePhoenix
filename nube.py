@@ -26,7 +26,8 @@ def credentials_path():
     launcher = os.environ.get('SAVEPHOENIX_PORTABLE_HOME')
     beside_launcher = Path(launcher) / 'credentials.json' if launcher else None
     current = Path(__file__).with_name('credentials.json')
-    return next((p for p in (home_config, beside_exe, beside_launcher, current) if p and p.is_file()), home_config)
+    bundled = Path(__file__).with_name('credentials.desktop.json')
+    return next((p for p in (home_config, beside_exe, beside_launcher, current, bundled) if p and p.is_file()), home_config)
 
 
 def _installed_config(blob):
@@ -84,10 +85,13 @@ def _oauth_components():
 def login_failure(exc):
     """Return only a safe category to the UI, never OAuth response text."""
     try:
+        from oauthlib.oauth2 import AccessDeniedError
         from google.auth.exceptions import RefreshError, TransportError
         from requests.exceptions import ConnectionError, Timeout, HTTPError
     except ImportError:
         return 'unknown'
+    if isinstance(exc, AccessDeniedError):
+        return 'cancelled'
     if isinstance(exc, (TransportError, ConnectionError, Timeout)):
         return 'network'
     if isinstance(exc, RefreshError) and any(
@@ -104,7 +108,7 @@ def connect(interactive, expected_account=None):
     if not client.is_file():
         if not interactive:
             return None
-        raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
+        raise ValueError(tr('Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.'))
     keyring, Flow, Session, Request, Credentials = _oauth_components()
     blob=client.read_bytes()
     config=_installed_config(blob)
@@ -112,7 +116,7 @@ def connect(interactive, expected_account=None):
     if interactive:
         flow = Flow.from_client_config(config, [DRIVE_SCOPE],
                                             autogenerate_code_verifier=True)
-        c = flow.run_local_server(host='127.0.0.1', port=0, prompt='select_account consent',
+        c = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True, prompt='select_account consent',
                                   authorization_prompt_message=None, timeout_seconds=180)
     else:
         # The old single-account token is only accepted after checking account identity.

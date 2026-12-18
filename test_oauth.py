@@ -38,6 +38,7 @@ class OAuthTests(unittest.TestCase):
         self.assertEqual(args.args[1],[nube.DRIVE_SCOPE])
         self.assertTrue(args.kwargs['autogenerate_code_verifier'])
         run=self.flow.from_client_config.return_value.run_local_server.call_args.kwargs
+        self.assertTrue(run['open_browser'])
         self.assertIsNone(run['authorization_prompt_message'])
         self.assertEqual(run['host'],'127.0.0.1')
         self.assertEqual(run['prompt'],'select_account consent')
@@ -45,10 +46,12 @@ class OAuthTests(unittest.TestCase):
 
     def test_login_failure_categories(self):
         try:
+            from oauthlib.oauth2 import AccessDeniedError
             from google.auth.exceptions import RefreshError, TransportError
             from requests.exceptions import ConnectionError, Timeout, HTTPError
         except ImportError:
             self.skipTest('Optional Google Drive libraries unavailable')
+        self.assertEqual(nube.login_failure(AccessDeniedError()), 'cancelled')
         for error in (TransportError(), ConnectionError(), Timeout()):
             self.assertEqual(nube.login_failure(error), 'network')
         self.assertEqual(nube.login_failure(RefreshError('private', {'error':'invalid_grant'})),
@@ -110,7 +113,7 @@ class OAuthTests(unittest.TestCase):
                 ttk.Label.return_value.config.reset_mock()
                 Partidas.main()
                 texts=[c.kwargs.get('text') for c in ttk.Label.return_value.config.call_args_list]
-                expected=('No se encontró la sesión guardada. Elegí «Vincular Google Drive».'
+                expected=('No se encontró la sesión guardada. Elegí «Conectar con Google».'
                           if remembered else 'Modo local')
                 self.assertEqual(texts[-1],expected)
                 self.vault.get_password.assert_called()
@@ -120,5 +123,42 @@ class OAuthTests(unittest.TestCase):
         self.client.unlink()
         self.assertIsNone(nube.connect(False,'A'))
         self.flow.from_client_config.assert_not_called()
+
+    def test_changed_client_cannot_refresh_previous_session(self):
+        store={}
+        self.vault.set_password.side_effect=lambda service,key,value:store.update({(service,key):value})
+        self.vault.get_password.side_effect=lambda service,key:store.get((service,key))
+        self.flow.from_client_config.return_value.run_local_server.return_value=self.personal
+        nube.connect(True)
+        self.client.write_bytes(self.client.read_bytes().replace(b'demo.apps',b'other.apps'))
+        self.assertIsNone(nube.connect(False,'A'))
+        self.personal.refresh.assert_not_called()
+        self.flow.from_client_config.assert_called_once()
+
+
+class PortableDesktopTests(unittest.TestCase):
+    def test_owner_export_and_advanced_override(self):
+        import os
+        from build_windows.portable_build import desktop_resource
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ,LOCALAPPDATA=td,
+                SAVEPHOENIX_PORTABLE_HOME=td,SAVEPHOENIX_PROJECT_ID='qa'), \
+                patch.object(nube,'__file__',str(Path(td)/'nube.py')):
+            source=Path(td)/'input.json'
+            os.environ['SAVEPHOENIX_DESKTOP_JSON']=str(source)
+            with self.assertRaises(ValueError):desktop_resource()
+            data=dict(project_id='qa',client_id='123-test.apps.googleusercontent.com',
+                      client_secret='test-only',auth_uri='https://example.invalid')
+            for invalid in ({'web':data},{'installed':dict(data,project_id='other')},
+                            {'installed':dict(data,client_id='invalid')}):
+                source.write_text(json.dumps(invalid))
+                with self.assertRaises(ValueError):desktop_resource()
+            source.write_text(json.dumps({'installed':data}))
+            resource=Path(td)/'credentials.desktop.json'
+            resource.write_bytes(desktop_resource())
+            self.assertEqual(nube.credentials_path(),resource)
+            self.assertEqual(set(json.loads(resource.read_bytes())['installed']),{'client_id','client_secret'})
+            self.assertFalse(nube.user_credentials_path().exists())
+            nube.import_client(source)
+            self.assertEqual(nube.credentials_path(),nube.user_credentials_path())
 
 if __name__=='__main__': unittest.main()

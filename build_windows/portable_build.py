@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import struct
 import subprocess
@@ -46,7 +47,31 @@ def wheel_install(path, folder):
         archive.extractall(folder)
 
 
+def desktop_resource():
+    """Read only the owner-selected Desktop export. Do not copy the input file."""
+    try:
+        source = Path(os.environ["SAVEPHOENIX_DESKTOP_JSON"]).resolve(strict=True)
+        if source.is_relative_to(SOURCE) or source.stat().st_size > 65536:
+            raise ValueError()
+        data = json.loads(source.read_text(encoding="utf-8-sig"))
+        if set(data) != {"installed"}:
+            raise ValueError()
+        client = data["installed"]
+        if client["project_id"] != os.environ["SAVEPHOENIX_PROJECT_ID"] or not client["project_id"]:
+            raise ValueError()
+        cid, value = client["client_id"], client["client_secret"]
+        if not re.fullmatch(r"[0-9]+-[a-z0-9]+[.]apps[.]googleusercontent[.]com", cid):
+            raise ValueError()
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+            raise ValueError()
+        return json.dumps({"installed": {"client_id": cid, "client_secret": value}},
+                          sort_keys=True).encode("ascii")
+    except (KeyError, OSError, TypeError, ValueError):
+        raise ValueError("Expected the external SavePhoenix Desktop export and matching project ID") from None
+
+
 def assemble(opts):
+    desktop = desktop_resource() if opts.google_desktop else None
     output = opts.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     lock = json.loads((HERE / "wheels-win-amd64.json").read_text(encoding="utf-8"))
@@ -89,6 +114,8 @@ def assemble(opts):
         for name in APP:
             shutil.copy2(SOURCE / name, app / name)
         shutil.copy2(HERE / "boot_savephoenix.py", app)
+        if desktop:
+            (app / "credentials.desktop.json").write_bytes(desktop)
         docs = stage / "Guías"
         docs.mkdir()
         for item in ('GUIA.md','GUIDE.en.md','arcade.png','PRUEBAS.md','REFERENCIAS.md','UBICACIONES.md'):
@@ -141,7 +168,8 @@ def assemble(opts):
             assert p.is_file(), p
         assert not list(stage.rglob("credentials.json"))
         names = [p.relative_to(scratch).as_posix() for p in stage.rglob("*") if p.is_file()]
-        final = output / "SavePhoenix-Beta08-Windows-x64-Portable.zip"
+        final = output / ("SavePhoenix-Alfa02-Google-Test-Windows-x64-Portable.zip" if desktop
+                          else "SavePhoenix-Beta08-Windows-x64-Portable.zip")
         with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for name in sorted(names):
                 z.write(scratch / name, name)
@@ -163,4 +191,6 @@ if __name__ == "__main__":
     parser.add_argument("--go", default="go")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--keep-stage", action="store_true")
+    parser.add_argument("--google-desktop", action="store_true",
+                        help="Build a test portable using the owner-provided SavePhoenix Desktop client")
     assemble(parser.parse_args())

@@ -46,8 +46,8 @@ Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en 
 
 ### Google Drive directo (opcional)
 
-1. Instalá el mismo cliente OAuth de escritorio en los dos equipos: habilitá Drive API en Google Cloud y guardá su JSON como `%LOCALAPPDATA%\SavePhoenix\credentials.json`. También podés elegir el JSON descargado con **Importar cliente OAuth de Google** en **Configurar juego**. Esto no sustituye la configuración en Google Cloud. Ningún cliente ni secreto viene en el ZIP. [Configuración detallada](LEEME.txt).
-2. Pulsá **Vincular Google Drive** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
+1. Usá el portable con Google configurado por el mantenedor en ambos equipos. No necesitás archivos de Google Cloud. Si ya importaste un cliente propio, se conserva su prioridad.
+2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
 3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Luego editá o agregá cada juego con **Google Drive directo**. SavePhoenix crea una subcarpeta propia por juego; usá el mismo nombre al configurarlo en ambos equipos.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 

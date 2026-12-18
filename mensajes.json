@@ -84,7 +84,7 @@
     "pt": "Automático ao fechar"
   },
   "Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.": {
-    "en": "Authorization expired or revoked. Link Google Drive again. Local backups still work.",
+    "en": "Authorization expired or revoked. Connect with Google again. Local backups still work.",
     "pt": "Autorização expirada ou revogada. Vincule o Google Drive novamente. Os backups locais continuam funcionando."
   },
   "Aún no pude confirmar el estado del juego.": {
@@ -139,9 +139,17 @@
     "en": "With the game closed, revert to the previous backup?\nYes · Restore the whole folder and keep trial progress separately.\nNo · Keep changes and create a local backup.\nCancel · Stay in trial mode.",
     "pt": "Com o jogo fechado, voltar ao backup anterior?\nSim · Restaurar a pasta inteira e guardar o progresso do teste separadamente.\nNão · Manter as alterações e criar um backup local.\nCancelar · Continuar em teste."
   },
+  "Conectar con Google": {
+    "en": "Connect with Google",
+    "pt": "Conectar com o Google"
+  },
   "Conectá la cuenta de Google original.": {
     "en": "Connect the original Google account.",
     "pt": "Conecte a conta original do Google."
+  },
+  "Conexión con Google cancelada. Las copias locales siguen funcionando.": {
+    "en": "Google connection cancelled. Local backups still work.",
+    "pt": "Conexão com o Google cancelada. Os backups locais continuam funcionando."
   },
   "Configuración guardada.": {
     "en": "Settings saved.",
@@ -323,6 +331,10 @@
     "en": "Waiting for the game to close…",
     "pt": "Aguardando o fechamento do jogo…"
   },
+  "Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.": {
+    "en": "Google is not configured. Ask the maintainer for the Google-enabled portable. Local backups still work. See LEEME.txt.",
+    "pt": "Google não configurado. Peça ao mantenedor a edição portátil com Google. Os backups locais continuam funcionando. Consulte LEEME.txt."
+  },
   "Evitá enlaces y carpetas redirigidas.": {
     "en": "Avoid links and redirected folders.",
     "pt": "Evite links e pastas redirecionadas."
@@ -330,10 +342,6 @@
   "Falló la verificación.": {
     "en": "Verification failed.",
     "pt": "Falha na verificação."
-  },
-  "Falta credentials.json de Google Cloud. Consultá LEEME.txt.": {
-    "en": "Missing Google Cloud credentials.json. See README.en.md.",
-    "pt": "Falta o credentials.json do Google Cloud. Consulte README.pt.md."
   },
   "Falta la copia de prueba.": {
     "en": "Trial backup missing.",
@@ -350,6 +358,10 @@
   "Google Drive conectado.": {
     "en": "Google Drive connected.",
     "pt": "Google Drive conectado."
+  },
+  "Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».": {
+    "en": "Google Drive connected. Choose a destination in “Google Drive folder”.",
+    "pt": "Google Drive conectado. Escolha o destino em “Pasta do Google Drive”."
   },
   "Google Drive directo con la cuenta vinculada": {
     "en": "Direct Google Drive with the linked account",
@@ -555,9 +567,9 @@
     "en": "No local save is available and Google Drive is unavailable.",
     "pt": "Não há save local e o Google Drive está indisponível."
   },
-  "No se encontró la sesión guardada. Elegí «Vincular Google Drive».": {
-    "en": "Saved session not found. Select “Link Google Drive”.",
-    "pt": "Sessão salva não encontrada. Escolha “Vincular Google Drive”."
+  "No se encontró la sesión guardada. Elegí «Conectar con Google».": {
+    "en": "Saved session not found. Select “Connect with Google”.",
+    "pt": "Sessão salva não encontrada. Escolha “Conectar com o Google”."
   },
   "No se guardó el ZIP. Revisá el comentario y el tamaño de los archivos.": {
     "en": "The ZIP was not saved. Check the comment and file sizes.",
@@ -810,10 +822,6 @@
   "Versión nueva lista": {
     "en": "New version ready",
     "pt": "Nova versão pronta"
-  },
-  "Vincular Google Drive": {
-    "en": "Link Google Drive",
-    "pt": "Vincular Google Drive"
   },
   "Ya existe un juego con ese nombre.": {
     "en": "A game with this name already exists.",

@@ -16,3 +16,25 @@ Se valida PE x64, el subsistema gráfico, los archivos de Tcl/Tk y TLS y los CRC
 ## Prueba en Windows
 
 Extraé todo el paquete. Desde la terminal, ejecutá `.\SavePhoenix.exe --self-test`. Al terminar, revisá `%LOCALAPPDATA%\SavePhoenix\self-test.txt`. Comprueba que el monitor de Windows detecta su propio proceso, migra un perfil JSON ficticio a SQLite sin tocar el JSON, abre un control Tk oculto y carga las dependencias de OAuth y el almacén local de credenciales sin conectar una cuenta ni tocar partidas. Luego abrí `SavePhoenix.exe` normalmente y usá carpetas ficticias para probar copia, restauración y una vuelta PC ↔ Legion Go. Para comprobar la detección externa, elegí el ejecutable real de un juego, vinculalo a carpetas de prueba, activá el respaldo externo, minimizá SavePhoenix, abrí el juego desde su tienda y cerralo. Confirmá luego que apareció una copia. Si activás el inicio con Windows, comprobá que vuelve a abrir minimizado en el siguiente inicio de sesión. La verificación estática del empaquetado no reemplaza esta prueba.
+
+## Portable de prueba con Google para el propietario de SavePhoenix
+
+Sin la opción `--google-desktop`, el empaquetador no incorpora ningún cliente. No publiques una edición con Google hasta verificar su funcionamiento en Windows.
+
+1. En el proyecto de Google Cloud propiedad de SavePhoenix, habilitá Google Drive API. En [Google Auth Platform](https://developers.google.com/workspace/guides/configure-oauth-consent), configurá la marca SavePhoenix, el soporte y la audiencia. Para pruebas externas agregá solo testers autorizados. En Acceso a datos declará únicamente `https://www.googleapis.com/auth/drive.file`.
+2. En [Clientes](https://developers.google.com/workspace/guides/create-credentials), creá un ID OAuth de tipo Aplicación de escritorio para SavePhoenix. Descargá su exportación original fuera del repositorio y de la salida. Comprobá que el ID de cliente corresponde al de la consola. El empaquetador contrasta el identificador del proyecto, pero no acredita la propiedad del cliente.
+3. En una sesión privada de PowerShell, desde el repositorio y con los insumos indicados arriba, ejecutá lo siguiente. Usá un directorio de salida nuevo.
+
+```powershell
+$env:SAVEPHOENIX_DESKTOP_JSON = Read-Host 'Ruta absoluta del JSON Desktop'
+$env:SAVEPHOENIX_PROJECT_ID = Read-Host 'ID del proyecto SavePhoenix en Google Cloud'
+try {
+    python build_windows/portable_build.py --runtime "$HOME\python-windows-x64.tar.gz" --wheels "$HOME\wheels" --output dist/google-test --google-desktop
+} finally {
+    Remove-Item Env:SAVEPHOENIX_DESKTOP_JSON, Env:SAVEPHOENIX_PROJECT_ID
+}
+```
+
+El ZIP de prueba incluye solo `client_id` y el valor `client_secret` del [cliente público Desktop](https://developers.google.com/identity/protocols/oauth2/native-app) en `app/credentials.desktop.json`. Ambos son legibles por quien reciba el ZIP. Nunca uses un secreto confidencial, un cliente Web, credenciales de terceros ni tokens. No imprimas ni subas el JSON a Git. El inicio usa PKCE y retorno a 127.0.0.1 con puerto efímero.
+
+4. Probá en un perfil limpio de Windows. Abrí SavePhoenix.exe, pulsá **Conectar con Google**, consentí en el navegador y comprobá el correo en la app. Reiniciá y verificá que no se abra el navegador. Elegí una carpeta de prueba desde **Carpeta de Google Drive**. Usá un archivo ficticio para respaldar, sincronizar y restaurar. Repetí cancelando el consentimiento y sin red, verificando que **Respaldar ahora** funciona localmente. Un cliente personal previo mantiene prioridad. Si cambia el cliente, volvé a autorizar y comprobá la carpeta antes de aceptar cualquier cambio de destino.
