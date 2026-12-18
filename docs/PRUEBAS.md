@@ -7,7 +7,7 @@ Se usaron partidas ficticias. Las verificaciones se hicieron en Windows 11 x64 2
 | Prueba | Entorno y resultado |
 | --- | --- |
 | Base Beta 06 | Pasaron las 25 pruebas originales antes de modificar el proyecto. |
-| Regresión | Pasaron 33 pruebas de unittest, además de prueba.py y Demo.py. Incluyen historial, contenido alterado, modo de prueba, restauración y catálogo de mensajes en español, inglés y portugués. |
+| Regresión | Pasaron 37 pruebas de unittest, además de prueba.py y Demo.py. Incluyen historial, contenido alterado, modo de prueba, restauración y catálogo de mensajes en español, inglés y portugués. |
 | Proceso externo | En Windows se abrió la interfaz real desde el código con un perfil temporal y dos procesos pythonw.exe de 6 y 14 segundos. El monitor usó la API real de procesos. Después del último cierre apareció un único ZIP verificado y se replicó en otra carpeta local. |
 | Ventanas | Se observó el estado minimizado con --minimized. Se comprobó el paso a pantalla completa con F11 y la vuelta a una ventana de 1080 × 690 con Esc en un escritorio de 1280 × 800. Se verificó el comando de inicio y su eliminación con un registro simulado. |
 | Trabajo durante el juego | Se instrumentaron el historial, el recorrido de partidas, la copia y el intercambio. Durante la muestra no se llamó a esas operaciones. |
@@ -26,6 +26,8 @@ Dos ejecuciones del script de Windows, con una muestra de 8,01 segundos por ejec
 | 2 | 0,195 % | 41,05 MiB | 0 B y 0 B |
 
 La CPU usa tiempo de proceso dividido por tiempo transcurrido. La RAM proviene de GetProcessMemoryInfo. GetProcessIoCounters mide bytes de E/S del proceso, no actividad física total del disco. La muestra excluye el arranque, el primer registro de la sesión y la compresión posterior. No permite estimar autonomía ni rendimiento general. Una transferencia iniciada antes de jugar puede terminar. La detección por sondeo puede perder procesos muy breves.
+
+Se agregaron casos para una copia dañada con partida sin cambios, la lista de archivos afectados, el cambio de partida después de la vista previa y la omisión de lecturas redundantes en consultas automáticas. Una sincronización manual vuelve a comprobar el contenido completo.
 
 ## Reproducción
 
@@ -47,4 +49,4 @@ La última prueba requiere una sesión de escritorio interactiva y ejecutables p
 - Dos equipos físicos, Google Drive para escritorio y una cuenta OAuth real, incluidos la renovación del token, la latencia del listado y la pérdida de red real. El ensayo de Drive simulado no garantiza la ausencia de duplicados con un listado remoto desactualizado.
 - Cortes de energía físicos, carpetas grandes, disco casi lleno, carreras con servicios de sincronización y mediciones largas de consumo de disco y batería.
 
-**English summary.** The 33 automated tests and sample scenarios passed. Windows testing used real process enumeration, two dummy game processes, a temporary profile and a local mirror. The monitor used 0.195–0.390% of one logical core across two short samples, with 41.05–44.46 MiB resident and no measured process I/O during those intervals. Physical disk activity was not isolated. Drive and cross-device scenarios were simulated. Real storefronts, sign-in startup, Windows 10, Legion Go hardware and live Google Drive remain unverified.
+**English summary.** The 37 automated tests and sample scenarios passed. Windows testing used real process enumeration, two dummy game processes, a temporary profile and a local mirror. The monitor used 0.195–0.390% of one logical core across two short samples, with 41.05–44.46 MiB resident and no measured process I/O during those intervals. Physical disk activity was not isolated. Drive and cross-device scenarios were simulated. Real storefronts, sign-in startup, Windows 10, Legion Go hardware and live Google Drive remain unverified.

@@ -4,6 +4,16 @@
 
 ![Pantalla inicial de SavePhoenix Beta 07 en Windows](arcade.png)
 
+## Ayuda dentro de la app
+
+Pulsá **F1** para ver la guía rápida en cualquier momento. Configurá un perfil en tres pasos.
+
+1. **Juego**. Elegí cuándo respaldar y buscá el archivo .exe si querés detección automática.
+2. **Partidas**. Agregá las ubicaciones que contienen el progreso. Usá **Quitar de la lista** para corregir una selección sin borrar datos.
+3. **Destino**. Seleccioná solo este equipo, carpeta sincronizada o Google Drive directo. Pulsá **Guardar configuración**.
+
+En el historial, **Base local** identifica la copia que se aplicó o guardó por última vez aquí. El juego podría haber cambiado después. Seleccioná una fila para habilitar la restauración. La vista previa incluye los totales y hasta siete archivos afectados. Si la partida cambia antes de confirmar, se cancela la operación.
+
 ## 1. Prepará los dos dispositivos
 
 Extraé **todo** el ZIP portable de Windows x64 en una ubicación permanente de cada equipo. Abrí **SavePhoenix.exe**. Mantené juntas las carpetas `app`, `runtime` y el ejecutable. No necesitás instalar Python. El ZIP de código de GitHub sirve para desarrollar y compilar.
@@ -30,7 +40,7 @@ Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en
 | Historial local | Dejalo vacío para usar la caché local. Si lo personalizás, elegí una carpeta exclusiva, disponible sin conexión. |
 | Respaldo | **Automático al cerrar** observa el ejecutable. **Solo manual** espera a que pulses Respaldar ahora. **Desactivado** pausa el respaldo y la sincronización del perfil. |
 
-**Sugerir juegos** busca al pedirlo en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar selección** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
+**Sugerir juegos** busca al pedirlo en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar de la lista** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
 
 ## 4. Elegí cómo compartir las copias
 

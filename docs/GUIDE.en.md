@@ -4,6 +4,12 @@
 
 ![SavePhoenix Beta 07 running on Windows in Spanish](arcade.png)
 
+## In-app help
+
+Press **F1** for the quick guide. The three setup steps are **Game** (backup mode and executable), **Saves** (folders or files) and **Destination** (local only, synced folder or direct Google Drive). Finish with **Save settings**.
+
+Select a history row to enable restore. The local baseline is the last version applied or backed up here. Your game may have changed since then. The preview shows totals and up to seven affected files. Restore stops if the local save changes before confirmation.
+
 ## Set up each device
 
 Extract the entire Windows x64 portable ZIP into a permanent folder. Run **SavePhoenix.exe**. Keep the executable together with the `runtime` and `app` folders. Python is bundled. GitHub’s source ZIP is for development.
