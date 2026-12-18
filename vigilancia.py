@@ -118,6 +118,10 @@ class Watcher:
         self.quiet_seconds = max(0.0, float(quiet_seconds))
         self._runs = {}
 
+    @property
+    def waiting(self):
+        return bool(self._runs)
+
     def update(self, states, now=None):
         if now is None:
             now = time.monotonic()

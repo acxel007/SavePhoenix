@@ -54,6 +54,8 @@ def exchange(profile, connection, guard):
     if 'account' in profile:
         if not connection:
             connection = nube.connect(False)
+        if not connection:
+            raise ValueError(tr('Conectá la cuenta de Google original.'))
         nube.sync(connection, profile, guard)
     elif profile.get('mirror'):
         mirror = Path(profile['mirror'])

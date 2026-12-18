@@ -83,6 +83,14 @@ Partidas.restore(g,Path(sys.argv[2]))
             app.restore(dict(save=str(self.save),cloud=str(self.cloud)), self.first)
         self.check('B')
 
+    def test_wrong_game_is_rejected_before_replacement(self):
+        self.g['game_key']='one'
+        app.backup(self.g)
+        self.write('C')
+        with self.assertRaises(ValueError):
+            app.restore(dict(self.g,game_key='another'),self.cloud/self.g['id'])
+        self.check('C')
+
     def test_restart_during_commit(self):
         def guard():
             if self.slot.exists() and (self.save / 'game.bin').read_text()=='A':
