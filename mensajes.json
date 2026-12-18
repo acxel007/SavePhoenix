@@ -518,5 +518,9 @@
   "Dispositivo {device} · {add} nuevos · {change} cambios · {remove} retirados": {
     "en": "Device {device} · {add} new · {change} changed · {remove} removed",
     "pt": "Dispositivo {device} · {add} novos · {change} alterados · {remove} removidos"
+  },
+  "Sincronización en pausa.": {
+    "en": "Sync paused.",
+    "pt": "Sincronização pausada."
   }
 }

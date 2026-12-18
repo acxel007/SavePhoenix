@@ -31,7 +31,11 @@ def connect(interactive):
         if not interactive:
             return None
         raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
-    import keyring
+    if os.name == 'nt':
+        from keyring.backends.Windows import WinVaultKeyring
+        keyring = WinVaultKeyring()
+    else:
+        import keyring
     from google_auth_oauthlib.flow import InstalledAppFlow
     from google.auth.transport.requests import AuthorizedSession, Request
     from google.oauth2.credentials import Credentials
@@ -70,8 +74,9 @@ def _checksum(path):
 
 
 def _ordinary_file(path):
-    stat = path.lstat()
-    if path.is_symlink() or getattr(stat, 'st_file_attributes', 0) & 1024 or not path.is_file():
+    from ubicaciones import check
+    check(path)
+    if not path.is_file():
         raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
 
 
@@ -104,11 +109,12 @@ def _download(session, url, target, expected):
             temp.unlink(missing_ok=True)
 
 
-def _upload_large(session, path, meta, total):
+def _upload_large(session, path, meta, total, guard):
     # Google Drive recommends resumable uploads above 5 MB.
     with path.open('rb') as body:
         expected = hashlib.file_digest(body, 'md5').hexdigest()
         body.seek(0)
+        guard()
         with closing(session.post(UPLOAD, params={'uploadType': 'resumable', 'fields': 'id,md5Checksum'},
                                   data=meta, headers={'Content-Type': 'application/json; charset=UTF-8',
                                                       'X-Upload-Content-Type': 'application/zip',
@@ -146,12 +152,12 @@ def _upload_large(session, path, meta, total):
         raise ValueError(tr('Subida sin verificar'))
 
 
-def _upload(session, path, key):
+def _upload(session, path, key, guard):
     _ordinary_file(path)
     meta = json.dumps({'name': path.name, 'appProperties': {'pg': key}}).encode('utf-8')
     size = path.stat().st_size
     if size > 5_000_000:
-        return _upload_large(session, path, meta, size)
+        return _upload_large(session, path, meta, size, guard)
     boundary = os.urandom(20).hex()
     mark = ('--' + boundary).encode()
     # Spools to disk for large copies: no whole ZIP or response in app memory.
@@ -166,6 +172,7 @@ def _upload(session, path, key):
         body.write(b'\r\n' + mark + b'--\r\n')
         size = body.tell()
         body.seek(0)
+        guard()
         with closing(session.post(UPLOAD,
                                   params={'uploadType': 'multipart', 'fields': 'id,md5Checksum'},
                                   data=body, headers={'Content-Type': 'multipart/related; boundary=' + boundary,
@@ -176,7 +183,10 @@ def _upload(session, path, key):
                 raise ValueError(tr('Subida sin verificar'))
 
 
-def sync(connection, g):
+def sync(connection, g, guard=lambda: None):
+    guard()
+    from ubicaciones import check
+    check(Path(g['cloud']))
     if not connection or connection[1]['permissionId'] != g['account']:
         raise ValueError(tr('Conectá la cuenta de Google original.'))
     session = connection[0]
@@ -188,7 +198,10 @@ def sync(connection, g):
     params = {'q': "trashed=false and appProperties has { key='pg' and value='" + key + "' }",
               'fields': 'nextPageToken,files(id,name,md5Checksum)'}
     seen = {}
+    # An archive created during this sync belongs to the next pass.
+    outgoing = sorted(folder.glob('PG-*.zip'))
     while True:
+        guard()
         with closing(session.get(url, params=params.copy(), timeout=30)) as r:
             r.raise_for_status()
             page = r.json()
@@ -203,6 +216,7 @@ def sync(connection, g):
                 if seen[name] != expected:
                     raise ValueError(tr('Copia diferente con el mismo nombre.'))
                 continue
+            guard()
             p = folder / name
             if p.exists() or p.is_symlink():
                 _ordinary_file(p)
@@ -214,6 +228,7 @@ def sync(connection, g):
         if not page.get('nextPageToken'):
             break
         params['pageToken'] = page['nextPageToken']
-    for p in sorted(folder.glob('PG-*.zip')):
+    for p in outgoing:
         if VERSION.fullmatch(p.name) and p.name not in seen:
-            _upload(session, p, key)
+            guard()
+            _upload(session, p, key, guard)

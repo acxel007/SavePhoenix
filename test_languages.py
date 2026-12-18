@@ -24,7 +24,7 @@ class Languages(unittest.TestCase):
 
     def test_catalog(self):
         used = set()
-        for name in ['Partidas.py', 'Demo.py', 'ubicaciones.py', 'nube.py']:
+        for name in ['Partidas.py', 'Demo.py', 'intercambio.py', 'ubicaciones.py', 'nube.py']:
             tree = ast.parse(Path(__file__).with_name(name).read_text(encoding='utf-8'))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('tr','label','option','button'):

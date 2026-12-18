@@ -1,0 +1,72 @@
+"""Append-only folder exchange and background session handling."""
+import os
+from pathlib import Path
+import tempfile
+
+import nube
+from idiomas import tr
+from ubicaciones import check, hash_file
+
+
+def copy_missing(source, target, guard):
+    check(source)
+    check(target)
+    for original in sorted(source.glob('PG-*.zip')):
+        if not nube.VERSION.fullmatch(original.name):
+            continue
+        guard()
+        check(original)
+        dest = target / original.name
+        if os.path.lexists(dest):
+            check(dest)
+            if dest.stat().st_size != original.stat().st_size or hash_file(dest) != hash_file(original):
+                raise ValueError(tr('Copia diferente con el mismo nombre.'))
+            continue
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=target, delete=False, suffix='.partial') as out:
+                tmp = Path(out.name)
+                with original.open('rb') as src:
+                    for chunk in iter(lambda: src.read(1024 * 1024), b''):
+                        guard()
+                        out.write(chunk)
+                out.flush()
+                os.fsync(out.fileno())
+            if hash_file(tmp) != hash_file(original):
+                raise ValueError(tr('Falló la verificación.'))
+            guard()
+            # On Windows rename fails if the target appeared meanwhile.
+            if os.name == 'nt':
+                tmp.rename(dest)
+            else:
+                os.link(tmp, dest)
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+
+
+def exchange(profile, connection, guard):
+    guard()
+    if profile.get('trial') or profile.get('mode') == 'off':
+        raise ValueError(tr('Sincronización en pausa.'))
+    cache = Path(profile['cloud'])
+    check(cache)
+    if 'account' in profile:
+        if not connection:
+            connection = nube.connect(False)
+        nube.sync(connection, profile, guard)
+    elif profile.get('mirror'):
+        mirror = Path(profile['mirror'])
+        copy_missing(mirror, cache, guard)
+        copy_missing(cache, mirror, guard)
+    return connection
+
+
+def connected(g):
+    return bool(g.get('account') or g.get('mirror'))
+
+
+def due(g, now, retry):
+    return (connected(g) and not g.get('trial') and g.get('mode') != 'off'
+            and not g.get('pending_backup') and now >= retry
+            and (g.get('pending_upload') or g.get('mode') != 'manual'))
