@@ -1,4 +1,4 @@
-SavePhoenix | Beta 05 portable para Windows x64
+SavePhoenix | Beta 06 portable para Windows x64
 
 Extraé todo el ZIP. Abrí SavePhoenix.exe. Probá primero en modo local con una
 carpeta de partidas ficticias y otra de copias. No necesitás instalar Python

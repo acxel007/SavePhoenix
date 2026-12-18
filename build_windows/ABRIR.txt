@@ -1,11 +1,14 @@
-SavePhoenix | Beta 05 portable | Windows 10/11 x64
+SavePhoenix | Beta 06 portable | Windows 10/11 x64
 
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
 2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.
    Conservá app, runtime y el .exe juntos.
 3. Empezá con una carpeta de partidas ficticias y otra carpeta para las copias.
    No uses esta beta como único respaldo de partidas que te importen.
-4. Para nube podés usar una carpeta sincronizada por Drive para escritorio.
+4. Pulsá Elegir ejecutable del juego, elegí su .exe real y activá el
+   respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.
+   Activá el inicio con Windows para que SavePhoenix se abra minimizado.
+5. Para nube podés usar una carpeta sincronizada por Drive para escritorio.
    Google Drive directo es opcional y requiere tus propias credenciales OAuth.
    La guía completa en tres idiomas está en la carpeta Guías.
 

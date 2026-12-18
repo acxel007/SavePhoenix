@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
 RUNTIME_SHA256 = "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932"
 LAUNCHER = "SavePhoenix.exe"
-APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py")
+APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py")
 
 
 def hash_file(p):
@@ -132,7 +132,7 @@ def assemble(opts):
             assert p.is_file(), p
         assert not list(stage.rglob("credentials.json"))
         names = [p.relative_to(scratch).as_posix() for p in stage.rglob("*") if p.is_file()]
-        final = output / "SavePhoenix-Beta05-Windows-x64-Portable.zip"
+        final = output / "SavePhoenix-Beta06-Windows-x64-Portable.zip"
         with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for name in sorted(names):
                 z.write(scratch / name, name)

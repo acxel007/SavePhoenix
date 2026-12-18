@@ -33,8 +33,8 @@ func main() {
 		}
 	}
 	args := []string{"-I", "-B", boot}
-	if len(os.Args) == 2 && os.Args[1] == "--self-test" {
-		args = append(args, "--self-test")
+	if len(os.Args) == 2 && (os.Args[1] == "--self-test" || os.Args[1] == "--minimized") {
+		args = append(args, os.Args[1])
 	}
 	command := exec.Command(runtime, args...)
 	command.Dir = filepath.Join(home, "app")
@@ -49,7 +49,12 @@ func main() {
 		showError("No se pudo iniciar SavePhoenix. / SavePhoenix could not start. / Não foi possível iniciar o SavePhoenix.")
 		os.Exit(1)
 	}
-	if err := command.Wait(); err != nil {
-		os.Exit(1)
+	// The GUI child owns its lifecycle; do not keep a second process resident.
+	if len(os.Args) == 2 && os.Args[1] == "--self-test" {
+		if err := command.Wait(); err != nil {
+			os.Exit(1)
+		}
+	} else {
+		_ = command.Process.Release()
 	}
 }

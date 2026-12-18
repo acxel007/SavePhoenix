@@ -311,14 +311,6 @@
     "en": "Sync and refresh history",
     "pt": "Sincronizar e atualizar histórico"
   },
-  "Restaurar antes de jugar si no hay conflicto": {
-    "en": "Restore before playing if there is no conflict",
-    "pt": "Restaurar antes de jogar se não houver conflito"
-  },
-  "Respaldar al cerrar el juego iniciado desde aquí": {
-    "en": "Back up when a game started here closes",
-    "pt": "Fazer backup ao fechar o jogo iniciado aqui"
-  },
   "Restaurar versión seleccionada": {
     "en": "Restore selected version",
     "pt": "Restaurar versão selecionada"
@@ -426,5 +418,97 @@
   "Respaldo local listo. Sincronizá cuando vuelva Google Drive.": {
     "en": "Local backup ready. Sync when Google Drive is available.",
     "pt": "Backup local pronto. Sincronize quando o Google Drive estiver disponível."
+  },
+  "Restaurar antes de jugar desde aquí si no hay conflicto": {
+    "en": "Auto-restore before launching here if there is no conflict",
+    "pt": "Restaurar antes de abrir por aqui se não houver conflito"
+  },
+  "Respaldar al cerrar si inicio desde aquí sin detección": {
+    "en": "Back up at exit when launched here without monitoring",
+    "pt": "Fazer backup ao fechar se aberto por aqui sem monitoramento"
+  },
+  "Respaldar al cerrar, incluso desde Steam u otro acceso": {
+    "en": "Back up at exit, including games launched through Steam",
+    "pt": "Fazer backup ao fechar, inclusive pela Steam ou outro atalho"
+  },
+  "Elegí el archivo .exe del juego, no el lanzador de la tienda.": {
+    "en": "Choose the game .exe file, not the store launcher.",
+    "pt": "Selecione o .exe do jogo, não o iniciador da loja."
+  },
+  "Ejecutable guardado. Activá la detección si querés abrir el juego desde fuera.": {
+    "en": "Executable saved. Enable monitoring to launch the game from elsewhere.",
+    "pt": "Executável salvo. Ative o monitoramento para abrir o jogo por outros meios."
+  },
+  "El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.": {
+    "en": "The game is running or could not be checked. Close it before continuing.",
+    "pt": "O jogo está aberto ou não foi possível verificar seu estado. Feche antes de continuar."
+  },
+  "Elegir ejecutable del juego": {
+    "en": "Choose game executable",
+    "pt": "Escolher executável do jogo"
+  },
+  "Minimizar": {
+    "en": "Minimize",
+    "pt": "Minimizar"
+  },
+  "La detección de juegos está disponible en Windows.": {
+    "en": "Game monitoring is available on Windows.",
+    "pt": "O monitoramento de jogos está disponível no Windows."
+  },
+  "Ejecutable: {name}": {
+    "en": "Executable: {name}",
+    "pt": "Executável: {name}"
+  },
+  "Dejá SavePhoenix abierto o minimizado para detectar el juego.": {
+    "en": "Keep SavePhoenix open or minimized to monitor the game.",
+    "pt": "Mantenha o SavePhoenix aberto ou minimizado para monitorar o jogo."
+  },
+  "Detección pausada durante la prueba.": {
+    "en": "Monitoring paused during the trial.",
+    "pt": "Monitoramento pausado durante o teste."
+  },
+  "No encuentro el ejecutable. Elegilo de nuevo.": {
+    "en": "Executable not found. Choose it again.",
+    "pt": "Executável não encontrado. Selecione novamente."
+  },
+  "Juego detectado. El respaldo se hará al cerrar.": {
+    "en": "Game detected. A backup will run when it closes.",
+    "pt": "Jogo detectado. O backup será feito ao fechar."
+  },
+  "Aún no pude confirmar el estado del juego.": {
+    "en": "The game status could not be confirmed yet.",
+    "pt": "Ainda não foi possível confirmar o estado do jogo."
+  },
+  "Hay copias locales pendientes de subir a Drive.": {
+    "en": "Local backups are waiting to upload to Drive.",
+    "pt": "Há backups locais aguardando envio ao Drive."
+  },
+  "Respaldo automático listo: {name}": {
+    "en": "Automatic backup ready: {name}",
+    "pt": "Backup automático pronto: {name}"
+  },
+  "Respaldo pendiente para {name}. Se reintentará al cerrar el juego.": {
+    "en": "Backup pending for {name}. It will retry when the game is closed.",
+    "pt": "Backup de {name} pendente. O aplicativo tentará de novo quando o jogo estiver fechado."
+  },
+  "Respaldo subido a Google Drive: {name}": {
+    "en": "Backup uploaded to Google Drive: {name}",
+    "pt": "Backup enviado ao Google Drive: {name}"
+  },
+  "Respaldo local listo. La subida a Drive sigue pendiente.": {
+    "en": "Local backup ready. Upload to Drive is still pending.",
+    "pt": "Backup local pronto. O envio para o Drive está pendente."
+  },
+  "Detección en segundo plano": {
+    "en": "Background monitoring",
+    "pt": "Monitoramento em segundo plano"
+  },
+  "¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.": {
+    "en": "Minimize to keep monitoring games?\nYes · Minimize. No · Exit and stop monitoring.",
+    "pt": "Minimizar para continuar monitorando jogos?\nSim · Minimizar. Não · Sair e parar o monitoramento."
+  },
+  "Hay una transferencia en curso. Esperá un momento y volvé a intentar.": {
+    "en": "A transfer is in progress. Wait a moment and try again.",
+    "pt": "Há uma transferência em andamento. Aguarde um momento e tente novamente."
   }
 }

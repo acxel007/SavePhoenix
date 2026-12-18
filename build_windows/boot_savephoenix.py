@@ -22,9 +22,12 @@ def self_test():
     import keyring
     import requests
     import Partidas
+    import vigilancia
 
     if sys.platform != "win32" or sys.maxsize <= 2**32:
         raise RuntimeError("Expected Windows x64")
+    if vigilancia.snapshot([sys.executable]).get(sys.executable) is not True:
+        raise RuntimeError("Could not initialize external game monitoring")
     root = tkinter.Tk()
     try:
         root.withdraw()

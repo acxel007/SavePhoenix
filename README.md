@@ -1,4 +1,4 @@
-# SavePhoenix · Beta 05 para Windows
+# SavePhoenix · Beta 06 para Windows
 
 **Español** · [English](README.en.md) · [Português](README.pt.md)
 
@@ -6,7 +6,7 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 
 ## Descargas e instalación
 
-- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta05-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
+- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta06-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
 - **Código fuente de GitHub:** **Code → Download ZIP** descarga el código, no el ejecutable. Para ejecutarlo desde el código, usá Python 3.11 o posterior con Tcl/Tk y abrí `Iniciar.cmd`.
 - **Compilar el portable:** seguí la [guía de compilación](build_windows/README.md), con versiones y huellas verificadas de las dependencias.
 - **Reportar un fallo:** [abrí un issue](https://github.com/acxel007/SavePhoenix/issues/new) con el resultado esperado, lo que ocurrió, tu versión de Windows y los pasos. No adjuntes partidas, perfiles, credenciales ni capturas con correos.
@@ -20,6 +20,17 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 
 **Antes de usar partidas reales**, conservá una copia independiente y cerrá el juego. Restaurar reemplaza la carpeta de partidas completa. Usá una carpeta exclusiva por juego, no Documentos, tu perfil ni toda la instalación del juego.
 
+## Respaldo automático sin abrir el juego desde SavePhoenix
+
+1. Agregá el juego y elegí su carpeta de partidas y su destino de copias.
+2. Pulsá **Elegir ejecutable del juego** y seleccioná el **.exe real del juego**, no `Steam.exe`, Epic ni un acceso directo. En Steam podés encontrar la carpeta desde las propiedades del juego.
+3. Marcá **Respaldar al cerrar, incluso desde Steam u otro acceso** y dejá SavePhoenix abierto o minimizado. Entrá al juego como de costumbre. Al cerrar todas sus ventanas, SavePhoenix espera unos segundos, verifica que el proceso terminó y crea la copia. Si vinculaste Drive, puede subir la copia en segundo plano; sin conexión conserva el respaldo local.
+4. Pulsá **Alternar inicio con Windows** en SavePhoenix para que se abra minimizado cuando iniciás sesión. La opción es reversible y no requiere permisos de administrador. Para activarla, guardá antes la app en una carpeta permanente.
+
+Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en cuando si el proceso sigue activo. Deja las nuevas copias y subidas para cuando los juegos vigilados estén cerrados. Si una subida empezó antes de que volvieras a jugar, puede terminar en segundo plano.
+
+**Respaldo y restauración son distintos.** Si abrís un juego por fuera, SavePhoenix no reemplaza tu partida tras detectar su arranque: el juego ya podría estar leyendo o escribiendo. Para traer progreso de otra PC, sincronizá y restaurá con el juego cerrado. El modo de abrirlo desde SavePhoenix sigue disponible si querés que revise una copia antes de lanzarlo. No cierres SavePhoenix por completo si querés que siga detectando juegos.
+
 ## De la PC a la Legion Go
 
 - **Carpeta sincronizada:** podés usar una carpeta de Google Drive para escritorio disponible sin conexión. Elegí un destino distinto por juego, compartí esa carpeta de copias entre equipos y mantené las partidas locales separadas. Esperá a que Drive termine antes de cambiar de equipo.
@@ -28,7 +39,7 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 
 ## Automatización y recuperación
 
-- Podés elegir si se revisa la versión más reciente antes de abrir el juego y si se respalda al cerrarlo. Esto funciona con el **ejecutable directo** abierto desde SavePhoenix, no con todos los lanzadores. Mantené la app abierta mientras jugás. Iniciar con Windows solo abre SavePhoenix.
+- La revisión y restauración **antes de abrir** es una opción del lanzamiento desde SavePhoenix. El respaldo **después del cierre** también puede funcionar sin usar su lanzador, con la detección del ejecutable activada.
 - Tras **restaurar a mano**, se respeta tu elección: el inicio automático no vuelve a aplicar otra copia encima. Esa pausa termina al crear un respaldo nuevo o al desactivar y reactivar la restauración automática.
 - Si Drive no está disponible y ya tenés una partida local, la app puede ofrecerte jugar sin descargar. Tu respaldo se crea localmente antes del intento de subirlo. Volvé a sincronizar cuando haya conexión.
 - Si el proceso se cierra entre los dos movimientos de una restauración, SavePhoenix intenta recuperar la carpeta anterior al volver a acceder al perfil. No borres carpetas `.previa-…` hasta revisar tu partida.
