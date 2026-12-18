@@ -521,11 +521,12 @@ def main():
         root.wait_window(pane)
     def finish_login():
         nonlocal connection,login_job
-        try: result,failed,interactive=login_results.get_nowait()
+        try: result,failure,interactive=login_results.get_nowait()
         except queue.Empty:
             root.after(300,finish_login)
             return
         login_job=False
+        retry_drive.pack_forget()
         if result is not None:
             if connection:
                 connection[0].close()
@@ -533,13 +534,21 @@ def main():
             db.remember_account(connection[1]['permissionId'])
             retry_upload.clear()
             show_account()
+            status.config(text=tr('Google Drive conectado.'))
             if interactive and not db.root_for(connection[1]['permissionId']):
                 try: choose_cloud_root()
                 except Exception: status.config(text=tr('No se pudo guardar la carpeta de Drive.'))
-        elif failed or interactive:
+        elif failure or interactive:
             diagnostico.record('sin_conexion')
             show_account()
-            status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
+            if failure=='network':
+                if not interactive:
+                    retry_drive.pack(before=link_drive,fill='x',pady=3)
+                status.config(text=tr('Sin conexión con Drive. Las copias locales siguen funcionando.'))
+            elif failure=='authorization':
+                status.config(text=tr('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.'))
+            else:
+                status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
     def login(interactive=True):
         nonlocal login_job
         try:
@@ -553,11 +562,13 @@ def main():
         if interactive and not nube.credentials_path().is_file():
             raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
         expected=None if interactive else db.last_account()
+        if interactive:
+            status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
         login_job=True
         def authorize():
             try: result=nube.connect(interactive,expected)
-            except Exception:login_results.put((None,True,interactive))
-            else:login_results.put((result,False,interactive))
+            except Exception as exc:login_results.put((None,nube.login_failure(exc),interactive))
+            else:login_results.put((result,None,interactive))
         threading.Thread(target=authorize,daemon=True,name='SavePhoenix-OAuth').start()
         root.after(300,finish_login)
     def configure_client():
@@ -805,7 +816,8 @@ def main():
         return w
     button('Agregar juego',add,ui.side,'Action.TButton')
     button('Configurar juego',lambda:edit(pick.get()),ui.side)
-    button('Vincular Google Drive',login,ui.side)
+    link_drive=button('Vincular Google Drive',login,ui.side)
+    retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Carpeta de Google Drive',choose_cloud_root,ui.side)
     button('Importar cliente OAuth de Google',configure_client,ui.settings)
     button('Alternar inicio con Windows',startup,ui.side)

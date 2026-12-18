@@ -38,9 +38,25 @@ class OAuthTests(unittest.TestCase):
         self.assertEqual(args.args[1],[nube.DRIVE_SCOPE])
         self.assertTrue(args.kwargs['autogenerate_code_verifier'])
         run=self.flow.from_client_config.return_value.run_local_server.call_args.kwargs
+        self.assertIsNone(run['authorization_prompt_message'])
         self.assertEqual(run['host'],'127.0.0.1')
         self.assertEqual(run['prompt'],'select_account consent')
         self.assertEqual(self.vault.set_password.call_args.args[1:],('drive:A','dummy-refresh'))
+
+    def test_login_failure_categories(self):
+        try:
+            from google.auth.exceptions import RefreshError, TransportError
+            from requests.exceptions import ConnectionError, Timeout, HTTPError
+        except ImportError:
+            self.skipTest('Optional Google Drive libraries unavailable')
+        for error in (TransportError(), ConnectionError(), Timeout()):
+            self.assertEqual(nube.login_failure(error), 'network')
+        self.assertEqual(nube.login_failure(RefreshError('private', {'error':'invalid_grant'})),
+                         'authorization')
+        self.assertEqual(nube.login_failure(HTTPError(response=MagicMock(status_code=401))),
+                         'authorization')
+        self.assertEqual(nube.login_failure(RefreshError('private', {'error':'invalid_client'})),
+                         'unknown')
 
     def test_startup_refresh_is_account_scoped_and_no_browser(self):
         self.vault.get_password.return_value='dummy-refresh'

@@ -81,6 +81,23 @@ def _oauth_components():
     return keyring, InstalledAppFlow, AuthorizedSession, Request, Credentials
 
 
+def login_failure(exc):
+    """Return only a safe category to the UI, never OAuth response text."""
+    try:
+        from google.auth.exceptions import RefreshError, TransportError
+        from requests.exceptions import ConnectionError, Timeout, HTTPError
+    except ImportError:
+        return 'unknown'
+    if isinstance(exc, (TransportError, ConnectionError, Timeout)):
+        return 'network'
+    if isinstance(exc, RefreshError) and any(
+            isinstance(arg, dict) and arg.get('error') == 'invalid_grant' for arg in exc.args):
+        return 'authorization'
+    if isinstance(exc, HTTPError) and getattr(exc.response, 'status_code', None) == 401:
+        return 'authorization'
+    return 'unknown'
+
+
 def connect(interactive, expected_account=None):
     """Use the browser only on request. Verify the Drive account before saving access."""
     client = credentials_path()
@@ -96,7 +113,7 @@ def connect(interactive, expected_account=None):
         flow = Flow.from_client_config(config, [DRIVE_SCOPE],
                                             autogenerate_code_verifier=True)
         c = flow.run_local_server(host='127.0.0.1', port=0, prompt='select_account consent',
-                                  timeout_seconds=180)
+                                  authorization_prompt_message=None, timeout_seconds=180)
     else:
         # The old single-account token is only accepted after checking account identity.
         raw = (keyring.get_password(service, 'drive:' + expected_account)

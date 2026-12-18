@@ -83,6 +83,10 @@
     "en": "Automatic on exit",
     "pt": "Automático ao fechar"
   },
+  "Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.": {
+    "en": "Authorization expired or revoked. Link Google Drive again. Local backups still work.",
+    "pt": "Autorização expirada ou revogada. Vincule o Google Drive novamente. Os backups locais continuam funcionando."
+  },
   "Aún no pude confirmar el estado del juego.": {
     "en": "The game status could not be confirmed yet.",
     "pt": "Ainda não foi possível confirmar o estado do jogo."
@@ -126,6 +130,10 @@
   "Cliente OAuth importado. Ahora podés vincular Google Drive.": {
     "en": "OAuth client imported. You can now link Google Drive.",
     "pt": "Cliente OAuth importado. Agora você pode vincular o Google Drive."
+  },
+  "Completá la autorización de Google Drive en el navegador.": {
+    "en": "Finish authorizing Google Drive in your browser.",
+    "pt": "Conclua a autorização do Google Drive no navegador."
   },
   "Con el juego cerrado, ¿volver al respaldo anterior?\nSí · Restaurar la carpeta completa y guardar aparte el progreso de prueba.\nNo · Conservar los cambios y crear un respaldo local.\nCancelar · Seguir en prueba.": {
     "en": "With the game closed, revert to the previous backup?\nYes · Restore the whole folder and keep trial progress separately.\nNo · Keep changes and create a local backup.\nCancel · Stay in trial mode.",
@@ -338,6 +346,10 @@
   "Fotos incluidas en el ZIP:": {
     "en": "Photos included in the ZIP:",
     "pt": "Fotos incluídas no ZIP:"
+  },
+  "Google Drive conectado.": {
+    "en": "Google Drive connected.",
+    "pt": "Google Drive conectado."
   },
   "Google Drive directo con la cuenta vinculada": {
     "en": "Direct Google Drive with the linked account",
@@ -603,6 +615,10 @@
     "en": "Remove selected",
     "pt": "Remover seleção"
   },
+  "Reintentar conexión": {
+    "en": "Retry connection",
+    "pt": "Tentar conectar novamente"
+  },
   "Reportar fallo": {
     "en": "Report a problem",
     "pt": "Relatar problema"
@@ -718,6 +734,10 @@
   "Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?": {
     "en": "Leaving now skips the automatic backup. Exit anyway?",
     "pt": "Se sair agora, o backup automático não será feito. Sair mesmo assim?"
+  },
+  "Sin conexión con Drive. Las copias locales siguen funcionando.": {
+    "en": "Cannot reach Drive. Local backups still work.",
+    "pt": "Sem conexão com o Drive. Os backups locais continuam funcionando."
   },
   "Sin sugerencias. Elegí las rutas manualmente.": {
     "en": "No suggestions found. Select paths manually.",
