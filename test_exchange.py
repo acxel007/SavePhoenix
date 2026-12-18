@@ -5,6 +5,7 @@ from unittest.mock import patch
 import Partidas as app
 import intercambio
 from test_drive import Drive
+from perfil_db import ProfileDB
 
 
 class Exchange(unittest.TestCase):
@@ -12,6 +13,10 @@ class Exchange(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         home = Path(temp.name)
+        ctx=patch.dict('os.environ',LOCALAPPDATA=str(home))
+        ctx.start()
+        self.addCleanup(ctx.stop)
+        self.db=ProfileDB(legacy_path=home/'absent.json')
         for d in ('save', 'cache', 'mirror', 'remote', 'other'):
             (home / d).mkdir()
         self.g = dict(save=str(home/'save'), cloud=str(home/'cache'), mirror=str(home/'mirror'))
@@ -40,6 +45,36 @@ class Exchange(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.candidate(self.g)
         self.assertEqual(b'PC2',self.file.read_bytes())
+
+    def test_signed_out_or_different_account_never_reconnects_for_exchange(self):
+        g=self.g
+        g.pop('mirror')
+        g.update(account='A',key='a'*64,drive_root='rootA')
+        self.db.remember_account('A')
+        self.db.save_root('A','rootA','A')
+        self.db.save_games({'Demo':g})
+        with patch('nube.connect') as oauth, patch('drive_folders.sync') as sync:
+            for account in ('B',None):
+                self.db.remember_account(account)
+                self.assertFalse(ProfileDB().allows_drive('A'))
+                if account=='B':
+                    self.assertTrue(self.db.allows_drive('B','rootB'))
+                    with self.assertRaises(ValueError):
+                        intercambio.exchange(dict(g,account='B'),(Drive(),dict(permissionId='B')),
+                                             lambda:None,db=self.db)
+                with self.assertRaises(ValueError):
+                    intercambio.exchange(g,None,lambda:None)
+                with self.assertRaises(ValueError):
+                    intercambio.exchange(g,(Drive(),dict(permissionId='B')),lambda:None,db=self.db)
+                with self.assertRaises(ValueError):
+                    intercambio.exchange(g,None,lambda:None,db=self.db)
+            oauth.assert_not_called()
+            sync.assert_not_called()
+        self.assertTrue(app.backup(g))
+        self.assertEqual(self.file.read_bytes(),b'PC')
+        self.assertEqual(self.db.root_for('A')['id'],'rootA')
+        self.assertIsNone(self.db.root_for('B'))
+        self.assertEqual(self.db.load_games()['Demo']['account'],'A')
 
     def test_guard_stops_before_next_upload(self):
         g = self.g

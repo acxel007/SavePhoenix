@@ -485,6 +485,7 @@ def main():
     ui.profile.choose=choose_avatar
     def show_account():
         ui.profile.render(db.avatar(db.last_account()))
+        sign_out.config(state='normal' if connection or db.last_account() else 'disabled')
         if connection:
             user=connection[1]
             folder=db.root_for(user['permissionId'])
@@ -519,7 +520,11 @@ def main():
         choice.pack(fill='x',pady=8)
         if folders:choice.current(0)
         def save_root(folder):
-            db.save_root(connection[1]['permissionId'],folder['id'],folder['name'])
+            owner=connection[1]['permissionId']
+            if not db.allows_drive(owner,folder['id']):
+                msg.showerror('SavePhoenix',tr('Esta carpeta está vinculada a otra cuenta. Elegí otra carpeta.'),parent=pane)
+                return
+            db.save_root(owner,folder['id'],folder['name'])
             show_account()
             status.config(text=tr('Carpeta de Drive guardada. Elegila al configurar cada juego.'))
             pane.destroy()
@@ -548,10 +553,17 @@ def main():
         login_job=False
         retry_drive.pack_forget()
         if result is not None:
-            if connection:
-                connection[0].close()
+            try:
+                db.remember_account(result[1]['permissionId'])
+            except Exception:
+                result[0].close()
+                status.config(text=tr('No se pudo guardar la sesión de Google.'))
+                return
+            previous=connection
             connection=result
-            db.remember_account(connection[1]['permissionId'])
+            if previous:
+                try:previous[0].close()
+                except Exception:diagnostico.record('sin_conexion')
             retry_upload.clear()
             show_account()
             status.config(text=tr('Google Drive conectado.'))
@@ -588,6 +600,7 @@ def main():
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if interactive and not nube.credentials_path().is_file():
             raise ValueError(tr('Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.'))
+        if not interactive and (connection or not db.allows_drive()):return
         expected=None if interactive else db.last_account()
         if interactive:
             status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
@@ -596,11 +609,45 @@ def main():
             show_account()
         login_job=True
         def authorize():
-            try: result=nube.connect(interactive,expected)
+            try: result=nube.connect(interactive,expected,allow_legacy=expected is None)
             except Exception as exc:login_results.put((None,nube.login_failure(exc),interactive))
             else:login_results.put((result,None,interactive))
         threading.Thread(target=authorize,daemon=True,name='SavePhoenix-OAuth').start()
         root.after(300,finish_login)
+    def logout():
+        nonlocal connection,account_state,login_job
+        if login_job or upload_job is not None:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        owner=connection[1]['permissionId'] if connection else db.last_account()
+        if not owner:return
+        # Tk confirmation runs a nested event loop. Block startup and monitor jobs too.
+        login_job=True
+        try:
+            if not msg.askyesno('SavePhoenix',tr('¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.')):
+                return
+            try:
+                db.remember_account(None)
+            except Exception:
+                msg.showerror('SavePhoenix',tr('No se pudo guardar el cierre de sesión. Volvé a intentarlo.'))
+                return
+            session=connection[0] if connection else None
+            connection=None
+            account_state='local'
+            retry_drive.pack_forget()
+            show_account()
+            try:
+                if session is not None:session.close()
+                nube.forget_account(owner,session)
+            except Exception:
+                msg.showwarning('SavePhoenix',tr('Sesión cerrada. No se pudo eliminar la credencial local. La reconexión automática está bloqueada.'))
+            status.config(text=tr('Sesión cerrada en esta PC. Las copias locales siguen funcionando.'))
+        finally:
+            login_job=False
+    def create_account():
+        import webbrowser
+        if not webbrowser.open('https://accounts.google.com/signup',new=2):
+            raise ValueError(tr('No se pudo abrir el navegador.'))
+        status.config(text=tr('Cuando termines, elegí «Conectar con Google».'))
     def configure_client():
         nonlocal connection,account_state
         if upload_job or login_job:
@@ -683,7 +730,11 @@ def main():
         if upload_job is not None or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         paths(g)
-        connection=intercambio.exchange(g,connection,guard_idle)
+        previous=connection
+        connection=intercambio.exchange(g,connection,guard_idle,db=db)
+        if connection and not previous:
+            db.remember_account(connection[1]['permissionId'])
+            show_account()
         g.pop('pending_upload',None)
         if intercambio.connected(g):g['synced_id']=g.get('id')
         status.config(text=tr('Copias sincronizadas con Google Drive.') if 'account' in g else
@@ -916,6 +967,7 @@ def main():
             else:
                 active=False
                 for w in controls:w.config(state='normal')
+                show_account()
                 pick.config(state='readonly')
                 language.config(state='readonly')
                 if watcher and g.get('observe') and not g.get('trial'):
@@ -939,15 +991,21 @@ def main():
         bar.pack(fill='x')
         return bar
     def button(t,f,bar=frame,style='TButton',pack=True,*,standalone=False):
-        w=ttk.Button(bar,text=tr(t),style=style,command=lambda:run(f,standalone=standalone))
+        def invoke():
+            if bar is ui.profile.panel:ui.profile.panel.place_forget()
+            run(f,standalone=standalone)
+        w=ttk.Button(bar,text=tr(t),style=style,command=invoke)
         if pack:
-            if bar in (frame,ui.side,ui.settings,ui.banner):
+            if bar in (frame,ui.side,ui.settings,ui.banner,ui.profile.panel):
                 w.pack(fill='x',pady=3)
             else:
                 w.pack(side='left',fill='x',expand=True,pady=3,padx=2)
         fixed.append((w,t))
         controls.append(w)
         return w
+    button('Cambiar de cuenta de Google',login,ui.profile.panel,standalone=True)
+    sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
+    button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
     button('Agregar juego',add,ui.side,'Action.TButton')
     button('Configurar juego',lambda:edit(pick.get()),ui.side)
     link_drive=button('Conectar con Google',login,ui.side)
@@ -1082,7 +1140,7 @@ def main():
             try:
                 guard_idle()
                 before=set(Path(profile['cloud']).glob('PG-*.zip'))
-                result=intercambio.exchange(profile,session,guard_idle)
+                result=intercambio.exchange(profile,session,guard_idle,db=db)
                 guard_idle()
                 changed=before!=set(Path(profile['cloud']).glob('PG-*.zip'))
                 upload_outcomes.put((name,profile.get('id'),True,result,changed))
@@ -1155,7 +1213,7 @@ def main():
                     status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
         for name,g in games.items():
             if login_job or upload_job is not None or root.grab_current() is not None:break
-            if g.get('account') and db.last_account() not in (None,g['account']):
+            if g.get('account') and not db.allows_drive(g['account'],g.get('drive_root')):
                 continue
             if intercambio.due(g,now,retry_upload.get(name,0)):
                 guard_idle()
@@ -1190,7 +1248,7 @@ def main():
     for name,g in games.items():
         if g.get('pending_backup'): retry_backup[name]=time.monotonic()+7
     if watcher:monitor_timer=root.after(500,watch_tick)
-    if nube.credentials_path().is_file():root.after(700,lambda:login(False))
+    if db.allows_drive() and nube.credentials_path().is_file():root.after(700,lambda:login(False))
     if '--minimized' in sys.argv[1:]:root.iconify()
     try: root.mainloop()
     finally:

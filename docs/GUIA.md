@@ -49,6 +49,22 @@ Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoen
 
 Al cambiar el destino no se migran automáticamente los historiales anteriores. Revisá que se hayan enviado las copias pendientes. Si ya tenías una carpeta compartida en Beta 06, conservá sus ZIP, elegí un historial local separado y usá la carpeta anterior como **Carpeta sincronizada**. Actualizá y revisá las versiones antes de continuar.
 
+### Administrá tu cuenta de Google
+
+Pulsá el avatar de la esquina superior derecha. En **Usuario actual** comprobá el correo confirmado y la carpeta elegida antes de sincronizar. La app recuerda el avatar por cuenta y mantiene otro para el modo local.
+
+![Menú del avatar con una cuenta ficticia y opciones para cambiar, cerrar sesión o crear una cuenta de Google](google-account-menu.png)
+
+*Captura de la interfaz en Linux. La cuenta y las respuestas de Google son simuladas.*
+
+| Acción | Resultado |
+| --- | --- |
+| **Cambiar de cuenta de Google** | Elegí la cuenta en el navegador. Si cancelás o falla la autorización, se conserva la sesión anterior. La nueva cuenta usa su propia carpeta. Para sincronizar juegos de la anterior, volvé a esa cuenta. |
+| **Cerrar sesión** | Esperá a que terminen las transferencias y confirmá. SavePhoenix bloquea la reconexión automática en esta PC e intenta quitar la credencial local de la cuenta activa. Si aparece una advertencia del almacén, el bloqueo sigue vigente. Los perfiles, las partidas y las copias locales se conservan. |
+| **Crear una cuenta de Google** | Completá el registro en el sitio de Google. Después volvé a SavePhoenix y pulsá **Conectar con Google**. Nunca ingreses tu contraseña en la app. |
+
+El cierre afecta solo a SavePhoenix en esta PC. No cierra la sesión del navegador ni revoca el acceso de otros equipos.
+
 ## Recuperá una partida en otra PC
 
 **Antes de empezar**, sincronizá el equipo de origen y cerrá el juego en ambos equipos. En la nueva PC, instalá el juego y abrí SavePhoenix con la misma cuenta de Google. En **Carpeta de Google Drive**, elegí la carpeta que ya usabas. Crear otra con el mismo nombre genera un destino diferente.

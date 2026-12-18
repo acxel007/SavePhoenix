@@ -132,10 +132,86 @@ class OAuthTests(unittest.TestCase):
                 self.vault.get_password.assert_called()
                 self.flow.from_client_config.assert_not_called()
 
+    def test_logout_waits_for_login_and_upload_then_survives_vault_failure(self):
+        import os
+        import tkinter as tk
+        from tkinter import messagebox, ttk
+        import idiomas, Partidas
+        from perfil_db import ProfileDB
+
+        home=self.client.parent
+        save,cache=home/'save',home/'cache'
+        save.mkdir()
+        cache.mkdir()
+        buttons,timers,workers={},{},{}
+        window=MagicMock()
+        window.grab_current.return_value=None
+        window.after.side_effect=lambda ms,fn:timers.update({ms:fn})
+        def button(*args,**kw):
+            buttons[kw['text']]=kw['command']
+            return MagicMock()
+        def thread(*,target,name,daemon):
+            return MagicMock(start=lambda:workers.update({name:target}))
+        with patch.dict(os.environ,LOCALAPPDATA=str(home)), patch.object(Path,'home',return_value=home), \
+             patch.object(idiomas,'current','es'), patch('arcade.shell'), \
+             patch.object(Partidas,'monitor_supported',return_value=True), \
+             patch.multiple(tk,Tk=lambda:window,Listbox=MagicMock(),BooleanVar=MagicMock()), \
+             patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),
+                            Button=button,Checkbutton=button,Combobox=MagicMock()), \
+             patch('threading.Thread',side_effect=thread), patch('intercambio.exchange') as exchange, \
+             patch.object(messagebox,'askyesno',return_value=True) as confirm, \
+             patch.object(messagebox,'showerror') as error, patch.object(messagebox,'showwarning') as warning:
+            db=ProfileDB()
+            db.remember_account('A')
+            db.save_games({'Demo':dict(account='A',key='a'*64,save=str(save),cloud=str(cache),
+                                      mode='manual',pending_upload=True)})
+            self.vault.get_password.return_value='dummy-refresh'
+            Partidas.main()
+            timers[700]()
+            buttons['Cerrar sesión']()
+            confirm.assert_not_called()
+            workers['SavePhoenix-OAuth']()
+            timers[300]()
+            timers[500]()
+            buttons['Cerrar sesión']()
+            buttons['Cambiar de cuenta de Google']()
+            self.assertEqual(error.call_count,3)
+            confirm.assert_not_called()
+            self.session.return_value.close.assert_not_called()
+            workers['SavePhoenix-Sync']()
+            exchange.assert_called_once()
+            timers[3500]()
+            self.vault.delete_password.side_effect=OSError('private')
+            buttons['Cerrar sesión']()
+            self.session.return_value.close.assert_called_once()
+            warning.assert_called_once()
+            self.assertNotIn('private',str(warning.call_args))
+            self.assertFalse(ProfileDB().allows_drive())
+            timers.clear()
+            workers.clear()
+            Partidas.main()
+            self.assertNotIn(700,timers)
+            timers[500]()
+            self.assertFalse(workers)
+            self.flow.from_client_config.assert_not_called()
+
     def test_missing_credentials_never_opens_browser_at_startup(self):
         self.client.unlink()
         self.assertIsNone(nube.connect(False,'A'))
         self.flow.from_client_config.assert_not_called()
+
+    def test_forget_only_current_account_and_never_read_legacy_on_switch(self):
+        self.flow.from_client_config.return_value.run_local_server.return_value=self.personal
+        session,_=nube.connect(True)
+        service=self.vault.set_password.call_args.args[0]
+        self.vault.get_password.side_effect=['stored',None]
+        nube.forget_account('A',session)
+        self.vault.delete_password.assert_called_once_with(service,'drive:A')
+        self.vault.get_password.reset_mock()
+        self.vault.get_password.side_effect=[None,'legacy']
+        self.assertIsNone(nube.connect(False,'B',allow_legacy=False))
+        self.vault.get_password.assert_called_once_with(service,'drive:B')
+        self.personal.refresh.assert_not_called()
 
     def test_changed_client_cannot_refresh_previous_session(self):
         store={}

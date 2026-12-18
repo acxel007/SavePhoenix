@@ -40,6 +40,22 @@ Local profiles now live in SQLite per Windows user/device; the older JSON file i
 
 Changing destinations preserves the old archives in place. Complete pending transfers first. To migrate a shared Beta 06 directory, keep all ZIPs there, use it as the synced folder with a separate local history, then sync and review the history.
 
+### Manage your Google account
+
+Select the avatar in the upper-right corner. Under **Current user**, check the confirmed email address and selected folder before syncing. SavePhoenix remembers your avatar separately for each account and for local mode.
+
+![Spanish avatar menu with a fictional account and the switch, sign out and create account actions](google-account-menu.png)
+
+*Actual Linux interface with a fictional account and simulated Google responses.*
+
+| Action | Result |
+| --- | --- |
+| **Switch Google account** | Choose an account in your browser. Cancelling or failing authorization keeps the previous session. The new account uses its own folder. Switch back to sync games linked to the original account. |
+| **Sign out** | Wait for transfers to finish, then confirm. SavePhoenix blocks automatic reconnection on this PC and tries to remove the active account’s local credential. The block remains in effect even if you see a credential store warning. Profiles, saves and local backups are kept. |
+| **Create a Google account** | Register on Google’s website, then return to SavePhoenix and select **Connect with Google**. Never enter your Google password in the app. |
+
+Signing out affects only SavePhoenix on this PC. It leaves your browser session and other devices connected.
+
 ## Recover a save on a second PC
 
 **Before you start**, finish syncing the first PC and close the game on both computers. Install the game on the second PC and connect SavePhoenix to the same Google account. In **Google Drive folder**, select the original folder. Creating another folder with the same name gives it a different identity.

@@ -157,6 +157,18 @@ class ProfileDB:
             conn.execute('INSERT INTO settings VALUES (?,?) ON CONFLICT(device_id) DO UPDATE SET '
                          'last_account=excluded.last_account', (self.device, account_id))
 
+    def allows_drive(self, account_id=None, root_id=None):
+        """No row permits first-time legacy migration. An explicit NULL means signed out."""
+        with self._connect() as conn:
+            row = conn.execute('SELECT last_account FROM settings WHERE device_id=?',
+                               (self.device,)).fetchone()
+            if row is not None and (row[0] is None or account_id not in (None, row[0])):
+                return False
+            if root_id and conn.execute('SELECT 1 FROM drive_roots WHERE folder_id=? AND account_id<>?',
+                                        (root_id, account_id)).fetchone():
+                return False
+        return True
+
     def last_account(self):
         with self._connect() as conn:
             row = conn.execute('SELECT last_account FROM settings WHERE device_id=?', (self.device,)).fetchone()

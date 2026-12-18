@@ -165,7 +165,8 @@ def profile_menu(root, top):
         else:
             panel.place(in_=top,relx=1,rely=1,y=4,anchor='ne')
             panel.lift()
-    trigger=ttk.Button(top,image=images['phoenix'],command=toggle,cursor='hand2')
+            buttons['phoenix'].focus_set()
+    trigger=ttk.Button(top,image=images['phoenix'],command=toggle,cursor='hand2',takefocus=True)
     trigger.pack(side='right',padx=(8,0))
     def dismiss(event):
         widget=event.widget
@@ -185,7 +186,7 @@ def profile_menu(root, top):
         button.pack(side='left',padx=2)
         buttons[name]=button
     def render(selected):
-        trigger.config(image=images.get(selected,images['phoenix']))
+        trigger.config(image=images.get(selected,images['phoenix']),text=tr('Usuario actual'))
         names=(tr('Fénix'),tr('Fantasma'),tr('Robot'),tr('Control'))
         for (name,button),caption in zip(buttons.items(),names):
             button.config(text=caption,

@@ -103,6 +103,10 @@
     "en": "Change ID",
     "pt": "Alterar ID"
   },
+  "Cambiar de cuenta de Google": {
+    "en": "Switch Google account",
+    "pt": "Trocar de conta do Google"
+  },
   "Cambios conservados. Sincronizá para subirlos a Drive.": {
     "en": "Changes kept. Sync to upload to Drive.",
     "pt": "Alterações mantidas. Sincronize para enviar ao Drive."
@@ -126,6 +130,10 @@
   "Carpeta sincronizada": {
     "en": "Synced folder",
     "pt": "Pasta sincronizada"
+  },
+  "Cerrar sesión": {
+    "en": "Sign out",
+    "pt": "Sair da conta"
   },
   "Cerrá el juego y pausá otras nubes como Steam Cloud. SavePhoenix pausará su sincronización. ¿Respaldar la partida local actual?": {
     "en": "Close the game and pause services like Steam Cloud. SavePhoenix will pause its own sync. Back up the current local save?",
@@ -214,6 +222,14 @@
   "Crear una carpeta": {
     "en": "Create a folder",
     "pt": "Criar uma pasta"
+  },
+  "Crear una cuenta de Google": {
+    "en": "Create a Google account",
+    "pt": "Criar uma conta do Google"
+  },
+  "Cuando termines, elegí «Conectar con Google».": {
+    "en": "When done, choose “Connect with Google”.",
+    "pt": "Ao terminar, escolha “Conectar com o Google”."
   },
   "Demostración completa. Se eliminaron los datos temporales.": {
     "en": "Demo complete. Temporary data removed.",
@@ -346,6 +362,10 @@
   "Esperando el cierre del juego…": {
     "en": "Waiting for the game to close…",
     "pt": "Aguardando o fechamento do jogo…"
+  },
+  "Esta carpeta está vinculada a otra cuenta. Elegí otra carpeta.": {
+    "en": "This folder is linked to another account. Choose another folder.",
+    "pt": "Esta pasta está vinculada a outra conta. Escolha outra pasta."
   },
   "Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.": {
     "en": "Google is not configured. Ask the maintainer for the Google-enabled portable. Local backups still work. See LEEME.txt.",
@@ -607,13 +627,25 @@
     "en": "The ZIP was not saved. Check the comment and file sizes.",
     "pt": "O ZIP não foi salvo. Confira o comentário e o tamanho dos arquivos."
   },
+  "No se pudo abrir el navegador.": {
+    "en": "Could not open the browser.",
+    "pt": "Não foi possível abrir o navegador."
+  },
   "No se pudo guardar el avatar.": {
     "en": "Could not save the avatar.",
     "pt": "Não foi possível salvar o avatar."
   },
+  "No se pudo guardar el cierre de sesión. Volvé a intentarlo.": {
+    "en": "Could not save the sign-out setting. Try again.",
+    "pt": "Não foi possível registrar a saída da conta. Tente novamente."
+  },
   "No se pudo guardar la carpeta de Drive.": {
     "en": "Could not save the Drive folder.",
     "pt": "Não foi possível salvar a pasta do Drive."
+  },
+  "No se pudo guardar la sesión de Google.": {
+    "en": "Could not save the Google session.",
+    "pt": "Não foi possível salvar a sessão do Google."
   },
   "No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.": {
     "en": "Could not verify the library. Check the connection and Drive folder.",
@@ -795,6 +827,14 @@
     "en": "Use separate folders.",
     "pt": "Use pastas separadas."
   },
+  "Sesión cerrada en esta PC. Las copias locales siguen funcionando.": {
+    "en": "Signed out on this PC. Local backups still work.",
+    "pt": "Você saiu da conta neste computador. Os backups locais continuam funcionando."
+  },
+  "Sesión cerrada. No se pudo eliminar la credencial local. La reconexión automática está bloqueada.": {
+    "en": "Signed out. The local credential could not be removed. Automatic reconnection is blocked.",
+    "pt": "Você saiu da conta. Não foi possível remover a credencial local. A reconexão automática está bloqueada."
+  },
   "Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?": {
     "en": "Leaving now skips the automatic backup. Exit anyway?",
     "pt": "Se sair agora, o backup automático não será feito. Sair mesmo assim?"
@@ -902,6 +942,10 @@
   "¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.": {
     "en": "Both devices synced? Apply {copy} to the set starting at {folder}. Both branches and the previous state will be kept.",
     "pt": "Ambos sincronizados? Aplicar {copy} ao conjunto a partir de {folder}. Ambos os ramos e o estado anterior serão mantidos."
+  },
+  "¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.": {
+    "en": "Sign out on this PC? Games and backups will be kept.",
+    "pt": "Sair da conta neste computador? Seus jogos e backups serão mantidos."
   },
   "¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?": {
     "en": "Do the location IDs match those on the other computer?",

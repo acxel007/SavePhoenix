@@ -102,7 +102,20 @@ def login_failure(exc):
     return 'unknown'
 
 
-def connect(interactive, expected_account=None):
+def forget_account(account, session=None):
+    """Remove only the active Desktop client's local account entry, never revoke remotely."""
+    service = getattr(session, '_savephoenix_service', None)
+    if not service:
+        service = 'PartidasPG-' + hashlib.sha256(credentials_path().read_bytes()).hexdigest()
+    vault = _oauth_components()[0]
+    key = 'drive:' + account
+    if vault.get_password(service, key) is not None:
+        vault.delete_password(service, key)
+        if vault.get_password(service, key) is not None:
+            raise RuntimeError()
+
+
+def connect(interactive, expected_account=None, *, allow_legacy=True):
     """Use the browser only on request. Verify the Drive account before saving access."""
     client = credentials_path()
     if not client.is_file():
@@ -121,7 +134,9 @@ def connect(interactive, expected_account=None):
     else:
         # The old single-account token is only accepted after checking account identity.
         raw = (keyring.get_password(service, 'drive:' + expected_account)
-               if expected_account else None) or keyring.get_password(service, 'drive')
+               if expected_account else None)
+        if not raw and allow_legacy:
+            raw = keyring.get_password(service, 'drive')
         if not raw:
             return None
         data = config['installed']
@@ -140,6 +155,7 @@ def connect(interactive, expected_account=None):
         owner = account['permissionId']
         if expected_account and owner != expected_account:
             raise ValueError(tr('Conectá la cuenta de Google original.'))
+        session._savephoenix_service = service
         keyring.set_password(service, 'drive:' + owner, c.refresh_token)
         return session, account
     except Exception:

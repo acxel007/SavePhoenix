@@ -45,16 +45,22 @@ def copy_missing(source, target, guard):
                 tmp.unlink(missing_ok=True)
 
 
-def exchange(profile, connection, guard):
+def exchange(profile, connection, guard, *, db=None):
     guard()
     if profile.get('trial') or profile.get('mode') == 'off':
         raise ValueError(tr('Sincronización en pausa.'))
     cache = Path(profile['cloud'])
     check(cache)
     if 'account' in profile:
+        owner = profile['account']
+        if db is None:
+            from perfil_db import ProfileDB
+            db = ProfileDB()
+        if not owner or not db.allows_drive(owner, profile.get('drive_root')):
+            raise ValueError(tr('Conectá la cuenta de Google original.'))
         if not connection:
-            connection = nube.connect(False, profile['account'])
-        if not connection:
+            connection = nube.connect(False, owner, allow_legacy=db.last_account() is None)
+        if not connection or connection[1]['permissionId'] != owner:
             raise ValueError(tr('Conectá la cuenta de Google original.'))
         if profile.get('drive_root'):
             import drive_folders
