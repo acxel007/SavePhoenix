@@ -5,26 +5,53 @@ import os
 import re
 import shutil
 import tempfile
+import unicodedata
 import uuid
 from pathlib import Path
 
 from idiomas import tr
 
 
+def location_rows(g):
+    return g.get('locations', [{'path': g['save'], 'kind': 'folder'}])
+
+
+def location_label(row):
+    label = row.get('label') or Path(row['path']).name
+    if not isinstance(label, str):
+        raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+    label = unicodedata.normalize('NFC', label.strip()).casefold()
+    if not label or label in ('.', '..') or any(c in '/\\:' or not c.isprintable() for c in label):
+        raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+    return label
+
+
+def _ordered(g):
+    rows = location_rows(g)
+    if len(rows) == 1 and rows[0]['kind'] == 'folder':
+        return [(rows[0], None)]
+    labeled = [(row, location_label(row)) for row in rows]
+    if len({label for _, label in labeled}) != len(labeled):
+        raise ValueError(tr('Cada ubicación necesita un identificador distinto.'))
+    return sorted(labeled, key=lambda item: item[1])
+
+
 def roots(g):
-    return [(Path(row['path']), row['kind']) for row in g.get('locations', [
-        {'path': g['save'], 'kind': 'folder'}
-    ])]
+    return [(Path(row['path']), row['kind']) for row, _ in _ordered(g)]
 
 
 def layout(g):
-    return [p.name.casefold() if kind == 'file' else '/' for p, kind in roots(g)]
+    # A lone folder keeps the original archive layout. Every other layout
+    # carries hashed logical IDs, so an old positional manifest fails closed.
+    return ['/' if label is None else 'v2:' + row['kind'] + ':' + hashlib.sha256(label.encode()).hexdigest()
+            for row, label in _ordered(g)]
 
 
 def validate_roots(g):
-    items = roots(g)
+    items = [(Path(row['path']), row['kind']) for row in location_rows(g)]
     if not items or str(items[0][0]) != g['save']:
         raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+    _ordered(g)
     home = Path.home().resolve()
     unsafe = {home, *(home / d for d in ('Documents', 'Desktop', 'Saved Games',
                                           'Downloads', 'AppData', 'Documents/My Games'))}
@@ -96,6 +123,19 @@ def fingerprints(items):
 def journal(items):
     key = json.dumps([(os.path.normcase(str(p.resolve())), k) for p, k in items]).encode()
     return items[0][0].parent / ('.savephoenix-set-' + hashlib.sha256(key).hexdigest()[:24] + '.json')
+
+
+def recover_profile_set(g):
+    # A restore initiated before identifier-based layouts used GUI order for
+    # its journal. Honor that order only for the exact local pending journal.
+    ordered = roots(g)
+    original = [(Path(row['path']), row['kind']) for row in location_rows(g)]
+    if ordered != original and os.path.lexists(journal(original)):
+        if os.path.lexists(journal(ordered)):
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        recover_set(original)
+    else:
+        recover_set(ordered)
 
 
 def previous(p, token):

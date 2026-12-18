@@ -1,4 +1,4 @@
-SavePhoenix | Beta 07 portable para Windows x64
+SavePhoenix | Beta 08 candidata portable para Windows x64
 
 Guía ilustrada: docs/GUIA.md · English: docs/GUIDE.en.md
 
@@ -18,18 +18,26 @@ sin hacer los pasos de abajo. Para conectar Drive directamente desde la app:
 2. Creá un cliente OAuth de tipo Aplicación de escritorio. Descargá el archivo
    JSON y renombralo credentials.json. Copialo a:
      %LOCALAPPDATA%\SavePhoenix\credentials.json
-   Creá esa carpeta si no existe. Usá el mismo cliente en los dos dispositivos.
+   O pulsá Importar cliente OAuth de Google en Configurar juego y elegí
+   el JSON descargado para copiarlo ahí. Usá el mismo cliente en los dos
+   dispositivos. Si lo copiás a mano, creá la carpeta si no existe.
    Nunca compartás el archivo ni el token, y no los subás a GitHub.
-3. Abrí SavePhoenix y pulsá Vincular Google Drive. Autorizá en el navegador.
-   El permiso es drive.file, para los archivos que gestiona la app.
-   La sesión se guarda en el almacén de credenciales del sistema. Un proyecto
-   externo en modo de pruebas puede requerir volver a autorizar a los 7 días.
-4. En Configurar juego, marcá Google Drive directo. Usá la misma cuenta y
-   el mismo nombre del juego en ambos dispositivos. Seleccioná solo la carpeta
-   exclusiva de partidas en cada uno. Los perfiles locales existentes no se
-   convierten automáticamente.
-5. En el origen, pulsá Respaldar ahora. En el destino, pulsá Sincronizar y
-   actualizar historial. Esperá a que termine antes de restaurar o jugar.
+3. Pulsá Vincular Google Drive y autorizá una vez por dispositivo. La app
+   intenta volver a conectar en segundo plano. Si Google vence o revoca el
+   acceso, volvé a autorizar. Los tokens se guardan en las credenciales de
+   Windows; no los compartás.
+4. Abrí Carpeta de Google Drive y elegí una carpeta visible a la app o creá
+   una. Seleccioná el mismo destino en ambas máquinas. Usá Google Drive directo
+   en cada perfil y el mismo nombre de juego en ambos equipos.
+5. Para migrar un destino viejo, terminá las transferencias del perfil viejo,
+   conservá sus ZIP y luego editá el perfil para aceptar la carpeta nueva.
+   Revisá el historial en ambos equipos antes de confiarle tus partidas.
+6. Los perfiles migran a SQLite local al abrir y el JSON viejo queda intacto.
+   Si hay varias ubicaciones, igualá identificadores y tipos en ambos equipos.
+   No restaures directamente respaldos viejos de varias rutas por posición.
+
+No se validó todavía esta candidata en Windows con Drive real. Probala con
+datos ficticios antes de usarla o invitar testers públicos.
 
 Google explica la configuración de OAuth:
 https://developers.google.com/workspace/drive/api/quickstart/python

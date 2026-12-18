@@ -2,7 +2,7 @@
 
 [Español](GUIA.md) · [Home](../README.en.md) · [Validation notes](PRUEBAS.md)
 
-![SavePhoenix Beta 07 running on Windows in Spanish](arcade.png)
+![Historical screenshot: SavePhoenix Beta 07 on Windows](arcade.png)
 
 ## Set up each device
 
@@ -23,7 +23,7 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 Open **Game settings** or **Add game**. Use the same game name and a different device alias on each PC. The alias is shared with the history. Avoid personal information.
 
 - **Executable.** Select the actual game EXE. Steam’s Properties → Installed Files → Browse can help locate it. Do not select a store client, updater or shortcut.
-- **Saves.** Choose dedicated folders or individual files. Use the same order and types on both machines. Keep individual filenames identical. Local paths may differ. A folder restore replaces its entire contents. Avoid broad folders such as Documents, AppData or a game installation.
+- **Saves.** Choose dedicated folders or individual files. Use the same logical IDs and types on both machines. Keep individual filenames identical. Local paths may differ. A folder restore replaces its entire contents. Avoid broad folders such as Documents, AppData or a game installation.
 - **Suggestions.** On request the app checks Saved Games, Documents/My Games and the default Steam library. Verify the result or enter paths yourself.
 - **Local history.** Leave blank for the default cache or select a dedicated local folder that stays available offline.
 - **Mode.** Automatic on exit observes the game. Manual only waits for a backup request. Disabled pauses backup and sync for that profile.
@@ -34,7 +34,9 @@ Open **Game settings** or **Add game**. Use the same game name and a different d
 
 **Google Drive for desktop.** Set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
 
-**Direct Google Drive.** You need your own desktop OAuth client. Enable the Google Drive API in Google Cloud, set up consent and add your email as a test user if required. Create a desktop application OAuth client and save its JSON as `%LOCALAPPDATA%\SavePhoenix\credentials.json` on both systems. Select **Link Google Drive**, authorize in the browser, then enable direct Drive in the profile. Use the same client, account and game name on both systems. Leave the synced folder blank. SavePhoenix requests `drive.file` and stores the refresh token in Windows Credential Manager. Never share the JSON or token. Testing projects may need renewed authorization. [Google setup](https://developers.google.com/workspace/drive/api/quickstart/python).
+**Direct Google Drive.** Enable the Drive API in Google Cloud and place the same desktop OAuth client JSON at `%LOCALAPPDATA%\SavePhoenix\credentials.json` on both PCs; none ships in the package. Use **Link Google Drive** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive per game and use the same configured game name on both computers so that they find the same per-game subfolder. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+
+Local profiles now live in SQLite per Windows user/device; the older JSON file is imported once and retained. Drive root preferences are stored per Google account. Use the same location IDs and types on both devices; order can differ. Legacy position-only multi-location restores are blocked. A compatible old single-location backup is still supported. This candidate has not yet been validated on real Windows with a real Drive account.
 
 Changing destinations preserves the old archives in place. Complete pending transfers first. To migrate a shared Beta 06 directory, keep all ZIPs there, use it as the synced folder with a separate local history, then sync and review the history.
 
@@ -53,3 +55,7 @@ Manual restore keeps your choice until you back up changed progress or re-enable
 After interruption, access the profile again with the game closed. Keep all `.previa-`, `.interrumpida-` and `.savephoenix-` recovery files. Keep an independent backup. ZIPs are neither encrypted nor automatically removed. Removing individual versions can break history.
 
 Select **Report a problem** for the [public issue form](https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml). Use dummy names and reproduction steps. Do not attach saves, profiles, private paths, emails, client files or tokens. For a local diagnostic run `.\SavePhoenix.exe --self-test` in PowerShell and read `%LOCALAPPDATA%\SavePhoenix\self-test.txt`. No Google account is connected by this check.
+
+## Private diagnostics
+
+Close the game and choose **Report a problem**. Review the diagnostic, explain what happened, and optionally choose up to three PNG or JPG images (5 MiB each). Selected images are included as-is, so remove any sensitive details first. The diagnostic does not include save files, paths, Drive identifiers, or credentials. **Review and export** creates a local ZIP; nothing is sent. If you have a support address, **Open email draft** opens your email client. Attach the reviewed ZIP yourself and choose whether to send it. The GitHub form is public.

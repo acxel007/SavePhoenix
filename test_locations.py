@@ -3,10 +3,12 @@ import unittest
 import subprocess
 import json
 import sys
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
 import Partidas as app
+from ubicaciones import journal, previous
 
 
 class Locations(unittest.TestCase):
@@ -98,3 +100,86 @@ Partidas.restore(g,Path(sys.argv[2]))
         with self.assertRaises(ValueError):
             app.restore(self.g,self.first,require_closed=guard)
         self.check('B')
+
+    def test_two_devices_restore_by_id_not_order_or_physical_folder_name(self):
+        pc_game = self.home / 'progress-pc'
+        pc_settings = self.home / 'settings-pc'
+        go_game = self.home / 'different-game-folder'
+        go_settings = self.home / 'different-options-folder'
+        for folder in (pc_game, pc_settings, go_game, go_settings):
+            folder.mkdir()
+        (pc_game / 'partida.sav').write_text('nivel 3')
+        (pc_settings / 'opciones.ini').write_text('audio=70')
+        (go_game / 'partida.sav').write_text('nivel 1')
+        (go_settings / 'opciones.ini').write_text('audio=10')
+
+        def profile(first, second):
+            rows = [dict(path=str(p), kind='folder', label=k) for p, k in (first, second)]
+            return dict(save=rows[0]['path'], cloud=str(self.cloud), game_key='separate-game', locations=rows)
+
+        pc = profile((pc_game, 'Progress'), (pc_settings, 'SetTings'))
+        go = profile((go_settings, 'settings'), (go_game, 'PROGRESS'))
+        app.backup(pc)
+        app.restore(go, self.cloud / pc['id'])
+        self.assertEqual((go_game / 'partida.sav').read_text(), 'nivel 3')
+        self.assertEqual((go_settings / 'opciones.ini').read_text(), 'audio=70')
+        self.assertEqual({f.name for f in go_game.iterdir()}, {'partida.sav'})
+        self.assertEqual({f.name for f in go_settings.iterdir()}, {'opciones.ini'})
+
+    def test_same_kind_but_unmatched_ids_dont_restore(self):
+        altered = [dict(row) for row in self.g['locations']]
+        altered[0]['label'] = 'different-id'
+        target = dict(self.g, locations=altered)
+        with self.assertRaises(ValueError):
+            app.restore(target, self.first)
+        self.check('B')
+
+    def test_duplicate_ids_are_rejected_case_insensitively(self):
+        same_ids = [dict(row, label=value) for row, value in
+                    zip(self.g['locations'], ('Duplicado', 'DUPLICADO'))]
+        with self.assertRaises(ValueError):
+            app.backup(dict(self.g, locations=same_ids))
+        self.check('B')
+
+    def test_legacy_positional_multilocation_is_not_autointerpreted(self):
+        archive = self.home / 'legacy.zip'
+        with zipfile.ZipFile(self.first) as current, zipfile.ZipFile(archive, 'w') as old:
+            for name in current.namelist():
+                data = current.read(name)
+                if name == 'index.json':
+                    index = json.loads(data)
+                    index['layout'] = ['/', self.slot.name]
+                    data = json.dumps(index)
+                old.writestr(name, data)
+        with self.assertRaises(ValueError):
+            app.restore(self.g, archive)
+        self.check('B')
+
+    def test_pending_legacy_local_journal_is_recovered_in_legacy_order(self):
+        raw = [(self.save, 'folder'), (self.slot, 'file')]
+        g = dict(self.g, locations=[dict(self.g['locations'][0], label='z-last'),
+                                    dict(self.g['locations'][1], label='a-first')])
+        token = '0123456789abcdef'
+        marker = journal(raw)
+        self.save.rename(previous(self.save, token))
+        marker.write_text(json.dumps(dict(token=token, present=[True, True])))
+        app.paths(g)
+        self.check('B')
+        self.assertFalse(marker.exists())
+
+    def test_unchanged_local_progress_can_be_resaved_into_identity_layout(self):
+        self.write('A')
+        with zipfile.ZipFile(self.first) as current:
+            contents = {name: current.read(name) for name in current.namelist()}
+        index = json.loads(contents['index.json'])
+        index['layout'] = ['/', self.slot.name]
+        contents['index.json'] = json.dumps(index)
+        with zipfile.ZipFile(self.first, 'w') as old:
+            for name, content in contents.items():
+                old.writestr(name, content)
+        self.assertTrue(app.backup(self.g))
+        newer = self.cloud / self.g['id']
+        self.assertNotEqual(self.first, newer)
+        self.assertTrue(all(key.startswith('v2:') for key in app.info(newer)['layout']))
+        self.assertFalse(app.backup(self.g))
+        self.assertEqual(len(app.history(self.g)), 2)

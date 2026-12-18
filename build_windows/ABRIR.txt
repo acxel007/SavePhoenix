@@ -1,4 +1,4 @@
-SavePhoenix | Beta 07 portable | Windows 10/11 x64
+SavePhoenix | Beta 08 candidata portable | Windows 10/11 x64
 
 Guías/docs/GUIA.md · Guías/docs/GUIDE.en.md · F11 / Esc
 
@@ -11,7 +11,9 @@ Guías/docs/GUIA.md · Guías/docs/GUIDE.en.md · F11 / Esc
    respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.
    Activá el inicio con Windows para que SavePhoenix se abra minimizado.
 5. Para nube podés usar una carpeta sincronizada por Drive para escritorio.
-   Google Drive directo es opcional y requiere tus propias credenciales OAuth.
+   Para Drive directo, usá tu propio cliente OAuth de escritorio; no viene
+   incluido. Después de vincular la cuenta, elegí o creá el destino con
+   Carpeta de Google Drive. Consultá LEEME.txt en Guías.
    La guía completa en tres idiomas está en la carpeta Guías.
 
 Este ejecutable beta no tiene firma Authenticode. No desactivés las

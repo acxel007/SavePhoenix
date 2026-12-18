@@ -7,7 +7,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 from ubicaciones import (check, roots, layout, source_files, fingerprints, validate_roots,
-                         recover_set, restore_set, hash_file)
+                         recover_profile_set, restore_set, hash_file)
 
 def scan(folder):
     return fingerprints([(folder,'folder')])
@@ -84,7 +84,7 @@ def paths(g):
     if layout(g)==['/']:
         recover_interrupted_restore(s)
     else:
-        recover_set(items)
+        recover_profile_set(g)
     if not b.is_dir() or any(not (p if k=='folder' else p.parent).is_dir() for p,k in items):
         raise ValueError(tr('Elegí carpetas específicas disponibles.'))
     return s,b
@@ -100,7 +100,7 @@ def backup(g, merge=None, guard=None):
     sources=dict(source_files(roots(g)))
     files={name:hash_file(p) for name,p in sources.items()}
     if not files: raise ValueError(tr('No hay partidas para respaldar.'))
-    if merge is None and files==g.get('base') and any(p.name==g.get('id') for p in history(g)):
+    if merge is None and files==g.get('base') and any(p.name==g.get('id') and info(p).get('layout',['/'])==layout(g) for p in history(g)):
         return False
     stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
     target=b/('PG-'+stamp+'-'+uuid.uuid4().hex[:10]+'.zip')
@@ -179,7 +179,7 @@ def check_layout(g,index):
     if g.get('game_key') and index.get('game_key',g['game_key'])!=g['game_key']:
         raise ValueError(tr('La copia pertenece a otro juego. Revisá el destino.'))
     if index.get('layout',['/'])!=layout(g):
-        raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+        raise ValueError(tr('Los identificadores de las ubicaciones no coinciden con el respaldo.'))
 
 def apply_ready(g,expected,guard):
     guard()
@@ -331,9 +331,11 @@ def monitor_supported():
 def main():
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
-    import arcade, intercambio, nube, vigilancia
+    import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
+    from perfil_db import ProfileDB
     root=tk.Tk()
-    root.title('SavePhoenix  •  Beta 07')
+    app_version='Beta 08'
+    root.title('SavePhoenix  •  '+app_version)
     cfg=Path.home()/'.partidas-pg.json'
     if os.name=='nt':
         import msvcrt
@@ -344,7 +346,10 @@ def main():
             lock.close()
             msg.showwarning('SavePhoenix',tr('Ya hay una ventana de SavePhoenix abierta.'))
             return
-    games=json.loads(cfg.read_text(encoding='utf-8')) if cfg.exists() else {}
+    db=ProfileDB(legacy_path=cfg)
+    games=db.load_games()
+    def save_settings():
+        db.save_games(games)
     alias=next((g['device'] for g in games.values() if g.get('device')),'PC-'+uuid.uuid4().hex[:5].upper())
     for n,g in games.items():
         g.setdefault('device',alias)
@@ -426,6 +431,7 @@ def main():
             copies=history(g)
             try:
                 heads,_=graph(g)
+                if len(heads)>1:diagnostico.record('conflicto')
                 summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else tr('Historial · hora local'))
                 if (len(heads)==1 and heads[0]!=g.get('id') and not g.get('manual_restore')
                         and not g.get('trial') and g.get('mode')!='off'):
@@ -434,6 +440,7 @@ def main():
                     apply_btn.pack(fill='x',pady=3)
                     summary.config(text=tr('Versión nueva lista'))
             except Exception:
+                diagnostico.record('error_lectura')
                 heads=[]
                 summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
             def date(p):
@@ -453,8 +460,9 @@ def main():
     def run(fn):
         try:
             try: fn()
-            finally: persist(cfg,games)
+            finally: save_settings()
         except Exception as e:
+            diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
         try: refresh()
@@ -462,15 +470,106 @@ def main():
     connection=None
     account=label('Modo local',bar=ui.side)
     account.config(wraplength=224)
-    def login(interactive=True):
-        nonlocal connection
+    login_job=False
+    login_results=queue.SimpleQueue()
+    def show_account():
+        if connection:
+            user=connection[1]
+            folder=db.root_for(user['permissionId'])
+            account.config(text='Google Drive  ·  '+user.get('emailAddress','')+
+                           ('\n'+folder['name'] if folder else ''))
+        else:
+            account.config(text=tr('Google Drive pendiente de reconexión.') if db.last_account() else tr('Modo local'))
+    def choose_cloud_root():
         guard_idle()
-        if upload_job is not None:
+        if upload_job or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-        import nube
-        connection=nube.connect(interactive)
-        retry_upload.clear()
-        if connection:account.config(text='Google Drive  ·  '+connection[1]['emailAddress'])
+        if not connection:
+            raise ValueError(tr('Conectá la cuenta de Google original.'))
+        folders=drive_folders.list_folders(connection,guard_idle)
+        by_label={f"{f['name']}  ·  {i+1}":f for i,f in enumerate(folders)}
+        pane=tk.Toplevel(root)
+        pane.title(tr('Carpeta de Google Drive'))
+        pane.transient(root)
+        panel=ttk.Frame(pane,padding=14)
+        panel.pack(fill='both',expand=True)
+        ttk.Label(panel,text=tr('Elegí una carpeta disponible para SavePhoenix o creá una nueva.'),
+                  wraplength=450).pack(anchor='w')
+        choice=ttk.Combobox(panel,state='readonly',values=list(by_label),width=46)
+        choice.pack(fill='x',pady=8)
+        if folders:choice.current(0)
+        def save_root(folder):
+            db.save_root(connection[1]['permissionId'],folder['id'],folder['name'])
+            show_account()
+            status.config(text=tr('Carpeta de Drive guardada. Elegila al configurar cada juego.'))
+            pane.destroy()
+        def select_root():
+            folder=by_label.get(choice.get())
+            if folder:save_root(folder)
+        def create_root():
+            name=simpledialog.askstring(tr('Carpeta de Google Drive'),tr('Nombre de la carpeta nueva'),
+                                        initialvalue='SavePhoenix',parent=pane)
+            if not name:return
+            try:
+                guard_idle()
+                save_root(drive_folders.create_root(connection,name,guard=guard_idle))
+            except Exception:
+                msg.showerror('SavePhoenix',tr('No se pudo guardar la carpeta de Drive.'),parent=pane)
+        ttk.Button(panel,text=tr('Usar esta carpeta'),command=select_root).pack(fill='x',pady=3)
+        ttk.Button(panel,text=tr('Crear una carpeta'),command=create_root).pack(fill='x',pady=3)
+        pane.grab_set()
+        root.wait_window(pane)
+    def finish_login():
+        nonlocal connection,login_job
+        try: result,failed,interactive=login_results.get_nowait()
+        except queue.Empty:
+            root.after(300,finish_login)
+            return
+        login_job=False
+        if result is not None:
+            if connection:
+                connection[0].close()
+            connection=result
+            db.remember_account(connection[1]['permissionId'])
+            retry_upload.clear()
+            show_account()
+            if interactive and not db.root_for(connection[1]['permissionId']):
+                try: choose_cloud_root()
+                except Exception: status.config(text=tr('No se pudo guardar la carpeta de Drive.'))
+        elif failed or interactive:
+            diagnostico.record('sin_conexion')
+            show_account()
+            status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
+    def login(interactive=True):
+        nonlocal login_job
+        try:
+            guard_idle()
+        except ValueError:
+            if not interactive:return
+            raise
+        if upload_job is not None or login_job:
+            if not interactive:return
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        if interactive and not nube.credentials_path().is_file():
+            raise ValueError(tr('Falta credentials.json de Google Cloud. Consultá LEEME.txt.'))
+        expected=None if interactive else db.last_account()
+        login_job=True
+        def authorize():
+            try: result=nube.connect(interactive,expected)
+            except Exception:login_results.put((None,True,interactive))
+            else:login_results.put((result,False,interactive))
+        threading.Thread(target=authorize,daemon=True,name='SavePhoenix-OAuth').start()
+        root.after(300,finish_login)
+    def configure_client():
+        if upload_job or login_job:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        selection=fd.askopenfilename(title=tr('Importar cliente OAuth de Google'),filetypes=[('JSON','*.json')])
+        if not selection:return
+        if nube.user_credentials_path().is_file() and not msg.askyesno(
+                'SavePhoenix',tr('¿Reemplazar el cliente OAuth guardado en este equipo?')):
+            return
+        nube.import_client(selection)
+        status.config(text=tr('Cliente OAuth importado. Ahora podés vincular Google Drive.'))
     def choose_executable(g):
         selected=fd.askopenfilename(title=tr('Ejecutable directo del juego'),filetypes=[(tr('Juego'),'*.exe')])
         if not selected:return False
@@ -534,7 +633,7 @@ def main():
         g=game()
         enabled(g)
         if g.get('trial'): raise ValueError(tr('Sincronización pausada durante la prueba.'))
-        if upload_job is not None:
+        if upload_job is not None or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         paths(g)
         connection=intercambio.exchange(g,connection,guard_idle)
@@ -550,14 +649,33 @@ def main():
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         def accept(name,g):
             guard_idle()
-            g['game_key']=digest(name.strip().casefold().encode())
+            g['game_key']=old.get('game_key') or digest(name.strip().casefold().encode())
+            g['game_name']=name
+            g['game_id']=g['game_key']
+            if 'account' in g:
+                if connection and connection[1]['permissionId']!=g['account']:
+                    raise ValueError(tr('Conectá la cuenta de Google original.'))
+                folder=db.root_for(g['account'])
+                if not (folder or old.get('drive_root')):
+                    raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+                if folder and folder['id']!=old.get('drive_root'):
+                    if old and not msg.askyesno('SavePhoenix',
+                        tr('¿Usar esta carpeta de Drive para este juego? Las copias anteriores no se borran.')):
+                        raise ValueError(tr('Se conservó la configuración anterior.'))
+                    g['drive_root']=folder['id']
+                    g['drive_root_name']=folder['name']
+                    g.pop('synced_id',None)
+                    g['pending_upload']=True
+            else:
+                g.pop('drive_root',None)
+                g.pop('drive_root_name',None)
             if upload_job:
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             if old.get('pending_backup') and (g['save']!=old['save'] or roots(g)!=roots(old) or g['cloud']!=old['cloud']):
                 raise ValueError(tr('Primero respaldá el progreso pendiente.'))
             if not g.get('observe'):g.pop('pending_backup',None)
             validate_profile(name,g,{k:v for k,v in games.items() if k!=original})
-            persist(cfg,dict(games,**{name:g}))
+            db.save_games(dict(games,**{name:g}))
             games[name]=g
             pick.config(values=list(games))
             pick.set(name)
@@ -578,8 +696,19 @@ def main():
         old=apply_ready(g,expected,lambda:guard_closed(g))
         status.config(text=tr('Carpeta anterior en ')+str(old))
     def report():
-        from webbrowser import open as open_browser
-        open_browser('https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml')
+        guard_idle()
+        g=games.get(pick.get(),{})
+        if g:
+            if g.get('pending_backup'):diagnostico.record('respaldo_pendiente')
+            if g.get('pending_upload'):diagnostico.record('subida_pendiente')
+            if g.get('account') and not connection:
+                diagnostico.record('sin_conexion' if nube.credentials_path().is_file() else 'credenciales_no_disponibles')
+            if g.get('exe') and not Path(g['exe']).is_file():diagnostico.record('ejecutable_no_detectado')
+            try:
+                if 'base' in g and local_files(g)!=g['base']:diagnostico.record('cambios_locales')
+            except (OSError,ValueError):
+                diagnostico.record('error_lectura')
+        report_ui.open_report(root,app_version)
     def save():
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
@@ -589,7 +718,7 @@ def main():
         backup(g,guard=guard_idle)
         g.pop('pending_backup',None)
         retry_upload.pop(pick.get(),None)
-        persist(cfg,games)
+        save_settings()
         status.config(text=tr('Copia local verificada o sin cambios. '))
     def recover():
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
@@ -609,7 +738,7 @@ def main():
         if intercambio.connected(g): sync()
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
         old=resolve(g,p,require_closed=lambda:guard_closed(g))
-        persist(cfg,games)
+        save_settings()
         if intercambio.connected(g): sync()
         status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
     def play():
@@ -624,7 +753,7 @@ def main():
             lambda:msg.askyesno(tr('Jugar sin sincronizar'),tr('Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?')),
             require_closed=lambda:guard_closed(g))
         if mode is None:return
-        persist(cfg,games)
+        save_settings()
         guard_closed(g)
         proc=subprocess.Popen([g['exe']],cwd=Path(g['exe']).parent)
         active=True
@@ -677,6 +806,8 @@ def main():
     button('Agregar juego',add,ui.side,'Action.TButton')
     button('Configurar juego',lambda:edit(pick.get()),ui.side)
     button('Vincular Google Drive',login,ui.side)
+    button('Carpeta de Google Drive',choose_cloud_root,ui.side)
+    button('Importar cliente OAuth de Google',configure_client,ui.settings)
     button('Alternar inicio con Windows',startup,ui.side)
     button('Reportar fallo',report,ui.side)
     button('Ventana media',ui.medium,ui.top)
@@ -831,7 +962,7 @@ def main():
                 g['pending_backup']=True
                 retry_backup.pop(name,None)
                 changed=True
-        if changed:persist(cfg,games)
+        if changed:save_settings()
         show_monitor()
         if active or watcher.waiting or any(v is not False for v in states.values()):
             return
@@ -844,17 +975,19 @@ def main():
                 notices.pop(finished,None)
                 if session and not connection:
                     connection=session
-                    account.config(text='Google Drive  ·  '+connection[1]['emailAddress'])
+                    db.remember_account(connection[1]['permissionId'])
+                    show_account()
                 if profile and profile.get('id')==version:
                     if version and (profile.get('pending_upload') or profile.get('synced_id')!=version):
                         profile.pop('pending_upload',None)
                         profile['synced_id']=version
-                        persist(cfg,games)
+                        save_settings()
                     if pick.get()==finished:
                         deferred_refresh=True
                     elif new_files:
                         status.config(text=tr('Hay versiones para revisar en {name}.').format(name=finished))
             else:
+                diagnostico.record('error_sincronizacion')
                 notices[finished]=tr('Error de sincronización. Se reintentará.')
         if deferred_refresh: refresh()
         for name,g in games.items():
@@ -866,14 +999,16 @@ def main():
                     backup(g,guard=guard_idle)
                     g.pop('pending_backup',None)
                     retry_upload.pop(name,None)
-                    persist(cfg,games)
+                    save_settings()
                     status.config(text=tr('Respaldo automático listo: {name}').format(name=name))
                     if pick.get()==name:refresh()
                 except (OSError,ValueError,RuntimeError,zipfile.BadZipFile):
                     retry_backup[name]=now+30
                     status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
         for name,g in games.items():
-            if upload_job is not None or root.grab_current() is not None:break
+            if login_job or upload_job is not None or root.grab_current() is not None:break
+            if g.get('account') and db.last_account() not in (None,g['account']):
+                continue
             if intercambio.due(g,now,retry_upload.get(name,0)):
                 guard_idle()
                 retry_upload[name]=now+90
@@ -903,11 +1038,14 @@ def main():
     root.protocol('WM_DELETE_WINDOW',close)
     pick.bind('<<ComboboxSelected>>',lambda e:run(lambda:status.config(text=tr('Perfil seleccionado.'))))
     if games:pick.current(0);run(lambda:None)
+    show_account()
     for name,g in games.items():
         if g.get('pending_backup'): retry_backup[name]=time.monotonic()+7
     if watcher:monitor_timer=root.after(500,watch_tick)
+    if nube.credentials_path().is_file():root.after(700,lambda:login(False))
     if '--minimized' in sys.argv[1:]:root.iconify()
     try: root.mainloop()
     finally:
+        db.close()
         if os.name=='nt': lock.close()
 if __name__=='__main__':main()

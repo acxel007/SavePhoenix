@@ -1,4 +1,4 @@
-# SavePhoenix · Windows Beta 07
+# SavePhoenix · Windows Beta 08 candidate
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [Validation notes](docs/PRUEBAS.md)
 
@@ -6,13 +6,15 @@ Use **F11** for full screen and **Esc** to return to the medium window. In Game 
 
 [Español](README.md) · **English** · [Português](README.pt.md)
 
-Back up PC game saves, keep previous versions, and move your progress between a PC and a Legion Go.
+Back up PC game saves, including manually installed games. SavePhoenix works with save files; it does not change game licensing. This development candidate is not a public release.
 
 **Code → Download ZIP** is source code, not the Windows executable. To run the source, use Python 3.11+ with Tcl/Tk and open `Iniciar.cmd`. To build the portable ZIP, see the [build guide](build_windows/README.md).
 
 1. Extract the entire portable ZIP into a permanent folder and open **SavePhoenix.exe**. Keep the executable and bundled folders together; no separate Python installation is needed for the portable package.
 2. Create separate sample save and backup folders. Add them as a game, save two versions of a sample file, and try restoring the first version with the game closed. SavePhoenix keeps the previous folder beside the restored folder as `.previa-…`.
-3. For cloud use, choose a backup folder synced by Google Drive for desktop or configure a desktop OAuth client for **Link Google Drive**. Direct Drive access uses the same account, OAuth client and game name on both devices. See [LEEME.txt](LEEME.txt) for setup.
+3. Use a shared, offline-ready folder with Drive for desktop, or use direct Drive. Enable the Drive API in Google Cloud and place the same desktop OAuth client JSON at `%LOCALAPPDATA%\SavePhoenix\credentials.json` on both PCs; none ships in the package. Use **Link Google Drive** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive per game and use the same configured game name on both computers so that they find the same per-game subfolder. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+
+Profiles are stored in local SQLite per Windows user/device; Drive roots are separate per Google account. Existing JSON profiles are imported once without altering the original file. Match logical location IDs across devices rather than list order. Old positional multi-location restores are blocked; a compatible single location is still supported. Select **Report a problem** in the app to open GitHub; do not attach private data.
 
 ### Automatic backups from Steam or shortcuts
 

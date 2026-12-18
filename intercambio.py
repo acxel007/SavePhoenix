@@ -53,10 +53,15 @@ def exchange(profile, connection, guard):
     check(cache)
     if 'account' in profile:
         if not connection:
-            connection = nube.connect(False)
+            connection = nube.connect(False, profile['account'])
         if not connection:
             raise ValueError(tr('Conectá la cuenta de Google original.'))
-        nube.sync(connection, profile, guard)
+        if profile.get('drive_root'):
+            import drive_folders
+            drive_folders.sync(connection, profile, guard)
+        else:
+            # Legacy Drive layout remains readable until the user selects a new folder.
+            nube.sync(connection, profile, guard)
     elif profile.get('mirror'):
         mirror = Path(profile['mirror'])
         copy_missing(mirror, cache, guard)

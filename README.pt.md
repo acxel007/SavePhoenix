@@ -1,4 +1,4 @@
-# SavePhoenix · Beta 07 para Windows
+# SavePhoenix · Beta 08 candidata para Windows
 
 [Guia em espanhol](docs/GUIA.md) · [Guide in English](docs/GUIDE.en.md)
 
@@ -6,13 +6,15 @@
 
 [Español](README.md) · [English](README.en.md) · **Português (Brasil)**
 
-Faça cópias de segurança dos seus jogos de PC, mantenha versões anteriores e leve seu progresso do PC para o Legion Go.
+Esta versão é uma candidata de desenvolvimento, não um lançamento público. Faça cópias de jogos de PC, inclusive os instalados manualmente, sem alterar a licença do jogo.
 
 **Code → Download ZIP** baixa o código-fonte, não o executável. Para executar pelo código, use Python 3.11+ com Tcl/Tk e abra `Iniciar.cmd`. Para compilar o ZIP portátil, veja o [guia de compilação](build_windows/README.md).
 
 1. Extraia todo o ZIP portátil para uma pasta permanente e abra **SavePhoenix.exe**. Mantenha o executável junto das pastas incluídas; não é preciso instalar Python para usar o pacote portátil.
 2. Use duas pastas de teste, uma para o jogo e outra para as cópias. Cadastre o jogo, faça duas cópias de um arquivo de teste e restaure a primeira com o jogo fechado. A pasta anterior fica ao lado, com o sufixo `.previa-…`.
-3. Use uma pasta sincronizada pelo Google Drive para computador ou configure um cliente OAuth de desktop para usar **Vincular Google Drive**. A conexão direta exige a mesma conta, o mesmo cliente OAuth e o mesmo nome de jogo nos dois dispositivos. Consulte [LEEME.txt](LEEME.txt).
+3. Use uma pasta disponível off-line com Drive para computador ou siga os passos para conexão direta. Habilite a API do Drive no Google Cloud e salve o mesmo JSON do cliente OAuth de desktop em `%LOCALAPPDATA%\SavePhoenix\credentials.json` nos dois dispositivos. O cliente não é incluído. Use **Vincular Google Drive** e autorize em cada dispositivo; o aplicativo tenta reconectar em segundo plano e pede nova autorização se necessário. Em **Pasta do Google Drive**, selecione a mesma pasta acessível ao aplicativo ou crie uma. A permissão `drive.file` não lista todas as suas pastas. Ative o Drive direto no perfil de cada jogo e use o mesmo nome nos dois dispositivos. Para migrar, termine as transferências antigas, edite cada perfil e confirme o novo destino. As cópias antigas não são removidas.
+
+Os perfis ficam no SQLite local, por usuário do Windows e dispositivo. A pasta do Drive é separada por conta Google. O JSON antigo é importado sem alteração do original. Use os mesmos identificadores lógicos para as localizações nos dois dispositivos. A restauração antiga de múltiplas localizações posicionais é bloqueada; uma localização compatível continua suportada. Use **Reportar problema** no aplicativo, sem anexar dados privados.
 
 ### Backup automático pela Steam ou por atalhos
 

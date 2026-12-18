@@ -8,6 +8,7 @@ from tkinter import ttk, filedialog, messagebox
 
 import idiomas
 import Partidas
+from perfil_db import ProfileDB
 import vigilancia
 
 
@@ -46,7 +47,7 @@ class ExternalLaunchUI(unittest.TestCase):
                 if delay in (500,3500):callbacks.append(callback)
             callbacks=[]
             window.after.side_effect=after
-            with patch.object(idiomas,'current','es'), patch.object(Path,'home',return_value=home), \
+            with patch.dict('os.environ',LOCALAPPDATA=str(home)), patch.object(idiomas,'current','es'), patch.object(Path,'home',return_value=home), \
                     patch.object(Partidas,'monitor_supported',return_value=True), \
                     patch.object(Partidas.time,'monotonic',side_effect=lambda:now[0]), \
                     patch.object(vigilancia,'snapshot',side_effect=snapshot), \
@@ -63,7 +64,7 @@ class ExternalLaunchUI(unittest.TestCase):
                     Partidas.main()
                 buttons['Elegir ejecutable del juego']()
                 buttons['Respaldar al cerrar, incluso desde Steam u otro acceso']()
-                prefs=json.loads(cfg.read_text())['Demo']
+                prefs=ProfileDB(legacy_path=cfg).load_games()['Demo']
                 self.assertTrue(prefs['observe'])
                 self.assertEqual(prefs['exe'],str(exe.resolve()))
                 # Exercise the reversible startup command without touching HKCU.
@@ -93,7 +94,7 @@ class ExternalLaunchUI(unittest.TestCase):
                 callbacks[-1]()
                 self.assertEqual(len(list(copies.glob('*.zip'))),2)
                 self.assertEqual(slot.read_bytes(),b'new')
-                self.assertTrue(json.loads(cfg.read_text())['Demo']['pending_upload'])
+                self.assertTrue(ProfileDB(legacy_path=cfg).load_games()['Demo']['pending_upload'])
                 cloud.assert_not_called()
                 now[0]=42
                 callbacks[-1]()

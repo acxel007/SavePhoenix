@@ -16,7 +16,7 @@ SOURCE = HERE.parent
 RUNTIME_SHA256 = "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932"
 LAUNCHER = "SavePhoenix.exe"
 APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py",
-       "ubicaciones.py", "intercambio.py", "arcade.py")
+       "ubicaciones.py", "intercambio.py", "arcade.py", "perfil_db.py", "drive_folders.py", "diagnostico.py", "report_ui.py")
 
 
 def hash_file(p):
@@ -91,7 +91,7 @@ def assemble(opts):
         shutil.copy2(HERE / "boot_savephoenix.py", app)
         docs = stage / "Guías"
         docs.mkdir()
-        for item in ('GUIA.md','GUIDE.en.md','arcade.png','PRUEBAS.md','REFERENCIAS.md'):
+        for item in ('GUIA.md','GUIDE.en.md','arcade.png','PRUEBAS.md','REFERENCIAS.md','UBICACIONES.md'):
             (docs / 'docs').mkdir(exist_ok=True)
             shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
         (docs / 'build_windows').mkdir()
@@ -131,6 +131,7 @@ def assemble(opts):
             runtime / "python.exe", runtime / "python313.dll", runtime / "vcruntime140.dll",
             dlls / "_tkinter.pyd", dlls / "_ssl.pyd", dlls / "libssl-3-x64.dll",
             dlls / "libcrypto-3-x64.dll", dlls / "tcl86t.dll", dlls / "tk86t.dll",
+            dlls / "_sqlite3.pyd", dlls / "sqlite3.dll",
         ):
             pe_type(p)
         for p in (
@@ -140,7 +141,7 @@ def assemble(opts):
             assert p.is_file(), p
         assert not list(stage.rglob("credentials.json"))
         names = [p.relative_to(scratch).as_posix() for p in stage.rglob("*") if p.is_file()]
-        final = output / "SavePhoenix-Beta07-Windows-x64-Portable.zip"
+        final = output / "SavePhoenix-Beta08-Windows-x64-Portable.zip"
         with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for name in sorted(names):
                 z.write(scratch / name, name)

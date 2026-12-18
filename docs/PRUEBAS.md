@@ -1,4 +1,12 @@
-# Beta 07 · Evidencia y límites
+# Beta 08 candidata · Estado de validación
+
+Esta candidata requiere una prueba con la distribución extraída en Windows x64, OAuth/Drive reales, renovación de la autorización y dos dispositivos. No se publica como alfa abierta hasta que se verifiquen esos flujos con datos ficticios. El autodiagnóstico de Windows no conecta una cuenta ni lee partidas. La guía de reproducción incluye el monitor con un perfil temporal y la migración de JSON a SQLite; no sustituye una prueba con juegos reales.
+
+**Secuencia para habilitar una alfa pública:** arranque y autodiagnóstico en Windows; restaurar dos versiones ficticias; primero y segundo dispositivo con carpeta de Drive común; respaldar, desconectar, reconectar, detectar conflicto y recuperar sin tocar datos reales; confirmar la elección de destino y comprobar que el historial viejo permanece accesible. Revisá aparte los avisos del ejecutable sin firma y el alta del cliente OAuth.
+
+---
+
+## Evidencia histórica de Beta 07 (no resultados de Beta 08)
 
 Se usaron partidas ficticias. Las verificaciones se hicieron en Windows 11 x64 26H2, compilación 26300. Esta es una beta para validar en dispositivos reales.
 
