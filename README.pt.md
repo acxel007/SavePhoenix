@@ -1,4 +1,4 @@
-# SavePhoenix · Beta 06 para Windows
+# SavePhoenix · Beta 07 para Windows
 
 [Español](README.md) · [English](README.en.md) · **Português (Brasil)**
 
@@ -9,6 +9,10 @@ Faça cópias de segurança dos seus jogos de PC, mantenha versões anteriores e
 1. Extraia todo o ZIP portátil para uma pasta permanente e abra **SavePhoenix.exe**. Mantenha o executável junto das pastas incluídas; não é preciso instalar Python para usar o pacote portátil.
 2. Use duas pastas de teste, uma para o jogo e outra para as cópias. Cadastre o jogo, faça duas cópias de um arquivo de teste e restaure a primeira com o jogo fechado. A pasta anterior fica ao lado, com o sufixo `.previa-…`.
 3. Use uma pasta sincronizada pelo Google Drive para computador ou configure um cliente OAuth de desktop para usar **Vincular Google Drive**. A conexão direta exige a mesma conta, o mesmo cliente OAuth e o mesmo nome de jogo nos dois dispositivos. Consulte [LEEME.txt](LEEME.txt).
+
+### Confira antes de restaurar
+
+Feche o jogo, selecione uma versão e clique em **Verificar e comparar**. Cada arquivo é conferido com o SHA-256 do próprio ZIP. A prévia mostra arquivos novos, alterados e iguais. Arquivos apenas locais ficarão na pasta vizinha `.previa-…` após a restauração. A verificação detecta danos acidentais, mas não comprova a autoria. Se o conteúdo mudar, confira a prévia novamente. Um novo backup com base local danificada cria uma cópia completa e preserva o ZIP anterior. Um índice danificado ainda pode impedir a restauração automática. Recupere o ZIP original de uma cópia independente antes de voltar a sincronizar.
 
 ### Backup automático pela Steam ou por atalhos
 

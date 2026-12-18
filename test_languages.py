@@ -24,7 +24,7 @@ class Languages(unittest.TestCase):
 
     def test_catalog(self):
         used = set()
-        for name in ['Partidas.py', 'Demo.py', 'nube.py']:
+        for name in ['Partidas.py', 'Demo.py', 'nube.py', 'integridad.py']:
             tree = ast.parse(Path(__file__).with_name(name).read_text(encoding='utf-8'))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('tr','label','option','button'):
@@ -66,7 +66,7 @@ class Languages(unittest.TestCase):
         slot.write_bytes(b'original')
         with patch.multiple(tk,Tk=MagicMock(),Listbox=MagicMock(return_value=history),
                             BooleanVar=lambda value=False:MagicMock(get=lambda:value)), \
-             patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),
+             patch.multiple(ttk,Style=MagicMock(),Separator=MagicMock(),Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),
                             Button=button,Checkbutton=button,Combobox=MagicMock(side_effect=[language,pick])), \
              patch.object(simpledialog,'askstring',return_value=pick.get()), \
              patch.object(filedialog,'askdirectory',side_effect=[str(save),str(copies)]), \

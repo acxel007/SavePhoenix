@@ -1,4 +1,5 @@
 import idiomas
+from integridad import Preview, manifest, sha256, validate_paths, verify
 from idiomas import tr
 import hashlib,json,os,re,shutil,subprocess,tempfile,uuid,zipfile,datetime,sys,time,queue,threading
 from pathlib import Path
@@ -18,7 +19,8 @@ def scan(folder):
             check(p)
             if p.is_dir(): walk(p)
             elif p.is_file():
-                result[p.relative_to(folder).as_posix()]=digest(p.read_bytes())
+                with p.open('rb') as stream:
+                    result[p.relative_to(folder).as_posix()]=sha256(stream)
             else: raise ValueError(str(p))
     walk(folder)
     return result
@@ -107,7 +109,15 @@ def backup(g, merge=None):
     s,b=paths(g)
     files=scan(s)
     if not files: raise ValueError(tr('No hay partidas para respaldar.'))
-    if merge is None and files==g.get('base') and any(p.name==g.get('id') for p in history(g)): return
+    validate_paths(files)
+    if merge is None and files==g.get('base'):
+        previous=next((p for p in history(g) if p.name==g.get('id')),None)
+        if previous:
+            try:
+                if verify(previous)==files: return
+            except ValueError:
+                # Keep the damaged archive untouched. Every new ZIP is self-contained.
+                pass
     stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
     target=b/('PG-'+stamp+'-'+uuid.uuid4().hex[:10]+'.zip')
     tmp=target.with_suffix('.partial')
@@ -117,9 +127,8 @@ def backup(g, merge=None):
             if merge is not None: index['parents']=merge
             z.writestr('index.json',json.dumps(index))
             for name in files: z.write(s/name,'data/'+name)
-        with zipfile.ZipFile(tmp) as z:
-            if any(digest(z.read('data/'+n))!=v for n,v in files.items()) or scan(s)!=files:
-                raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+        if verify(tmp)!=files or scan(s)!=files:
+            raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
         tmp.rename(target)
         g.update(base=files,id=target.name)
         g.pop('manual_restore',None)
@@ -167,12 +176,12 @@ def candidate(g):
         raise ValueError(tr('La carpeta quedó vacía. Restaurá manualmente.'))
     return b/heads[0]
 
-def resolve(g,p,require_closed=None):
+def resolve(g,p,require_closed=None,preview=None):
     if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
     heads,_=graph(g)
     if len(heads)<2 or p.name not in heads or p.parent!=paths(g)[1]:
         raise ValueError(tr('Seleccioná una de las versiones en conflicto.'))
-    old=restore(g,p,require_closed=require_closed)
+    old=restore(g,p,require_closed=require_closed,preview=preview)
     backup(g,merge=heads)
     return old
 
@@ -192,27 +201,30 @@ def persist(cfg,games):
     tmp.write_text(json.dumps(games),encoding='utf-8')
     tmp.replace(cfg)
 
-def restore(g,p,manual=False,require_closed=None):
+def preview_restore(g,p):
+    s,_=paths(g)
+    check(p)
+    return Preview(scan(s),verify(p))
+
+def restore(g,p,manual=False,require_closed=None,preview=None):
     s,b=paths(g)
     check(p)
     before=scan(s)
     stage=Path(tempfile.mkdtemp(prefix='.savephoenix-stage-',dir=s.parent))
     old=s.with_name(s.name+'.previa-'+uuid.uuid4().hex[:8])
     try:
-        files=info(p)['files']
-        if not files: raise ValueError(tr('Respaldo vacío'))
         with zipfile.ZipFile(p) as z:
-            for n,h in files.items():
-                if any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
-                       ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
-                       for x in n.split('/')) or any(c in n for c in ':\\'):
-                    raise ValueError(tr('Ruta no válida'))
+            files=manifest(z)
+            if preview is not None and preview!=Preview(before,files):
+                raise ValueError(tr('Cambió la partida o la copia. Revisá la vista previa de nuevo.'))
+            for n in files:
                 dest=stage/n
                 if stage not in dest.resolve().parents: raise ValueError(n)
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 with z.open('data/'+n) as src,dest.open('xb') as out: shutil.copyfileobj(src,out)
-        if scan(stage)!=files or scan(s)!=before: raise ValueError(tr('Falló la verificación.'))
+        if scan(stage)!=files: raise ValueError(tr('Falló la verificación.'))
         if require_closed: require_closed()
+        if scan(s)!=before: raise ValueError(tr('Falló la verificación.'))
         marker=write_restore_marker(s,old)
         try:
             s.rename(old)
@@ -277,34 +289,72 @@ def monitor_supported():
 
 def main():
     import tkinter as tk
-    from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
+    from tkinter import messagebox as msg
     root=tk.Tk()
-    root.title('SavePhoenix  •  Beta 06')
+    root.title('SavePhoenix  •  Beta 07')
     cfg=Path.home()/'.partidas-pg.json'
-    if os.name=='nt':
-        import msvcrt
-        lock=cfg.with_suffix('.lock').open('a+b')
+    if os.name!='nt':
+        return show_window(root,cfg)
+    import msvcrt
+    with cfg.with_suffix('.lock').open('a+b') as lock:
         lock.seek(0)
         try: msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:
             msg.showwarning('SavePhoenix',tr('Ya hay una ventana de SavePhoenix abierta.'))
+            root.destroy()
             return
+        return show_window(root,cfg)
+
+def show_window(root,cfg):
+    import tkinter as tk
+    from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
     games=json.loads(cfg.read_text(encoding='utf-8')) if cfg.exists() else {}
-    frame=ttk.Frame(root,padding=14)
-    frame.pack(fill='both',expand=True)
+    style=ttk.Style(root)
+    style.theme_use('clam')
+    ink='#182941'
+    muted='#47617b'
+    accent='#bd411c'
+    paper='#ffffff'
+    border='#dce4ed'
+    root.configure(background='#edf2f7')
+    style.configure('.',font=('Segoe UI',10),foreground=ink,background=paper)
+    style.configure('Header.TFrame',background=ink)
+    style.configure('Brand.TLabel',background=ink,foreground=paper,font=('Segoe UI',17,'bold'))
+    style.configure('Version.TLabel',background=ink,foreground='#ffac81',font=('Segoe UI',10,'bold'))
+    style.configure('TButton',background='#f1f5fa',bordercolor=border,lightcolor=border,
+                    darkcolor=border,padding=(9,6),relief='flat')
+    style.map('TButton',background=[('active','#dce7f5')],foreground=[('disabled','#8495a8')])
+    style.configure('Primary.TButton',background=accent,foreground=paper,
+                    bordercolor=accent,lightcolor=accent,darkcolor=accent,font=('Segoe UI',10,'bold'))
+    style.map('Primary.TButton',background=[('active','#a43616'),('disabled',muted)],
+              foreground=[('disabled',paper)])
+    style.map('TCheckbutton',background=[('active','#edf2f7')])
+    style.map('TCombobox',fieldbackground=[('readonly',paper)])
+    header=ttk.Frame(root,style='Header.TFrame',padding=(20,12))
+    header.pack(fill='x')
+    ttk.Label(header,text='SavePhoenix',style='Brand.TLabel').pack(side='left')
+    ttk.Label(header,text='BETA 07',style='Version.TLabel').pack(side='left',padx=12)
+    language=ttk.Combobox(header,state='readonly',values=list(idiomas.names.values()),width=19)
+    language.current(list(idiomas.names).index(idiomas.current))
+    language.pack(side='right')
+    body=ttk.Frame(root,padding=0)
+    body.pack(fill='both',expand=True,padx=14,pady=(14,6))
+    frame=ttk.Frame(body,padding=16)
+    frame.pack(side='left',fill='both')
+    ttk.Separator(body,orient='vertical').pack(side='left',fill='y')
+    timeline=ttk.Frame(body,padding=16)
+    timeline.pack(side='left',fill='both',expand=True)
     fixed=[]
-    def label(t,size=11):
-        w=ttk.Label(frame,text=tr(t),font=('Segoe UI',size),wraplength=560)
+    def label(t,size=10,parent=frame,width=400):
+        w=ttk.Label(parent,text=tr(t),font=('Segoe UI',size,'bold' if size>10 else 'normal'),
+                    foreground=ink if size>10 else muted,wraplength=width)
         if t: fixed.append((w,t))
         w.pack(anchor='w',pady=3)
         return w
-    language=ttk.Combobox(frame,state='readonly',values=list(idiomas.names.values()),width=19)
-    language.current(list(idiomas.names).index(idiomas.current))
-    language.pack(anchor='e')
-    label('Mis partidas',18)
-    pick=ttk.Combobox(frame,state='readonly',width=55,values=list(games))
-    pick.pack(fill='x')
-    details=label('')
+    label('Mis partidas',14)
+    pick=ttk.Combobox(frame,state='readonly',width=38,values=list(games))
+    pick.pack(fill='x',pady=4)
+    details=label('Agregá un juego para empezar. Elegí su carpeta de partidas y otra para las copias.')
     auto=tk.BooleanVar()
     on_exit=tk.BooleanVar(value=True)
     observe=tk.BooleanVar()
@@ -335,9 +385,12 @@ def main():
             observe.set(g.get('observe',False))
             show_monitor()
             launch.config(text=tr('Jugar en modo de prueba') if g.get('trial') else (tr('Jugar y respaldar al salir') if on_exit.get() else tr('Jugar sin respaldo al salir')))
+            selection=versions.curselection()
+            selected=rows[selection[0]] if selection and rows else None
             versions.delete(0,'end')
             rows.clear()
             resolve_btn.config(state='disabled')
+            selection_changed()
             copies=history(g)
             try:
                 heads,_=graph(g)
@@ -350,12 +403,19 @@ def main():
                 except Exception:
                     try: return datetime.datetime.strptime(p.name[3:18],'%Y%m%d-%H%M%S').replace(tzinfo=datetime.timezone.utc).timestamp()
                     except ValueError: return p.stat().st_mtime
-            rows.extend(sorted(copies,key=date,reverse=True))
+            dates={p:date(p) for p in copies}
+            rows.extend(sorted(copies,key=dates.get,reverse=True))
             for p in rows:
-                stamp=datetime.datetime.fromtimestamp(date(p)).strftime('%d/%m/%Y   %H:%M:%S')
+                stamp=datetime.datetime.fromtimestamp(dates[p]).strftime('%d/%m/%Y   %H:%M:%S')
                 tag=tr('   • Rama') if len(heads)>1 and p.name in heads else ''
                 if p.name==g.get('id'): tag+=tr('   • Base local')
                 versions.insert('end',f'{stamp}     {p.stat().st_size/1024:.1f} KB     {p.stem[-6:]}{tag}')
+            if selected in rows:
+                versions.selection_set(rows.index(selected))
+                versions.see(rows.index(selected))
+            if not rows:
+                summary.config(text=tr('Todavía no hay copias'))
+            selection_changed()
             if len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
     def run(fn):
         try:
@@ -367,7 +427,7 @@ def main():
         try: refresh()
         except Exception as e: status.config(text=str(e))
     connection=None
-    account=label('Modo local')
+    account=label('Modo local',parent=timeline,width=470)
     def login(interactive=True):
         nonlocal connection
         if upload_job is not None:
@@ -475,22 +535,35 @@ def main():
         persist(cfg,games)
         if 'account' in g:return sync()
         status.config(text=tr('Copia local verificada o sin cambios. '))
+    def selected_copy():
+        if not versions.curselection(): raise ValueError(tr('Seleccioná una versión.'))
+        return rows[versions.curselection()[0]]
+    def inspect_copy():
+        p=selected_copy()
+        plan=preview_restore(game(),p)
+        msg.showinfo(tr('Verificar y comparar'),p.name+'\n\n'+plan.summary())
     def recover():
-        if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
-        p=rows[versions.curselection()[0]] if versions.curselection() else None
-        if not p:raise ValueError(tr('Seleccioná una versión.'))
-        if msg.askyesno(tr('Restaurar'),tr('¿Juego cerrado? Se reemplazará toda la carpeta {folder} por {copy}. Se conservará la anterior.').format(folder=g['save'],copy=p.name)):
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
+        if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
+        guard_closed(g)
+        p=selected_copy()
+        plan=preview_restore(g,p)
+        warning=tr('¿Juego cerrado? Se reemplazará toda la carpeta {folder} por {copy}. Se conservará la anterior.')
+        if msg.askyesno(tr('Restaurar'),plan.summary()+'\n\n'+warning.format(folder=g['save'],copy=p.name),default='no'):
+            old=restore(g,p,manual=True,require_closed=lambda:guard_closed(g),preview=plan)
+            status.config(text=tr('Carpeta anterior en ')+str(old))
     def choose():
         g=game()
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
         p=rows[versions.curselection()[0]]
-        if not msg.askyesno(tr('Resolver conflicto'),tr('¿Cerraste el juego y sincronizaste ambos equipos? Se reemplazará toda la carpeta {folder} con {copy}. La carpeta actual quedará aparte. Se conservarán las dos ramas y se creará una copia para continuar.').format(folder=g['save'],copy=p.name)): return
+        guard_closed(g)
         original=graph(g)[0]
+        if p.name not in original: raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
+        plan=preview_restore(g,p)
+        if not msg.askyesno(tr('Resolver conflicto'),plan.summary()+'\n\n'+tr('¿Cerraste el juego y sincronizaste ambos equipos? Se reemplazará toda la carpeta {folder} con {copy}. La carpeta actual quedará aparte. Se conservarán las dos ramas y se creará una copia para continuar.').format(folder=g['save'],copy=p.name),default='no'): return
         if 'account' in g: sync()
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        old=resolve(g,p,require_closed=lambda:guard_closed(g))
+        old=resolve(g,p,require_closed=lambda:guard_closed(g),preview=plan)
         persist(cfg,games)
         if 'account' in g: sync()
         status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
@@ -539,27 +612,27 @@ def main():
                     run(lambda:None)
         root.after(3000,poll)
     controls=[pick,language]
-    def line():
-        bar=ttk.Frame(frame)
+    def line(parent=frame):
+        bar=ttk.Frame(parent)
         bar.pack(fill='x')
         return bar
-    def button(t,f,bar=frame):
-        w=ttk.Button(bar,text=tr(t),command=lambda:run(f))
-        w.pack(side='left' if bar!=frame else 'top',fill='x',expand=True,pady=3,padx=2)
+    def button(t,f,bar=frame,primary=False):
+        w=ttk.Button(bar,text=tr(t),command=lambda:run(f),style='Primary.TButton' if primary else 'TButton')
+        horizontal=bar not in (frame,timeline)
+        w.pack(side='left' if horizontal else 'top',fill='x',expand=horizontal,pady=3,padx=2)
         fixed.append((w,t))
         controls.append(w)
         return w
     bar=line()
-    button('Vincular Google Drive',login,bar)
-    button('Alternar inicio con Windows',startup,bar)
     button('Agregar juego',add,bar)
-    bar=line()
-    button('Respaldar ahora',save,bar)
-    button('Sincronizar y actualizar historial',sync,bar)
+    button('Respaldar ahora',save,bar,primary=True)
+    label('Inicio y detección',12)
+    cloud_bar=line(timeline)
+    button('Vincular Google Drive',login,cloud_bar)
+    button('Sincronizar y actualizar historial',sync,cloud_bar)
     setup=line()
     button('Elegir ejecutable del juego',configure_exe,setup)
-    button('Minimizar',root.iconify,setup)
-    trial_button=button('Crear respaldo e iniciar modo de prueba',trial)
+    button('Alternar inicio con Windows',startup,setup)
     def option(title,key,var):
         def update():
             g=game()
@@ -585,18 +658,34 @@ def main():
     option('Restaurar antes de jugar desde aquí si no hay conflicto','auto',auto)
     option('Respaldar al cerrar si inicio desde aquí sin detección','on_exit',on_exit)
     launch=button('Jugar y respaldar al salir',play)
-    summary=label('Historial · hora local',13)
-    bar=line()
-    versions=tk.Listbox(bar,height=5,width=64,exportselection=False)
+    trial_button=button('Crear respaldo e iniciar modo de prueba',trial)
+    button('Minimizar',root.iconify)
+    summary=label('Historial · hora local',14,timeline,480)
+    label('Seleccioná una copia para compararla con tu partida actual.',parent=timeline,width=480)
+    bar=line(timeline)
+    bar.pack_configure(fill='both',expand=True,pady=6)
+    versions=tk.Listbox(bar,height=8,width=58,exportselection=False,relief='flat',borderwidth=6,
+                        font=('Segoe UI',10),foreground=ink,highlightbackground=border,
+                        selectbackground='#d4e5fa',selectforeground=ink,activestyle='none')
     scroll=ttk.Scrollbar(bar,orient='vertical',command=versions.yview)
     scroll.pack(side='right',fill='y')
     versions.config(yscrollcommand=scroll.set)
     versions.pack(fill='both',expand=True)
-    bar=line()
-    button('Restaurar versión seleccionada',recover,bar)
+    inspect_btn=button('Verificar y comparar',inspect_copy,timeline)
+    bar=line(timeline)
+    restore_btn=button('Restaurar versión seleccionada',recover,bar)
     resolve_btn=button('Continuar desde esta rama',choose,bar)
     resolve_btn.config(state='disabled')
-    status=label('Elegí una carpeta exclusiva de copias para cada juego.')
+    def selection_changed(event=None):
+        selected=bool(rows and versions.curselection()) and not active
+        inspect_btn.config(state='normal' if selected else 'disabled')
+        can_restore=selected and not game().get('trial')
+        restore_btn.config(state='normal' if can_restore else 'disabled')
+    versions.bind('<<ListboxSelect>>',selection_changed)
+    selection_changed()
+    footer=ttk.Frame(root,padding=(16,7))
+    footer.pack(fill='x',padx=14,pady=(0,12))
+    status=label('Elegí una carpeta exclusiva de copias para cada juego.',parent=footer,width=870)
     def switch(event):
         code=list(idiomas.names)[language.current()]
         try:

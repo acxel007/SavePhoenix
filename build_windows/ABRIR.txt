@@ -1,4 +1,4 @@
-SavePhoenix | Beta 06 portable | Windows 10/11 x64
+SavePhoenix | Beta 07 portable | Windows 10/11 x64
 
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
 2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.

@@ -1,4 +1,4 @@
-# SavePhoenix · Beta 06 para Windows
+# SavePhoenix · Beta 07 para Windows
 
 **Español** · [English](README.en.md) · [Português](README.pt.md)
 
@@ -6,7 +6,7 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 
 ## Descargas e instalación
 
-- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta06-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
+- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta07-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con [el SHA-256 publicado](SHA256SUMS.txt).
 - **Código fuente de GitHub:** **Code → Download ZIP** descarga el código, no el ejecutable. Para ejecutarlo desde el código, usá Python 3.11 o posterior con Tcl/Tk y abrí `Iniciar.cmd`.
 - **Compilar el portable:** seguí la [guía de compilación](build_windows/README.md), con versiones y huellas verificadas de las dependencias.
 - **Reportar un fallo:** [abrí un issue](https://github.com/acxel007/SavePhoenix/issues/new) con el resultado esperado, lo que ocurrió, tu versión de Windows y los pasos. No adjuntes partidas, perfiles, credenciales ni capturas con correos.
@@ -19,6 +19,12 @@ Respalda partidas de PC, conserva versiones anteriores y permite mover el progre
 4. Con el juego cerrado, elegí la primera copia en el historial y pulsá **Restaurar versión seleccionada**. El texto debería volver a «Nivel 1». El avance anterior queda en una carpeta hermana `.previa-…`.
 
 **Antes de usar partidas reales**, conservá una copia independiente y cerrá el juego. Restaurar reemplaza la carpeta de partidas completa. Usá una carpeta exclusiva por juego, no Documentos, tu perfil ni toda la instalación del juego.
+
+## Verificá antes de restaurar
+
+Con el juego cerrado, seleccioná una versión y pulsá **Verificar y comparar**. Se leen los archivos del ZIP y se comprueba cada SHA-256 contra el índice de esa copia. La vista previa muestra cuántos archivos se agregarían, cambiarían o quedarían iguales. Los que aparecen como «Solo en la carpeta anterior» quedarán en la carpeta hermana `.previa-…` si confirmás. Comparar no reemplaza la partida. La verificación detecta daños accidentales, pero no acredita quién creó el ZIP.
+
+Al restaurar manualmente o elegir una rama, revisá el resumen antes de confirmar. Si cambia el contenido de la partida o de la versión elegida, repetí la comparación. Si un ZIP falla, conservalo y probá otra versión. Aunque la partida siga igual, **Respaldar ahora** crea una copia completa nueva si falla la verificación de la base local. Un índice dañado puede seguir bloqueando la restauración automática. Recuperá el ZIP original desde otra copia independiente antes de reanudar la sincronización.
 
 ## Respaldo automático sin abrir el juego desde SavePhoenix
 

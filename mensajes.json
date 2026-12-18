@@ -510,5 +510,37 @@
   "Hay una transferencia en curso. Esperá un momento y volvé a intentar.": {
     "en": "A transfer is in progress. Wait a moment and try again.",
     "pt": "Há uma transferência em andamento. Aguarde um momento e tente novamente."
+  },
+  "Agregá un juego para empezar. Elegí su carpeta de partidas y otra para las copias.": {
+    "en": "Add a game to get started. Choose its save folder and a separate folder for backups.",
+    "pt": "Adicione um jogo para começar. Escolha a pasta de partidas e outra para os backups."
+  },
+  "Inicio y detección": {
+    "en": "Launch and detection",
+    "pt": "Inicialização e detecção"
+  },
+  "Archivos verificados: {total}\nNuevos: {added}    Modificados: {changed}    Sin cambios: {same}\nSolo en la carpeta anterior: {removed}": {
+    "en": "Verified files: {total}\nNew: {added}    Changed: {changed}    Unchanged: {same}\nOnly in the previous folder: {removed}",
+    "pt": "Arquivos verificados: {total}\nNovos: {added}    Alterados: {changed}    Iguais: {same}\nApenas na pasta anterior: {removed}"
+  },
+  "Cambió la partida o la copia. Revisá la vista previa de nuevo.": {
+    "en": "The save or backup changed. Review the preview again.",
+    "pt": "A partida ou o backup mudou. Confira a prévia novamente."
+  },
+  "No se pudo verificar {name}. Conservá el ZIP y revisá otra versión.": {
+    "en": "Could not verify {name}. Keep the ZIP and check another version.",
+    "pt": "Não foi possível verificar {name}. Guarde o ZIP e confira outra versão."
+  },
+  "Verificar y comparar": {
+    "en": "Verify and compare",
+    "pt": "Verificar e comparar"
+  },
+  "Todavía no hay copias": {
+    "en": "No backups yet",
+    "pt": "Ainda não há backups"
+  },
+  "Seleccioná una copia para compararla con tu partida actual.": {
+    "en": "Select a backup to compare it with your current save.",
+    "pt": "Selecione um backup para compará-lo com a partida atual."
   }
 }

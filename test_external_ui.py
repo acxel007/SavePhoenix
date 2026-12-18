@@ -51,7 +51,7 @@ class ExternalLaunchUI(unittest.TestCase):
                     patch.object(vigilancia,'snapshot',side_effect=snapshot), \
                     patch.multiple(tk,Tk=MagicMock(return_value=window),Listbox=MagicMock(return_value=versions), \
                                    BooleanVar=lambda value=False:MagicMock(get=lambda:True)), \
-                    patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),Button=button,Checkbutton=button, \
+                    patch.multiple(ttk,Style=MagicMock(),Separator=MagicMock(),Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),Button=button,Checkbutton=button, \
                                    Combobox=MagicMock(side_effect=[language,pick])), \
                     patch.object(filedialog,'askopenfilename',return_value=str(exe)), \
                     patch.object(messagebox,'askyesno',return_value=True), \
