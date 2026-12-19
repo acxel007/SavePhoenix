@@ -16,6 +16,14 @@
 
 Extraé cada portable completo por separado y abrí solo uno por vez. Para aislar preferencias, usá un usuario de Windows de prueba. Trabajá con contenido inventado y sin otras nubes activas. Los ZIP no están cifrados.
 
+## Si ves el nuevo editor de desarrollo
+
+1. En **Agregar → Agregar juego**, escribí «Demo» y elegí **Solo manual**. Intentá guardar con la lista vacía. Debe pedirte la partida aunque hayas indicado un ejecutable.
+2. En **1. Dónde guarda el juego sus partidas**, agregá con **+ Carpeta** la carpeta ficticia `DemoNivel` del ejercicio siguiente. No elijas la instalación del juego ni la carpeta de los ZIP.
+3. En **2. Dónde guarda SavePhoenix las copias**, dejá **En esta PC**. No hace falta completar **Historial local**. Guardá y continuá en el paso 3 del ejercicio. Para probar el destino directo, elegí **En esta PC + Google Drive**. Sin sesión debe ofrecerte conectar o volver a la PC. **Carpeta sincronizada (avanzado)** corresponde a OneDrive o Drive para escritorio.
+
+Los portables anteriores conservan su editor. [Ver captura de ejemplo](configurar-juego.png).
+
 ## Mínimo sin Google, USB ni juegos instalados
 
 1. En un disco local, fuera de la aplicación y de carpetas sincronizadas, creá una carpeta exclusiva llamada `DemoNivel`. Guardá adentro `nivel.txt` con «Nivel 1» y cerrá el editor.

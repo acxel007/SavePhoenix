@@ -118,7 +118,7 @@ def assemble(opts):
             (app / "credentials.desktop.json").write_bytes(desktop)
         docs = stage / "Guías"
         docs.mkdir()
-        for item in ('GUIA.md','GUIDE.en.md','arcade.png','PRUEBAS.md','REFERENCIAS.md','UBICACIONES.md'):
+        for item in ('GUIA.md','GUIDE.en.md','configurar-juego.png','arcade.png','PRUEBAS.md','REFERENCIAS.md','UBICACIONES.md'):
             (docs / 'docs').mkdir(exist_ok=True)
             shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
         (docs / 'build_windows').mkdir()

@@ -28,13 +28,24 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 ## 2. Hacé una prueba sin arriesgar tu progreso
 
 1. Creá una carpeta llamada `PartidaDemo` fuera de la aplicación y guardá dentro un texto que diga «Nivel 1».
-2. En **Agregar juego**, escribí «Demo», indicá «PC» como alias y elegí **Solo manual**. Usá **+ Carpeta** para agregar `PartidaDemo`. Dejá en blanco los destinos y pulsá **Guardar configuración**.
+2. En **Agregar juego**, escribí «Demo», indicá «PC» como alias y elegí **Solo manual**. Usá **+ Carpeta** para agregar `PartidaDemo`. Mantené **En esta PC** y pulsá **Guardar configuración**.
 3. Pulsá **Respaldar ahora**. Cambiá el texto a «Nivel 2» y repetí. Si el contenido no cambia, la app evita crear otra versión idéntica.
 4. Seleccioná la primera versión, pulsá **Restaurar versión seleccionada**, leé la vista previa y confirmá. El texto debe decir «Nivel 1». El anterior se conserva junto a la ubicación original con el sufijo `.previa-…`.
 
 ## 3. Configurá un juego real una sola vez por equipo
 
 Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
+
+### Configurar juego en la versión de desarrollo
+
+![Editor con el ejecutable indicado, el aviso de partida faltante y En esta PC seleccionado](configurar-juego.png)
+
+*Captura de la app en Linux con un juego ficticio. El portable anterior conserva los campos de su versión.*
+
+1. Escribí un nombre y elegí cuándo respaldar. El ejecutable identifica el proceso que se cierra. No indica dónde está tu progreso.
+2. **1. Dónde guarda el juego sus partidas** — con **+ Carpeta** agregá la carpeta que contiene tus partidas, o usá **+ Archivos** para archivos sueltos. Debe aparecer al menos una fila. Si solo conocés el ejecutable, probá **Buscar partidas conocidas**. No selecciones la instalación ni la carpeta de los ZIP.
+3. **2. Dónde guarda SavePhoenix las copias** — dejá **En esta PC** para empezar sin Google. Para personalizar el historial, abrí **Opciones avanzadas**. Si elegís **En esta PC + Google Drive**, conectá Google desde la ventana principal. La app recuerda la carpeta de la cuenta o te pide elegirla. No escribas una ruta de nube. Para OneDrive o Drive para escritorio elegí **Carpeta sincronizada (avanzado)**.
+4. Pulsá **Guardar configuración**. Con el juego cerrado, probá **Respaldar ahora** y revisá **Historial**. El modo automático también funciona en esta PC sin Google.
 
 | Campo | Qué elegir |
 | --- | --- |
@@ -58,19 +69,19 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
 
-Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés dejar Drive desmarcado y usar **Solo manual** sin JSON. Ver una sugerencia no respalda ni restaura.
+Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **En esta PC** y usar **Solo manual** sin JSON. Ver una sugerencia no respalda ni restaura.
 
 El catálogo comprueba una ruta estándar local de Windows sin abrir partidas ni consultar Internet. Una carpeta existente puede estar vacía. Si usás una ruta personalizada, un perfil redirigido, enlaces u otro juego de Steam, Epic, GOG u otra tienda, elegí **+ Carpeta** o **+ Archivos** manualmente.
 
 ## 4. Elegí cómo compartir las copias
 
-- **Solo local.** Dejá la carpeta sincronizada vacía y Drive directo desmarcado.
-- **Google Drive para escritorio.** Creá una carpeta exclusiva del juego en Drive y dejala disponible sin conexión en ambas máquinas. Seleccionala en **Carpeta sincronizada** en las dos. Mantené el historial local separado. El mensaje «Carpeta actualizada» confirma la entrega a esa carpeta. Revisá en Drive que la subida y la descarga hayan terminado.
-- **Google Drive directo.** Seguí estos pasos.
+- **En esta PC.** El historial se crea automáticamente.
+- **Carpeta sincronizada (avanzado).** Para OneDrive o Google Drive para escritorio, creá una carpeta exclusiva del juego en el proveedor y dejala disponible sin conexión en ambas máquinas. Seleccionala en **Carpeta sincronizada** en las dos. Mantené el historial local separado. El mensaje «Carpeta actualizada» confirma la entrega a esa carpeta. Revisá en Drive que la subida y la descarga hayan terminado.
+- **En esta PC + Google Drive.** Seguí estos pasos.
 
 1. Verificá la configuración local de Drive indicada al inicio. Si ya importaste un cliente propio, se conserva su prioridad.
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
-3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **Google Drive directo**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
+3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **En esta PC + Google Drive**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
 ### Carpetas automáticas de Drive · versión en desarrollo posterior a PL01

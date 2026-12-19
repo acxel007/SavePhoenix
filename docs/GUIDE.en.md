@@ -28,12 +28,23 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 ## Test first
 
 1. Create a dedicated folder outside the application. Put a text file containing “Level 1” inside.
-2. Select **Add game**, enter “Demo”, choose **Manual only**, and add the folder. Leave the destinations blank. Save settings and back up now.
+2. Select **Add game**, enter “Demo”, choose **Manual only**, and add the folder. Keep **On this PC** selected. Save settings and back up now.
 3. Change the file to “Level 2” and back up again. Select the first version and review the restore preview. After confirmation, verify “Level 1” is back and the prior folder is preserved beside it with a `.previa-…` suffix.
 
 ## Configure a game
 
 Open **Game settings** or **Add game**. For Drive games, link the backup from the library on the second PC. Use a different device alias on each PC. The alias is shared with the history. Avoid personal information.
+
+### Game settings in the development build
+
+![Spanish game editor showing a missing save location and On this PC selected](configurar-juego.png)
+
+*Actual Linux app with fictional data. Earlier portable builds retain their original fields.*
+
+1. Enter a name and choose when to back up. **Automatic on exit** uses the actual game executable to monitor the process. It works without Google.
+2. **1. Where the game saves your progress** — use **+ Folder** or **+ Files** to add at least one save location. If you only know the executable, try **Find known saves**. Avoid the installation folder and the ZIP destination.
+3. **2. Where SavePhoenix stores backups** — keep **On this PC** for automatic local history. **Advanced options** lets you customize that path. For **On this PC + Google Drive**, connect Google from the main window. The app remembers your account folder or asks you to choose one. No cloud path is needed. Use **Synced folder (advanced)** for OneDrive or Drive for desktop.
+4. Select **Save settings**. With the game closed, back up now and check **History**.
 
 - **Executable.** Select the actual game EXE. Steam’s Properties → Installed Files → Browse can help locate it. Do not select a store client, updater or shortcut.
 - **Saves.** Choose dedicated folders or individual files. Use the same logical IDs and types on both machines. Keep individual filenames identical. Local paths may differ. A folder restore replaces its entire contents. Avoid broad folders such as Documents, AppData or a game installation.
@@ -54,17 +65,17 @@ The links point to Steam and each game's official instructions.
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
 
-Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Leave Drive unchecked for local use without Google credentials. Previewing a suggestion never backs up or restores data.
+Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Choose **On this PC** for local use without Google credentials. Previewing a suggestion never backs up or restores data.
 
 The catalog checks a standard local Windows path without opening saves or accessing the internet. An existing folder may be empty. For custom paths, redirected profiles, links or other games from Steam, Epic, GOG or elsewhere, use **+ Folder** or **+ Files** manually.
 
 ## Choose one destination
 
-**Local only.** Leave both cloud options empty.
+**On this PC.** Local history is created automatically.
 
-**Google Drive for desktop.** Set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
+**Synced folder (advanced).** For OneDrive or Google Drive for desktop, set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
 
-**Direct Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+**On this PC + Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
 
 ### Automatic Drive folders · development build after PL01
 

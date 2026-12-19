@@ -27,9 +27,17 @@
     "en": "03   Launch the game as usual.",
     "pt": "03   Abra o jogo como de costume."
   },
+  "1. Dónde guarda el juego sus partidas": {
+    "en": "1. Where the game saves your progress",
+    "pt": "1. Onde o jogo salva seu progresso"
+  },
   "1. PC guardó el nivel 5 en una carpeta temporal compartida.": {
     "en": "1. PC saved level 5 to a temporary shared folder.",
     "pt": "1. O PC salvou o nível 5 em uma pasta compartilhada temporária."
+  },
+  "2. Dónde guarda SavePhoenix las copias": {
+    "en": "2. Where SavePhoenix stores backups",
+    "pt": "2. Onde o SavePhoenix guarda os backups"
   },
   "2. Legion Go recuperó la partida.": {
     "en": "2. Legion Go restored the save.",
@@ -111,6 +119,10 @@
     "en": "Automatic on exit",
     "pt": "Automático ao fechar"
   },
+  "Automático al cerrar requiere el .exe del juego. Funciona también sin Drive.": {
+    "en": "Automatic backup on exit requires the game's .exe. It also works without Drive.",
+    "pt": "O backup automático ao fechar exige o .exe do jogo. Funciona também sem Drive."
+  },
   "Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.": {
     "en": "Authorization expired or revoked. Connect with Google again. Local backups still work.",
     "pt": "Autorização expirada ou revogada. Vincule o Google Drive novamente. Os backups locais continuam funcionando."
@@ -182,6 +194,10 @@
   "Carpeta sincronizada": {
     "en": "Synced folder",
     "pt": "Pasta sincronizada"
+  },
+  "Carpeta sincronizada (avanzado)": {
+    "en": "Synced folder (advanced)",
+    "pt": "Pasta sincronizada (avançado)"
   },
   "Cerrar sesión": {
     "en": "Sign out",
@@ -351,9 +367,9 @@
     "en": "Drive does not allow saving to this folder.",
     "pt": "O Drive não permite salvar nesta pasta."
   },
-  "Drive sin conectar · Podés guardar en modo local.": {
-    "en": "Drive disconnected · You can save locally.",
-    "pt": "Drive desconectado · Você pode salvar localmente."
+  "Drive sin conectar. Conectá Google desde la ventana principal o elegí «En esta PC».": {
+    "en": "Drive disconnected. Connect Google in the main window or choose “On this PC”.",
+    "pt": "Drive desconectado. Conecte o Google na janela principal ou escolha “Neste PC”."
   },
   "Ejecutable directo del juego": {
     "en": "Game executable",
@@ -387,10 +403,6 @@
     "en": "Choose another folder",
     "pt": "Escolher outra pasta"
   },
-  "Elegí Drive directo o una carpeta sincronizada.": {
-    "en": "Choose direct Drive or a synced folder.",
-    "pt": "Escolha o Drive direto ou uma pasta sincronizada."
-  },
   "Elegí carpetas específicas disponibles.": {
     "en": "Choose specific, accessible folders.",
     "pt": "Escolha pastas específicas e acessíveis."
@@ -410,6 +422,14 @@
   "Elegí hasta tres fotos para el informe.": {
     "en": "Choose up to three photos for the report.",
     "pt": "Escolha até três fotos para o relatório."
+  },
+  "Elegí la carpeta sincronizada o seleccioná «En esta PC».": {
+    "en": "Choose a synced folder or select “On this PC”.",
+    "pt": "Escolha uma pasta sincronizada ou selecione “Neste PC”."
+  },
+  "Elegí los datos de progreso. Evitá la instalación del juego y la carpeta de los ZIP.": {
+    "en": "Choose save data. Avoid the installation folder and the ZIP destination.",
+    "pt": "Escolha os dados de progresso. Evite a pasta de instalação e o destino dos ZIPs."
   },
   "Elegí primero la carpeta de Google Drive.": {
     "en": "Choose a Google Drive folder first.",
@@ -435,6 +455,10 @@
     "en": "Choose a folder available to SavePhoenix or create a new one.",
     "pt": "Escolha uma pasta disponível para o SavePhoenix ou crie outra."
   },
+  "Elegí una carpeta exclusiva de OneDrive o Drive para escritorio. El proveedor sincroniza los ZIP.": {
+    "en": "Choose a dedicated OneDrive or Drive for desktop folder. The provider syncs the ZIP files.",
+    "pt": "Escolha uma pasta exclusiva do OneDrive ou Drive para computador. O provedor sincroniza os ZIPs."
+  },
   "Elegí una carpeta exclusiva de copias para cada juego.": {
     "en": "Choose a dedicated backup folder for each game.",
     "pt": "Escolha uma pasta de backup exclusiva para cada jogo."
@@ -446,6 +470,14 @@
   "Empezá con Agregar": {
     "en": "Start with Add",
     "pt": "Comece com Adicionar"
+  },
+  "En esta PC": {
+    "en": "On this PC",
+    "pt": "Neste PC"
+  },
+  "En esta PC + Google Drive": {
+    "en": "On this PC + Google Drive",
+    "pt": "Neste PC + Google Drive"
   },
   "Error de sincronización. Se reintentará.": {
     "en": "Sync error. Will retry.",
@@ -507,6 +539,10 @@
     "en": "Trial backup missing.",
     "pt": "Backup do teste não encontrado."
   },
+  "Falta la partida. Agregá su carpeta con + Carpeta o sus archivos con + Archivos.": {
+    "en": "Save data required. Use + Folder or + Files to add it.",
+    "pt": "Falta a partida. Use + Pasta ou + Arquivos para adicioná-la."
+  },
   "Fantasma": {
     "en": "Ghost",
     "pt": "Fantasma"
@@ -530,10 +566,6 @@
   "Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».": {
     "en": "Google Drive connected. Choose a destination in “Google Drive folder”.",
     "pt": "Google Drive conectado. Escolha o destino em “Pasta do Google Drive”."
-  },
-  "Google Drive directo con la cuenta vinculada": {
-    "en": "Direct Google Drive with the linked account",
-    "pt": "Google Drive direto com a conta vinculada"
   },
   "Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?": {
     "en": "Google Drive is unavailable. Play the local save without downloading other versions?",
@@ -599,6 +631,10 @@
     "en": "Circular history. Check your backups.",
     "pt": "Histórico circular. Confira os backups."
   },
+  "Historial en esta PC. Drive usa la carpeta de la cuenta sin escribir una ruta.": {
+    "en": "History stays on this PC. Drive uses the account folder without a typed path.",
+    "pt": "Histórico neste PC. O Drive usa a pasta da conta sem digitar um caminho."
+  },
   "Historial incompleto o dañado · revisá las copias": {
     "en": "Incomplete or damaged history · check backups",
     "pt": "Histórico incompleto ou danificado · confira os backups"
@@ -618,6 +654,10 @@
   "Historial local actualizado.": {
     "en": "Local history updated.",
     "pt": "Histórico local atualizado."
+  },
+  "Historial local configurado. Revisá la ruta en Opciones avanzadas.": {
+    "en": "Local history configured. Check the path in Advanced options.",
+    "pt": "Histórico local configurado. Confira o caminho em Opções avançadas."
   },
   "Historial · hora local": {
     "en": "History · local time",
@@ -847,6 +887,10 @@
     "en": "Skipped",
     "pt": "Ignorado"
   },
+  "Opciones avanzadas": {
+    "en": "Advanced options",
+    "pt": "Opções avançadas"
+  },
   "Operación interrumpida. Revisá el historial antes de jugar.": {
     "en": "Operation interrupted. Check the history before playing.",
     "pt": "Operação interrompida. Confira o histórico antes de jogar."
@@ -854,10 +898,6 @@
   "Pantalla completa · F11": {
     "en": "Full screen · F11",
     "pt": "Tela cheia · F11"
-  },
-  "Partidas · mismos identificadores en ambos equipos": {
-    "en": "Saves · use matching IDs on both devices",
-    "pt": "Partidas · use os mesmos IDs nos dois dispositivos"
   },
   "Pendiente de configurar": {
     "en": "Setup required",
@@ -1023,6 +1063,10 @@
     "en": "Invalid path",
     "pt": "Caminho inválido"
   },
+  "SavePhoenix crea el historial local automáticamente. No hace falta indicar una ruta.": {
+    "en": "SavePhoenix creates local history automatically. No path required.",
+    "pt": "O SavePhoenix cria o histórico local automaticamente. Não é preciso indicar um caminho."
+  },
   "Se conservó la configuración anterior.": {
     "en": "The previous settings were kept.",
     "pt": "A configuração anterior foi mantida."
@@ -1139,9 +1183,9 @@
     "en": "Use the same ID on both devices. Do not include paths or private data.",
     "pt": "Use o mesmo ID nos dois dispositivos. Não inclua caminhos nem dados privados."
   },
-  "Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.": {
-    "en": "Use a separate destination per game. Leave history blank to create a local cache.",
-    "pt": "Use um destino por jogo. Deixe o histórico vazio para criar um cache local."
+  "Usá los mismos ID de ubicación en ambos equipos.": {
+    "en": "Use the same location IDs on both devices.",
+    "pt": "Use os mesmos IDs de localização nos dois dispositivos."
   },
   "Usá un perfil local en modo manual con el historial vacío.": {
     "en": "Use a manual local profile with an empty history.",

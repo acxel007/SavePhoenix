@@ -125,7 +125,7 @@ class Preparation(unittest.TestCase):
                 yield child
                 yield from tree(child)
         def button(text):
-            return next((w for w in tree(root) if isinstance(w,(ttk.Button,ttk.Checkbutton)) and w.cget('text')==text),None)
+            return next((w for w in tree(root) if isinstance(w,(ttk.Button,ttk.Checkbutton,ttk.Radiobutton)) and w.cget('text')==text),None)
         def wait(predicate):
             deadline=time.monotonic()+5
             while time.monotonic()<deadline:
@@ -141,7 +141,7 @@ class Preparation(unittest.TestCase):
                 pane=root.grab_current()
                 next(w for w in tree(pane) if type(w) is ttk.Entry).insert(0,name)
                 button('+ Carpeta').invoke()
-                if drive:button('Google Drive directo con la cuenta vinculada').invoke()
+                if drive:button('En esta PC + Google Drive').invoke()
                 button('Guardar configuración').invoke()
             root.after(30,lambda:button('Agregar juego').invoke())
             root.after(120,editor)

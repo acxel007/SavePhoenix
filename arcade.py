@@ -264,8 +264,20 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     win.configure(bg=BG)
     win.title(tr('Configurar juego'))
     win.resizable(True,True)
-    block=ttk.Frame(win,padding=16)
-    block.pack(fill='both',expand=True)
+    footer=ttk.Frame(win,padding=(16,6))
+    footer.pack(side='bottom',fill='x')
+    scroll=ttk.Scrollbar(win)
+    scroll.pack(side='right',fill='y')
+    view=tk.Canvas(win,bg=BG,highlightthickness=0,yscrollcommand=scroll.set)
+    view.pack(fill='both',expand=True)
+    scroll.config(command=view.yview)
+    block=ttk.Frame(view,padding=(16,8))
+    window=view.create_window(0,0,window=block,anchor='nw')
+    view.bind('<Configure>',lambda e:view.itemconfigure(window,width=e.width))
+    block.bind('<Configure>',lambda e:view.config(scrollregion=view.bbox('all')))
+    def wheel(event):
+        if event.widget is not box:view.yview_scroll(-1 if event.delta>0 else 1,'units')
+    win.bind('<MouseWheel>',wheel)
     block.columnconfigure(1,weight=1)
     def field(row,title,initial='',values=None,browse=None):
         ttk.Label(block,text=title).grid(row=row,column=0,sticky='w',padx=(0,10),pady=6)
@@ -279,7 +291,7 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             def choose():
                 value=browse()
                 if value: var.set(value)
-            ttk.Button(block,text='…',width=3,command=choose).grid(row=row,column=2,padx=(6,0))
+            ttk.Button(block,text='...',width=3,command=choose).grid(row=row,column=2,padx=(6,0))
         return var,widget
     new_drive_key=secrets.token_hex(32)
     linking=not original and bool(profile.get('drive_folder'))
@@ -291,24 +303,23 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     modes=[tr('Automático al cerrar'),tr('Solo manual'),tr('Desactivado')]
     mode,mode_choice=field(3,tr('Respaldo'),modes[{'auto':0,'manual':1,'off':2}.get(profile.get('mode'),0 if profile.get('observe') else 1)],modes)
     if linking:mode_choice.configure(state='disabled')
-    local,_=field(4,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
-                  browse=lambda:fd.askdirectory(parent=win))
-    mirror,_=field(5,tr('Carpeta sincronizada'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
-    drive=tk.BooleanVar(win,value='account' in profile)
-    ttk.Checkbutton(block,text=tr('Google Drive directo con la cuenta vinculada'),variable=drive,
-                    state='disabled' if linking else 'normal').grid(row=6,column=0,columnspan=3,sticky='w')
-    hint=tr('Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.')
-    if not connection:hint=tr('Drive sin conectar · Podés guardar en modo local.')+' '+hint
-    ttk.Label(block,text=hint,
-              wraplength=620).grid(row=7,column=0,columnspan=3,sticky='w',pady=3)
+    ttk.Label(block,text=tr('Automático al cerrar requiere el .exe del juego. Funciona también sin Drive.'),
+              wraplength=640).grid(row=4,columnspan=3,sticky='w')
+    ttk.Label(block,text=tr('Elegí los datos de progreso. Evitá la instalación del juego y la carpeta de los ZIP.'),
+              wraplength=640).grid(row=8,columnspan=3,sticky='w',pady=(0,4))
     header=ttk.Frame(block)
-    header.grid(row=8,columnspan=3,sticky='ew',pady=5)
-    ttk.Label(header,text=tr('Partidas · mismos identificadores en ambos equipos'),foreground=AQUA,font=HEAVY).pack(side='left')
+    header.grid(row=7,columnspan=3,sticky='ew',pady=5)
+    ttk.Label(header,text=tr('1. Dónde guarda el juego sus partidas'),foreground=AQUA,font=HEAVY).pack(side='left')
     items=[dict(row) for row in location_rows(profile)] if original else []
-    box=tk.Listbox(block,font=FONT,height=4,width=65,background=PANEL,foreground=TEXT,selectbackground='#504c9e',
+    box=tk.Listbox(block,font=FONT,height=3,width=65,background=PANEL,foreground=TEXT,selectbackground='#504c9e',
                    highlightthickness=0,borderwidth=0,exportselection=False)
     box.grid(row=9,columnspan=3,sticky='ew')
+    missing=tr('Falta la partida. Agregá su carpeta con + Carpeta o sus archivos con + Archivos.')
+    source_note=ttk.Label(block,wraplength=650)
+    source_note.grid(row=11,columnspan=3,sticky='w')
     def redraw():
+        source_note.config(text=tr('Usá los mismos ID de ubicación en ambos equipos.') if items else missing,
+                           foreground=SOFT if items else GOLD)
         box.delete(0,'end')
         for item in items:
             label=item.get('label') or Path(item['path']).name
@@ -440,11 +451,57 @@ def editor(parent, original, profile, connection, accept, background, search_gua
         known_button=ttk.Button(header,text=tr('Buscar partidas conocidas'),command=known)
         known_button.pack(side='right',padx=5)
         ttk.Button(bar,text=tr('Sugerir juegos'),command=suggest).pack(side='right')
+    ttk.Label(block,text=tr('2. Dónde guarda SavePhoenix las copias'),foreground=AQUA,
+              font=HEAVY).grid(row=12,columnspan=3,sticky='w',pady=(12,4))
+    target=tk.StringVar(win,value='drive' if 'account' in profile else 'mirror' if profile.get('mirror') else 'pc')
+    options=ttk.Frame(block)
+    options.grid(row=13,columnspan=3,sticky='w')
+    detail=ttk.Label(block,wraplength=660)
+    detail.grid(row=14,columnspan=3,sticky='w',pady=4)
+    advanced=tk.BooleanVar(win,value=False)
+    mirror,_=field(15,tr('Carpeta sincronizada'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
+    local,_=field(17,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
+                  browse=lambda:fd.askdirectory(parent=win))
+    fields={i:block.grid_slaves(row=i) for i in (15,17)}
+    offline=tr('Drive sin conectar. Conectá Google desde la ventana principal o elegí «En esta PC».')
+    def display_target(reveal=True):
+        direct=target.get()=='drive'
+        synced=target.get()=='mirror'
+        for row,visible in [(15,synced),(17,advanced.get() and not direct)]:
+            for widget in fields[row]:
+                if visible:widget.grid()
+                else:widget.grid_remove()
+        if direct:
+            toggle.grid_remove()
+            hint=tr('Historial en esta PC. Drive usa la carpeta de la cuenta sin escribir una ruta.') if connection else offline
+        else:
+            toggle.grid()
+            if synced:hint=tr('Elegí una carpeta exclusiva de OneDrive o Drive para escritorio. El proveedor sincroniza los ZIP.')
+            elif local.get().strip():hint=tr('Historial local configurado. Revisá la ruta en Opciones avanzadas.')
+            else:hint=tr('SavePhoenix crea el historial local automáticamente. No hace falta indicar una ruta.')
+        detail.config(text=hint)
+        if reveal:
+            win.update_idletasks()
+            view.yview_moveto(1)
+    for value,caption in [('pc',tr('En esta PC')),('drive',tr('En esta PC + Google Drive')),
+                          ('mirror',tr('Carpeta sincronizada (avanzado)'))]:
+        ttk.Radiobutton(options,text=caption,value=value,variable=target,command=display_target,
+                        state='disabled' if linking else 'normal').pack(side='left',padx=(0,14))
+    toggle=ttk.Checkbutton(block,text=tr('Opciones avanzadas'),variable=advanced,command=display_target)
+    toggle.grid(row=16,columnspan=3,sticky='w')
+    trace=local.trace_add('write',lambda *_:display_target(False))
+    display_target(False)
     def commit():
         try:
             n=name.get().strip()
             if not n:raise ValueError(tr('Escribí el nombre del juego.'))
-            if not items:raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+            if not items:
+                view.yview_moveto(0)
+                raise ValueError(missing)
+            direct=target.get()=='drive'
+            if direct and not connection and 'account' not in profile:raise ValueError(offline)
+            if target.get()=='mirror' and not mirror.get().strip():
+                raise ValueError(tr('Elegí la carpeta sincronizada o seleccioná «En esta PC».'))
             for item in items:
                 path=Path(item['path'])
                 if path in suggested:
@@ -460,7 +517,7 @@ def editor(parent, original, profile, connection, accept, background, search_gua
                     raise ValueError(tr('Elegí el archivo .exe del juego, no el lanzador de la tienda.'))
                 image=str(Path(image).resolve())
             key=hashlib.sha256(n.casefold().encode()).hexdigest()
-            if drive.get():key=profile.get('game_key') or new_drive_key
+            if direct:key=profile.get('game_key') or new_drive_key
             default=Path.home()/'.partidas-cache'
             g=dict(profile,save=items[0]['path'],locations=[dict(item) for item in items],
                    mode=policy,observe=policy=='auto',on_exit=policy=='auto',
@@ -468,17 +525,16 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             if policy!='auto':g['auto']=False
             for k in ('mirror','account','key'):
                 g.pop(k,None)
-            if drive.get():
-                if not connection and 'account' not in profile:raise ValueError(tr('Conectá la cuenta de Google original.'))
+            if direct:
                 uid=profile.get('account') or connection[1]['permissionId']
-                if mirror.get().strip():raise ValueError(tr('Elegí Drive directo o una carpeta sincronizada.'))
                 g.update(account=uid,key=key)
                 dest=default/uid/key
                 if profile.get('drive_folder') and profile.get('drive_linked',True):
                     dest=default/uid/('linked-'+hashlib.sha256(profile['drive_folder'].encode()).hexdigest())
+                if original and 'account' in profile:dest=Path(profile['cloud'])
             else:
                 dest=Path(local.get().strip()) if local.get().strip() else default/'local'/key
-                if mirror.get().strip():g['mirror']=mirror.get().strip()
+                if target.get()=='mirror':g['mirror']=mirror.get().strip()
             g['cloud']=str(dest)
             if profile and profile.get('pending_upload') and any(g.get(k)!=profile.get(k) for k in ('account','cloud','mirror')):
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -494,19 +550,31 @@ def editor(parent, original, profile, connection, accept, background, search_gua
                 ids='\n'.join(location_label(item) for item in items)
                 if not msg.askyesno('SavePhoenix',tr('¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?')+'\n'+ids,parent=win):
                     return
-            if not local.get().strip() or drive.get():
+            if not local.get().strip() or direct:
                 dest.mkdir(parents=True,exist_ok=True)
             accept(n,g)
             win.destroy()
         except (OSError,ValueError) as exc:
             msg.showerror('SavePhoenix',str(exc),parent=win)
-    ttk.Button(block,text=tr('Guardar configuración'),command=commit,style='Action.TButton').grid(row=11,columnspan=3,sticky='ew',pady=(4,0))
+    ttk.Button(footer,text=tr('Cancelar'),command=win.destroy).pack(side='right',padx=(8,0))
+    ttk.Button(footer,text=tr('Guardar configuración'),command=commit,style='Action.TButton').pack(fill='x')
     win.update_idletasks()
-    x=max(0,parent.winfo_rootx()+(parent.winfo_width()-win.winfo_reqwidth())//2)
-    y=max(0,parent.winfo_rooty()+(parent.winfo_height()-win.winfo_reqheight())//2)
-    win.geometry(f'+{x}+{y}')
+    width=max(690,block.winfo_reqwidth())+scroll.winfo_reqwidth()
+    height=min(win.winfo_screenheight()-95,block.winfo_reqheight()+footer.winfo_reqheight()+8)
+    win.minsize(width,320)
+    def reveal_field(event):
+        widget=event.widget
+        if widget.master is not block:return
+        top=widget.winfo_y()
+        if top<view.canvasy(0) or top+widget.winfo_height()>view.canvasy(view.winfo_height()):
+            view.yview_moveto(max(0,top-40)/max(1,block.winfo_height()))
+    win.bind('<FocusIn>',reveal_field)
+    x=max(0,min(win.winfo_screenwidth()-width,parent.winfo_rootx()+(parent.winfo_width()-width)//2))
+    y=max(28,min(win.winfo_screenheight()-height-50,parent.winfo_rooty()+(parent.winfo_height()-height)//2))
+    win.geometry(f'{width}x{height}+{x}+{y}')
     win.grab_set()
-    parent.wait_window(win)
+    try:parent.wait_window(win)
+    finally:local.trace_remove('write',trace)
 
 
 def add_kind(parent):

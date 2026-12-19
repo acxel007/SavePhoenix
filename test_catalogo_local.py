@@ -105,12 +105,12 @@ class CatalogTests(unittest.TestCase):
                 yield w
                 yield from tree(w)
         def click(text):
-            next(w for w in tree(root) if isinstance(w,ttk.Button) and w.cget('text')==text).invoke()
+            next(w for w in tree(root.grab_current() or root) if isinstance(w,ttk.Button) and w.cget('text')==text).invoke()
         def add(known):
             def edit():
                 win=root.grab_current()
                 try:
-                    self.assertTrue(any(isinstance(w,ttk.Label) and 'Drive sin conectar' in w.cget('text') for w in tree(win)))
+                    self.assertTrue(any(isinstance(w,ttk.Label) and 'historial local automáticamente' in w.cget('text') for w in tree(win)))
                     if known:
                         box=next(w for w in tree(win) if isinstance(w,tk.Listbox))
                         self.assertFalse(scan.called)
