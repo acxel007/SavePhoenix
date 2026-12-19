@@ -134,7 +134,7 @@ class Preparation(unittest.TestCase):
                 time.sleep(.01)
             self.fail('Timeout')
         def later(label):
-            if button(label):button(label).invoke()
+            if button(label) and button(label).winfo_ismapped():button(label).invoke()
             else:root.after(15,lambda:later(label))
         def add(name,drive=True):
             def editor():
@@ -161,7 +161,8 @@ class Preparation(unittest.TestCase):
               patch.object(self.drive,'post',side_effect=delayed)):
             app.main()
             root.update()
-            root.after(50,lambda:later('Usar carpeta SavePhoenix'))
+            root.after(50,lambda:later('Crear o usar SavePhoenix'))
+            root.after(70,lambda:later('Confirmar creación'))
             button('Conectar con Google').invoke()
             wait(lambda:db.root_for('A'))
             delay=[]
@@ -202,3 +203,154 @@ class Preparation(unittest.TestCase):
             self.assertEqual(len(self.drive.payloads),1)
             self.assertFalse(db.load_games()['Offline'].get('pending_upload'))
             error.assert_not_called()
+
+    def test_default_preview_and_guard_are_read_only(self):
+        self.assertIsNone(folders.default_root(self.conn,'A',create=False))
+        self.assertFalse(self.drive.entries)
+        def blocked():raise PermissionError()
+        with self.assertRaises(PermissionError):
+            folders.default_root(self.conn,'A',blocked)
+        self.assertFalse(self.drive.entries)
+        root=folders.default_root(self.conn,'A')
+        self.assertEqual(folders.default_root(self.conn,'A',create=False),root)
+        folders.create_root(self.conn,'SavePhoenix',default=True)
+        with self.assertRaises(folders.ChooseRoot):
+            folders.default_root(self.conn,'A',create=False)
+        self.assertEqual(len(self.drive.entries),2)
+
+    def test_tk_settings_and_interactive_welcome(self):
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        import gc
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        db=ProfileDB()
+        def tree(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from tree(child)
+        def button(text):
+            return next(w for w in tree(root.grab_current() or root)
+                        if isinstance(w,ttk.Button) and w.cget('text')==text)
+        def has(text):
+            return any(isinstance(w,ttk.Label) and text in w.cget('text') for w in tree(root))
+        def pump(ms):
+            end=time.monotonic()+ms/1000
+            while time.monotonic()<end:
+                root.update()
+                time.sleep(.01)
+        def modal(label,action,delay=80):
+            results=[]
+            def check():
+                try:
+                    action()
+                    results.append(True)
+                except Exception as exc:
+                    results.append(exc)
+                    if root.grab_current():root.grab_current().destroy()
+            root.after(delay,check)
+            button(label).invoke()
+            pump(delay+150)
+            self.assertTrue(results)
+            if results[0] is not True:raise results[0]
+        def offline():
+            self.assertTrue(button('Cambiar carpeta').instate(['disabled']))
+            button('Cerrar').invoke()
+        def dismiss():
+            self.assertTrue(has('Bienvenido'))
+            self.assertTrue(button('Crear o usar SavePhoenix').winfo_ismapped())
+            button('Elegir una carpeta existente').invoke()
+            pump(200)
+            self.assertTrue(has('No hay carpetas disponibles'))
+            button('Crear o usar SavePhoenix').invoke()
+            pump(200)
+            self.assertTrue(button('Confirmar creación').winfo_ismapped())
+            pane=root.grab_current()
+            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+        def change():
+            self.assertTrue(has('Destino actual: Primera'))
+            button('Cambiar carpeta').invoke()
+        def choose():
+            button('Elegir una carpeta existente').invoke()
+            pump(200)
+            box=next(w for w in tree(root.grab_current()) if isinstance(w,ttk.Combobox))
+            self.assertEqual(box['values'],('Segunda  ·  second',))
+            box.current(0)
+            button('Usar esta carpeta').invoke()
+        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+              patch.object(app,'monitor_supported',return_value=False),
+              patch('nube.credentials_path',return_value=Path(__file__)),
+              patch('nube.connect',return_value=self.conn) as connect,
+              patch.object(messagebox,'showerror') as error):
+            app.main()
+            root.geometry('895x600')
+            root.update()
+            cfg=button('Configuración')
+            self.assertGreater(cfg.winfo_width(),1)
+            self.assertLessEqual(cfg.winfo_rootx()+cfg.winfo_width(),root.winfo_rootx()+root.winfo_width())
+            self.assertFalse(any(isinstance(w,ttk.Button) and w.cget('text')=='Carpeta de Google Drive' for w in tree(root)))
+            modal('Configuración',offline)
+            modal('Conectar con Google',dismiss,470)
+            self.assertEqual(db.last_account(),'A')
+            self.assertIsNone(db.root_for('A'))
+            self.assertTrue(has('Configuración → Google Drive'))
+            modal('Conectar con Google',dismiss,470)
+            self.assertFalse(self.drive.entries)
+            self.drive.folder('first','Primera')
+            db.save_root('A','first','Primera')
+            button('Conectar con Google').invoke()
+            pump(600)
+            self.assertIsNone(root.grab_current())
+            self.drive.entries['first']['trashed']=True
+            button('Conectar con Google').invoke()
+            pump(600)
+            self.assertTrue(has('No se pudo verificar el destino'))
+            self.assertEqual(db.root_for('A')['id'],'first')
+            self.drive.folder('second','Segunda')
+            root.after(210,choose)
+            modal('Configuración',change)
+            self.assertEqual(db.root_for('A')['id'],'second')
+            pump(250)
+            connect.return_value=(self.drive,dict(permissionId='B'))
+            modal('Cambiar de cuenta de Google',lambda:button('Cancelar').invoke(),470)
+            self.assertEqual(db.last_account(),'B')
+            self.assertIsNone(db.root_for('B'))
+            connect.return_value=self.conn
+            self.drive.folder('homonym','Segunda')
+            button('Cambiar de cuenta de Google').invoke()
+            pump(600)
+            self.assertIsNone(root.grab_current())
+            self.assertEqual(db.last_account(),'A')
+            self.assertEqual(db.root_for('A')['id'],'second')
+            self.assertTrue(all(call[0]=='get' for call in self.drive.calls))
+            error.assert_not_called()
+
+    def test_tk_background_reconnect_without_destination(self):
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        import gc
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        db=ProfileDB()
+        db.remember_account('A')
+        opened=[]
+        def check():
+            pane=root.grab_current()
+            if pane:
+                opened.append(pane.title())
+                pane.destroy()
+        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+              patch.object(app,'monitor_supported',return_value=False),
+              patch('nube.credentials_path',return_value=Path(__file__)),
+              patch('nube.connect',return_value=self.conn) as connect):
+            app.main()
+            root.after(1300,check)
+            end=time.monotonic()+1.5
+            while time.monotonic()<end:
+                root.update()
+                time.sleep(.01)
+            connect.assert_called_once_with(False,'A',allow_legacy=False)
+            self.assertFalse(opened)
+            self.assertIsNone(root.grab_current())
+            self.assertIsNone(db.root_for('A'))
+            self.assertFalse(self.drive.calls)

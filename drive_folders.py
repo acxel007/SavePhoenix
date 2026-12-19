@@ -152,7 +152,7 @@ class ChooseRoot(ValueError):
     pass
 
 
-def default_root(connection, account, guard=lambda: None):
+def default_root(connection, account, guard=lambda: None, *, create=True):
     _session(connection)
     if connection[1]['permissionId'] != account:
         raise ValueError(tr('Conectá la cuenta de Google original.'))
@@ -161,6 +161,8 @@ def default_root(connection, account, guard=lambda: None):
         raise ChooseRoot(tr('Hay destinos anteriores o ambiguos. Elegí la carpeta por su identificador.'))
     if automatic:
         return verify_root(connection, automatic[0]['id'], guard, default=True)
+    if not create:
+        return None
     created = create_root(connection, 'SavePhoenix', guard=guard, default=True)
     # A concurrent device may have created another root while we waited.
     _, automatic, _ = root_choices(connection, guard)

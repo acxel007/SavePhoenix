@@ -79,15 +79,17 @@ First choose **When to back up**, then decide whether backups should sync.
 
 **Synced folder (advanced).** For OneDrive or Google Drive for desktop, set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
 
-**On this PC + Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+**On this PC + Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Settings → Google Drive → Change folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
 
 **With the game closed, you can use Back up now.** SavePhoenix verifies the local ZIP first. Pending sync means delivery is still unconfirmed. Windows can retry in the background. Use **Sync and refresh history** to exchange existing versions now. This action neither captures a new save nor automatically applies a download. For synced folders, also check upload completion in your provider.
 
 ### Automatic Drive folders · development build after PL01
 
-1. When first connecting Google without a saved destination, select **Use SavePhoenix folder** or **Choose another folder**. Reopen the chooser from **Google Drive folder**. SavePhoenix remembers the selection for that account.
+1. When you connect or switch accounts yourself, a welcome dialog appears if the account has no destination. Select **Create or use SavePhoenix** to look for the account’s own folder. If missing, select **Confirm creation**. You can also select **Choose an existing folder** from those visible to the app or create one with another name. Closing before confirmation keeps you signed in and local backups available. Background reconnection skips the welcome dialog.
 2. Use the same local Google configuration and account on the second PC. Automatic setup checks the private folder marker and ignores unrelated folders with the same name. If older or ambiguous destinations appear, compare their IDs and select the original. Existing backups stay in place.
 3. Saving a new direct Drive game prepares its folder in the background. A ready folder means the destination exists. To check upload, back up, sync and verify the version in Drive. If setup fails, the profile stays local. Setup retries on reconnection or after a minute when idle on Windows.
+
+**Settings → Google Drive → Change folder** is at the top beside the avatar, even with no games. If the saved folder cannot be verified, check connectivity and permissions before choosing another. SavePhoenix keeps the previous destination until you select one. Account switching and sign-out stay in the avatar menu.
 
 Example layout — `SavePhoenix/Game/PG-version.zip`. Each version contains all locations with their IDs, types and internal layout. Local-only, application and document profiles are excluded.
 
@@ -115,7 +117,7 @@ Signing out affects only SavePhoenix on this PC. It leaves your browser session 
 
 ## Recover a save on a second PC
 
-**Before you start**, finish syncing the first PC and close the game on both computers. Install the game on the second PC and connect SavePhoenix to the same Google account. In **Google Drive folder**, select the original folder. Creating another folder with the same name gives it a different identity.
+**Before you start**, finish syncing the first PC and close the game on both computers. Install the game on the second PC and connect SavePhoenix to the same Google account. In **Settings → Google Drive → Change folder**, select the original folder. Creating another folder with the same name gives it a different identity.
 
 ### 1. Find the backup
 

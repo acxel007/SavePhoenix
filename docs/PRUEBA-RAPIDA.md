@@ -54,6 +54,8 @@ Si esto falla, conservá los archivos y anotá en qué paso ocurrió. El resto e
 
 ## Drive · PC → Legion Go → PC
 
+En la versión de desarrollo, probá **Configuración → Google Drive → Cambiar carpeta** junto al avatar, incluso sin juegos. Con una cuenta de prueba sin destino, elegí **Crear o usar SavePhoenix** y cerrá antes de **Confirmar creación**. Comprobá que no se creó nada y que seguís conectado. Volvé por Configuración para confirmar o **Elegir una carpeta existente**. Al reiniciar no debe aparecer la bienvenida. Si la carpeta guardada no está disponible, revisá la conexión y el destino antes de cambiarlo.
+
 1. Solo con acceso autorizado, usá la misma cuenta de prueba y carpeta de Drive. En los portables privados reutilizá la configuración local `app/credentials.desktop.json` si ya la tenés. Si falta, omití esta prueba. No compartas el archivo. Desactivá la restauración automática.
 2. En la PC guardá nivel 2, cerrá el juego y esperá confirmación de sincronización. En Legion Go abrí **Biblioteca de Drive**, vinculá la instalación y sus ubicaciones locales con los mismos tipos e ID. Cerrá la biblioteca y pulsá **Sincronizar y actualizar historial**. **Esperado** — descargar no reemplaza la partida.
 3. En Alfa 06 revisá **Aplicar versión nueva**. En Biblioteca y Steam o PL01 volvé a la biblioteca. Las casillas empiezan vacías. Marcá solo la de prueba, pulsá **Restaurar seleccionados**, revisá y confirmá con el juego cerrado. Verificá nivel 2 dentro del juego. Guardá nivel 3, cerrá, sincronizá y repetí la revisión en la PC. **Esperado** — nivel 3 en la PC.

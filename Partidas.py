@@ -682,6 +682,34 @@ def main():
             account.config(text=tr('Google Drive pendiente de reconexión.'))
         else:
             account.config(text=tr('Modo local'))
+    def settings():
+        if login_job or upload_job is not None:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        ui.profile.panel.place_forget()
+        owner=connection[1]['permissionId'] if connection else None
+        current=db.root_for(owner) if owner else None
+        pane=tk.Toplevel(root)
+        pane.title(tr('Configuración'))
+        pane.transient(root)
+        panel=ttk.Frame(pane,padding=16)
+        panel.pack(fill='both',expand=True)
+        ttk.Label(panel,text='Google Drive',font=arcade.HEAVY,foreground=arcade.AQUA).pack(anchor='w')
+        description=(tr('Destino actual: {name}').format(name=current['name']) if current else
+                     tr('Sin carpeta elegida.') if owner else tr('Para elegir una carpeta, conectá Google desde la ventana principal.'))
+        ttk.Label(panel,text=description,wraplength=420).pack(anchor='w',pady=10)
+        change=[]
+        def select():
+            change.append(True)
+            pane.destroy()
+        ttk.Button(panel,text=tr('Cambiar carpeta'),command=select,
+                   state='normal' if owner else 'disabled').pack(fill='x')
+        ttk.Button(panel,text=tr('Cerrar'),command=pane.destroy).pack(fill='x',pady=(6,0))
+        pane.bind('<Escape>',lambda event:pane.destroy())
+        pane.grab_set()
+        root.wait_window(pane)
+        if change and connection and connection[1]['permissionId']==owner:
+            choose_cloud_root()
+
     def choose_cloud_root(*,for_game=False,listing=False):
         nonlocal zip_job
         guard_idle()
@@ -699,34 +727,58 @@ def main():
         pane.transient(parent)
         panel=ttk.Frame(pane,padding=14)
         panel.pack(fill='both',expand=True)
-        note=ttk.Label(panel,text=tr('Elegí una carpeta disponible para SavePhoenix o creá una nueva.'),wraplength=480)
+        if not current:
+            ttk.Label(panel,text=tr('Bienvenido a Google Drive'),font=arcade.HEAVY,foreground=arcade.AQUA).pack(anchor='w')
+        note=ttk.Label(panel,text=tr('Destino actual: {name}').format(name=current['name']) if current else
+                       tr('Recomendado: usar una carpeta propia de SavePhoenix. Solo se muestran carpetas accesibles para la app.'),wraplength=480)
         note.pack(anchor='w')
         choice=ttk.Combobox(panel,state='readonly',width=65)
         by_label={}
         selected=[]
         busy=False
+        writing=False
+        cancelled=threading.Event()
         def guard():
+            if cancelled.is_set():raise InterruptedError()
             if (session is not connection or session[1]['permissionId']!=owner or db.last_account()!=owner
                     or db.root_for(owner)!=current or active):
                 raise PermissionError()
             guard_processes(exes)
         def close():
-            if not busy:pane.destroy()
-        def start(task,listing=False):
-            nonlocal busy
+            if writing and busy:return
+            cancelled.set()
+            pane.destroy()
+        def start(task,listing=False,writing_task=False):
+            nonlocal busy,writing
             if busy:return
             busy=True
+            writing=writing_task
+            cancel.config(state='disabled' if writing else 'normal')
+            confirm.pack_forget()
+            choice.pack_forget()
+            use.pack_forget()
             note.config(text=tr('Verificando respaldos…'))
             def done(value):
                 nonlocal busy
                 busy=False
+                if cancelled.is_set():return
+                cancel.config(state='normal')
                 if isinstance(value,drive_folders.ChooseRoot):
                     other()
                     return
                 try:
                     if isinstance(value,Exception):raise value
+                    guard()
+                    if value is None:
+                        note.config(text=tr('No hay una carpeta propia. ¿Crear SavePhoenix en Google Drive?'))
+                        confirm.pack(fill='x',pady=5)
+                        confirm.focus_set()
+                        return
                     if listing:
                         folders,automatic,legacy=value
+                        if not folders:
+                            note.config(text=tr('No hay carpetas disponibles para esta app.'))
+                            return
                         by_label.clear()
                         by_label.update({f"{f['name']}  ·  {f['id']}":f for f in folders})
                         choice.config(values=list(by_label))
@@ -736,7 +788,6 @@ def main():
                         note.config(text=tr('Hay destinos anteriores o ambiguos. Elegí la carpeta por su identificador.')
                                     if legacy or len(automatic)>1 else tr('Elegí una carpeta disponible para SavePhoenix o creá una nueva.'))
                         return
-                    guard()
                     if not db.allows_drive(owner,value['id']):
                         raise ValueError(tr('Esta carpeta está vinculada a otra cuenta. Elegí otra carpeta.'))
                     db.save_root(owner,value['id'],value['name'])
@@ -750,9 +801,18 @@ def main():
         def use_default():
             if busy:return
             if for_game:
+                # Record the user's intent even offline. Preparation checks for an existing root first.
+                note.config(text=tr('¿Usar la carpeta propia de SavePhoenix y crearla solo si falta?'))
+                confirm.pack(fill='x',pady=5)
+                confirm.focus_set()
+                return
+            start(lambda:drive_folders.default_root(session,owner,guard,create=False))
+        def confirm_creation():
+            if busy:return
+            if for_game:
                 selected.append('default')
                 close()
-            else:start(lambda:drive_folders.default_root(session,owner,guard))
+            else:start(lambda:drive_folders.default_root(session,owner,guard),writing_task=True)
         def select_root():
             item=by_label.get(choice.get())
             if item:start(lambda:drive_folders.verify_root(session,item['id'],guard))
@@ -764,21 +824,29 @@ def main():
                 if not current:use_default()
                 else:other()
                 return
-            start(lambda:drive_folders.create_root(session,name,guard=guard))
+            start(lambda:drive_folders.create_root(session,name,guard=guard),writing_task=True)
         if not current:
-            ttk.Button(panel,text=tr('Usar carpeta SavePhoenix'),command=use_default).pack(fill='x',pady=3)
-        ttk.Button(panel,text=tr('Elegir otra carpeta'),command=other).pack(fill='x',pady=3)
+            recommended=ttk.Button(panel,text=tr('Crear o usar SavePhoenix'),command=use_default,style='Action.TButton')
+            recommended.pack(fill='x',pady=5)
+            pane.after_idle(recommended.focus_set)
+        confirm=ttk.Button(panel,text=tr('Confirmar creación'),command=confirm_creation,style='Action.TButton')
+        ttk.Button(panel,text=tr('Elegir una carpeta existente'),command=other).pack(fill='x',pady=3)
         ttk.Button(panel,text=tr('Crear una carpeta'),command=create_root).pack(fill='x',pady=3)
         use=ttk.Button(panel,text=tr('Usar esta carpeta'),command=select_root)
+        cancel=ttk.Button(panel,text=tr('Cancelar'),command=close)
+        cancel.pack(side='bottom',fill='x',pady=5)
         pane.protocol('WM_DELETE_WINDOW',close)
+        pane.bind('<Escape>',lambda event:close())
         zip_job=True
         try:
             pane.grab_set()
-            if current or listing:other()
+            if listing:other()
             root.wait_window(pane)
         finally:
             zip_job=False
             if parent is not root and parent.winfo_exists():parent.grab_set()
+        if not selected and not current:
+            status.config(text=tr('Google Drive conectado. Elegí el destino en Configuración → Google Drive → Cambiar carpeta.'))
         if selected and selected[0]!='default':
             show_account()
             status.config(text=tr('Carpeta de Drive guardada. Elegila al configurar cada juego.'))
@@ -868,14 +936,28 @@ def main():
             show_account()
             status.config(text=tr('Google Drive conectado.'))
             owner=connection[1]['permissionId']
-            if any(g.get('folder_pending') and g.get('account')==owner for g in games.values()):
-                root.after(1,prepare_pending)
-            elif interactive and not db.root_for(owner) and db.offer_root(owner):
+            current=db.root_for(owner)
+            if interactive and not current:
                 run(choose_cloud_root,standalone=True)
-            else:
-                library(invite=True)
-                if interactive and not db.root_for(owner):
-                    status.config(text=tr('Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».'))
+            elif interactive:
+                session=connection
+                def verified(value):
+                    nonlocal login_job
+                    login_job=False
+                    if session is not connection or current!=db.root_for(owner):return
+                    if isinstance(value,Exception):
+                        status.config(text=tr('No se pudo verificar el destino. Revisá la conexión o usá Configuración → Google Drive → Cambiar carpeta.'))
+                    else:prepare_pending()
+                exes=tuple(observed())
+                def verify_guard():
+                    if session is not connection or active or not db.allows_drive(owner,current['id']):
+                        raise PermissionError()
+                    guard_processes(exes)
+                login_job=True
+                background(lambda:drive_folders.verify_root(session,current['id'],verify_guard),verified)
+            elif any(g.get('folder_pending') and g.get('account')==owner for g in games.values()):
+                root.after(1,prepare_pending)
+            else:library(invite=True)
         elif failure or interactive:
             diagnostico.record('sin_conexion')
             account_state='pending' if db.last_account() else 'local'
@@ -1842,7 +1924,7 @@ def main():
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
     link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
-    button('Carpeta de Google Drive',choose_cloud_root,ui.side)
+    button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     button('Biblioteca de Drive',library,ui.side,standalone=True)
     button('Importar cliente OAuth de Google',configure_client,ui.settings)
     game_only.append(button('Alternar inicio con Windows',startup,ui.side))

@@ -147,6 +147,10 @@
     "en": "Drive library",
     "pt": "Biblioteca do Drive"
   },
+  "Bienvenido a Google Drive": {
+    "en": "Welcome to Google Drive",
+    "pt": "Boas-vindas ao Google Drive"
+  },
   "Buscando partidas…": {
     "en": "Looking for saves…",
     "pt": "Buscando partidas…"
@@ -162,6 +166,10 @@
   "Cambiar ID": {
     "en": "Change ID",
     "pt": "Alterar ID"
+  },
+  "Cambiar carpeta": {
+    "en": "Change folder",
+    "pt": "Alterar pasta"
   },
   "Cambiar de cuenta de Google": {
     "en": "Switch Google account",
@@ -206,6 +214,10 @@
   "Carpeta sincronizada (avanzado)": {
     "en": "Synced folder (advanced)",
     "pt": "Pasta sincronizada (avançado)"
+  },
+  "Cerrar": {
+    "en": "Close",
+    "pt": "Fechar"
   },
   "Cerrar sesión": {
     "en": "Sign out",
@@ -259,6 +271,10 @@
     "en": "Google connection cancelled. Local backups still work.",
     "pt": "Conexão com o Google cancelada. Os backups locais continuam funcionando."
   },
+  "Configuración": {
+    "en": "Settings",
+    "pt": "Configurações"
+  },
   "Configuración guardada.": {
     "en": "Settings saved.",
     "pt": "Configurações salvas."
@@ -266,6 +282,10 @@
   "Configurar juego": {
     "en": "Game settings",
     "pt": "Configurar jogo"
+  },
+  "Confirmar creación": {
+    "en": "Confirm creation",
+    "pt": "Confirmar criação"
   },
   "Conflicto resuelto. Carpeta anterior en ": {
     "en": "Conflict resolved. Previous folder saved in ",
@@ -331,6 +351,10 @@
     "en": "Support email (optional)",
     "pt": "E-mail de suporte (opcional)"
   },
+  "Crear o usar SavePhoenix": {
+    "en": "Create or use SavePhoenix",
+    "pt": "Criar ou usar SavePhoenix"
+  },
   "Crear respaldo e iniciar modo de prueba": {
     "en": "Back up and start trial mode",
     "pt": "Criar backup e iniciar modo de teste"
@@ -366,6 +390,10 @@
   "Descarga incompleta": {
     "en": "Incomplete download",
     "pt": "Download incompleto"
+  },
+  "Destino actual: {name}": {
+    "en": "Current destination: {name}",
+    "pt": "Destino atual: {name}"
   },
   "Detección en segundo plano": {
     "en": "Background monitoring",
@@ -419,9 +447,9 @@
     "en": "Choose photos",
     "pt": "Escolher fotos"
   },
-  "Elegir otra carpeta": {
-    "en": "Choose another folder",
-    "pt": "Escolher outra pasta"
+  "Elegir una carpeta existente": {
+    "en": "Choose an existing folder",
+    "pt": "Escolher uma pasta existente"
   },
   "Elegí carpetas específicas disponibles.": {
     "en": "Choose specific, accessible folders.",
@@ -583,9 +611,9 @@
     "en": "Google Drive connected.",
     "pt": "Google Drive conectado."
   },
-  "Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».": {
-    "en": "Google Drive connected. Choose a destination in “Google Drive folder”.",
-    "pt": "Google Drive conectado. Escolha o destino em “Pasta do Google Drive”."
+  "Google Drive conectado. Elegí el destino en Configuración → Google Drive → Cambiar carpeta.": {
+    "en": "Google Drive connected. Choose a destination in Settings → Google Drive → Change folder.",
+    "pt": "Google Drive conectado. Escolha o destino em Configurações → Google Drive → Alterar pasta."
   },
   "Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?": {
     "en": "Google Drive is unavailable. Play the local save without downloading other versions?",
@@ -831,6 +859,10 @@
     "en": "Executable not found. Choose it again.",
     "pt": "Executável não encontrado. Selecione novamente."
   },
+  "No hay carpetas disponibles para esta app.": {
+    "en": "No folders available to this app.",
+    "pt": "Nenhuma pasta disponível para este aplicativo."
+  },
   "No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?": {
     "en": "No executable configured. Is the game closed?",
     "pt": "Nenhum executável configurado. O jogo está fechado?"
@@ -846,6 +878,10 @@
   "No hay respaldos verificables en esta carpeta.": {
     "en": "No verifiable backups in this folder.",
     "pt": "Nenhum backup verificável nesta pasta."
+  },
+  "No hay una carpeta propia. ¿Crear SavePhoenix en Google Drive?": {
+    "en": "No dedicated folder found. Create SavePhoenix in Google Drive?",
+    "pt": "Nenhuma pasta própria encontrada. Criar SavePhoenix no Google Drive?"
   },
   "No hay una partida local y Google Drive no está disponible.": {
     "en": "No local save is available and Google Drive is unavailable.",
@@ -883,6 +919,10 @@
     "en": "Could not save the Google session.",
     "pt": "Não foi possível salvar a sessão do Google."
   },
+  "No se pudo verificar el destino. Revisá la conexión o usá Configuración → Google Drive → Cambiar carpeta.": {
+    "en": "Could not verify the destination. Check your connection or use Settings → Google Drive → Change folder.",
+    "pt": "Não foi possível verificar o destino. Confira a conexão ou use Configurações → Google Drive → Alterar pasta."
+  },
   "No se pudo verificar el volumen y la carpeta.": {
     "en": "Could not verify the volume and folder.",
     "pt": "Não foi possível verificar o volume e a pasta."
@@ -918,6 +958,10 @@
   "Pantalla completa · F11": {
     "en": "Full screen · F11",
     "pt": "Tela cheia · F11"
+  },
+  "Para elegir una carpeta, conectá Google desde la ventana principal.": {
+    "en": "Connect Google from the main window to choose a folder.",
+    "pt": "Conecte o Google na janela principal para escolher uma pasta."
   },
   "Pendiente de configurar": {
     "en": "Setup required",
@@ -958,6 +1002,10 @@
   "Quitar selección": {
     "en": "Remove selected",
     "pt": "Remover seleção"
+  },
+  "Recomendado: usar una carpeta propia de SavePhoenix. Solo se muestran carpetas accesibles para la app.": {
+    "en": "Recommended: use a dedicated SavePhoenix folder. Only folders available to the app are shown.",
+    "pt": "Recomendado: usar uma pasta própria do SavePhoenix. Só aparecem pastas acessíveis ao aplicativo."
   },
   "Reconectando con Google…": {
     "en": "Reconnecting to Google…",
@@ -1127,6 +1175,10 @@
     "en": "Leaving now skips the automatic backup. Exit anyway?",
     "pt": "Se sair agora, o backup automático não será feito. Sair mesmo assim?"
   },
+  "Sin carpeta elegida.": {
+    "en": "No folder selected.",
+    "pt": "Nenhuma pasta selecionada."
+  },
   "Sin conexión con Drive. Las copias locales siguen funcionando.": {
     "en": "Cannot reach Drive. Local backups still work.",
     "pt": "Sem conexão com o Drive. Os backups locais continuam funcionando."
@@ -1190,10 +1242,6 @@
   "Terminá la prueba primero.": {
     "en": "End the trial first.",
     "pt": "Encerre o teste primeiro."
-  },
-  "Usar carpeta SavePhoenix": {
-    "en": "Use SavePhoenix folder",
-    "pt": "Usar pasta SavePhoenix"
   },
   "Usar esta carpeta": {
     "en": "Use this folder",
@@ -1314,5 +1362,9 @@
   "¿Usar esta carpeta de Drive para este juego? Las copias anteriores no se borran.": {
     "en": "Use this Drive folder for this game? Earlier backups will not be deleted.",
     "pt": "Usar esta pasta do Drive para este jogo? As cópias anteriores não serão apagadas."
+  },
+  "¿Usar la carpeta propia de SavePhoenix y crearla solo si falta?": {
+    "en": "Use the dedicated SavePhoenix folder and create it only if missing?",
+    "pt": "Usar a pasta própria do SavePhoenix e criá-la somente se não existir?"
   }
 }

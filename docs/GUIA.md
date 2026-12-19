@@ -85,16 +85,18 @@ Primero elegí **Cuándo crear una copia**. Después decidí si querés sincroni
 
 1. Verificá la configuración local de Drive indicada al inicio. Si ya importaste un cliente propio, se conserva su prioridad.
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
-3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **En esta PC + Google Drive**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
+3. Abrí **Configuración → Google Drive → Cambiar carpeta** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **En esta PC + Google Drive**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
 **Con el juego cerrado, podés usar Respaldar ahora.** La app verifica primero el ZIP local. Si aparece «sincronización pendiente», falta confirmar el envío. Windows puede reintentarlo en segundo plano. Para intercambiar versiones ahora, pulsá **Sincronizar y actualizar historial**. Este botón no captura una partida nueva ni aplica automáticamente una descargada. En una carpeta sincronizada, verificá también que el proveedor haya terminado la subida.
 
 ### Carpetas automáticas de Drive · versión en desarrollo posterior a PL01
 
-1. Al conectar Google por primera vez sin destino guardado, pulsá **Usar carpeta SavePhoenix** o **Elegir otra carpeta**. Podés volver desde **Carpeta de Google Drive**. Se conserva el destino elegido para esa cuenta.
+1. Al conectar o cambiar de cuenta desde la app, si falta el destino, aparece una bienvenida. Pulsá **Crear o usar SavePhoenix** para buscar la carpeta propia de la cuenta. Si falta, pulsá **Confirmar creación**. También podés **Elegir una carpeta existente** entre las visibles para la app o usar **Crear una carpeta** con otro nombre. Cerrar antes de confirmar conserva la sesión y permite seguir en local. La reconexión de fondo no abre la bienvenida.
 2. En la segunda PC usá la misma configuración local de Google y la misma cuenta. La opción automática busca la marca privada de la carpeta. Ignora homónimos ajenos. Si aparecen destinos antiguos o ambiguos, compará los identificadores y seleccioná el original. No se trasladan copias.
 3. Al guardar un juego nuevo con Drive directo, la app prepara su carpeta en segundo plano. **Carpeta de Drive lista** indica que el destino existe. Para comprobar la subida, respaldá, sincronizá y verificá la versión en Drive. Si falla la preparación, el perfil queda local y se reintenta al reconectar o tras un minuto de inactividad en Windows.
+
+**Configuración → Google Drive → Cambiar carpeta** está arriba junto al avatar, incluso sin juegos. Si el destino guardado no se puede verificar, revisá la conexión y los permisos antes de elegir otro. SavePhoenix mantiene el destino anterior hasta que elijas uno. Cambiar de cuenta y cerrar sesión siguen en el avatar.
 
 Ejemplo de estructura — `SavePhoenix/Juego/PG-versión.zip`. Cada versión reúne todas las ubicaciones con sus identificadores, tipos y estructura interna. Los perfiles locales, de aplicaciones y de documentos quedan fuera.
 
@@ -124,7 +126,7 @@ El cierre afecta solo a SavePhoenix en esta PC. No cierra la sesión del navegad
 
 ## Recuperá una partida en otra PC
 
-**Antes de empezar**, sincronizá el equipo de origen y cerrá el juego en ambos equipos. En la nueva PC, instalá el juego y abrí SavePhoenix con la misma cuenta de Google. En **Carpeta de Google Drive**, elegí la carpeta que ya usabas. Crear otra con el mismo nombre genera un destino diferente.
+**Antes de empezar**, sincronizá el equipo de origen y cerrá el juego en ambos equipos. En la nueva PC, instalá el juego y abrí SavePhoenix con la misma cuenta de Google. En **Configuración → Google Drive → Cambiar carpeta**, elegí la carpeta que ya usabas. Crear otra con el mismo nombre genera un destino diferente.
 
 ### 1. Detectá el respaldo
 
