@@ -20,11 +20,13 @@ Extraé cada portable completo por separado y abrí solo uno por vez. Para aisla
 
 1. En **Agregar → Agregar juego**, escribí «Demo» y elegí **Al pulsar Respaldar ahora**. Intentá guardar con la lista vacía. Debe pedirte la partida aunque hayas indicado un ejecutable.
 2. En **1. Dónde guarda el juego sus partidas**, agregá con **+ Carpeta** la carpeta ficticia `DemoNivel` del ejercicio siguiente. No elijas la instalación del juego ni la carpeta de los ZIP.
-3. En **2. Dónde guarda SavePhoenix las copias**, dejá **Solo manual (en esta PC, sin sincronizar)**. No hace falta completar **Historial local**. Guardá y continuá en el paso 3 del ejercicio. Para probar el destino directo, elegí **Sincronizar copias → En esta PC + Google Drive**. Sin sesión debe ofrecerte conectar o volver a la PC. **Carpeta sincronizada (avanzado)** corresponde a OneDrive o Drive para escritorio.
+3. En **2. Dónde guarda SavePhoenix las copias**, dejá **Solo en esta PC**. No hace falta completar **Historial local**. Guardá y continuá en el paso 3 del ejercicio. Para probar el destino directo, elegí **Sincronizar copias → En esta PC + Google Drive**. Sin sesión debe ofrecerte conectar o volver a la PC. **Carpeta sincronizada (avanzado)** corresponde a OneDrive o Drive para escritorio.
 
-4. Con el juego cerrado, pulsá **Respaldar ahora**. Si no hay ejecutable, confirmá el cierre. En el perfil sincronizado, distinguí el ZIP local del envío pendiente. Pulsá **Sincronizar y actualizar historial** y verificá el destino. Para probar respaldo automático local elegí **Automático al cerrar** y **En esta PC** con un ejecutable de prueba.
+4. Con el juego cerrado, pulsá **Respaldar ahora**. Si no hay ejecutable, confirmá el cierre. En el perfil sincronizado, distinguí el ZIP local del envío pendiente. Pulsá **Sincronizar y actualizar historial** y verificá el destino. Para probar respaldo automático local elegí **Automático al cerrar** y **Solo en esta PC** con un ejecutable de prueba.
 
 Los portables anteriores conservan su editor. [Ver captura de ejemplo](configurar-juego.png).
+
+En la versión de desarrollo, probá **Ventana media → Pantalla completa · F11 → Ventana media** después de respaldar. Comprobá que el estado de la copia siga visible al pie y que puedas acceder a **Agregar**, **Configuración**, **Respaldar ahora** y **Restaurar versión seleccionada**.
 
 ## Mínimo sin Google, USB ni juegos instalados
 

@@ -415,9 +415,9 @@
     "en": "Drive does not allow saving to this folder.",
     "pt": "O Drive não permite salvar nesta pasta."
   },
-  "Drive sin conectar. Conectá Google desde la ventana principal o elegí «En esta PC».": {
-    "en": "Drive disconnected. Connect Google in the main window or choose “On this PC”.",
-    "pt": "Drive desconectado. Conecte o Google na janela principal ou escolha “Neste PC”."
+  "Drive sin conectar. Conectá Google desde la ventana principal o elegí «Solo en esta PC».": {
+    "en": "Drive disconnected. Connect Google in the main window or choose “Only on this PC”.",
+    "pt": "Drive desconectado. Conecte o Google na janela principal ou escolha “Apenas neste PC”."
   },
   "Ejecutable directo del juego": {
     "en": "Game executable",
@@ -471,9 +471,9 @@
     "en": "Choose up to three photos for the report.",
     "pt": "Escolha até três fotos para o relatório."
   },
-  "Elegí la carpeta sincronizada o seleccioná «En esta PC».": {
-    "en": "Choose a synced folder or select “On this PC”.",
-    "pt": "Escolha uma pasta sincronizada ou selecione “Neste PC”."
+  "Elegí la carpeta sincronizada o seleccioná «Solo en esta PC».": {
+    "en": "Choose a synced folder or select “Only on this PC”.",
+    "pt": "Escolha uma pasta sincronizada ou selecione “Apenas neste PC”."
   },
   "Elegí los datos de progreso. Evitá la instalación del juego y la carpeta de los ZIP.": {
     "en": "Choose save data. Avoid the installation folder and the ZIP destination.",
@@ -518,10 +518,6 @@
   "Empezá con Agregar": {
     "en": "Start with Add",
     "pt": "Comece com Adicionar"
-  },
-  "En esta PC": {
-    "en": "On this PC",
-    "pt": "Neste PC"
   },
   "En esta PC + Google Drive": {
     "en": "On this PC + Google Drive",
@@ -947,6 +943,10 @@
     "en": "Skipped",
     "pt": "Ignorado"
   },
+  "Opcional": {
+    "en": "Optional",
+    "pt": "Opcional"
+  },
   "Opciones avanzadas": {
     "en": "Advanced options",
     "pt": "Opções avançadas"
@@ -1018,6 +1018,10 @@
   "Reportar fallo": {
     "en": "Report a problem",
     "pt": "Relatar problema"
+  },
+  "Requerido": {
+    "en": "Required",
+    "pt": "Obrigatório"
   },
   "Resolver conflicto": {
     "en": "Resolve conflict",
@@ -1187,6 +1191,10 @@
     "en": "Without an executable, SavePhoenix cannot check whether the game is running. Close it before continuing.",
     "pt": "Sem o executável, não é possível verificar se o jogo está aberto. Feche o jogo antes de continuar."
   },
+  "Sin sincronizar.": {
+    "en": "No sync.",
+    "pt": "Sem sincronização."
+  },
   "Sin sugerencias. Elegí las rutas manualmente.": {
     "en": "No suggestions found. Select paths manually.",
     "pt": "Sem sugestões. Escolha os caminhos manualmente."
@@ -1207,6 +1215,10 @@
     "en": "Sync backups",
     "pt": "Sincronizar backups"
   },
+  "Sincronizar no activa el respaldo al cerrar. Elegilo en «Cuándo crear una copia».": {
+    "en": "Sync does not enable backup on exit. Choose it under “When to back up”.",
+    "pt": "Sincronizar não ativa o backup ao fechar. Escolha em “Quando criar um backup”."
+  },
   "Sincronizar y actualizar historial": {
     "en": "Sync and refresh history",
     "pt": "Sincronizar e atualizar histórico"
@@ -1215,13 +1227,13 @@
     "en": "Sync history and reopen the library.",
     "pt": "Sincronize o histórico e reabra a biblioteca."
   },
+  "Solo en esta PC": {
+    "en": "Only on this PC",
+    "pt": "Apenas neste PC"
+  },
   "Solo manual": {
     "en": "Manual only",
     "pt": "Só manual"
-  },
-  "Solo manual (en esta PC, sin sincronizar)": {
-    "en": "Manual only (on this PC, no sync)",
-    "pt": "Só manual (neste PC, sem sincronizar)"
   },
   "Subida sin verificar": {
     "en": "Upload not verified",

@@ -28,7 +28,7 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 ## Test first
 
 1. Create a dedicated folder outside the application. Put a text file containing “Level 1” inside.
-2. Select **Add game**, enter “Demo”, choose **When I click Back up now**, and add the folder. Keep **Manual only (on this PC, no sync)** selected. Save settings and back up now.
+2. Select **Add game**, enter “Demo”, choose **When I click Back up now**, and add the folder. Keep **Only on this PC** selected. Save settings and back up now.
 3. Change the file to “Level 2” and back up again. Select the first version and review the restore preview. After confirmation, verify “Level 1” is back and the prior folder is preserved beside it with a `.previa-…` suffix.
 
 ## Configure a game
@@ -37,13 +37,13 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 
 ### Game settings in the development build
 
-![Spanish game editor showing a missing save location and On this PC selected](configurar-juego.png)
+![Spanish game editor showing a missing save location and Only on this PC selected](configurar-juego.png)
 
 *Actual Linux app with fictional data. Earlier portable builds retain their original fields.*
 
 1. Enter a name and choose when to back up. **Automatic on exit** uses the actual game executable to monitor the process. It works without Google.
 2. **1. Where the game saves your progress** — use **+ Folder** or **+ Files** to add at least one save location. If you only know the executable, try **Find known saves**. Avoid the installation folder and the ZIP destination.
-3. **2. Where SavePhoenix stores backups** — keep **Manual only (on this PC, no sync)** for automatic local history. **Advanced options** lets you customize that path. For **Sync backups → On this PC + Google Drive**, connect Google from the main window. The app remembers your account folder or asks you to choose one. No cloud path is needed. Use **Synced folder (advanced)** for OneDrive or Drive for desktop.
+3. **2. Where SavePhoenix stores backups** — keep **Only on this PC** for automatic local history. **Advanced options** lets you customize that path. For **Sync backups → On this PC + Google Drive**, connect Google from the main window. The app remembers your account folder or asks you to choose one. No cloud path is needed. Use **Synced folder (advanced)** for OneDrive or Drive for desktop.
 4. Select **Save settings**. With the game closed, back up now and check **History**.
 
 - **Executable.** Select the actual game EXE. Steam’s Properties → Installed Files → Browse can help locate it. Do not select a store client, updater or shortcut.
@@ -65,16 +65,16 @@ The links point to Steam and each game's official instructions.
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
 
-Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Choose **Manual only (on this PC, no sync)** for local use without Google credentials. Previewing a suggestion never backs up or restores data.
+Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Choose **Only on this PC** for local use without Google credentials. Previewing a suggestion never backs up or restores data.
 
 The catalog checks a standard local Windows path without opening saves or accessing the internet. An existing folder may be empty. For custom paths, redirected profiles, links or other games from Steam, Epic, GOG or elsewhere, use **+ Folder** or **+ Files** manually.
 
 ## Choose one destination
 
-First choose **When to back up**, then decide whether backups should sync.
+Under **When to back up**, choose **When I click Back up now** for on-demand backups. The executable is optional for this choice and required for backups on exit or linking from the library. **Sync backups** allows version transfers without enabling backup on exit.
 
-- **Manual only (on this PC, no sync)** creates local history automatically. Close the game and click **Back up now**. Confirm the game is closed if you did not specify an executable. This new profile sends nothing to Drive, a synced folder or USB.
-- **Automatic on exit + On this PC** uses the actual game executable for local backups. **On exit when launched from SavePhoenix** only covers sessions started from the app.
+- **Only on this PC** creates local history automatically. Close the game and click **Back up now**. Confirm the game is closed if you did not specify an executable. This new profile sends nothing to Drive, a synced folder or USB.
+- **Automatic on exit + Only on this PC** uses the actual game executable for local backups. **On exit when launched from SavePhoenix** only covers sessions started from the app.
 - **Sync backups** supports both button and automatic backups. Choose a destination below. Complete pending transfers before switching. Previous histories remain in place.
 
 **Synced folder (advanced).** For OneDrive or Google Drive for desktop, set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
@@ -177,7 +177,7 @@ The `PG-*.zip` file contains one independent version. It needs no earlier ZIPs. 
 
 ### Recover the backup on another PC
 
-1. Keep the ZIP filename unchanged. Create a local profile for the same game using its original profile name, **Manual only (on this PC, no sync)**, an empty history and no sync. Paths may differ. Match the original location types and IDs.
+1. Keep the ZIP filename unchanged. Create a local profile for the same game using its original profile name, **Only on this PC**, an empty history and no sync. Paths may differ. Match the original location types and IDs.
 2. Under **History**, select **Import backup** and choose a trusted ZIP. Confirm the import. This only adds the version to history. If game, location or integrity checks fail, verify the source. Older ZIPs without a game ID cannot use this transfer.
 3. Review the imported version. To replace local saves, choose **Restore selected version**, review the paths and changes, then confirm. SavePhoenix keeps the previous state.
 

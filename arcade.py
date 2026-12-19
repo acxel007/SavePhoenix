@@ -19,8 +19,8 @@ FONT = ('Segoe UI', -14)
 HEAVY = ('Segoe UI', -14, 'bold')
 
 
-def brand(parent):
-    art = tk.Canvas(parent, width=238, height=139, bg='#191939', highlightthickness=0)
+def brand(parent,compact=False):
+    art = tk.Canvas(parent, width=238, height=90 if compact else 139, bg='#191939', highlightthickness=0)
     art.pack(fill='x')
     for y in range(0, 140, 3):
         art.create_line(0, y, 500, y, fill='#242047')
@@ -49,6 +49,7 @@ def brand(parent):
             if c!=' ':
                 a,b=62+5*x,10+5*y
                 art.create_rectangle(a,b,a+5,b+5,outline='',fill=['','#ff4673','#ff863f','#fff1a1'][int(c)])
+    if compact:return
     art.create_text(120,107,text='SAVE PHOENIX',font=('Consolas',-24,'bold'),fill=TEXT)
     art.create_text(119,128,text='—   B E T A   0 7   —',font=('Consolas',-11,'bold'),fill=AQUA)
 
@@ -200,23 +201,26 @@ def profile_menu(root, top):
 
 def shell(root):
     theme(root)
+    available_w=max(1,root.winfo_screenwidth()-28)
+    available_h=max(1,root.winfo_screenheight()-88)
+    compact=available_h<600
+    root.minsize(min(895,available_w),min(600,available_h))
     def medium(event=None):
         root.attributes('-fullscreen',False)
         root.state('normal')
-        w,h=min(1080,root.winfo_screenwidth()-28),min(690,root.winfo_screenheight()-88)
+        w,h=min(1080,available_w),min(690,available_h)
         root.geometry(f'{w}x{h}+{(root.winfo_screenwidth()-w)//2}+{max(0,(root.winfo_screenheight()-h)//2-25)}')
     def toggle(event=None):
         if root.attributes('-fullscreen'): medium()
         else: root.attributes('-fullscreen',True)
     medium()
-    root.minsize(895,600)
     root.bind('<F11>',toggle)
     root.bind('<Escape>',lambda e: medium() if root.attributes('-fullscreen') else None)
     side=ttk.Frame(root,width=240)
     side.pack(side='left',fill='y',padx=(18,0),pady=16)
     side.pack_propagate(False)
-    brand(side)
-    right=ttk.Frame(root,padding=(20,15))
+    brand(side,compact)
+    right=ttk.Frame(root,padding=(10,6) if compact else (20,15))
     right.pack(side='left',fill='both',expand=True)
     top=ttk.Frame(right)
     top.pack(fill='x')
@@ -280,7 +284,8 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     win.bind('<MouseWheel>',wheel)
     block.columnconfigure(1,weight=1)
     def field(row,title,initial='',values=None,browse=None):
-        ttk.Label(block,text=title).grid(row=row,column=0,sticky='w',padx=(0,10),pady=6)
+        label=ttk.Label(block,textvariable=title) if isinstance(title,tk.StringVar) else ttk.Label(block,text=title)
+        label.grid(row=row,column=0,sticky='w',padx=(0,10),pady=6)
         var=tk.StringVar(win,value=initial)
         if values:
             widget=ttk.Combobox(block,textvariable=var,values=values,state='readonly',width=40,font=FONT)
@@ -298,7 +303,8 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     name,title=field(0,tr('Nombre del juego'),original or profile.get('game_name',''))
     if original: title.configure(state='readonly')
     device,_=field(1,tr('Alias del dispositivo'),profile.get('device','PC'))
-    exe,_=field(2,tr('Ejecutable directo del juego'),profile.get('exe',''),
+    exe_label=tk.StringVar(win)
+    exe,_=field(2,exe_label,profile.get('exe',''),
                 browse=lambda:fd.askopenfilename(parent=win,filetypes=[(tr('Juego'),'*.exe')]))
     policies=('manual','auto','off','launcher')
     modes=[tr('Al pulsar Respaldar ahora'),tr('Automático al cerrar'),tr('Desactivado'),
@@ -471,11 +477,11 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     local,_=field(18,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
                   browse=lambda:fd.askdirectory(parent=win))
     fields={i:block.grid_slaves(row=i) for i in (16,18)}
-    offline=tr('Drive sin conectar. Conectá Google desde la ventana principal o elegí «En esta PC».')
+    offline=tr('Drive sin conectar. Conectá Google desde la ventana principal o elegí «Solo en esta PC».')
     def display_target(reveal=True):
         policy=policies[mode_choice.current()]
-        local_choice.config(text=tr('Solo manual (en esta PC, sin sincronizar)') if policy=='manual'
-                            else tr('En esta PC'))
+        required=linking or policy in ('auto','launcher')
+        exe_label.set(tr('Ejecutable directo del juego')+' · '+(tr('Requerido') if required else tr('Opcional')))
         help_text=tr('Con el juego cerrado, podés usar Respaldar ahora.')
         if policy=='off':help_text=tr('Perfil desactivado. Editalo para continuar.')
         elif policy in ('auto','launcher'):
@@ -497,12 +503,14 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             if synced:hint=tr('Elegí una carpeta exclusiva de OneDrive o Drive para escritorio. El proveedor sincroniza los ZIP.')
             elif local.get().strip():hint=tr('Historial local configurado. Revisá la ruta en Opciones avanzadas.')
             else:hint=tr('SavePhoenix crea el historial local automáticamente. No hace falta indicar una ruta.')
-        detail.config(text=hint)
+        explanation=(tr('Sin sincronizar.') if target.get()=='pc' else
+                     tr('Sincronizar no activa el respaldo al cerrar. Elegilo en «Cuándo crear una copia».'))
+        detail.config(text=explanation+' '+hint)
         if reveal:
             win.update_idletasks()
             view.yview_moveto(1)
     state='disabled' if linking else 'normal'
-    local_choice=ttk.Radiobutton(options,variable=target,value='pc',command=display_target,state=state)
+    local_choice=ttk.Radiobutton(options,text=tr('Solo en esta PC'),variable=target,value='pc',command=display_target,state=state)
     local_choice.pack(side='left',padx=(0,16))
     def sync_target():
         target.set(destination.get())
@@ -532,7 +540,7 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             direct=target.get()=='drive'
             if direct and not connection and 'account' not in profile:raise ValueError(offline)
             if target.get()=='mirror' and not mirror.get().strip():
-                raise ValueError(tr('Elegí la carpeta sincronizada o seleccioná «En esta PC».'))
+                raise ValueError(tr('Elegí la carpeta sincronizada o seleccioná «Solo en esta PC».'))
             for item in items:
                 path=Path(item['path'])
                 if path in suggested:
