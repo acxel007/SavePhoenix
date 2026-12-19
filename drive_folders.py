@@ -6,6 +6,7 @@ import unicodedata
 from contextlib import closing
 
 import nube
+import steam_local
 from idiomas import tr
 
 FILES = 'https://www.googleapis.com/drive/v3/files'
@@ -120,7 +121,7 @@ def _scope(account, root, game):
     return hashlib.sha256(f'{account}:{root}:{game}'.encode()).hexdigest()
 
 
-def discover(connection, account, root_id, guard=lambda: None, *, game_id=None):
+def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, steam_only=False):
     """Read only folder and archive metadata. Never create a missing destination."""
     session = _session(connection)
     if connection[1]['permissionId'] != account:
@@ -155,6 +156,9 @@ def discover(connection, account, root_id, guard=lambda: None, *, game_id=None):
             continue
         if not name.isprintable() or '/' in name or '\\' in name or re.match(r'^[A-Za-z]:', name):
             continue
+        steam_id = row['appProperties'].get('sp_steam')
+        if steam_only and not steam_local.valid(steam_id):
+            continue
         query = (f"trashed = false and '{folder}' in parents and "
                  "mimeType = 'application/zip' and name contains 'PG-'")
         fields = 'id,name,mimeType,trashed,parents,appProperties,md5Checksum'
@@ -173,6 +177,8 @@ def discover(connection, account, root_id, guard=lambda: None, *, game_id=None):
                     and nube.HASH.fullmatch(archive['md5Checksum'])):
                 games.append(dict(name=name, game_id=game, drive_folder=folder,
                                   drive_root=root, account=account))
+                if steam_local.valid(steam_id):
+                    games[-1]['steam_id'] = steam_id
                 break
     return sorted(games, key=lambda game: (game['name'].casefold(), game['game_id']))
 
@@ -234,3 +240,20 @@ def library_versions(connection, item, guard):
             raise ValueError(tr('Historial inválido.'))
         versions[name] = row['md5Checksum'].lower()
     return versions
+
+
+def set_steam_id(connection, item, appid, guard):
+    """Only an explicit confirmation may modify the private association."""
+    current = discover(connection, item['account'], item['drive_root'], guard)
+    if (item not in current or appid is not None and
+            (not steam_local.valid(appid) or any(g.get('steam_id') == appid for g in current))):
+        raise ValueError(tr('Revisá la cuenta, la carpeta y el juego.'))
+    guard()
+    url = FILES + '/' + _id(item['drive_folder'])
+    with closing(connection[0].patch(url, params={'fields': FIELDS}, timeout=30,
+                                     json={'appProperties': {'sp_steam': appid}})) as response:
+        response.raise_for_status()
+        props = response.json()['appProperties']
+    if (props.get('sp_steam') != appid or
+            props.get('sp_game') != _scope(item['account'], item['drive_root'], item['game_id'])):
+        raise ValueError(tr('Falló la verificación.'))

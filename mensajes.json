@@ -51,6 +51,10 @@
     "en": "Open email draft",
     "pt": "Abrir rascunho de e-mail"
   },
+  "Activar avisos de Steam": {
+    "en": "Enable Steam alerts",
+    "pt": "Ativar avisos do Steam"
+  },
   "Adjuntá el ZIP revisado al borrador. SavePhoenix no envía el correo.": {
     "en": "Attach the reviewed ZIP to the draft. SavePhoenix does not send the email.",
     "pt": "Anexe o ZIP revisado ao rascunho. O SavePhoenix não envia o e-mail."
@@ -82,6 +86,10 @@
   "Aplicar versión nueva": {
     "en": "Apply new version",
     "pt": "Aplicar nova versão"
+  },
+  "Asociación actualizada. Volvé a abrir la biblioteca.": {
+    "en": "Link updated. Reopen the library.",
+    "pt": "Vínculo atualizado. Reabra a biblioteca."
   },
   "Automatización": {
     "en": "Automation",
@@ -266,6 +274,10 @@
   "Desactivado": {
     "en": "Disabled",
     "pt": "Desativado"
+  },
+  "Desactivar avisos de Steam": {
+    "en": "Disable Steam alerts",
+    "pt": "Desativar avisos do Steam"
   },
   "Descarga incompleta": {
     "en": "Incomplete download",
@@ -483,6 +495,10 @@
     "en": "Backups found in Drive. Open the library?",
     "pt": "Há backups no Drive. Abrir a biblioteca?"
   },
+  "Hay un respaldo de este juego. ¿Querés revisarlo?": {
+    "en": "There is a backup for this game. Review it?",
+    "pt": "Há um backup deste jogo. Quer revisá-lo?"
+  },
   "Hay una restauración pendiente. Revisá la carpeta de partidas.": {
     "en": "A restore is pending. Check the save folder.",
     "pt": "Há uma restauração pendente. Confira a pasta de saves."
@@ -554,6 +570,10 @@
   "Informe guardado. Nada se envió.": {
     "en": "Report saved. Nothing was sent.",
     "pt": "Relatório salvo. Nada foi enviado."
+  },
+  "Ingresá el AppID numérico de Steam para este respaldo.": {
+    "en": "Enter the numeric Steam AppID for this backup.",
+    "pt": "Digite o AppID numérico do Steam para este backup."
   },
   "Inicio con Windows activado.": {
     "en": "Launch at Windows startup enabled.",
@@ -702,6 +722,10 @@
   "No se pudo abrir el navegador.": {
     "en": "Could not open the browser.",
     "pt": "Não foi possível abrir o navegador."
+  },
+  "No se pudo confirmar la asociación. Revisá el AppID, los duplicados y la conexión.": {
+    "en": "Unable to confirm the link. Check the AppID, duplicates and connection.",
+    "pt": "Não foi possível confirmar o vínculo. Confira o AppID, duplicatas e a conexão."
   },
   "No se pudo guardar el avatar.": {
     "en": "Could not save the avatar.",
@@ -991,6 +1015,10 @@
     "en": "Suggest games",
     "pt": "Sugerir jogos"
   },
+  "Elegí «Sí» para abrir la biblioteca, «No» para descartar o «Cancelar» para aplazar hasta reiniciar.": {
+    "en": "Yes opens the library. No dismisses this alert. Cancel postpones it until restart.",
+    "pt": "Escolha «Sim» para abrir a biblioteca, «Não» para dispensar ou «Cancelar» para adiar até reiniciar."
+  },
   "Terminar prueba": {
     "en": "End trial",
     "pt": "Encerrar teste"
@@ -1087,6 +1115,10 @@
     "en": "Disable external backup and forget pending transfers? Files will be kept.",
     "pt": "Desativar a cópia externa e esquecer as transferências pendentes? Os arquivos serão mantidos."
   },
+  "¿Guardar este AppID en la carpeta del respaldo en Drive para tus equipos?": {
+    "en": "Save this AppID in the Drive backup folder for your devices?",
+    "pt": "Salvar este AppID na pasta do backup no Drive para seus dispositivos?"
+  },
   "¿Importar esta copia de confianza al historial local sin aplicarla?": {
     "en": "Import this trusted backup into local history without applying it?",
     "pt": "Importar este backup confiável para o histórico local sem aplicá-lo?"
@@ -1094,6 +1126,10 @@
   "¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.": {
     "en": "Minimize to keep monitoring games?\nYes · Minimize. No · Exit and stop monitoring.",
     "pt": "Minimizar para continuar monitorando jogos?\nSim · Minimizar. Não · Sair e parar o monitoramento."
+  },
+  "¿Quitar la asociación de Steam de este respaldo?": {
+    "en": "Remove the Steam link from this backup?",
+    "pt": "Remover o vínculo do Steam deste backup?"
   },
   "¿Reemplazar el cliente OAuth guardado en este equipo?": {
     "en": "Replace the OAuth client saved on this computer?",

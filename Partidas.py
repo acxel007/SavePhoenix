@@ -708,6 +708,7 @@ def main():
                 try:previous[0].close()
                 except Exception:diagnostico.record('sin_conexion')
             retry_upload.clear()
+            steam_cache.clear()
             show_account()
             status.config(text=tr('Google Drive conectado.'))
             library(invite=True)
@@ -886,7 +887,96 @@ def main():
         if intercambio.connected(g):g['synced_id']=g.get('id')
         status.config(text=tr('Copias sincronizadas con Google Drive.') if 'account' in g else
                       tr('Carpeta actualizada. Confirmá la subida en tu proveedor.') if g.get('mirror') else tr('Historial local actualizado.'))
-    def library(invite=False):
+    def background(task,done):
+        result=queue.SimpleQueue()
+        def worker():
+            try:value=task()
+            except Exception as exc:value=exc.with_traceback(None)
+            result.put(value)
+        def poll():
+            try:value=result.get_nowait()
+            except queue.Empty:
+                root.after(100,poll)
+                return
+            done(value)
+        threading.Thread(target=worker,daemon=True,name='SavePhoenix-DriveLibrary').start()
+        root.after(100,poll)
+    steam_cache={}
+    postponed=set()
+    steam_next=0
+    def check_steam(now):
+        nonlocal steam_next,login_job
+        if (not connection or now<steam_next or login_job or upload_job is not None
+                or zip_job or active or root.grab_current() is not None):return
+        import steam_local
+        session=connection
+        owner=session[1]['permissionId']
+        folder=db.root_for(owner)
+        steam_next=now+60
+        if not folder or not db.steam_setting(owner,folder['id']):return
+        target=folder['id']
+        scope=(owner,target)
+        exes=tuple(observed())
+        checked=None
+        def guard(force=False):
+            nonlocal checked
+            if session is not connection or active or zip_job or upload_job is not None:
+                raise InterruptedError()
+            # Avoid a process enumeration per manifest or Drive page.
+            if force or checked is None or time.monotonic()-checked>=1:
+                if not steam_local.idle():raise InterruptedError()
+                guard_processes(exes)
+                checked=time.monotonic()
+        def valid():
+            return (session is connection and session[1]['permissionId']==owner
+                    and db.last_account()==owner and db.root_for(owner)==folder
+                    and db.allows_drive(owner,target) and db.steam_setting(owner,target))
+        def worker():
+            guard()
+            if not valid():return
+            expires,items=steam_cache.get(scope,(0,[]))
+            if now>=expires:
+                items=drive_folders.discover(session,owner,target,guard,steam_only=True)
+                expires=now+600
+            candidates=[item for item in steam_local.unique(items).values()
+                        if (*scope,item['game_id'],item['steam_id']) not in postponed
+                        and not db.steam_setting(owner,target,item)]
+            if candidates:
+                guard()
+                for item in steam_local.installed(candidates,guard):
+                    fresh=drive_folders.discover(session,owner,target,guard,steam_only=True)
+                    guard()
+                    if (steam_local.unique(fresh).get(item['steam_id'])==item and valid()
+                            and next(steam_local.installed([item],guard),None)==item):
+                        return expires,fresh,item
+                    return expires,fresh,None
+            return expires,items,None
+        def finish(result):
+            nonlocal login_job,steam_next
+            try:
+                if not result or isinstance(result,Exception) or not valid():return
+                expires,items,item=result
+                steam_cache[scope]=(expires,items)
+                if not item or root.grab_current() is not None:return
+                guard(force=True)
+                question=tr('Hay un respaldo de este juego. ¿Querés revisarlo?')
+                options=tr('Elegí «Sí» para abrir la biblioteca, «No» para descartar o «Cancelar» para aplazar hasta reiniciar.')
+                answer=msg.askyesnocancel('SavePhoenix',item['name']+' · Steam '+item['steam_id']+'\n'+question+'\n'+options,parent=root)
+                if not valid():return
+                if answer is None:
+                    postponed.add((*scope,item['game_id'],item['steam_id']))
+                else:
+                    db.steam_setting(owner,target,item,enabled=True)
+                steam_next=0
+                if answer:
+                    guard(force=True)
+                    login_job=False
+                    run(lambda:library(focus=item),standalone=True)
+            except (ValueError,OSError):pass
+            finally:login_job=False
+        login_job=True
+        background(worker,finish)
+    def library(invite=False,*,focus=None):
         nonlocal zip_job,login_job
         if zip_job or active or login_job or upload_job is not None:
             if invite:return
@@ -907,20 +997,6 @@ def main():
             exe=g['exe']
             if not Path(exe).is_file() or vigilancia.snapshot([exe]).get(exe) is not False:
                 raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
-        def background(task,done):
-            result=queue.SimpleQueue()
-            def worker():
-                try:value=task()
-                except Exception as exc:value=exc.with_traceback(None)
-                result.put(value)
-            def poll():
-                try:value=result.get_nowait()
-                except queue.Empty:
-                    root.after(100,poll)
-                    return
-                done(value)
-            threading.Thread(target=worker,daemon=True,name='SavePhoenix-DriveLibrary').start()
-            root.after(100,poll)
         def release():
             nonlocal zip_job
             zip_job=False
@@ -949,7 +1025,7 @@ def main():
         ttk.Label(panel,text=folder['name'],font=arcade.HEAVY).pack(anchor='w')
         note=ttk.Label(panel,text=tr('Verificando respaldos…'))
         note.pack(anchor='w',pady=6)
-        canvas=tk.Canvas(panel,width=750,height=310,bg=arcade.PANEL,highlightthickness=0)
+        canvas=tk.Canvas(panel,width=890,height=310,bg=arcade.PANEL,highlightthickness=0)
         scroll=ttk.Scrollbar(panel,command=canvas.yview)
         bar=ttk.Frame(panel)
         bar.pack(side='bottom',fill='x',pady=6)
@@ -974,6 +1050,40 @@ def main():
             nonlocal busy
             busy=True
             for w in controls_batch:w.config(state='disabled')
+        def toggle_steam():
+            nonlocal steam_next
+            enabled=not db.steam_setting(owner,folder['id'])
+            db.steam_setting(owner,folder['id'],enabled=enabled)
+            steam_next=0
+            steam_cache.clear()
+            show_toggle()
+        def show_toggle():
+            toggle.config(text=tr('Desactivar avisos de Steam') if db.steam_setting(owner,folder['id']) else tr('Activar avisos de Steam'))
+        if supported:
+            toggle=ttk.Button(panel,command=toggle_steam)
+            toggle.pack(anchor='w')
+            show_toggle()
+            controls_batch.append(toggle)
+        def associate(item):
+            old=item.get('steam_id')
+            if old:
+                appid=None
+                question=tr('¿Quitar la asociación de Steam de este respaldo?')
+            else:
+                appid=simpledialog.askstring('Steam',tr('Ingresá el AppID numérico de Steam para este respaldo.'),parent=pane)
+                if not appid:return
+                appid=appid.strip()
+                question=tr('¿Guardar este AppID en la carpeta del respaldo en Drive para tus equipos?')
+            if not msg.askyesno('Steam',item['name']+' · '+item['game_id'][:12]+' · '+(old or appid)+'\n'+question,parent=pane):return
+            lock()
+            def finish(result):
+                nonlocal busy,steam_next
+                busy=False
+                steam_next=0
+                steam_cache.clear()
+                note.config(text=tr('Asociación actualizada. Volvé a abrir la biblioteca.') if result is None else
+                            tr('No se pudo confirmar la asociación. Revisá el AppID, los duplicados y la conexión.'))
+            background(lambda:drive_folders.set_steam_id(session,item,appid,identity),finish)
         def link(item):
             lock()
             def finish(value):
@@ -1045,7 +1155,7 @@ def main():
             from copy import deepcopy
             snapshot=deepcopy(games)
             output=[]
-            for item in scan():
+            for item in sorted(scan(),key=lambda entry:entry!=focus):
                 try:value=library_candidate(snapshot,item,session,identity)
                 except (ValueError,zipfile.BadZipFile,KeyError,OSError,TypeError,RuntimeError) as exc:
                     if isinstance(exc,PermissionError):raise
@@ -1064,8 +1174,12 @@ def main():
                 box=ttk.Checkbutton(rows,variable=var)
                 box.grid(row=i,column=0)
                 ttk.Label(rows,text=item['name']+' · '+item['game_id'][:12],wraplength=220).grid(row=i,column=1,sticky='w')
-                label=ttk.Label(rows,wraplength=320)
+                label=ttk.Label(rows,wraplength=245)
                 label.grid(row=i,column=2,sticky='w',padx=6,pady=6)
+                if supported:
+                    steam=ttk.Button(rows,text='Steam '+item.get('steam_id','AppID'),command=lambda x=item:associate(x))
+                    steam.grid(row=i,column=3)
+                    controls_batch.append(steam)
                 if isinstance(value,tuple):
                     label.config(text=tr('Listo')+' · '+value[1])
                     ready_rows.append((var,item,value,label))
@@ -1075,7 +1189,7 @@ def main():
                     label.config(text=value or tr('Pendiente de configurar'))
                     if value is None:
                         btn=ttk.Button(rows,text=tr('Vincular juego'),command=lambda x=item:link(x))
-                        btn.grid(row=i,column=3)
+                        btn.grid(row=i,column=4)
                         controls_batch.append(btn)
             for title,action in [(tr('Seleccionar todos los listos'),select_all),(tr('Restaurar seleccionados'),restore_selected)]:
                 btn=ttk.Button(bar,text=title,command=action,state='normal' if ready_rows else 'disabled')
@@ -1625,6 +1739,7 @@ def main():
                 retry_upload[name]=now+90
                 refresh()
         show_monitor()
+        check_steam(now)
     def watch_tick():
         nonlocal monitor_timer
         try: monitor_frame_tick()

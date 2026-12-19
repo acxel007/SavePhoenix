@@ -150,6 +150,16 @@ class ProfileDB:
             conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
                          (self._avatar_key(account_id), avatar))
 
+    def steam_setting(self, account, root, item=None, *, enabled=None):
+        identity = [self.device, account, root]
+        if item:
+            identity.extend([item['game_id'], item['drive_folder'], item['steam_id']])
+        key = 'steam/' + json.dumps(identity)
+        with self._connect() as conn:
+            if enabled is not None:
+                conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)', (key, str(int(enabled))))
+            return conn.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone() == ('1',)
+
     def library_seen(self, account_id, *, mark=False):
         key = 'library/' + json.dumps([self.device, account_id])
         with self._connect() as conn:
