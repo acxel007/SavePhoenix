@@ -59,6 +59,10 @@
     "en": "Attach the reviewed ZIP to the draft. SavePhoenix does not send the email.",
     "pt": "Anexe o ZIP revisado ao rascunho. O SavePhoenix não envia o e-mail."
   },
+  "Agregar": {
+    "en": "Add",
+    "pt": "Adicionar"
+  },
   "Agregar juego": {
     "en": "Add game",
     "pt": "Adicionar jogo"
@@ -75,6 +79,10 @@
     "en": "Toggle launch at startup",
     "pt": "Alternar início com o Windows"
   },
+  "Aplicación": {
+    "en": "Application",
+    "pt": "Aplicativo"
+  },
   "Aplicado": {
     "en": "Applied",
     "pt": "Aplicado"
@@ -86,6 +94,10 @@
   "Aplicar versión nueva": {
     "en": "Apply new version",
     "pt": "Aplicar nova versão"
+  },
+  "Archivos/documentos": {
+    "en": "Files/documents",
+    "pt": "Arquivos/documentos"
   },
   "Asociación actualizada. Volvé a abrir la biblioteca.": {
     "en": "Link updated. Reopen the library.",
@@ -154,6 +166,14 @@
   "Cerrá el juego y pausá otras nubes como Steam Cloud. SavePhoenix pausará su sincronización. ¿Respaldar la partida local actual?": {
     "en": "Close the game and pause services like Steam Cloud. SavePhoenix will pause its own sync. Back up the current local save?",
     "pt": "Feche o jogo e pause serviços como o Steam Cloud. O SavePhoenix pausará a própria sincronização. Criar backup do save local atual?"
+  },
+  "Cerrá la aplicación antes de continuar. El ZIP no está cifrado. Revisá los datos, el filtro puede omitir información privada.": {
+    "en": "Close the application before continuing. The ZIP is unencrypted. Review the data as the filter may miss private information.",
+    "pt": "Feche o aplicativo antes de continuar. O ZIP não é criptografado. Confira os dados, pois o filtro pode não detectar informações privadas."
+  },
+  "Cerrá la aplicación y revisá los permisos del archivo.": {
+    "en": "Close the application and check file permissions.",
+    "pt": "Feche o aplicativo e confira as permissões do arquivo."
   },
   "Cliente OAuth importado. Ahora podés vincular Google Drive.": {
     "en": "OAuth client imported. You can now link Google Drive.",
@@ -363,6 +383,10 @@
     "en": "Choose only the game's save folder.",
     "pt": "Escolha apenas a pasta de saves do jogo."
   },
+  "Elegí un archivo o una carpeta específica en un disco local.": {
+    "en": "Select a specific file or folder on a local disk.",
+    "pt": "Escolha um arquivo ou pasta específica em um disco local."
+  },
   "Elegí una carpeta de Google Drive.": {
     "en": "Choose a Google Drive folder.",
     "pt": "Escolha uma pasta do Google Drive."
@@ -375,9 +399,13 @@
     "en": "Choose a dedicated backup folder for each game.",
     "pt": "Escolha uma pasta de backup exclusiva para cada jogo."
   },
-  "Empezá con Agregar juego": {
-    "en": "Start with Add game",
-    "pt": "Comece com Adicionar jogo"
+  "Elegí «Sí» para abrir la biblioteca, «No» para descartar o «Cancelar» para aplazar hasta reiniciar.": {
+    "en": "Yes opens the library. No dismisses this alert. Cancel postpones it until restart.",
+    "pt": "Escolha «Sim» para abrir a biblioteca, «Não» para dispensar ou «Cancelar» para adiar até reiniciar."
+  },
+  "Empezá con Agregar": {
+    "en": "Start with Add",
+    "pt": "Comece com Adicionar"
   },
   "Error de sincronización. Se reintentará.": {
     "en": "Sync error. Will retry.",
@@ -639,6 +667,10 @@
     "en": "The save changed during backup. Try again.",
     "pt": "O save mudou durante a cópia. Tente novamente."
   },
+  "La selección contiene datos sensibles o archivos de bloqueo. Elegí otro destino.": {
+    "en": "Selection contains sensitive data or lock files. Choose another location.",
+    "pt": "A seleção contém dados sensíveis ou arquivos de bloqueio. Escolha outro local."
+  },
   "Listo": {
     "en": "Ready",
     "pt": "Pronto"
@@ -758,6 +790,10 @@
   "Nombre del juego": {
     "en": "Game name",
     "pt": "Nome do jogo"
+  },
+  "Nombre del perfil": {
+    "en": "Profile name",
+    "pt": "Nome do perfil"
   },
   "Omitido": {
     "en": "Skipped",
@@ -1015,10 +1051,6 @@
     "en": "Suggest games",
     "pt": "Sugerir jogos"
   },
-  "Elegí «Sí» para abrir la biblioteca, «No» para descartar o «Cancelar» para aplazar hasta reiniciar.": {
-    "en": "Yes opens the library. No dismisses this alert. Cancel postpones it until restart.",
-    "pt": "Escolha «Sim» para abrir a biblioteca, «Não» para dispensar ou «Cancelar» para adiar até reiniciar."
-  },
   "Terminar prueba": {
     "en": "End trial",
     "pt": "Encerrar teste"
@@ -1114,6 +1146,10 @@
   "¿Desactivar la copia externa y olvidar los envíos pendientes? Se conservan los archivos.": {
     "en": "Disable external backup and forget pending transfers? Files will be kept.",
     "pt": "Desativar a cópia externa e esquecer as transferências pendentes? Os arquivos serão mantidos."
+  },
+  "¿Elegir una carpeta específica? Elegí «No» para seleccionar un archivo.": {
+    "en": "Choose a specific folder? Select No for a single file.",
+    "pt": "Escolher uma pasta específica? Selecione Não para um arquivo."
   },
   "¿Guardar este AppID en la carpeta del respaldo en Drive para tus equipos?": {
     "en": "Save this AppID in the Drive backup folder for your devices?",

@@ -7,12 +7,13 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 from ubicaciones import (check, roots, layout, source_files, fingerprints, validate_roots,
-                         recover_profile_set, restore_set, hash_file)
+                         recover_profile_set, restore_set, hash_file, manual_data, check_manual_tree, check_private_name, validate_manual_path)
 
 def scan(folder):
     return fingerprints([(folder,'folder')])
 
 def local_files(g):
+    if manual_data(g):check_manual_tree(g)
     return fingerprints(roots(g))
 
 def restore_marker(s):
@@ -81,7 +82,11 @@ def paths(g):
     validate_roots(g)
     s,b=Path(g['save']),Path(g['cloud'])
     items=roots(g)
-    if layout(g)==['/']:
+    if manual_data(g):
+        from ubicaciones import journal
+        if any(os.path.lexists(p) for p in (restore_marker(s),journal(items))):
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+    elif layout(g)==['/']:
         recover_interrupted_restore(s)
     else:
         recover_profile_set(g)
@@ -97,6 +102,14 @@ def history(g):
 def backup(g, merge=None, guard=None):
     s,b=paths(g)
     if guard: guard()
+    parent=g.get('id')
+    if manual_data(g):
+        check_manual_tree(g)
+        # Every local-only snapshot is self-contained. A new backup after a
+        # restore continues chronological history without orphaning later saves.
+        heads,_=graph(g)
+        if len(heads)>1:raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
+        if heads:parent=heads[0]
     sources=dict(source_files(roots(g)))
     files={name:hash_file(p) for name,p in sources.items()}
     if not files: raise ValueError(tr('No hay partidas para respaldar.'))
@@ -107,7 +120,7 @@ def backup(g, merge=None, guard=None):
     tmp=target.with_suffix('.partial')
     try:
         with zipfile.ZipFile(tmp,'x',zipfile.ZIP_DEFLATED) as z:
-            index=dict(files=files,parent=g.get('id'),created=datetime.datetime.now(datetime.timezone.utc).isoformat())
+            index=dict(files=files,parent=parent,created=datetime.datetime.now(datetime.timezone.utc).isoformat())
             index.update(device=g.get('device') or 'PC',layout=layout(g))
             if g.get('game_key'): index['game_key']=g['game_key']
             if merge is not None: index['parents']=merge
@@ -240,6 +253,13 @@ def verified_index(g,archive):
     names=archive.namelist()
     if len(set(names))!=len(names) or set(names)!={'index.json',*('data/'+n for n in files)}:
         raise ValueError(tr('Falló la verificación.'))
+    if manual_data(g):
+        if index.get('game_key')!=g['game_key'] or index.get('layout')!=layout(g):
+            raise ValueError(tr('Historial inválido.'))
+        if roots(g)[0][1]=='file' and set(files)!={'0/slot'}:
+            raise ValueError(tr('Historial inválido.'))
+        for key in files:
+            for part in key.split('/'):check_private_name(part)
     for n in files:
         if (any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
                 ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
@@ -262,6 +282,7 @@ def portable_zip(g, source, destination, guard, *, importing=False, profiles=())
     """Rebuild one self-contained snapshot, then publish with the existing verified copy."""
     import intercambio, nube
     guard()
+    if manual_data(g):validate_roots(g)
     check(source)
     check(destination)
     if not nube.VERSION.fullmatch(source.name) or not source.is_file() or not destination.is_dir():
@@ -467,7 +488,7 @@ def main():
     import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
     from perfil_db import ProfileDB
     root=tk.Tk()
-    app_version='Beta 08'
+    app_version='Beta privada · PL01'
     root.title('SavePhoenix  •  '+app_version)
     cfg=Path.home()/'.partidas-pg.json'
     if os.name=='nt':
@@ -548,7 +569,11 @@ def main():
         nonlocal deferred_refresh
         if pick.get():
             g=game()
-            title.config(text=pick.get())
+            manual=manual_data(g)
+            if manual:ui.book.select(ui.log)
+            ui.book.tab(ui.settings,state='disabled' if manual else 'normal')
+            for w in game_only:w.config(state='disabled' if manual else 'normal')
+            title.config(text=(category_label(g['category'])+' · ' if manual else '')+pick.get())
             auto.set(g.get('auto',False))
             trial_button.config(text=tr('Terminar prueba · volver o conservar') if g.get('trial') else tr('Crear respaldo e iniciar modo de prueba'))
             details.config(text=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+tr('Ejecutable: {name}').format(name=g.get('exe') or '—')+(('\n'+tr('Restauración manual activa: al jugar se conserva tu elección.')) if g.get('manual_restore') else ''))
@@ -571,7 +596,7 @@ def main():
                 heads,_=graph(g)
                 if len(heads)>1:diagnostico.record('conflicto')
                 summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else tr('Historial · hora local'))
-                if (len(heads)==1 and heads[0]!=g.get('id') and not g.get('manual_restore')
+                if (not manual and len(heads)==1 and heads[0]!=g.get('id') and not g.get('manual_restore')
                         and not g.get('trial') and g.get('mode')!='off'):
                     check_layout(g,info(Path(g['cloud'])/heads[0]))
                     ready[pick.get()]=heads[0]
@@ -594,7 +619,7 @@ def main():
                 try: device=str(info(p).get('device','—'))[:20]
                 except Exception: device='?'
                 versions.insert('end',f'  {stamp}    {device}    {p.stat().st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
-            if len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
+            if not manual and len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
     def run(fn, *, standalone=False):
         if zip_job:return
         # Library operations manage their own commit. Refresh can recover local files.
@@ -1267,8 +1292,48 @@ def main():
             initial.update(account=remote['account'],game_key=remote['game_id'],
                            game_name=remote['name'],drive_folder=remote['drive_folder'])
         arcade.editor(root,original,initial,connection,accept)
+    def category_label(kind):
+        return tr('Aplicación') if kind=='application' else tr('Archivos/documentos')
+    def warning():
+        return tr('Cerrá la aplicación antes de continuar. El ZIP no está cifrado. Revisá los datos, el filtro puede omitir información privada.')
     def add():
-        edit()
+        kind=arcade.add_kind(root)
+        if not kind:return
+        if kind=='game':return edit()
+        name=simpledialog.askstring(category_label(kind),tr('Nombre del perfil'),parent=root)
+        if not name or not name.strip():return
+        name=name.strip()
+        if any(n.casefold()==name.casefold() for n in games):
+            raise ValueError(tr('Ya existe un juego con ese nombre.'))
+        folder=msg.askyesnocancel(category_label(kind),tr('¿Elegir una carpeta específica? Elegí «No» para seleccionar un archivo.'),parent=root)
+        if folder is None:return
+        selected=fd.askdirectory(parent=root,mustexist=True) if folder else fd.askopenfilename(parent=root)
+        if not selected:return
+        path=Path(selected)
+        validate_manual_path(path)
+        if not (path.is_dir() if folder else path.is_file()):
+            raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+        key=digest(('manual/'+kind+'/'+name.casefold()).encode())
+        cache=Path.home()/'.partidas-cache'/'manual'/key
+        row=dict(path=str(path),kind='folder' if folder else 'file')
+        g=dict(category=kind,mode='manual',on_exit=False,save=str(path),locations=[row],
+               cloud=str(cache),game_key=key)
+        validate_roots(g)
+        for part in (cache.parent.parent,cache.parent,cache):
+            if os.path.lexists(part):check(part)
+        if cache.exists() and any(cache.iterdir()):
+            raise ValueError(tr('El historial local ya contiene datos. Revisá el destino.'))
+        if not msg.askyesno(category_label(kind),tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+warning(),parent=root):return
+        check_manual_tree(g)
+        cache.mkdir(parents=True,exist_ok=True)
+        validate_profile(name,g,games)
+        db.save_games(dict(games,**{name:g}))
+        games[name]=g
+        pick.config(values=list(games))
+        pick.set(name)
+        ui.intro.pack_forget()
+        ui.book.pack(fill='both',expand=True)
+        status.config(text=warning())
     def apply():
         g=game()
         enabled(g)
@@ -1297,6 +1362,7 @@ def main():
             return
         g=game()
         enabled(g)
+        if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+tr('Local   {save}\nCopias   {cloud}').format(**g),parent=root):return
         if closing:backup_on_close(g,guard_idle)
         else:backup(g,guard=guard_idle)
         g.pop('pending_backup',None)
@@ -1411,6 +1477,7 @@ def main():
                 folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
                 if not folder:return
                 destination=Path(folder)
+            if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+str(source)+' → '+str(destination),parent=root):return
             status.config(text=(tr('Importando…') if importing else tr('Exportando…'))+' · '+name)
             threading.Thread(target=worker,daemon=True,name='SavePhoenix-ZIP').start()
             started=True
@@ -1423,7 +1490,16 @@ def main():
         enabled(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
-        if msg.askyesno(tr('Restaurar'),preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)):
+        if manual_data(g):
+            heads,_=graph(g)
+            if len(heads)>1:raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
+            before=local_files(g)
+            checksum=hash_file(p)
+        prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
+        if manual_data(g):prompt=warning()+'\n'+prompt
+        if msg.askyesno(tr('Restaurar'),prompt):
+            if manual_data(g) and (before!=local_files(g) or hash_file(p)!=checksum):
+                raise ValueError(tr('Falló la verificación.'))
             status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
     def choose():
         g=game()
@@ -1507,14 +1583,14 @@ def main():
     button('Cambiar de cuenta de Google',login,ui.profile.panel,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
-    button('Agregar juego',add,ui.side,'Action.TButton')
-    button('Configurar juego',lambda:edit(pick.get()),ui.side)
+    button('Agregar',add,ui.side,'Action.TButton')
+    game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
     link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Carpeta de Google Drive',choose_cloud_root,ui.side)
     button('Biblioteca de Drive',library,ui.side,standalone=True)
     button('Importar cliente OAuth de Google',configure_client,ui.settings)
-    button('Alternar inicio con Windows',startup,ui.side)
+    game_only.append(button('Alternar inicio con Windows',startup,ui.side))
     button('Reportar fallo',report,ui.side)
     button('Ventana media',ui.medium,ui.top)
     button('Pantalla completa · F11',ui.toggle,ui.top)
@@ -1524,7 +1600,8 @@ def main():
     apply_btn=button('Aplicar versión nueva',apply,ui.banner,'Ready.TButton',False)
     bar=line()
     button('Respaldar ahora',save,bar,'Action.TButton')
-    button('Sincronizar y actualizar historial',sync,bar)
+    game_only.append(button('Sincronizar y actualizar historial',sync,bar))
+    game_start=len(controls)
     settings_bar=line(ui.settings)
     button('Elegir ejecutable del juego',configure_exe,settings_bar)
     button('Copia externa al cerrar',configure_external,settings_bar)
@@ -1559,6 +1636,7 @@ def main():
     option('Restaurar antes de jugar desde aquí si no hay conflicto','auto',auto)
     option('Respaldar al cerrar si inicio desde aquí sin detección','on_exit',on_exit)
     launch=button('Jugar y respaldar al salir',play,ui.settings)
+    game_only.extend(controls[game_start:])
     bar=line()
     button('Exportar respaldo',transfer_zip,bar,standalone=True)
     button('Importar respaldo',lambda:transfer_zip(True),bar,standalone=True)
@@ -1766,7 +1844,8 @@ def main():
     for name,g in games.items():
         if g.get('pending_backup'): retry_backup[name]=time.monotonic()+7
     if watcher:monitor_timer=root.after(500,watch_tick)
-    if db.allows_drive() and nube.credentials_path().is_file():root.after(700,lambda:login(False))
+    if (not games or any(not manual_data(g) for g in games.values())) and db.allows_drive() and nube.credentials_path().is_file():
+        root.after(700,lambda:login(False))
     if '--minimized' in sys.argv[1:]:root.iconify()
     try: root.mainloop()
     finally:

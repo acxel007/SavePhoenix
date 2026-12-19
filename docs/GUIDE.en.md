@@ -6,6 +6,17 @@
 
 **Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The private package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
 
+## Private beta · PL01 · Local profiles
+
+These profiles are on the development branch. The Alpha 06 portable retains **Add game**. In PL01 choose **Add → Add game** for that workflow.
+
+1. Close the program using the data. Under **Add**, choose **Application** for a project or **Files/documents** for documents. Enter a unique name and choose a dedicated folder or a single file on a fixed local disk. Check the source and history paths. The selection stays fixed for that profile.
+2. Select **Back up now** while the application is closed. SavePhoenix does not detect or launch that program. These profiles do not enable Drive, Steam alerts, Windows startup or automatic transfers. Game settings remain independent.
+3. In **History**, choose a version and **Restore selected version**. Check the changes and destination. Confirming replaces the entire selection and retains any previous state beside it. If versions conflict, keep the files intact for review.
+4. Export a ZIP manually or import into a new profile with empty history, the same category, profile name and selection type. For a single file, keep its filename as well. Create a dummy destination file if needed. Importing does not apply the snapshot.
+
+**ZIPs are unencrypted.** Broad paths, links and recognizable browser, secret and lock filenames are rejected. The filter cannot identify every private file or guarantee a closed application. Review the contents. Avoid full profiles, live databases and synced folders. Restoring data does not reinstall software.
+
 ## Set up each device
 
 Extract the entire Windows x64 portable ZIP into a permanent folder. Run **SavePhoenix.exe**. Keep the executable together with the `runtime` and `app` folders. Python is bundled. GitHub’s source ZIP is for development.

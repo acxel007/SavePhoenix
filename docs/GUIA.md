@@ -6,6 +6,17 @@
 
 **Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete privado no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
+## Beta privada · PL01 · Perfiles locales
+
+[Prueba rápida para Acxel con resultados esperados](PRUEBA-RAPIDA.md). Estos perfiles pertenecen a la rama de desarrollo. El portable Alfa 06 conserva **Agregar juego**. En PL01 usá **Agregar → Agregar juego** para conservar ese flujo.
+
+1. Cerrá el programa que usa los datos. En **Agregar** elegí **Aplicación** para un proyecto o **Archivos/documentos** para documentos. Escribí un nombre único y elegí una carpeta exclusiva o un archivo de un disco local fijo. Revisá la ruta de los datos y del historial. La selección queda fija para ese perfil.
+2. Usá **Respaldar ahora** con la aplicación cerrada. No se detecta ni ejecuta el programa. Estos perfiles no activan Drive, avisos de Steam, inicio con Windows ni copias automáticas. Los juegos mantienen sus propios ajustes.
+3. En **Historial** elegí la versión y **Restaurar versión seleccionada**. Revisá los cambios y la ruta. Al confirmar se reemplaza la selección completa y se conserva el estado anterior junto al destino si existía. Si hay conflicto, dejá los archivos intactos para revisión.
+4. Podés exportar un ZIP manual o importarlo en un perfil nuevo con historial vacío, misma categoría, nombre y tipo de selección. Para un archivo conservá también su nombre. Creá un archivo ficticio de destino si hace falta. La importación no aplica la copia.
+
+**Los ZIP no están cifrados.** Se rechazan rutas generales, enlaces y nombres reconocibles de navegadores, secretos y archivos de bloqueo. El filtro no reconoce todos los datos privados ni garantiza que un programa esté cerrado. Revisá los contenidos. Evitá perfiles completos, bases de datos activas y carpetas sincronizadas. Un respaldo de datos no reinstala una aplicación.
+
 ## 1. Prepará los dos dispositivos
 
 Extraé **todo** el ZIP portable de Windows x64 en una ubicación permanente de cada equipo. Abrí **SavePhoenix.exe**. Mantené juntas las carpetas `app`, `runtime` y el ejecutable. No necesitás instalar Python. El ZIP de código de GitHub sirve para desarrollar y compilar.

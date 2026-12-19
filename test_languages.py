@@ -77,8 +77,8 @@ class Languages(unittest.TestCase):
                 Partidas.main()
             def add_game(parent,name,g,conn,accept):
                 accept(pick.get(),dict(save=str(save),cloud=str(copies)))
-            with patch('arcade.editor',side_effect=add_game):
-                buttons['Agregar juego'][1]()
+            with patch('arcade.editor',side_effect=add_game), patch('arcade.add_kind',return_value='game'):
+                buttons['Agregar'][1]()
             buttons['Respaldar ahora'][1]()
             switch = language.bind.call_args.args[1]
             for index,code in enumerate(idiomas.names):

@@ -48,6 +48,11 @@ def layout(g):
 
 
 def validate_roots(g):
+    if manual_data(g):
+        validate_manual_path(Path(g["save"]))
+        if (len(location_rows(g)) != 1 or g.get('mode') != 'manual'
+                or any(g.get(k) for k in ('exe','auto','account','observe','on_exit','external','mirror'))):
+            raise ValueError(tr("Solo manual"))
     items = [(Path(row['path']), row['kind']) for row in location_rows(g)]
     if not items or str(items[0][0]) != g['save']:
         raise ValueError(tr('Revisá las ubicaciones y su orden.'))
@@ -229,3 +234,92 @@ def restore_set(items, archive, files, before, guard):
     finally:
         for stage, _ in stages:
             shutil.rmtree(stage.parent, ignore_errors=True)
+
+
+def manual_data(g):
+    return g.get('category') in ('application', 'documents')
+
+
+def check_private_name(name):
+    value = unicodedata.normalize('NFKC', name).casefold().rstrip(' .')
+    compact = re.sub(r'[\W_]', '', value)
+    if (value in {'.ssh','.gnupg','.aws','.azure','.kube','.docker','.config','.git',
+                   '.npmrc','.netrc','.pypirc','wallet.dat','key4.db','cert9.db'}
+            or value.startswith(('.env','id_rsa','id_ed25519','id_dsa','id_ecdsa','~$'))
+            or value.endswith(('.pem','.pfx','.p12','.key','.ppk','.kdbx','.kdb','.jks','.lock','.p8','.gpg','.rdp','.ovpn'))
+            or any(word in compact for word in (
+                'password','passphrase','passwd','contrasena','contraseña','senha','credential',
+                'credencial','token','secret','apikey','privatekey','accesskey','keychain',
+                'keystore','oauth','claveprivada','chaveprivada','authdata','authenticator',
+                'login','cookie','session','localstorage','keyfile','autofill','webdata','localstate',
+                'chrome','chromium','firefox','mozilla','bravesoftware','operasoftware','vivaldi',
+                'browser','lastpass','bitwarden','keepass','vault','keyring'))
+            or compact in {'edge','opera','operagx','brave','safari','userdata','profiles','wallet','auth','keys'}):
+        raise ValueError(tr('La selección contiene datos sensibles o archivos de bloqueo. Elegí otro destino.'))
+
+
+def validate_manual_path(path):
+    if not path.is_absolute() or '..' in path.parts or path.drive.startswith('\\\\'):
+        raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
+    if os.name == 'nt':
+        import ctypes
+        if ctypes.windll.kernel32.GetDriveTypeW(path.anchor) != 3:
+            raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
+    for p in reversed([path,*path.parents]):
+        if p != path or os.path.lexists(p):
+            check(p)
+            if getattr(p.lstat(),'st_file_attributes',0) & 1024:
+                raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+    home = Path.home().resolve()
+    location = path.resolve()
+    broad = {'users','usuarios','documents','documentos','downloads','descargas','desktop',
+             'escritorio','pictures','videos','music','appdata','local','locallow','roaming',
+             'windows','program files','program files (x86)','programdata','onedrive','public',
+             'saved games','my games','bibliotecas','system32','home'}
+    if (location == home or location in home.parents or location == location.parent
+            or location.name.casefold() in broad
+            or location.parent.name.casefold() in {'users','usuarios','home'}
+            or location in Path(__file__).resolve().parents):
+        raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
+    for part in location.parts[1:]:
+        check_private_name(part)
+        if part.casefold() in {'windows','program files','program files (x86)','programdata',
+                               'savephoenix','.partidas-cache','onedrive'} or part.casefold().startswith('onedrive - '):
+            raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
+
+
+def check_closed_file(path):
+    if os.name != 'nt':
+        return
+    # A read-only probe with no sharing catches open handles without launching the app.
+    import ctypes
+    from ctypes import wintypes as w
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = (w.LPCWSTR,w.DWORD,w.DWORD,w.LPVOID,w.DWORD,w.DWORD,w.HANDLE)
+    create.restype = w.HANDLE
+    handle = create(str(path), 0x80000000, 0, None, 3, 0, None)
+    if handle == w.HANDLE(-1).value:
+        raise ValueError(tr('Cerrá la aplicación y revisá los permisos del archivo.'))
+    kernel.CloseHandle(w.HANDLE(handle))
+
+
+def check_manual_tree(g):
+    """Preflight before reading contents. Do not follow links or skip sensitive children."""
+    validate_roots(g)
+    def visit(p):
+        check_private_name(p.name)
+        check(p)
+        stat = p.lstat()
+        if getattr(stat,'st_file_attributes',0) & 1024:
+            raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+        if p.is_dir():
+            for child in p.iterdir():
+                visit(child)
+        elif not p.is_file() or stat.st_nlink != 1:
+            raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+        else:
+            check_closed_file(p)
+    for path,kind in roots(g):
+        if kind == 'folder' or os.path.lexists(path):
+            visit(path)

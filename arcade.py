@@ -122,7 +122,7 @@ def welcome(parent):
             y=sky+int(t*(horizon-sky))
             panel.create_line(0,y,w,y,fill='#8658c4')
         panel.create_text(mid,sky-13,text='S A V E   P H O E N I X',font=('Consolas',-25,'bold'),fill='white')
-        panel.create_text(mid,(sky+horizon)//2,text=tr('Empezá con Agregar juego'),fill=AQUA,
+        panel.create_text(mid,(sky+horizon)//2,text=tr('Empezá con Agregar'),fill=AQUA,
                           font=('Consolas',-18,'bold'))
         for i,caption in enumerate((tr('01   Elegí el ejecutable real y las partidas.'),
                                     tr('02   Configurá el destino y el modo de respaldo.'),
@@ -418,3 +418,21 @@ def editor(parent, original, profile, connection, accept):
     win.geometry(f'+{x}+{y}')
     win.grab_set()
     parent.wait_window(win)
+
+
+def add_kind(parent):
+    win = tk.Toplevel(parent)
+    win.title(tr('Agregar'))
+    win.transient(parent)
+    result = []
+    def choose(kind):
+        result.append(kind)
+        win.destroy()
+    for kind, caption in [('game',tr('Agregar juego')), ('application',tr('Aplicación')),
+                          ('documents',tr('Archivos/documentos'))]:
+        ttk.Button(win, text=caption, width=32, command=lambda k=kind:choose(k)).pack(
+            fill='x', padx=18, pady=6)
+    win.bind('<Escape>', lambda event:win.destroy())
+    win.grab_set()
+    parent.wait_window(win)
+    return result[0] if result else None
