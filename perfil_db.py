@@ -150,6 +150,13 @@ class ProfileDB:
             conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
                          (self._avatar_key(account_id), avatar))
 
+    def library_seen(self, account_id, *, mark=False):
+        key = 'library/' + json.dumps([self.device, account_id])
+        with self._connect() as conn:
+            if mark:
+                conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', (key, '1'))
+            return bool(conn.execute('SELECT 1 FROM meta WHERE key=?', (key,)).fetchone())
+
     def remember_account(self, account_id):
         if account_id is not None:
             self._text(account_id, 'account ID')

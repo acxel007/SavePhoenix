@@ -76,6 +76,16 @@ Select **Link game**. You can rename the local profile without breaking the link
 
 Use **Change ID** to match location IDs and types to the first PC. Select **Save settings** and confirm the IDs. The profile starts in **Manual only** mode. You confirm the mapping here. SavePhoenix checks the archive contents after download.
 
+### Next private beta milestone · Selective recovery
+
+This feature is on the development branch. The previously delivered Alpha 06 portable keeps its filename and individual workflow. The screenshot above shows the Alpha 06 library.
+
+1. When backups are found in the selected folder, SavePhoenix offers to open the library once per account on this device. Decline and open **Drive library** later if you prefer. The invitation only reads metadata.
+2. For each **Setup required** entry, link the local installation as described above. For an existing profile check its executable and destinations in **Game settings**. Close the library and select **Sync and refresh history** for each linked profile. This can also upload pending local copies. Reopen the library.
+3. All boxes start unchecked. **Ready** requires a verified link, matching history, one compatible new version, a closed game and unchanged local progress. If versions conflict, review both and keep an independent backup before deciding.
+4. Check individual games or choose **Select all ready games**. Choose **Restore selected games**, review the names and versions and confirm. Keep games closed. SavePhoenix rechecks each game in turn and preserves the previous state when applying a version.
+5. Review every row before playing. If the account changes or the connection drops, check the destination and reopen the library. Completed restores remain in place. If saving a profile failed, check it before retrying.
+
 ### 3. Download and review before applying
 
 Select **Sync and refresh history** to fetch the archives into the local cache. Review the history. When **New version ready** appears, keep the game closed and select **Apply new version**. This step can replace local saves. If this computer already has progress, keep an independent copy first.

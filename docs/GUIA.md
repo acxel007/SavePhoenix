@@ -85,6 +85,16 @@ Pulsá **Vincular juego**. Podés cambiar el nombre local sin perder el vínculo
 
 Usá **Cambiar ID** para igualar los identificadores y tipos de ubicación del equipo de origen. Pulsá **Guardar configuración** y confirmá los ID. El perfil empieza en **Solo manual**. La confirmación es tuya y la comprobación del contenido se hace después de descargarlo.
 
+### Próximo avance de la beta privada · Recuperación selectiva
+
+Esta función pertenece a la rama de desarrollo. El portable Alfa 06 ya entregado conserva su nombre y su flujo individual. La captura anterior muestra la biblioteca de Alfa 06.
+
+1. Al encontrar respaldos en la carpeta elegida, SavePhoenix ofrece abrir la biblioteca una vez por cuenta en este equipo. Podés rechazar la invitación y abrir **Biblioteca de Drive** más tarde. La invitación consulta solo metadatos.
+2. Para cada juego **Pendiente de configurar**, vinculá la instalación como se indica arriba. Si ya tiene perfil, revisá el ejecutable y los destinos en **Configurar juego**. Cerrá la biblioteca y pulsá **Sincronizar y actualizar historial** en cada perfil vinculado. Esta operación puede enviar también copias locales pendientes. Volvé a abrir la biblioteca.
+3. Todas las casillas empiezan desmarcadas. **Listo** requiere un vínculo verificado, historial coincidente, una única versión nueva compatible, juego cerrado y progreso local sin cambios. Si hay conflictos, revisá ambas versiones y conservá una copia independiente antes de decidir.
+4. Marcá los juegos deseados o pulsá **Seleccionar todos los listos**. Elegí **Restaurar seleccionados**, revisá los nombres y versiones y confirmá. Mantené los juegos cerrados. La app vuelve a verificar cada juego por separado y conserva el estado anterior al aplicar.
+5. Revisá cada fila antes de jugar. Si cambia la cuenta o se pierde la conexión, comprobá el destino y volvé a abrir la biblioteca. Las versiones ya aplicadas se conservan. No repitas una restauración si el perfil no se pudo guardar.
+
 ### 3. Descargá y revisá antes de aplicar
 
 Pulsá **Sincronizar y actualizar historial**. Los ZIP llegan a la caché local. Revisá el historial y, si aparece **Versión nueva lista**, pulsá **Aplicar versión nueva** con el juego cerrado. Es el paso que puede sustituir partidas. Si en esta PC ya hay progreso, guardá primero una copia independiente.

@@ -215,3 +215,22 @@ def sync(connection, profile, guard=lambda: None):
                                 guard, expected=profile.get('drive_folder'))
     nube.sync(connection, profile, guard, parent=folder['id'])
     return folder
+
+
+def library_versions(connection, item, guard):
+    """Read the exact remote inventory, never creating folders or syncing files."""
+    if discover(connection, item['account'], item['drive_root'], guard,
+                game_id=item['game_id']) != [item]:
+        raise ValueError(tr('No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.'))
+    folder = _id(item['drive_folder'])
+    query = f"trashed = false and '{folder}' in parents and name contains 'PG-'"
+    versions = {}
+    for row in _pages(connection[0], query, 'id,name,mimeType,trashed,parents,appProperties,md5Checksum', guard):
+        name = row.get('name', '')
+        if (not nube.VERSION.fullmatch(name) or name in versions or row.get('trashed') is not False
+                or row.get('parents') != [folder] or row.get('mimeType') != 'application/zip'
+                or (row.get('appProperties') or {}).get('pg') != item['game_id']
+                or not nube.HASH.fullmatch(row.get('md5Checksum', ''))):
+            raise ValueError(tr('Historial inválido.'))
+        versions[name] = row['md5Checksum'].lower()
+    return versions

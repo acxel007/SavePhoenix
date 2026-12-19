@@ -71,6 +71,14 @@
     "en": "Toggle launch at startup",
     "pt": "Alternar início com o Windows"
   },
+  "Aplicado": {
+    "en": "Applied",
+    "pt": "Aplicado"
+  },
+  "Aplicado, pero no se pudo guardar el perfil.": {
+    "en": "Applied, but the profile could not be saved.",
+    "pt": "Aplicado, mas não foi possível salvar o perfil."
+  },
   "Aplicar versión nueva": {
     "en": "Apply new version",
     "pt": "Aplicar nova versão"
@@ -343,10 +351,6 @@
     "en": "Choose only the game's save folder.",
     "pt": "Escolha apenas a pasta de saves do jogo."
   },
-  "Elegí un juego para vincularlo a esta PC.": {
-    "en": "Choose a game to link to this PC.",
-    "pt": "Escolha um jogo para vincular a este computador."
-  },
   "Elegí una carpeta de Google Drive.": {
     "en": "Choose a Google Drive folder.",
     "pt": "Escolha uma pasta do Google Drive."
@@ -411,6 +415,10 @@
     "en": "Export backup",
     "pt": "Exportar backup"
   },
+  "Falló la restauración. Revisá el historial.": {
+    "en": "Restore failed. Review history.",
+    "pt": "A restauração falhou. Confira o histórico."
+  },
   "Falló la verificación.": {
     "en": "Verification failed.",
     "pt": "Falha na verificação."
@@ -470,6 +478,10 @@
   "Hay cambios locales. Revisá las versiones antes de jugar.": {
     "en": "Local changes detected. Check versions before playing.",
     "pt": "Alterações locais detectadas. Confira as versões antes de jogar."
+  },
+  "Hay respaldos en Drive. ¿Abrir la biblioteca?": {
+    "en": "Backups found in Drive. Open the library?",
+    "pt": "Há backups no Drive. Abrir a biblioteca?"
   },
   "Hay una restauración pendiente. Revisá la carpeta de partidas.": {
     "en": "A restore is pending. Check the save folder.",
@@ -607,6 +619,10 @@
     "en": "The save changed during backup. Try again.",
     "pt": "O save mudou durante a cópia. Tente novamente."
   },
+  "Listo": {
+    "en": "Ready",
+    "pt": "Pronto"
+  },
   "Llegaron nuevas versiones. Volvé a elegir.": {
     "en": "New versions arrived. Choose again.",
     "pt": "Há novas versões. Escolha novamente."
@@ -618,6 +634,10 @@
   "Los identificadores de las ubicaciones no coinciden con el respaldo.": {
     "en": "The location IDs do not match this backup.",
     "pt": "Os IDs das localizações não correspondem a este backup."
+  },
+  "Marcá los juegos listos o vinculá cada instalación pendiente.": {
+    "en": "Check ready games or link each pending installation.",
+    "pt": "Marque os jogos prontos ou vincule cada instalação pendente."
   },
   "Minimizar": {
     "en": "Minimize",
@@ -715,6 +735,10 @@
     "en": "Game name",
     "pt": "Nome do jogo"
   },
+  "Omitido": {
+    "en": "Skipped",
+    "pt": "Ignorado"
+  },
   "Operación interrumpida. Revisá el historial antes de jugar.": {
     "en": "Operation interrupted. Check the history before playing.",
     "pt": "Operação interrompida. Confira o histórico antes de jogar."
@@ -726,6 +750,10 @@
   "Partidas · mismos identificadores en ambos equipos": {
     "en": "Saves · use matching IDs on both devices",
     "pt": "Partidas · use os mesmos IDs nos dois dispositivos"
+  },
+  "Pendiente de configurar": {
+    "en": "Setup required",
+    "pt": "Configuração pendente"
   },
   "Perfil desactivado. Editalo para continuar.": {
     "en": "Disabled profile. Edit it to continue.",
@@ -831,6 +859,10 @@
     "en": "Auto-restore before launching here if there is no conflict",
     "pt": "Restaurar antes de abrir por aqui se não houver conflito"
   },
+  "Restaurar seleccionados": {
+    "en": "Restore selected games",
+    "pt": "Restaurar selecionados"
+  },
   "Restaurar versión seleccionada": {
     "en": "Restore selected version",
     "pt": "Restaurar versão selecionada"
@@ -846,6 +878,18 @@
   "Revisá el comentario y el tamaño de los archivos.": {
     "en": "Check the comment and file sizes.",
     "pt": "Confira o comentário e o tamanho dos arquivos."
+  },
+  "Revisá el perfil y las copias pendientes.": {
+    "en": "Check the profile and pending backups.",
+    "pt": "Confira o perfil e as cópias pendentes."
+  },
+  "Revisá el resultado de cada juego. Cerrá y volvé a abrir para actualizar.": {
+    "en": "Check each game’s result. Close and reopen to refresh.",
+    "pt": "Confira o resultado de cada jogo. Feche e reabra para atualizar."
+  },
+  "Revisá la cuenta, la carpeta y el juego.": {
+    "en": "Check the account, folder and game.",
+    "pt": "Confira a conta, a pasta e o jogo."
   },
   "Revisá las fotos: se incluyen tal como las elegís y pueden contener datos privados.": {
     "en": "Review photos: they are included as selected and may contain private data.",
@@ -874,6 +918,10 @@
   "Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.": {
     "en": "Replace configured locations starting at {folder} with {copy}. The previous state will be kept.",
     "pt": "Substituir os locais configurados a partir de {folder} por {copy}. O estado anterior será mantido."
+  },
+  "Seleccionar todos los listos": {
+    "en": "Select all ready games",
+    "pt": "Selecionar todos os prontos"
   },
   "Seleccioná una de las versiones en conflicto.": {
     "en": "Select a conflicting version.",
@@ -911,6 +959,10 @@
     "en": "No suggestions found. Select paths manually.",
     "pt": "Sem sugestões. Escolha os caminhos manualmente."
   },
+  "Sin versión nueva elegible": {
+    "en": "No eligible new version",
+    "pt": "Nenhuma nova versão elegível"
+  },
   "Sincronización en pausa.": {
     "en": "Sync paused.",
     "pt": "Sincronização pausada."
@@ -922,6 +974,10 @@
   "Sincronizar y actualizar historial": {
     "en": "Sync and refresh history",
     "pt": "Sincronizar e atualizar histórico"
+  },
+  "Sincronizá el historial y volvé a abrir la biblioteca.": {
+    "en": "Sync history and reopen the library.",
+    "pt": "Sincronize o histórico e reabra a biblioteca."
   },
   "Solo manual": {
     "en": "Manual only",
@@ -1010,6 +1066,10 @@
   "¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.": {
     "en": "Both devices synced? Apply {copy} to the set starting at {folder}. Both branches and the previous state will be kept.",
     "pt": "Ambos sincronizados? Aplicar {copy} ao conjunto a partir de {folder}. Ambos os ramos e o estado anterior serão mantidos."
+  },
+  "¿Aplicar estas versiones con los juegos cerrados?": {
+    "en": "Apply these versions with the games closed?",
+    "pt": "Aplicar estas versões com os jogos fechados?"
   },
   "¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.": {
     "en": "Sign out on this PC? Games and backups will be kept.",

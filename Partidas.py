@@ -410,6 +410,54 @@ def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
         raise ValueError(tr('No hay una partida local y Google Drive no está disponible.'))
     return 'offline' if confirm_offline() else None
 
+def library_candidate(games,item,session,guard):
+    import drive_folders,nube,vigilancia
+    from ubicaciones import journal,location_rows
+    guard()
+    key=item['game_id']
+    matches=[(n,g) for n,g in games.items() if g.get('game_key')==key and g.get('account')==item['account']]
+    if not matches:
+        if any(g.get('game_key')==key for g in games.values()):
+            raise ValueError(tr('Revisá la cuenta, la carpeta y el juego.'))
+        return None
+    if len(matches)!=1:raise ValueError(tr('Historial inválido.'))
+    name,g=matches[0]
+    if (g.get('drive_root')!=item['drive_root'] or g.get('drive_folder')!=item['drive_folder']
+            or g.get('key')!=key or g.get('game_id')!=key):
+        raise ValueError(tr('Revisá la cuenta, la carpeta y el juego.'))
+    if g.get('mode')=='off' or g.get('trial') or g.get('pending_backup') or g.get('pending_upload'):
+        raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+    exe=g.get('exe')
+    if not exe or not Path(exe).is_file():raise ValueError(tr('Pendiente de configurar'))
+    if vigilancia.snapshot([exe]).get(exe) is not False:
+        raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+    original=[(Path(r['path']),r['kind']) for r in location_rows(g)]
+    if any(os.path.lexists(p) for p in (restore_marker(Path(g['save'])),journal(roots(g)),journal(original))):
+        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+    validate_profile(name,g,{n:v for n,v in games.items() if n!=name})
+    try:remote=drive_folders.library_versions(session,item,guard)
+    except OSError as exc:raise ConnectionError() from exc
+    copies=history(g)
+    if set(remote)!={p.name for p in copies}:
+        raise ValueError(tr('Sincronizá el historial y volvé a abrir la biblioteca.'))
+    for p in copies:
+        guard()
+        index=info(p)
+        if not isinstance(index,dict) or index.get('game_key')!=key or nube._checksum(p)!=remote[p.name]:
+            raise ValueError(tr('Falló la verificación.'))
+    p=candidate(g)
+    if not p:raise ValueError(tr('Sin versión nueva elegible'))
+    with zipfile.ZipFile(p) as archive:
+        index=verified_index(g,archive)
+        if index.get('layout')!=layout(g):raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+        for path,expected in index['files'].items():
+            guard()
+            with archive.open('data/'+path) as stream:
+                if hashlib.file_digest(stream,'sha256').hexdigest()!=expected:
+                    raise ValueError(tr('Falló la verificación.'))
+    return name,p.name,hash_file(p)
+
+
 def monitor_supported():
     return sys.platform=='win32'
 
@@ -622,6 +670,7 @@ def main():
             show_account()
             status.config(text=tr('Carpeta de Drive guardada. Elegila al configurar cada juego.'))
             pane.destroy()
+            library(invite=True)
         def select_root():
             folder=by_label.get(choice.get())
             if folder:save_root(folder)
@@ -661,6 +710,7 @@ def main():
             retry_upload.clear()
             show_account()
             status.config(text=tr('Google Drive conectado.'))
+            library(invite=True)
             if interactive and not db.root_for(connection[1]['permissionId']):
                 status.config(text=tr('Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».'))
         elif failure or interactive:
@@ -836,81 +886,204 @@ def main():
         if intercambio.connected(g):g['synced_id']=g.get('id')
         status.config(text=tr('Copias sincronizadas con Google Drive.') if 'account' in g else
                       tr('Carpeta actualizada. Confirmá la subida en tu proveedor.') if g.get('mirror') else tr('Historial local actualizado.'))
-    def library():
-        guard_idle()
-        if login_job or upload_job is not None:
+    def library(invite=False):
+        nonlocal zip_job,login_job
+        if zip_job or active or login_job or upload_job is not None:
+            if invite:return
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if not connection:
             raise ValueError(tr('Conectá la cuenta de Google original.'))
         session=connection
         owner=session[1]['permissionId']
         folder=db.root_for(owner)
-        if not folder:
-            raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+        if invite and (not folder or db.library_seen(owner)):return
+        if not folder:raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+        def identity():
+            if (connection is not session or session[1]['permissionId']!=owner or db.last_account()!=owner
+                    or not db.allows_drive(owner,folder['id']) or db.root_for(owner)!=folder):
+                raise PermissionError()
+        def closed(g):
+            identity()
+            exe=g['exe']
+            if not Path(exe).is_file() or vigilancia.snapshot([exe]).get(exe) is not False:
+                raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+        def background(task,done):
+            result=queue.SimpleQueue()
+            def worker():
+                try:value=task()
+                except Exception as exc:value=exc.with_traceback(None)
+                result.put(value)
+            def poll():
+                try:value=result.get_nowait()
+                except queue.Empty:
+                    root.after(100,poll)
+                    return
+                done(value)
+            threading.Thread(target=worker,daemon=True,name='SavePhoenix-DriveLibrary').start()
+            root.after(100,poll)
+        def release():
+            nonlocal zip_job
+            zip_job=False
+        unavailable=tr('No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.')
+        def scan():
+            identity()
+            return drive_folders.discover(session,owner,folder['id'],identity)
+        if invite:
+            def suggest(found):
+                nonlocal login_job
+                login_job=False
+                if isinstance(found,Exception) or not found or active or root.grab_current():return
+                try:identity()
+                except PermissionError:return
+                db.library_seen(owner,mark=True)
+                if msg.askyesno('SavePhoenix',tr('Hay respaldos en Drive. ¿Abrir la biblioteca?')):
+                    run(library,standalone=True)
+            login_job=True
+            background(scan,suggest)
+            return
         pane=tk.Toplevel(root)
         pane.title(tr('Biblioteca de Drive'))
         pane.transient(root)
-        panel=ttk.Frame(pane,padding=16)
-        panel.pack()
-        ttk.Label(panel,text=tr('Biblioteca de Drive'),font=arcade.HEAVY,foreground=arcade.AQUA).pack(anchor='w')
-        ttk.Label(panel,text=folder['name'],wraplength=480).pack(anchor='w',pady=(4,0))
-        note=ttk.Label(panel,wraplength=480)
+        panel=ttk.Frame(pane,padding=14)
+        panel.pack(fill='both',expand=True)
+        ttk.Label(panel,text=folder['name'],font=arcade.HEAVY).pack(anchor='w')
+        note=ttk.Label(panel,text=tr('Verificando respaldos…'))
         note.pack(anchor='w',pady=6)
-        choice=ttk.Combobox(panel,state='readonly',width=60)
-        choice.pack(pady=6)
-        results=queue.SimpleQueue()
-        items=[]
-        cancelled=threading.Event()
-        def cancel_library():
-            cancelled.set()
+        canvas=tk.Canvas(panel,width=750,height=310,bg=arcade.PANEL,highlightthickness=0)
+        scroll=ttk.Scrollbar(panel,command=canvas.yview)
+        bar=ttk.Frame(panel)
+        bar.pack(side='bottom',fill='x',pady=6)
+        scroll.pack(side='right',fill='y')
+        canvas.pack(fill='both',expand=True)
+        canvas.config(yscrollcommand=scroll.set)
+        rows=ttk.Frame(canvas)
+        canvas.create_window(0,0,window=rows,anchor='nw')
+        rows.bind('<Configure>',lambda e:canvas.configure(scrollregion=canvas.bbox('all')))
+        ready_rows=[]
+        controls_batch=[]
+        busy=True
+        def leave():
+            if busy:return
+            ready_rows.clear()
+            controls_batch.clear()
             pane.destroy()
-        pane.protocol('WM_DELETE_WINDOW',cancel_library)
-        def guard_library():
-            if cancelled.is_set():raise InterruptedError()
-        def scan_library(selected=None):
-            nonlocal login_job
-            login_job=True
-            link.config(state='disabled')
-            choice.config(state='disabled')
-            note.config(text=tr('Verificando respaldos…'))
-            def worker():
-                try:
-                    found=drive_folders.discover(session,owner,folder['id'],guard_library,
-                                                 game_id=selected['game_id'] if selected else None)
-                except Exception: found=None
-                results.put(found)
-            def finish():
-                nonlocal login_job
-                try: found=results.get_nowait()
-                except queue.Empty:
-                    root.after(100,finish)
+            release()
+        pane.protocol('WM_DELETE_WINDOW',leave)
+        pane.bind('<Escape>',lambda event:leave())
+        def lock():
+            nonlocal busy
+            busy=True
+            for w in controls_batch:w.config(state='disabled')
+        def link(item):
+            lock()
+            def finish(value):
+                nonlocal busy
+                busy=False
+                if isinstance(value,Exception) or item not in value:
+                    note.config(text=unavailable)
                     return
-                login_job=False
-                if not pane.winfo_exists():return
-                if (found is None or connection is not session or db.root_for(owner)!=folder
-                        or selected is not None and selected not in found):
-                    note.config(text=tr('No se pudo verificar la biblioteca. Revisá la conexión y la carpeta de Drive.'))
-                elif selected is not None:
-                    pane.destroy()
-                    run(lambda:edit(remote=selected),standalone=True)
-                elif not found:
-                    note.config(text=tr('No hay respaldos verificables en esta carpeta.'))
+                leave()
+                run(lambda:edit(remote=item),standalone=True)
+            background(scan,finish)
+        def select_all():
+            for var,*_ in ready_rows:var.set(True)
+        def restore_selected():
+            chosen=[row for row in ready_rows if row[0].get()]
+            if not chosen:return
+            summary='\n'.join(f'{v[0]} · {v[1]}' for _,_,v,_ in chosen)
+            if not msg.askyesno('SavePhoenix',tr('¿Aplicar estas versiones con los juegos cerrados?')+'\n'+summary,parent=pane):return
+            lock()
+            note.config(text=tr('Verificando respaldos…'))
+            advance(chosen)
+        def advance(pending,stop=False):
+            nonlocal busy
+            if stop:
+                for _,_,_,label in pending:label.config(text=tr('Omitido')+' · '+unavailable)
+            if stop or not pending:
+                busy=False
+                note.config(text=tr('Revisá el resultado de cada juego. Cerrá y volvé a abrir para actualizar.'))
+                return
+            _,item,expected,label=pending.pop(0)
+            name,version,_=expected
+            from copy import deepcopy
+            snapshot=deepcopy(games)
+            g=snapshot[name]
+            def apply_one():
+                if library_candidate(snapshot,item,session,identity)!=expected:
+                    raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
+                def check_now():
+                    closed(g)
+                    if games[name].get('pending_backup'):
+                        raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+                apply_ready(g,version,check_now)
+                return g
+            def finish(value):
+                nonlocal deferred_refresh
+                stop=False
+                if isinstance(value,ValueError):
+                    text=tr('Omitido')+' · '+reason(value)
+                elif isinstance(value,Exception):
+                    stop=isinstance(value,(ConnectionError,PermissionError)) or not isinstance(value,(OSError,zipfile.BadZipFile,KeyError,TypeError,RuntimeError))
+                    text=tr('Falló la restauración. Revisá el historial.') if not stop else unavailable
                 else:
-                    items.extend(found)
-                    choices=[f"{i}.  {g['name']}  ·  {g['game_id'][:12]}" for i,g in enumerate(items,1)]
-                    choice.config(state='readonly',values=choices)
-                    choice.current(0)
-                    link.config(state='normal')
-                    note.config(text=tr('Elegí un juego para vincularlo a esta PC.'))
-            threading.Thread(target=worker,daemon=True,name='SavePhoenix-DriveLibrary').start()
-            root.after(100,finish)
-        def select_game():
-            index=choice.current()
-            if 0<=index<len(items):scan_library(items[index])
-        link=ttk.Button(panel,text=tr('Vincular juego'),command=select_game)
-        link.pack(fill='x')
+                    deferred_refresh=True
+                    ready.pop(name,None)
+                    games[name].update(base=value['base'],id=value['id'])
+                    games[name].pop('manual_restore',None)
+                    try:
+                        save_settings()
+                        text=tr('Aplicado')
+                    except Exception:
+                        text=tr('Aplicado, pero no se pudo guardar el perfil.')
+                        stop=True
+                label.config(text=text)
+                advance(pending,stop)
+            background(apply_one,finish)
+        def reason(exc):
+            return str(exc) if type(exc) is ValueError else tr('Falló la verificación.')
+        def preview_all():
+            from copy import deepcopy
+            snapshot=deepcopy(games)
+            output=[]
+            for item in scan():
+                try:value=library_candidate(snapshot,item,session,identity)
+                except (ValueError,zipfile.BadZipFile,KeyError,OSError,TypeError,RuntimeError) as exc:
+                    if isinstance(exc,PermissionError):raise
+                    value=unavailable if isinstance(exc,ConnectionError) else reason(exc)
+                output.append((item,value))
+            return output
+        def render(found):
+            nonlocal busy
+            busy=False
+            if isinstance(found,Exception) or not found:
+                note.config(text=unavailable if found else tr('No hay respaldos verificables en esta carpeta.'))
+                return
+            note.config(text=tr('Marcá los juegos listos o vinculá cada instalación pendiente.'))
+            for i,(item,value) in enumerate(found):
+                var=tk.BooleanVar(pane,False)
+                box=ttk.Checkbutton(rows,variable=var)
+                box.grid(row=i,column=0)
+                ttk.Label(rows,text=item['name']+' · '+item['game_id'][:12],wraplength=220).grid(row=i,column=1,sticky='w')
+                label=ttk.Label(rows,wraplength=320)
+                label.grid(row=i,column=2,sticky='w',padx=6,pady=6)
+                if isinstance(value,tuple):
+                    label.config(text=tr('Listo')+' · '+value[1])
+                    ready_rows.append((var,item,value,label))
+                    controls_batch.append(box)
+                else:
+                    box.config(state='disabled')
+                    label.config(text=value or tr('Pendiente de configurar'))
+                    if value is None:
+                        btn=ttk.Button(rows,text=tr('Vincular juego'),command=lambda x=item:link(x))
+                        btn.grid(row=i,column=3)
+                        controls_batch.append(btn)
+            for title,action in [(tr('Seleccionar todos los listos'),select_all),(tr('Restaurar seleccionados'),restore_selected)]:
+                btn=ttk.Button(bar,text=title,command=action,state='normal' if ready_rows else 'disabled')
+                btn.pack(side='left',padx=5)
+                controls_batch.append(btn)
         pane.grab_set()
-        scan_library()
+        zip_job=True
+        background(preview_all,render)
     def edit(original='',remote=None):
         guard_idle()
         old=games.get(original,{})
