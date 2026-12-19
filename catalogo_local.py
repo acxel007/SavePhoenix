@@ -61,3 +61,30 @@ def locate(appid):
         return row['title'], path
     except OSError:
         return None
+
+
+def candidates(guard, *, appid=None, advanced=False):
+    """Only the explicit AppID fallback can suggest a folder without Steam."""
+    import steam_local
+    guard()
+    rows = [dict(steam_id=r['appid']) for r in CATALOG
+            if appid is None or r['appid'] == appid]
+    if advanced:
+        if not appid:
+            return []
+    else:
+        try:
+            if not steam_local.idle():
+                raise ValueError
+            rows = list(steam_local.installed(rows, guard))
+        except (ImportError, FileNotFoundError):
+            return []
+    found = []
+    for row in rows:
+        guard()
+        key = row['steam_id']
+        match = locate(key)
+        if match:
+            found.append((key, *match))
+    guard()
+    return found

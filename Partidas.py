@@ -1438,7 +1438,11 @@ def main():
         if remote:
             initial.update(account=remote['account'],game_key=remote['game_id'],
                            game_name=remote['name'],drive_folder=remote['drive_folder'])
-        arcade.editor(root,original,initial,connection,accept)
+        exes=tuple(observed())
+        def search_guard():
+            if active:raise ValueError()
+            guard_processes(exes)
+        arcade.editor(root,original,initial,connection,accept,background,search_guard)
     def category_label(kind):
         return tr('Aplicación') if kind=='application' else tr('Archivos/documentos')
     def warning():

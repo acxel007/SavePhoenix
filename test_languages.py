@@ -75,7 +75,7 @@ class Languages(unittest.TestCase):
              patch.object(messagebox,'askyesno',return_value=True) as confirm:
             with patch('arcade.shell'):
                 Partidas.main()
-            def add_game(parent,name,g,conn,accept):
+            def add_game(parent,name,g,conn,accept,*args):
                 accept(pick.get(),dict(save=str(save),cloud=str(copies)))
             with patch('arcade.editor',side_effect=add_game), patch('arcade.add_kind',return_value='game'):
                 buttons['Agregar'][1]()

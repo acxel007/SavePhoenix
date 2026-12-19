@@ -43,7 +43,13 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 
 ### Find known saves · Windows prototype after PL01
 
-Open **Add → Add game → Find known saves** and enter the Steam AppID from the list. The links point to Steam and each game's official instructions.
+1. Close the game. In **Add → Add game**, select **Find known saves**. This checks the local Steam library manifests for catalog games on demand.
+2. Choose a game and review the folder. Each result requires exactly one complete installation for that AppID and an existing save folder. Cancel to return to the editor without adding anything.
+3. Saving rechecks the suggested installation and path. For backup on exit, select the game's `.exe` yourself.
+
+If a game is missing, **Advanced · Find by AppID** lets you enter a listed number to check only the folder, even if Steam cannot confirm the installation.
+
+The links point to Steam and each game's official instructions.
 
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)

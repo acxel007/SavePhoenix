@@ -1,4 +1,6 @@
 import gc
+import time
+import steam_local
 import os
 from pathlib import Path
 import tempfile
@@ -21,7 +23,11 @@ class CatalogTests(unittest.TestCase):
         self.save.mkdir(parents=True)
         self.slot = self.save/'slot'
         self.slot.write_bytes(b'example')
-        for ctx in (patch.object(catalog, '_roaming', return_value=self.home),
+        self.base=self.home/'steamapps'
+        (self.base/'common'/'Demo').mkdir(parents=True)
+        for ctx in (patch.object(steam_local,'_steam',return_value=self.home),
+                    patch.object(steam_local,'idle',return_value=True),
+                    patch.object(catalog, '_roaming', return_value=self.home),
                     patch.object(Path, 'home', return_value=self.home),
                     patch.dict(os.environ, LOCALAPPDATA=tmp.name, APPDATA=tmp.name),
                     patch('idiomas.current', 'es')):
@@ -60,6 +66,31 @@ class CatalogTests(unittest.TestCase):
         except OSError as exc:self.skipTest(str(exc))
         self.assertIsNone(catalog.locate('427520'))
 
+    def manifest(self, flags=4, base=None):
+        path=(base or self.base)/'appmanifest_427520.acf'
+        path.write_text(f'"AppState" {{ "appid" "427520" "StateFlags" "{flags}" '
+                        '"installdir" "Demo" "buildid" "12" }')
+        return path
+
+    def test_installed_only(self):
+        def scan():return catalog.candidates(lambda:None)
+        expected=[('427520','Factorio',self.save)]
+        self.assertEqual(scan(),[])
+        self.assertEqual(catalog.candidates(lambda:None,appid='427520',advanced=True),expected)
+        self.manifest(2)
+        self.assertEqual(scan(),[])
+        self.manifest()
+        self.assertEqual(scan(),expected)
+        with patch.object(steam_local,'idle',return_value=False):
+            with self.assertRaises(ValueError):scan()
+        other=self.home/'other'
+        (other/'common'/'Demo').mkdir(parents=True)
+        self.manifest(base=other)
+        with patch.object(steam_local,'libraries',return_value=[self.base,other]):
+            self.assertEqual(scan(),[])
+        self.save.rename(self.home/'old')
+        self.assertEqual(scan(),[])
+
     def test_tk_offline_add(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
@@ -82,12 +113,28 @@ class CatalogTests(unittest.TestCase):
                     self.assertTrue(any(isinstance(w,ttk.Label) and 'Drive sin conectar' in w.cget('text') for w in tree(win)))
                     if known:
                         box=next(w for w in tree(win) if isinstance(w,tk.Listbox))
+                        self.assertFalse(scan.called)
+                        root.after(40,lambda:click('Cancelar'))
+                        click('Buscar partidas conocidas')
+                        self.assertIs(root.grab_current(),win)
+                        root.after(40,lambda:click('Avanzado · Buscar por AppID'))
                         click('Buscar partidas conocidas')
                         self.assertEqual(box.size(),0)
+                        started=time.monotonic()
+                        root.after(100,lambda:ticks.append(time.monotonic()-started))
+                        root.after(500,lambda:click('Factorio · Steam 427520'))
                         click('Buscar partidas conocidas')
+                        self.assertLess(ticks[0],.25)
                         self.assertIn(str(self.save),box.get(0))
                         self.assertFalse(db.load_games())
                         self.assertFalse((self.home/'.partidas-cache').exists())
+                        self.manifest(2)
+                        click('Guardar configuración')
+                        error.assert_called_once()
+                        error.reset_mock()
+                        self.assertFalse(db.load_games())
+                        self.assertFalse((self.home/'.partidas-cache').exists())
+                        self.manifest()
                     else:
                         next(w for w in tree(win) if type(w) is ttk.Entry).insert(0,'Manual')
                         click('+ Carpeta')
@@ -99,10 +146,17 @@ class CatalogTests(unittest.TestCase):
             root.after(120,edit)
             click('Agregar')
             if errors:raise errors[0]
+        self.manifest()
         errors=[]
+        ticks=[]
+        real=catalog.candidates
+        def delayed(*args,**kwargs):
+            time.sleep(.25)
+            return real(*args,**kwargs)
         with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch.object(Partidas,'monitor_supported',return_value=False),
               patch('nube.credentials_path',return_value=self.home/'missing.json'),
+              patch.object(catalog,'candidates',side_effect=delayed) as scan,
               patch('nube.connect') as connect,patch('socket.socket.connect') as network,
               patch('tkinter.filedialog.askdirectory',return_value=str(manual)),
               patch('tkinter.simpledialog.askstring',return_value='427520'),

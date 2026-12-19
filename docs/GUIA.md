@@ -47,7 +47,13 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 
 ### Buscar partidas conocidas · prototipo de Windows posterior a PL01
 
-En **Agregar → Agregar juego → Buscar partidas conocidas**, ingresá el AppID de Steam de la lista. Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
+1. Cerrá el juego. En **Agregar → Agregar juego**, pulsá **Buscar partidas conocidas**. Solo al pedirlo se consultan los manifiestos de las bibliotecas locales de Steam para los juegos del catálogo.
+2. Elegí un juego y revisá la carpeta. La lista exige una única instalación completa por AppID y una carpeta existente. Si cancelás, volvés al editor sin agregar nada.
+3. Al guardar, SavePhoenix vuelve a comprobar la instalación y la ruta sugeridas. Para respaldar al cerrar, elegí el archivo `.exe` del juego.
+
+Si no aparece, **Avanzado · Buscar por AppID** permite ingresar el número de la lista para comprobar solo la carpeta, aunque Steam no confirme la instalación.
+
+Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)

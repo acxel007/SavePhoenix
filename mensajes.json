@@ -115,6 +115,10 @@
     "en": "Authorization expired or revoked. Connect with Google again. Local backups still work.",
     "pt": "Autorização expirada ou revogada. Vincule o Google Drive novamente. Os backups locais continuam funcionando."
   },
+  "Avanzado · Buscar por AppID": {
+    "en": "Advanced · Find by AppID",
+    "pt": "Avançado · Buscar por AppID"
+  },
   "Aún no pude confirmar el estado del juego.": {
     "en": "The game status could not be confirmed yet.",
     "pt": "Ainda não foi possível confirmar o estado do jogo."
@@ -122,6 +126,10 @@
   "Biblioteca de Drive": {
     "en": "Drive library",
     "pt": "Biblioteca do Drive"
+  },
+  "Buscando partidas…": {
+    "en": "Looking for saves…",
+    "pt": "Buscando partidas…"
   },
   "Buscar partidas conocidas": {
     "en": "Find known saves",
@@ -142,6 +150,10 @@
   "Cambios conservados. Sincronizá para subirlos a Drive.": {
     "en": "Changes kept. Sync to upload to Drive.",
     "pt": "Alterações mantidas. Sincronize para enviar ao Drive."
+  },
+  "Cancelar": {
+    "en": "Cancel",
+    "pt": "Cancelar"
   },
   "Carpeta actualizada. Confirmá la subida en tu proveedor.": {
     "en": "Folder updated. Check upload with your provider.",
@@ -178,6 +190,10 @@
   "Cerrá el juego y pausá otras nubes como Steam Cloud. SavePhoenix pausará su sincronización. ¿Respaldar la partida local actual?": {
     "en": "Close the game and pause services like Steam Cloud. SavePhoenix will pause its own sync. Back up the current local save?",
     "pt": "Feche o jogo e pause serviços como o Steam Cloud. O SavePhoenix pausará a própria sincronização. Criar backup do save local atual?"
+  },
+  "Cerrá el juego y verificá que Steam esté disponible.": {
+    "en": "Close the game and check that Steam is available.",
+    "pt": "Feche o jogo e confira se o Steam está disponível."
   },
   "Cerrá la aplicación antes de continuar. El ZIP no está cifrado. Revisá los datos, el filtro puede omitir información privada.": {
     "en": "Close the application before continuing. The ZIP is unencrypted. Review the data as the filter may miss private information.",
@@ -406,6 +422,10 @@
   "Elegí un archivo o una carpeta específica en un disco local.": {
     "en": "Select a specific file or folder on a local disk.",
     "pt": "Escolha um arquivo ou pasta específica em um disco local."
+  },
+  "Elegí un juego instalado. Revisá la ruta.": {
+    "en": "Select an installed game. Check the path.",
+    "pt": "Escolha um jogo instalado. Confira o caminho."
   },
   "Elegí una carpeta de Google Drive.": {
     "en": "Choose a Google Drive folder.",

@@ -1,6 +1,7 @@
 """Tk UI. All geometry uses device pixels so it also fits a short handheld screen."""
 import hashlib
 import secrets
+from threading import Event
 import os
 import re
 import tkinter as tk
@@ -257,7 +258,7 @@ def suggestions():
     return found
 
 
-def editor(parent, original, profile, connection, accept):
+def editor(parent, original, profile, connection, accept, background, search_guard):
     win=tk.Toplevel(parent)
     win.transient(parent)
     win.configure(bg=BG)
@@ -366,22 +367,72 @@ def editor(parent, original, profile, connection, accept):
         win.wait_window(popup)
         win.grab_set()
     suggested={}
+    def search(appid=None,advanced=False,verify=None):
+        cancelled=Event()
+        def guard():
+            if cancelled.is_set():raise InterruptedError()
+            search_guard()
+        pane=tk.Toplevel(win)
+        pane.title(tr('Buscar partidas conocidas'))
+        pane.transient(win)
+        note=ttk.Label(pane,text=tr('Buscando partidas…'),wraplength=510)
+        note.pack(padx=16,pady=10)
+        choices=ttk.Frame(pane)
+        choices.pack(fill='x',padx=12)
+        result=[]
+        def finish(value):
+            result.append(value)
+            pane.destroy()
+        def done(rows):
+            if not pane.winfo_exists():return
+            if isinstance(rows,Exception):
+                note.config(text=tr('Cerrá el juego y verificá que Steam esté disponible.'))
+                return
+            if verify is not None:
+                finish(rows==[verify])
+                return
+            if advanced:
+                finish(rows[0] if len(rows)==1 else False)
+                return
+            note.config(text=tr('Elegí un juego instalado. Revisá la ruta.') if rows else
+                        tr('Sin sugerencias. Elegí las rutas manualmente.'))
+            for row in rows:
+                key,game,path=row
+                ttk.Button(choices,text=f'{game} · Steam {key}',
+                           command=lambda value=row:finish(value)).pack(fill='x')
+                ttk.Label(choices,text=str(path),wraplength=510).pack(anchor='w',pady=5)
+        if not advanced and verify is None:
+            ttk.Button(pane,text=tr('Avanzado · Buscar por AppID'),command=lambda:finish('advanced')).pack(pady=4)
+        ttk.Button(pane,text=tr('Cancelar'),command=pane.destroy).pack(pady=8)
+        pane.bind('<Escape>',lambda event:pane.destroy())
+        pane.grab_set()
+        pane.focus_set()
+        try:
+            background(lambda:catalogo_local.candidates(guard,appid=appid,advanced=advanced),done)
+            win.wait_window(pane)
+        finally:
+            cancelled.set()
+            if pane.winfo_exists():pane.destroy()
+            if win.winfo_exists():win.grab_set()
+        return result[0] if result else None
     def known():
-        options='\n'.join(f"{r['appid']} · {r['title']}" for r in catalogo_local.CATALOG)
         caption=tr('Buscar partidas conocidas')
-        value=simpledialog.askstring(caption,tr('Ingresá el AppID de Steam de la lista.')+'\n'+options,parent=win)
-        if not value:return
-        appid=value.strip()
-        match=catalogo_local.locate(appid)
-        if not match:
-            msg.showinfo(caption,tr('Sin sugerencias. Elegí las rutas manualmente.'),parent=win)
-            return
-        game,path=match
+        row=search()
+        advanced=row=='advanced'
+        if advanced:
+            options='\n'.join(f"{r['appid']} · {r['title']}" for r in catalogo_local.CATALOG)
+            value=simpledialog.askstring(caption,tr('Ingresá el AppID de Steam de la lista.')+'\n'+options,parent=win)
+            if not value:return
+            row=search(value.strip(),True)
+            if row is False:
+                msg.showinfo(caption,tr('Sin sugerencias. Elegí las rutas manualmente.'),parent=win)
+        if not row:return
+        appid,game,path=row
         if any(Path(item['path'])==path for item in items):return
         if msg.askyesno(caption,f'{game} · Steam {appid}\n{path}\n\n'+
                         tr('¿Agregar esta carpeta al perfil? Revisá la ruta antes de guardar.'),parent=win):
             if not name.get().strip():name.set(game)
-            suggested[path]=appid
+            suggested[path]=(row,advanced)
             known_button.configure(state='disabled')
             items.append(dict(path=str(path),kind='folder'))
             redraw()
@@ -397,8 +448,10 @@ def editor(parent, original, profile, connection, accept):
             for item in items:
                 path=Path(item['path'])
                 if path in suggested:
-                    match=catalogo_local.locate(suggested[path])
-                    if not match or match[1]!=path:
+                    row,advanced=suggested[path]
+                    valid=search(row[0],advanced,verify=row)
+                    if valid is None:return
+                    if not valid:
                         raise ValueError(tr('Sin sugerencias. Elegí las rutas manualmente.'))
             policy=('auto','manual','off')[modes.index(mode.get())]
             image=exe.get().strip().strip('"')
