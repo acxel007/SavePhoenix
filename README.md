@@ -1,20 +1,19 @@
-# SavePhoenix · Beta 08 candidata para Windows
+# SavePhoenix · Alfa 06 para Windows · Prueba privada
 
-[**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Resultados y limitaciones](docs/PRUEBAS.md)
+**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé el ZIP privado de Windows que ya recibiste y abrí `SavePhoenix.exe`.
 
-![Referencia histórica de la interfaz arcade, Beta 07](docs/arcade.png)
+**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete privado no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
+
+[**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md)
 
-Respalda partidas de PC, conserva versiones anteriores y permite mover el progreso entre una computadora y una Legion Go. La beta no requiere una cuenta de SavePhoenix, no cobra y no tiene fecha de vencimiento incorporada.
-
-**Candidata de desarrollo.** No es una publicación general ni un sustituto de un respaldo independiente. Antes de abrir una prueba pública, validá el portable en Windows real, una cuenta de Drive real y la ida y vuelta entre dos equipos con archivos ficticios.
+Respalda partidas de PC, conserva versiones anteriores y permite mover el progreso entre una computadora y una Legion Go.
 
 SavePhoenix también funciona con juegos instalados manualmente si elegís su ejecutable real y sus archivos de guardado. Copia partidas; no cambia la licencia ni modifica el juego.
 
-## Descargas e instalación
+## Código y soporte
 
-- **Paquete portable para Windows 10/11 x64:** si recibiste `SavePhoenix-Beta08-Windows-x64-Portable.zip`, extraelo completo y abrí `SavePhoenix.exe`. No requiere instalar Python. Podés verificarlo con el SHA-256 entregado con ese ZIP.
 - **Código fuente de GitHub:** **Code → Download ZIP** descarga el código, no el ejecutable. Para ejecutarlo desde el código, usá Python 3.11 o posterior con Tcl/Tk y abrí `Iniciar.cmd`.
 - **Compilar el portable:** seguí la [guía de compilación](build_windows/README.md), con versiones y huellas verificadas de las dependencias.
 - **Reportar un fallo:** usá **Reportar fallo** en la aplicación o [abrí un issue público](https://github.com/acxel007/SavePhoenix/issues/new) con el resultado esperado, lo que ocurrió, tu versión de Windows y los pasos. No adjuntes partidas, perfiles, credenciales ni capturas con correos.
@@ -46,9 +45,9 @@ Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en 
 
 ### Google Drive directo (opcional)
 
-1. Usá el portable con Google configurado por el mantenedor en ambos equipos. No necesitás archivos de Google Cloud. Si ya importaste un cliente propio, se conserva su prioridad.
+1. Verificá la configuración local de Drive indicada al inicio. Si ya importaste un cliente propio, se conserva su prioridad.
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
-3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Luego editá o agregá cada juego con **Google Drive directo**. SavePhoenix crea una subcarpeta propia por juego; usá el mismo nombre al configurarlo en ambos equipos.
+3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Activá **Google Drive directo** en el equipo de origen. En el segundo, vinculá el respaldo desde **Biblioteca de Drive**.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
 Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.

@@ -1,12 +1,45 @@
-# Beta 08 candidata · Estado de validación
+# SavePhoenix · Alfa 06 · Prueba privada / Private test
 
-Esta candidata requiere una prueba con la distribución extraída en Windows x64, OAuth/Drive reales, renovación de la autorización y dos dispositivos. No se publica como alfa abierta hasta que se verifiquen esos flujos con datos ficticios. El autodiagnóstico de Windows no conecta una cuenta ni lee partidas. La guía de reproducción incluye el monitor con un perfil temporal y la migración de JSON a SQLite; no sustituye una prueba con juegos reales.
+[Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Secuencia para habilitar una alfa pública:** arranque y autodiagnóstico en Windows; restaurar dos versiones ficticias; primero y segundo dispositivo con carpeta de Drive común; respaldar, desconectar, reconectar, detectar conflicto y recuperar sin tocar datos reales; confirmar la elección de destino y comprobar que el historial viejo permanece accesible. Revisá aparte los avisos del ejecutable sin firma y el alta del cliente OAuth.
+**Base `7b24d2bc` · 81 pruebas aprobadas en Code/Linux** con Tk real, archivos ficticios y unidades simuladas. **Pendiente** ejecutar el portable en Windows con un invitado, Drive real, Legion Go y dos unidades físicas. La ventana puede conservar el rótulo Beta 08. Registrá la versión del paquete y el rótulo visible por separado.
 
----
+**Build `7b24d2bc` · 81 tests passed in Code/Linux** using real Tk, fictional files and simulated drives. **Pending** private portable testing on Windows with a guest tester, live Drive, Legion Go and two physical drives. The window may still say Beta 08. Record the package version and displayed label separately.
 
-## Evidencia histórica de Beta 07 (no resultados de Beta 08)
+## PC → Legion Go → PC
+
+1. **Preparación.** Un invitado usa un perfil limpio de Windows en cada equipo y el portable privado extraído. Verificá primero una copia local sin Google. Usá un juego de prueba con una partida descartable, alias «PC Demo» y «Go Demo» y sin otra nube activa. Desactivá la restauración automática. Seguí la [preparación de Drive](GUIA.md) solo si tenés la configuración local autorizada. Conectá la misma cuenta de prueba y elegí la misma carpeta «Órbita DEMO» en ambos equipos.
+2. **PC.** Configurá el ejecutable real, los guardados de prueba, Drive directo y la detección al cerrar. Dejá SavePhoenix abierto. Iniciá desde el acceso habitual, guardá nivel 2 y cerrá todas las instancias. Esperá la copia local y la confirmación de sincronización antes de cambiar de equipo.
+3. **Legion Go.** Con el juego cerrado, elegí el respaldo en **Biblioteca de Drive**. Vinculá el ejecutable y las ubicaciones locales con los mismos tipos e ID. Pulsá **Sincronizar y actualizar historial**. Si hay cambios locales o ramas divergentes, detenete, respaldá el progreso por separado y revisá ambas versiones. No fuerces la restauración. En un destino vacío o sin cambios, revisá **Versión nueva lista** y confirmá **Aplicar versión nueva**. Abrí el juego y comprobá nivel 2.
+4. **Regreso.** Activá la detección en la Legion Go antes de jugar la siguiente sesión. Guardá nivel 3, cerrá y esperá la sincronización. En la PC, con el juego cerrado, sincronizá, revisá y aplicá explícitamente. Abrí el juego y verificá nivel 3.
+
+![Ejemplo simulado de la acción Aplicar versión nueva en la segunda PC / Simulated Apply new version action on the second PC](drive-ready.png)
+
+## USB físico
+
+Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización → Copia externa al cerrar**. Confirmá y expulsá A cuando esté inactiva. Jugá, guardá nivel 4 y cerrá. Comprobá copia local y **Copia externa pendiente**. Conectá B con la misma letra y una carpeta de igual nombre. Tras un reintento debe seguir pendiente y B debe quedar intacta. Expulsá B y reconectá A, idealmente con otra letra. Dejá la app abierta y el juego cerrado. Esperá el reintento (unos 30 segundos) y la confirmación de exportación verificada antes de retirar A. Comprobá un único ZIP nuevo y las versiones anteriores intactas.
+
+## English walkthrough
+
+1. **Setup.** Have a guest tester use a clean Windows profile on each device. Extract the private portable and check local backup without Google first. Use disposable game progress, aliases “PC Demo” and “Go Demo”, and disable competing cloud sync and automatic restore. Follow the [Drive setup](GUIDE.en.md) only with authorized local configuration. Connect the same test account and select the same “Órbita DEMO” folder on both devices.
+2. **PC.** Configure the actual game executable, test saves, direct Drive and detection on exit. Keep SavePhoenix running. Open the game from the usual shortcut, save level 2 and close every instance. Wait for local backup and confirmed sync before switching.
+3. **Legion Go.** With the game closed, select the backup in **Drive library**. Link the local executable and save locations with matching types and IDs. Select **Sync and refresh history**. If local progress changed or versions diverged, stop, back up separately and review both versions. Never force a restore. For an empty or unchanged destination, review **New version ready** and confirm **Apply new version**. Launch and verify level 2.
+4. **Return.** Enable detection on Legion Go before the next session. Save level 3, exit and wait for sync. With the game closed on PC, sync, review and explicitly apply. Launch and verify level 3.
+5. **Physical USB.** With the game closed, select a folder on drive A under **Automation → External backup on exit**. Confirm and safely eject A while idle. Play, save level 4 and exit. Verify local backup and **External backup pending**. Attach B with the same letter and folder name. After a retry, expect pending status and no writes to B. Eject B and reconnect A, ideally with a different letter. Keep the app running and the game closed. Wait for retry (about 30 seconds) and verified export confirmation before ejecting A. Check for one new ZIP and intact earlier versions.
+
+## Registro privado / Private report
+
+| Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
+|---|---|---|---|---|---|
+| Alfa 06 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+
+Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
+
+**Antes de la beta abierta** completá ambos recorridos, probá reconexión al reiniciar, revocación, pérdida de red y conflictos con datos ficticios. Revisá la versión visible, los avisos de Windows, el alta de OAuth y la información de privacidad antes de distribuir.
+
+**Before open beta** complete both runs and test reconnect after restart, revoked access, offline use and conflicts with disposable data. Review the displayed version, Windows warnings, OAuth onboarding and privacy information before distribution.
+
+## Evidencia histórica de Beta 07 (anterior a Alfa 06)
 
 Se usaron partidas ficticias. Las verificaciones se hicieron en Windows 11 x64 26H2, compilación 26300. Esta es una beta para validar en dispositivos reales.
 

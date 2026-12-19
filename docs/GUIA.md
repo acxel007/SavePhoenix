@@ -1,8 +1,10 @@
-# SavePhoenix · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Alfa 06 · Guía para pasar de la PC a la Legion Go
 
 [English](GUIDE.en.md) · [Inicio](../README.md) · [Pruebas realizadas](PRUEBAS.md)
 
-![Referencia histórica: pantalla de Beta 07 en Windows](arcade.png)
+[Prueba privada PC ↔ Legion Go y USB](PRUEBAS.md)
+
+**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete privado no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
 ## 1. Prepará los dos dispositivos
 
@@ -10,7 +12,7 @@ Extraé **todo** el ZIP portable de Windows x64 en una ubicación permanente de 
 
 Seleccioná el idioma arriba a la derecha. **Ventana media** vuelve a la vista de escritorio. **F11** alterna pantalla completa y **Esc** sale de ella. **Minimizar** deja activo el monitor. Para que arranque minimizado al iniciar sesión, usá **Alternar inicio con Windows**. Volvé a pulsarlo para desactivarlo. Desactivalo antes de mover la aplicación.
 
-Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al abrir Beta 08 se importan los perfiles de `%USERPROFILE%\.partidas-pg.json` a SQLite sin cambiar el JSON original. Conservá una copia privada de ese archivo y de tus partidas. La configuración es local en cada equipo. No sincronices ese archivo ni la carpeta del programa.
+Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por primera vez se importan los perfiles de `%USERPROFILE%\.partidas-pg.json` a SQLite sin cambiar el JSON original. Conservá una copia privada de ese archivo y de tus partidas. La configuración es local en cada equipo. No sincronices ese archivo ni la carpeta del programa.
 
 ## 2. Hacé una prueba sin arriesgar tu progreso
 
@@ -38,7 +40,7 @@ Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en
 - **Google Drive para escritorio.** Creá una carpeta exclusiva del juego en Drive y dejala disponible sin conexión en ambas máquinas. Seleccionala en **Carpeta sincronizada** en las dos. Mantené el historial local separado. El mensaje «Carpeta actualizada» confirma la entrega a esa carpeta. Revisá en Drive que la subida y la descarga hayan terminado.
 - **Google Drive directo.** Seguí estos pasos.
 
-1. Usá el portable con Google configurado por el mantenedor en ambos equipos. No necesitás archivos de Google Cloud. Si ya importaste un cliente propio, se conserva su prioridad.
+1. Verificá la configuración local de Drive indicada al inicio. Si ya importaste un cliente propio, se conserva su prioridad.
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
 3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **Google Drive directo**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
