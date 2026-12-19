@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import tempfile
 import time
+import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 import unittest
@@ -52,6 +53,31 @@ class ManualData(unittest.TestCase):
         with patch('ubicaciones.check_closed_file',side_effect=PermissionError):
             with self.assertRaises(PermissionError):app.backup(g)
         self.assertFalse(list(self.cache.iterdir()))
+
+    def test_game_and_document_zip_do_not_mix_even_with_matching_folder_layout(self):
+        (self.project/'demo.txt').write_text('sample')
+        target=self.home/'target'
+        target.mkdir()
+        dest=self.home/'new-cache'
+        dest.mkdir()
+        usb=self.home/'usb'
+        usb.mkdir()
+        for source_kind,target_kind in (('game','documents'),('documents','game')):
+            def make(kind,path,cache):
+                if kind=='game':
+                    return dict(save=str(path),cloud=str(cache),mode='manual',game_key=app.digest(b'demo'))
+                return dict(self.profile(path,cache=cache),game_key=app.manual_key(kind,'Demo'))
+            source_cache=self.home/source_kind
+            source_cache.mkdir()
+            g=make(source_kind,self.project,source_cache)
+            app.backup(g)
+            archive=app.portable_zip(g,source_cache/g['id'],usb,lambda:None)
+            incoming=make(target_kind,target,dest)
+            self.assertEqual(app.layout(g),app.layout(incoming))
+            with self.assertRaisesRegex(ValueError,'otro juego'):
+                app.portable_zip(incoming,archive,dest,lambda:None,importing=True)
+            self.assertEqual(list(dest.iterdir()),[])
+            self.assertEqual(list(target.iterdir()),[])
 
     def test_document_zip_and_missing_file(self):
         g=self.profile(self.doc)
@@ -104,6 +130,9 @@ class ManualData(unittest.TestCase):
     def test_add_backup_preview_cancel_restore_and_export_in_tk(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
+        # Finalize Tk cycles on this thread before another test starts workers.
+        import gc
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         def tree(parent):
             for w in parent.winfo_children():
@@ -111,9 +140,16 @@ class ManualData(unittest.TestCase):
                 yield from tree(w)
         def button(name):
             return next(w for w in tree(root) if isinstance(w,ttk.Button) and w.cget('text')==name)
+        def invoke(label):
+            button(label).invoke()
+            deadline=time.monotonic()+7
+            while button('Agregar').instate(['disabled']) and time.monotonic()<deadline:
+                root.update()
+                time.sleep(.01)
+            self.assertFalse(button('Agregar').instate(['disabled']))
         def add(kind):
             root.after(30,lambda:button(kind).invoke())
-            button('Agregar').invoke()
+            invoke('Agregar')
             root.update()
         with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=self.home/'absent'),
@@ -144,30 +180,93 @@ class ManualData(unittest.TestCase):
                 self.assertFalse(g.get('exe') or g.get('observe') or g.get('account'))
                 for label in ['Sincronizar y actualizar historial','Alternar inicio con Windows','Copia externa al cerrar']:
                     self.assertTrue(button(label).instate(['disabled']))
-                button('Respaldar ahora').invoke()
+                invoke('Respaldar ahora')
                 path.write_text('second')
-                button('Respaldar ahora').invoke()
+                invoke('Respaldar ahora')
                 versions=next(w for w in tree(root) if isinstance(w,tk.Listbox))
                 self.assertEqual(versions.size(),2)
                 versions.selection_set(1)
                 confirm.return_value=False
-                button('Restaurar versión seleccionada').invoke()
+                invoke('Restaurar versión seleccionada')
                 self.assertIn(g['save'],confirm.call_args.args[1])
                 self.assertEqual(path.read_text(),'second')
                 confirm.return_value=True
                 versions.selection_set(1)
-                button('Restaurar versión seleccionada').invoke()
+                invoke('Restaurar versión seleccionada')
                 self.assertEqual(path.read_text(),'first')
                 self.assertTrue(list(self.home.glob(Path(g['save']).name+'.previa-*')))
             error.assert_not_called()
+            with patch.object(app,'backup',side_effect=OSError):
+                invoke('Respaldar ahora')
+            error.assert_called_once()
+            error.reset_mock()
+            # Keep Tk dispatching while each worker is waiting for its callback.
+            for operation in ('backup','preview','restore','check_manual_tree'):
+                started=threading.Event()
+                tick=threading.Event()
+                observations=[]
+                original=getattr(app,operation)
+                def slow(*args,**kwargs):
+                    if not observations:
+                        started.set()
+                        observations.append((threading.current_thread()!=threading.main_thread(),tick.wait(2)))
+                    return original(*args,**kwargs)
+                def heartbeat():
+                    if button('Agregar').instate(['disabled']) and button('Importar respaldo').instate(['disabled']):
+                        tick.set()
+                with patch.object(app,operation,side_effect=slow):
+                    def schedule():
+                        if started.is_set():root.after(100,heartbeat)
+                        else:root.after(10,schedule)
+                    root.after(10,schedule)
+                    if operation=='check_manual_tree':
+                        extra=self.home/'empty'
+                        extra.mkdir()
+                        folder.return_value=str(extra)
+                        name.return_value='Extra'
+                        choose.return_value=True
+                        add('Aplicación')
+                    elif operation=='backup':
+                        invoke('Respaldar ahora')
+                    else:
+                        versions.selection_set(1)
+                        invoke('Restaurar versión seleccionada')
+                self.assertEqual(observations,[(True,True)])
+            error.assert_not_called()
+            picker=next(w for w in tree(root) if isinstance(w,ttk.Combobox) and w.get()=='Extra')
+            picker.set('documents')
+            picker.event_generate('<<ComboboxSelected>>')
+            root.update()
+            name.return_value='documents'
+            choose.return_value=False
             def changed(*args,**kw):
                 self.doc.write_text('changed')
                 return True
             confirm.side_effect=changed
             versions.selection_set(0)
-            button('Restaurar versión seleccionada').invoke()
+            invoke('Restaurar versión seleccionada')
             self.assertEqual(self.doc.read_text(),'changed')
             error.assert_called_once()
+            error.reset_mock()
+            def replace_target(*args,**kw):
+                self.doc.rename(self.home/'old.txt')
+                self.doc.write_text('changed')
+                return True
+            confirm.side_effect=replace_target
+            invoke('Restaurar versión seleccionada')
+            error.assert_called_once()
+            self.assertEqual(self.doc.read_text(),'changed')
+            error.reset_mock()
+            copies=list(Path(db.load_games()['documents']['cloud']).glob('*.zip'))
+            def alter_zip(*args,**kw):
+                for p in copies:
+                    with p.open('ab') as out:out.write(b'changed')
+                return True
+            confirm.side_effect=alter_zip
+            invoke('Restaurar versión seleccionada')
+            error.assert_called_once()
+            self.assertEqual(self.doc.read_text(),'changed')
+            for p in copies:p.write_bytes(p.read_bytes()[:-7])
             confirm.side_effect=None
             usb=self.home/'usb'
             usb.mkdir()
@@ -181,6 +280,6 @@ class ManualData(unittest.TestCase):
                 time.sleep(.01)
             self.assertEqual(len(list(usb.glob('PG-*.zip'))),1)
             add('Archivos/documentos')
-            self.assertEqual(len(ProfileDB().load_games()),2)
+            self.assertEqual(len(ProfileDB().load_games()),3)
             self.assertEqual(error.call_count,2)
             for mock in (connect,exchange,launch,monitor):mock.assert_not_called()

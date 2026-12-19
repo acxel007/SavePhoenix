@@ -7,7 +7,10 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 from ubicaciones import (check, roots, layout, source_files, fingerprints, validate_roots,
-                         recover_profile_set, restore_set, hash_file, manual_data, check_manual_tree, check_private_name, validate_manual_path)
+                         recover_profile_set, restore_set, hash_file, manual_data, check_manual_tree, check_private_name)
+
+def manual_key(category,name):
+    return digest(('manual/'+category+'/'+name.casefold()).encode())
 
 def scan(folder):
     return fingerprints([(folder,'folder')])
@@ -565,7 +568,7 @@ def main():
         if g.get('mode')=='off':
             raise ValueError(tr('Perfil desactivado. Editalo para continuar.'))
         guard_idle()
-    def refresh(*args):
+    def refresh(*args,prepared=None):
         nonlocal deferred_refresh
         if pick.get():
             g=game()
@@ -591,9 +594,20 @@ def main():
                 deferred_refresh=True
                 return
             deferred_refresh=False
-            copies=history(g)
+            if prepared is None:
+                copies=history(g)
+                metadata=info
+                file_stat=Path.stat
+            else:
+                if isinstance(prepared,Exception):
+                    summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
+                    return
+                heads,entries=prepared
+                copies=list(entries)
+                def metadata(p):return entries[p][0]
+                def file_stat(p):return entries[p][1]
             try:
-                heads,_=graph(g)
+                if prepared is None:heads,_=graph(g)
                 if len(heads)>1:diagnostico.record('conflicto')
                 summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else tr('Historial · hora local'))
                 if (not manual and len(heads)==1 and heads[0]!=g.get('id') and not g.get('manual_restore')
@@ -607,18 +621,18 @@ def main():
                 heads=[]
                 summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
             def date(p):
-                try: return datetime.datetime.fromisoformat(info(p)['created']).timestamp()
+                try: return datetime.datetime.fromisoformat(metadata(p)['created']).timestamp()
                 except Exception:
                     try: return datetime.datetime.strptime(p.name[3:18],'%Y%m%d-%H%M%S').replace(tzinfo=datetime.timezone.utc).timestamp()
-                    except ValueError: return p.stat().st_mtime
+                    except ValueError: return file_stat(p).st_mtime
             rows.extend(sorted(copies,key=date,reverse=True))
             for p in rows:
                 stamp=datetime.datetime.fromtimestamp(date(p)).strftime('%d/%m/%Y   %H:%M:%S')
                 tag=tr('   • Rama') if len(heads)>1 and p.name in heads else ''
                 if p.name==g.get('id'): tag+=tr('   • Base local')
-                try: device=str(info(p).get('device','—'))[:20]
+                try: device=str(metadata(p).get('device','—'))[:20]
                 except Exception: device='?'
-                versions.insert('end',f'  {stamp}    {device}    {p.stat().st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
+                versions.insert('end',f'  {stamp}    {device}    {file_stat(p).st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
             if not manual and len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
     def run(fn, *, standalone=False):
         if zip_job:return
@@ -626,12 +640,12 @@ def main():
         try:
             try: fn()
             finally:
-                if not standalone:save_settings()
+                if not standalone and not zip_job:save_settings()
         except Exception as e:
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
-        if standalone:return
+        if standalone or zip_job:return
         try: refresh()
         except Exception as e: status.config(text=str(e))
     connection=None
@@ -924,7 +938,7 @@ def main():
                 root.after(100,poll)
                 return
             done(value)
-        threading.Thread(target=worker,daemon=True,name='SavePhoenix-DriveLibrary').start()
+        threading.Thread(target=worker,daemon=True,name='SavePhoenix-Worker').start()
         root.after(100,poll)
     steam_cache={}
     postponed=set()
@@ -1310,30 +1324,134 @@ def main():
         selected=fd.askdirectory(parent=root,mustexist=True) if folder else fd.askopenfilename(parent=root)
         if not selected:return
         path=Path(selected)
-        validate_manual_path(path)
-        if not (path.is_dir() if folder else path.is_file()):
-            raise ValueError(tr('Revisá las ubicaciones y su orden.'))
-        key=digest(('manual/'+kind+'/'+name.casefold()).encode())
+        key=manual_key(kind,name)
         cache=Path.home()/'.partidas-cache'/'manual'/key
         row=dict(path=str(path),kind='folder' if folder else 'file')
         g=dict(category=kind,mode='manual',on_exit=False,save=str(path),locations=[row],
                cloud=str(cache),game_key=key)
-        validate_roots(g)
-        for part in (cache.parent.parent,cache.parent,cache):
-            if os.path.lexists(part):check(part)
-        if cache.exists() and any(cache.iterdir()):
-            raise ValueError(tr('El historial local ya contiene datos. Revisá el destino.'))
-        if not msg.askyesno(category_label(kind),tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+warning(),parent=root):return
-        check_manual_tree(g)
-        cache.mkdir(parents=True,exist_ok=True)
-        validate_profile(name,g,games)
-        db.save_games(dict(games,**{name:g}))
-        games[name]=g
-        pick.config(values=list(games))
-        pick.set(name)
-        ui.intro.pack_forget()
-        ui.book.pack(fill='both',expand=True)
-        status.config(text=warning())
+        manual_job(name,g,'add')
+    def manual_job(name,profile,action,archive=None):
+        nonlocal zip_job
+        from copy import deepcopy
+        if zip_job or login_job or upload_job is not None or active:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        # The worker replaces the base index, never mutates its contents.
+        g=profile.copy()
+        others={n:{k:deepcopy(v[k]) for k in ('save','locations','cloud','mirror') if k in v}
+                for n,v in games.items() if n!=name}
+        exes=tuple(observed())
+        path,cache=Path(g['save']),Path(g['cloud'])
+        previous=status.cget('text')
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        def release():
+            nonlocal zip_job
+            zip_job=False
+            for w,state in states:w.config(state=state)
+        def fail(exc):
+            release()
+            text=str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')
+            status.config(text=name+' · '+text)
+            msg.showerror('SavePhoenix',name+' · '+text,parent=root)
+        def guard():
+            guard_processes(exes)
+        def destinations():
+            validate_roots(g)
+            result=[]
+            for p in (path.parent,path,cache):
+                if os.path.lexists(p):
+                    check(p)
+                    stat=p.stat()
+                    result.append((p.resolve(),stat.st_dev,stat.st_ino))
+                else:result.append(None)
+            return result
+        def completed(value=None):
+            # A display error must not discard a successfully committed restore.
+            try:
+                entries={}
+                for p in history(g):
+                    index=info(p)
+                    entries[p]=({k:index[k] for k in ('device','created') if k in index},p.stat())
+                return value,(graph(g)[0],entries)
+            except Exception as exc:return value,exc.with_traceback(None)
+        def prepare():
+            guard()
+            if action=='add':
+                validate_roots(g)
+                if not (path.is_dir() if roots(g)[0][1]=='folder' else path.is_file()):
+                    raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+                for part in (cache.parent.parent,cache.parent,cache):
+                    if os.path.lexists(part):check(part)
+                if cache.exists() and any(cache.iterdir()):
+                    raise ValueError(tr('El historial local ya contiene datos. Revisá el destino.'))
+                check_manual_tree(g)
+                cache.mkdir(parents=True,exist_ok=True)
+            validate_profile(name,g,others)
+            if action=='save':
+                backup(g,guard=guard)
+            elif action=='restore':
+                heads,nodes=graph(g)
+                if len(heads)>1:raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
+                if archive.parent!=cache or archive.name not in nodes:raise ValueError(tr('Historial inválido.'))
+                snapshot=(destinations(),local_files(g),hash_file(archive),nodes)
+                return snapshot,preview(g,archive)
+            return completed()
+        def apply(snapshot):
+            validate_profile(name,g,others)
+            if graph(g)[1]!=snapshot[3]:raise ValueError(tr('Historial inválido.'))
+            def recheck():
+                guard()
+                check(archive)
+                if (destinations()!=snapshot[0] or local_files(g)!=snapshot[1]
+                        or hash_file(archive)!=snapshot[2]):
+                    raise ValueError(tr('Falló la verificación.'))
+            return completed(restore(g,archive,manual=True,require_closed=recheck))
+        def finish(value):
+            if isinstance(value,Exception):return fail(value)
+            value,prepared=value
+            try:
+                if action=='add':
+                    db.save_games(dict(games,**{name:g}))
+                    games[name]=g
+                    pick.config(values=list(games))
+                    pick.set(name)
+                    ui.intro.pack_forget()
+                    ui.book.pack(fill='both',expand=True)
+                    text=warning()
+                else:
+                    games[name]=g
+                    save_settings()
+                    text=(tr('Carpeta anterior en ')+str(value) if action=='restore'
+                          else tr('Copia local verificada o sin cambios. '))
+            except Exception as exc:return fail(exc)
+            release()
+            status.config(text=name+' · '+text)
+            try:refresh(prepared=prepared)
+            except Exception as exc:status.config(text=str(exc))
+        def confirm(value):
+            if isinstance(value,Exception):return fail(value)
+            try:
+                snapshot,summary=value
+                prompt=warning()+'\n'+summary+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=path,copy=archive.name)
+                if not msg.askyesno(tr('Restaurar'),prompt,parent=root):
+                    release()
+                    status.config(text=previous)
+                    return
+                status.config(text=tr('Restaurando…')+' · '+name)
+                background(lambda:apply(snapshot),finish)
+            except Exception as exc:fail(exc)
+        zip_job=True
+        try:
+            for w,_ in states:w.config(state='disabled')
+            if action!='restore':
+                prompt=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+warning()
+                if not msg.askyesno(category_label(g['category']),prompt,parent=root):
+                    release()
+                    return
+            status.config(text=(tr('Respaldando…') if action=='save' else tr('Verificando respaldos…'))+' · '+name)
+            background(prepare,confirm if action=='restore' else finish)
+        except Exception:
+            release()
+            raise
     def apply():
         g=game()
         enabled(g)
@@ -1362,7 +1480,7 @@ def main():
             return
         g=game()
         enabled(g)
-        if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+tr('Local   {save}\nCopias   {cloud}').format(**g),parent=root):return
+        if manual_data(g):return manual_job(pick.get(),g,'save')
         if closing:backup_on_close(g,guard_idle)
         else:backup(g,guard=guard_idle)
         g.pop('pending_backup',None)
@@ -1490,16 +1608,9 @@ def main():
         enabled(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
-        if manual_data(g):
-            heads,_=graph(g)
-            if len(heads)>1:raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
-            before=local_files(g)
-            checksum=hash_file(p)
+        if manual_data(g):return manual_job(pick.get(),g,'restore',p)
         prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
-        if manual_data(g):prompt=warning()+'\n'+prompt
         if msg.askyesno(tr('Restaurar'),prompt):
-            if manual_data(g) and (before!=local_files(g) or hash_file(p)!=checksum):
-                raise ValueError(tr('Falló la verificación.'))
             status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
     def choose():
         g=game()

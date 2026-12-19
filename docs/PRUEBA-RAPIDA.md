@@ -1,18 +1,25 @@
 # Acxel · Prueba rápida de SavePhoenix
 
-**Versión de desarrollo para esta guía: Beta privada · PL01**, rama `beta-privada/perfiles-locales`, sobre `18969f1`. Verificá el título al abrir la ventana. Este cambio de código no entrega un portable nuevo. El ZIP de **Code** en GitHub contiene fuentes.
+## Elegí la prueba según tu paquete
 
-| Qué podés probar | Portable privado Alfa 06 ya entregado, base `7b24d2bc` | PL01 cuando se compile |
-|---|---|---|
-| Juego manual, detección al cerrar, Biblioteca de Drive individual, ZIP y copia externa | Sí | Sí |
-| Casillas de recuperación, avisos por AppID, Aplicación y Archivos/documentos | No | Sí |
+| Función | Alfa 06 · `7b24d2bc` | Beta privada Biblioteca y Steam · `18969f1d` | PL01 · desarrollo |
+|---|---|---|---|
+| Juegos, detección al cerrar, Biblioteca individual, ZIP y copia externa | Sí | Sí | Sí |
+| Casillas de recuperación y avisos de Steam por AppID | No | Sí | Sí |
+| Aplicación y Archivos/documentos | No | No | Sí |
 
-El portable anterior puede mostrar «Beta 08». Usá el paquete recibido para distinguirlo. Extraé cada portable completo por separado y abrí solo uno por vez. Para aislar preferencias, usá un usuario de Windows de prueba. Trabajá con contenido inventado y sin otras nubes activas. Los ZIP no están cifrados.
+**Para probar ahora**, extraé completo el archivo que recibiste, `SavePhoenix-BetaPrivada-Biblioteca-Steam-Windows-x64.zip`, y abrí `SavePhoenix.exe`. Hacé primero el mínimo local. Después podés probar el cierre de un juego, ZIP, USB, las casillas de Drive y los avisos de Steam. Saltá la sección de aplicaciones y documentos.
+
+**Si tenés abierto Alfa 06**, usá la recuperación individual y omití las pruebas de casillas, Steam y aplicaciones. Los dos portables entregados pueden mostrar «Beta 08». Identificalos por el paquete de origen.
+
+**Cuando se empaquete PL01**, extraelo en otra carpeta y comprobá el título «Beta privada · PL01». Repetí el mínimo y probá los dos perfiles locales. La rama `beta-privada/perfiles-locales` parte de `18969f1d`. El ZIP de **Code** en GitHub contiene fuentes. Este cambio no entrega un nuevo ejecutable.
+
+Extraé cada portable completo por separado y abrí solo uno por vez. Para aislar preferencias, usá un usuario de Windows de prueba. Trabajá con contenido inventado y sin otras nubes activas. Los ZIP no están cifrados.
 
 ## Mínimo sin Google, USB ni juegos instalados
 
 1. En un disco local, fuera de la aplicación y de carpetas sincronizadas, creá una carpeta exclusiva llamada `DemoNivel`. Guardá adentro `nivel.txt` con «Nivel 1» y cerrá el editor.
-2. En Alfa 06 pulsá **Agregar juego**. En PL01 elegí **Agregar → Agregar juego**. Llamalo «Demo», elegí **Solo manual**, agregá la carpeta con **+ Carpeta**, dejá el historial predeterminado y guardá. **Esperado** — aparece el perfil sin pedir un ejecutable ni una cuenta.
+2. En Alfa 06 o Biblioteca y Steam pulsá **Agregar juego**. En PL01 elegí **Agregar → Agregar juego**. Llamalo «Demo», elegí **Solo manual**, agregá la carpeta con **+ Carpeta**, dejá el historial predeterminado y guardá. **Esperado** — aparece el perfil sin pedir un ejecutable ni una cuenta.
 3. Pulsá **Respaldar ahora**. Cambiá el texto a «Nivel 2», cerrá el editor y volvé a respaldar. **Esperado** — dos versiones en Historial.
 4. Seleccioná la primera copia por fecha y pulsá **Restaurar versión seleccionada**. Cancelá y comprobá «Nivel 2». Repetí y confirmá tras revisar el destino. **Esperado** — vuelve «Nivel 1», queda una carpeta hermana con sufijo `.previa-…` que contiene «Nivel 2» y siguen las dos versiones.
 
@@ -32,17 +39,17 @@ Si esto falla, conservá los archivos y anotá en qué paso ocurrió. El resto e
 ## ZIP y USB
 
 1. Seleccioná una versión de Demo y pulsá **Exportar respaldo** hacia una carpeta separada. Esperá la confirmación. **Esperado** — un ZIP verificable y el texto actual sin cambios.
-2. En otro usuario de prueba o PC, creá el mismo perfil manual con el mismo nombre, tipo e identificadores y un historial vacío. Seleccioná otra carpeta de prueba. **Importar respaldo** agrega la versión. Comprobá que el texto solo cambia al restaurar explícitamente.
+2. En otro usuario de prueba o PC, creá el mismo perfil de juego manual con el mismo nombre, tipo e identificadores y un historial vacío. En PL01 elegí la categoría original. Un ZIP de Juego no se importa en Archivos/documentos aunque ambos perfiles se llamen «Demo». Seleccioná otra carpeta de prueba. **Importar respaldo** agrega la versión. Comprobá que el texto solo cambia al restaurar explícitamente.
 3. Para el juego con ejecutable, elegí **Automatización → Copia externa al cerrar** y una carpeta en la unidad A. Expulsala mientras esté inactiva. Guardá otro avance y cerrá el juego. **Esperado** — copia local y envío pendiente. Si tenés otra unidad B con la misma letra, verificá que no reciba nada. Reconectá A, dejá el juego cerrado y esperá la confirmación del reintento antes de retirarla. Debe aparecer un solo ZIP nuevo.
 
 ## Drive · PC → Legion Go → PC
 
-1. Solo con acceso autorizado, usá la misma cuenta de prueba y carpeta de Drive. En el portable privado anterior reutilizá la configuración local `app/credentials.desktop.json` si ya la tenés. Si falta, omití esta prueba. No compartas el archivo. Desactivá la restauración automática.
+1. Solo con acceso autorizado, usá la misma cuenta de prueba y carpeta de Drive. En los portables privados reutilizá la configuración local `app/credentials.desktop.json` si ya la tenés. Si falta, omití esta prueba. No compartas el archivo. Desactivá la restauración automática.
 2. En la PC guardá nivel 2, cerrá el juego y esperá confirmación de sincronización. En Legion Go abrí **Biblioteca de Drive**, vinculá la instalación y sus ubicaciones locales con los mismos tipos e ID. Cerrá la biblioteca y pulsá **Sincronizar y actualizar historial**. **Esperado** — descargar no reemplaza la partida.
-3. En Alfa 06 revisá **Aplicar versión nueva**. En PL01 volvé a la biblioteca. Las casillas empiezan vacías. Marcá solo la de prueba, pulsá **Restaurar seleccionados**, revisá y confirmá con el juego cerrado. Verificá nivel 2 dentro del juego. Guardá nivel 3, cerrá, sincronizá y repetí la revisión en la PC. **Esperado** — nivel 3 en la PC.
-4. Si hay cambios locales inesperados o ramas en conflicto, detenete y conservá ambas copias. En PL01 el juego debe quedar fuera de la selección o indicarse como omitido. Nunca fuerces la sustitución.
+3. En Alfa 06 revisá **Aplicar versión nueva**. En Biblioteca y Steam o PL01 volvé a la biblioteca. Las casillas empiezan vacías. Marcá solo la de prueba, pulsá **Restaurar seleccionados**, revisá y confirmá con el juego cerrado. Verificá nivel 2 dentro del juego. Guardá nivel 3, cerrá, sincronizá y repetí la revisión en la PC. **Esperado** — nivel 3 en la PC.
+4. Si hay cambios locales inesperados o ramas en conflicto, detenete y conservá ambas copias. En Biblioteca y Steam o PL01 el juego debe quedar fuera de la selección o indicarse como omitido. Nunca fuerces la sustitución.
 
-## Steam · PL01
+## Steam · Biblioteca y Steam o PL01
 
 1. En la Biblioteca, confirmá **Steam AppID** para el respaldo de prueba. Tomá el número de la página oficial del juego. En la otra PC habilitá **Activar avisos de Steam** para la misma cuenta y carpeta.
 2. Con SavePhoenix abierto, completá la instalación y dejá el juego cerrado. **Esperado** — el aviso permite revisar la biblioteca, descartar o aplazar. No inicia el juego ni restaura por sí solo. Para Epic y otros instaladores usá la selección manual.

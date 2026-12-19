@@ -40,6 +40,9 @@ class PortableZipTests(unittest.TestCase):
             root = tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
+        # Finalize Tk cycles on this thread before another test starts workers.
+        import gc
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         home = self.save.parent
         real_transfer = app.portable_zip

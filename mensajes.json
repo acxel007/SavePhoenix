@@ -867,6 +867,10 @@
     "en": "Resolve conflict",
     "pt": "Resolver conflito"
   },
+  "Respaldando…": {
+    "en": "Backing up…",
+    "pt": "Fazendo backup…"
+  },
   "Respaldar ahora": {
     "en": "Back up now",
     "pt": "Fazer backup agora"
@@ -910,6 +914,10 @@
   "Restaurada. Progreso de prueba en ": {
     "en": "Restored. Trial progress saved in ",
     "pt": "Restaurado. Progresso do teste em "
+  },
+  "Restaurando…": {
+    "en": "Restoring…",
+    "pt": "Restaurando…"
   },
   "Restaurar": {
     "en": "Restore",

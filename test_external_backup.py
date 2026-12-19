@@ -76,6 +76,9 @@ class ExternalBackup(unittest.TestCase):
             root = tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
+        # Finalize Tk cycles on this thread before another test starts workers.
+        import gc
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         self.game.update(account='demo', key='a'*64)
         db = ProfileDB()

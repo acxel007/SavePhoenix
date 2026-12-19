@@ -98,6 +98,9 @@ class SteamAlerts(unittest.TestCase):
     def test_tk_opt_in_existing_new_offline_and_busy(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
+        # Finalize Tk cycles on this thread before another test starts workers.
+        import gc
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         timers=[]
         clock=0

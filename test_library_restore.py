@@ -76,6 +76,9 @@ class LibraryRestore(unittest.TestCase):
     def test_selection_in_tk(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
+        # Finalize Tk cycles on this thread before another test starts workers.
+        import gc
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         db=ProfileDB()
         db.save_games(self.games)
