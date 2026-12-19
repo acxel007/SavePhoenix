@@ -118,8 +118,12 @@ def assemble(opts):
             (app / "credentials.desktop.json").write_bytes(desktop)
         docs = stage / "Guías"
         docs.mkdir()
-        for item in ('GUIA.md','GUIDE.en.md','configurar-juego.png','arcade.png','PRUEBAS.md','REFERENCIAS.md','UBICACIONES.md'):
-            (docs / 'docs').mkdir(exist_ok=True)
+        (docs / 'docs').mkdir()
+        for item in (
+            'GUIA.md', 'GUIDE.en.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
+            'arcade.png', 'configurar-juego.png', 'drive-library.png', 'drive-ready.png',
+            'google-account-menu.png', 'portable-zip.png',
+        ):
             shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
         (docs / 'build_windows').mkdir()
         shutil.copy2(HERE / 'README.md', docs / 'build_windows' / 'README.md')
