@@ -33,7 +33,7 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 
 ## Configure a game
 
-Open **Game settings** or **Add game**. Use the same game name and a different device alias on each PC. The alias is shared with the history. Avoid personal information.
+Open **Game settings** or **Add game**. For Drive games, link the backup from the library on the second PC. Use a different device alias on each PC. The alias is shared with the history. Avoid personal information.
 
 - **Executable.** Select the actual game EXE. Steam’s Properties → Installed Files → Browse can help locate it. Do not select a store client, updater or shortcut.
 - **Saves.** Choose dedicated folders or individual files. Use the same logical IDs and types on both machines. Keep individual filenames identical. Local paths may differ. A folder restore replaces its entire contents. Avoid broad folders such as Documents, AppData or a game installation.
@@ -48,6 +48,16 @@ Open **Game settings** or **Add game**. Use the same game name and a different d
 **Google Drive for desktop.** Set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
 
 **Direct Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+
+### Automatic Drive folders · development build after PL01
+
+1. When first connecting Google without a saved destination, select **Use SavePhoenix folder** or **Choose another folder**. Reopen the chooser from **Google Drive folder**. SavePhoenix remembers the selection for that account.
+2. Use the same local Google configuration and account on the second PC. Automatic setup checks the private folder marker and ignores unrelated folders with the same name. If older or ambiguous destinations appear, compare their IDs and select the original. Existing backups stay in place.
+3. Saving a new direct Drive game prepares its folder in the background. A ready folder means the destination exists. To check upload, back up, sync and verify the version in Drive. If setup fails, the profile stays local. Setup retries on reconnection or after a minute when idle on Windows.
+
+Example layout — `SavePhoenix/Game/PG-version.zip`. Each version contains all locations with their IDs, types and internal layout. Local-only, application and document profiles are excluded.
+
+Each new game created with direct Drive has a distinct identity. Use **Drive library** on the second PC. Recreating the title manually cannot recover the identity required for ZIP import.
 
 Local profiles now live in SQLite per Windows user/device; the older JSON file is imported once and retained. Drive root preferences are stored per Google account. Use the same location IDs and types on both devices; order can differ. Legacy position-only multi-location restores are blocked. A compatible old single-location backup is still supported. This candidate has not yet been validated on real Windows with a real Drive account.
 

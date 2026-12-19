@@ -1,5 +1,6 @@
 """Tk UI. All geometry uses device pixels so it also fits a short handheld screen."""
 import hashlib
+import secrets
 import os
 import re
 import tkinter as tk
@@ -278,6 +279,7 @@ def editor(parent, original, profile, connection, accept):
                 if value: var.set(value)
             ttk.Button(block,text='…',width=3,command=choose).grid(row=row,column=2,padx=(6,0))
         return var,widget
+    new_drive_key=secrets.token_hex(32)
     linking=not original and bool(profile.get('drive_folder'))
     name,title=field(0,tr('Nombre del juego'),original or profile.get('game_name',''))
     if original: title.configure(state='readonly')
@@ -371,7 +373,7 @@ def editor(parent, original, profile, connection, accept):
                     raise ValueError(tr('Elegí el archivo .exe del juego, no el lanzador de la tienda.'))
                 image=str(Path(image).resolve())
             key=hashlib.sha256(n.casefold().encode()).hexdigest()
-            if profile.get('drive_folder'):key=profile['game_key']
+            if drive.get():key=profile.get('game_key') or new_drive_key
             default=Path.home()/'.partidas-cache'
             g=dict(profile,save=items[0]['path'],locations=[dict(item) for item in items],
                    mode=policy,observe=policy=='auto',on_exit=policy=='auto',
@@ -385,7 +387,7 @@ def editor(parent, original, profile, connection, accept):
                 if mirror.get().strip():raise ValueError(tr('Elegí Drive directo o una carpeta sincronizada.'))
                 g.update(account=uid,key=key)
                 dest=default/uid/key
-                if profile.get('drive_folder'):
+                if profile.get('drive_folder') and profile.get('drive_linked',True):
                     dest=default/uid/('linked-'+hashlib.sha256(profile['drive_folder'].encode()).hexdigest())
             else:
                 dest=Path(local.get().strip()) if local.get().strip() else default/'local'/key

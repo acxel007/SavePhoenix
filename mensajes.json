@@ -151,6 +151,14 @@
     "en": "Drive folder saved. Use it when configuring each game.",
     "pt": "Pasta do Drive salva. Use-a ao configurar cada jogo."
   },
+  "Carpeta de Drive lista.": {
+    "en": "Drive folder ready.",
+    "pt": "Pasta do Drive pronta."
+  },
+  "Carpeta de Drive pendiente. Se conserva el historial local.": {
+    "en": "Drive folder pending. Local history is preserved.",
+    "pt": "Pasta do Drive pendente. O histórico local foi preservado."
+  },
   "Carpeta de Google Drive": {
     "en": "Google Drive folder",
     "pt": "Pasta do Google Drive"
@@ -351,6 +359,10 @@
     "en": "Choose photos",
     "pt": "Escolher fotos"
   },
+  "Elegir otra carpeta": {
+    "en": "Choose another folder",
+    "pt": "Escolher outra pasta"
+  },
   "Elegí Drive directo o una carpeta sincronizada.": {
     "en": "Choose direct Drive or a synced folder.",
     "pt": "Escolha o Drive direto ou uma pasta sincronizada."
@@ -518,6 +530,10 @@
   "Hay cambios locales. Revisá las versiones antes de jugar.": {
     "en": "Local changes detected. Check versions before playing.",
     "pt": "Alterações locais detectadas. Confira as versões antes de jogar."
+  },
+  "Hay destinos anteriores o ambiguos. Elegí la carpeta por su identificador.": {
+    "en": "Previous or ambiguous destinations found. Choose a folder by ID.",
+    "pt": "Há destinos anteriores ou ambíguos. Escolha a pasta pelo identificador."
   },
   "Hay respaldos en Drive. ¿Abrir la biblioteca?": {
     "en": "Backups found in Drive. Open the library?",
@@ -1070,6 +1086,10 @@
   "Terminá la prueba primero.": {
     "en": "End the trial first.",
     "pt": "Encerre o teste primeiro."
+  },
+  "Usar carpeta SavePhoenix": {
+    "en": "Use SavePhoenix folder",
+    "pt": "Usar pasta SavePhoenix"
   },
   "Usar esta carpeta": {
     "en": "Use this folder",

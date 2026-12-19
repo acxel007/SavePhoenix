@@ -71,23 +71,23 @@ def _pages(session, query, fields, guard, page_size=1000):
 
 def list_folders(connection, guard=lambda: None):
     """Only returns app-visible writable folders; no access broadening."""
-    session = _session(connection)
-    # Query is deliberately limited to app-visible My Drive search results.
-    folders = {}
-    for row in _folders(session, 'trashed = false', guard):
-        if _writable(row) and row.get('appProperties', {}).get('sp_game') is None:
-            item = _entry(row)
-            folders[item['id']] = item
-    return sorted(folders.values(), key=lambda item: (item['name'].casefold(), item['id']))
+    return root_choices(connection, guard)[0]
 
 
-def _get_root(session, root_id, guard):
+def verify_root(connection, root_id, guard, *, default=False):
+    return _get_root(_session(connection), root_id, guard,
+                     owner=connection[1]['permissionId'], default=default)
+
+
+def _get_root(session, root_id, guard, *, owner, default):
     root_id = _id(root_id)
     guard()
     with closing(session.get(f'{FILES}/{root_id}', params={'fields': FIELDS}, timeout=30)) as response:
         response.raise_for_status()
         row = response.json()
-    if row.get('appProperties', {}).get('sp_game') is not None:
+    props = row.get('appProperties') or {}
+    if (props.get('sp_game') is not None or
+            (default or 'sp_default' in props) and props.get('sp_default') != _default_marker(owner)):
         raise ValueError(tr('Elegí una carpeta de Google Drive.'))
     item = _entry(row)
     if root_id != 'root' and item['id'] != root_id:
@@ -110,11 +110,86 @@ def _create(session, name, props, parent, guard):
     return _entry(row)
 
 
-def create_root(connection, name, parent_id=None, guard=lambda: None):
+def create_root(connection, name, parent_id=None, guard=lambda: None, *, default=False):
     """Creates a chooser destination, optionally nested under an accessible folder."""
     session = _session(connection)
-    parent = _get_root(session, parent_id, guard)['id'] if parent_id else None
-    return _create(session, name, {'sp_root': '1'}, parent, guard)
+    parent = verify_root(connection, parent_id, guard)['id'] if parent_id else None
+    props = {'sp_root': '1'}
+    if default:
+        props['sp_default'] = _default_marker(connection[1]['permissionId'])
+    return _create(session, name, props, parent, guard)
+
+
+def root_choices(connection, guard=lambda: None):
+    """Never offer a foreign same-name folder as the application's default."""
+    account = connection[1]['permissionId']
+    marker = _default_marker(account)
+    choices = {}
+    automatic = []
+    legacy = False
+    for row in _folders(_session(connection), 'trashed = false', guard):
+        props = row.get('appProperties') or {}
+        if 'sp_game' in props:
+            continue
+        if 'sp_default' in props:
+            if props['sp_default'] != marker:
+                continue
+            automatic.append(_entry(row))
+        elif props.get('sp_root') == '1':
+            legacy = True
+        elif row['name'].strip().casefold() == 'savephoenix':
+            continue
+        if _writable(row):
+            choices[row['id']] = _entry(row)
+    return sorted(choices.values(), key=lambda item: (item['name'].casefold(), item['id'])), automatic, legacy
+
+
+def _default_marker(account):
+    return hashlib.sha256(('SavePhoenix/root/' + account).encode()).hexdigest()
+
+
+class ChooseRoot(ValueError):
+    pass
+
+
+def default_root(connection, account, guard=lambda: None):
+    _session(connection)
+    if connection[1]['permissionId'] != account:
+        raise ValueError(tr('Conectá la cuenta de Google original.'))
+    _, automatic, legacy = root_choices(connection, guard)
+    if len(automatic) > 1 or legacy:
+        raise ChooseRoot(tr('Hay destinos anteriores o ambiguos. Elegí la carpeta por su identificador.'))
+    if automatic:
+        return verify_root(connection, automatic[0]['id'], guard, default=True)
+    created = create_root(connection, 'SavePhoenix', guard=guard, default=True)
+    # A concurrent device may have created another root while we waited.
+    _, automatic, _ = root_choices(connection, guard)
+    if len(automatic) != 1 or automatic[0]['id'] != created['id']:
+        raise ChooseRoot(tr('Hay destinos anteriores o ambiguos. Elegí la carpeta por su identificador.'))
+    return created
+
+
+def prepare_game(connection, profile, guard, *, allowed=None):
+    """Prepare metadata only. No archive exchange or legacy fallback."""
+    owner = profile.get('account')
+    key = profile.get('game_key')
+    if (not connection or connection[1]['permissionId'] != owner or not owner
+            or profile.get('category') in ('application', 'documents')
+            or not isinstance(key, str) or not GAME.fullmatch(key)
+            or key != profile.get('game_id') or key != profile.get('key')):
+        raise ValueError(tr('Revisá la cuenta, la carpeta y el juego.'))
+    if profile.get('drive_root'):
+        root = dict(id=profile['drive_root'], name=profile.get('drive_root_name', 'SavePhoenix'))
+    elif profile.get('pending_default'):
+        root = default_root(connection, owner, guard)
+    else:
+        raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+    if allowed and not allowed(owner, root['id']):
+        raise PermissionError()
+    folder = ensure_game_folder(connection, root['id'], key, profile['game_name'],
+                                guard, expected=profile.get('drive_folder'))
+    guard()
+    return root, folder
 
 
 def _scope(account, root, game):
@@ -126,7 +201,7 @@ def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, 
     session = _session(connection)
     if connection[1]['permissionId'] != account:
         raise ValueError(tr('Conectá la cuenta de Google original.'))
-    root = _get_root(session, root_id, guard)['id']
+    root = verify_root(connection, root_id, guard)['id']
     if root != root_id:
         raise ValueError(tr('Elegí una carpeta de Google Drive.'))
     candidates = {}
@@ -188,12 +263,12 @@ def ensure_game_folder(connection, root_id, game_id, name, guard=lambda: None, *
     session = _session(connection)
     if not isinstance(game_id, str) or not GAME.fullmatch(game_id):
         raise ValueError(tr('Historial inválido.'))
-    root = _get_root(session, root_id, guard)
+    root = verify_root(connection, root_id, guard)
     key = _scope(connection[1]['permissionId'], root['id'], game_id)
     query = f"'{root['id']}' in parents and appProperties has {{ key='sp_game' and value='{key}' }}"
     found = {}
     for row in _folders(session, query, guard):
-        if root['id'] not in row.get('parents', []) or row.get('appProperties', {}).get('sp_game') != key:
+        if row.get('parents') != [root['id']] or row.get('appProperties', {}).get('sp_game') != key:
             raise ValueError(tr('Drive no permite guardar en esta carpeta.'))
         item = _entry(row)
         found[item['id']] = item

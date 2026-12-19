@@ -120,6 +120,11 @@ class ProfileDB:
             conn.execute('BEGIN IMMEDIATE')
             self._write_games(conn, games)
 
+    def offer_root(self, account_id):
+        key = 'root-offer/' + json.dumps([self.device,account_id])
+        with self._connect() as conn:
+            return conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',(key,'1')).rowcount == 1
+
     def root_for(self, account_id):
         self._text(account_id, 'account ID')
         with self._connect() as conn:

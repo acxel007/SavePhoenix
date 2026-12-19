@@ -54,6 +54,8 @@ def exchange(profile, connection, guard, *, db=None):
     cache = Path(profile['cloud'])
     check(cache)
     if 'account' in profile:
+        if profile.get('folder_pending'):
+            raise ValueError(tr('Carpeta de Drive pendiente. Se conserva el historial local.'))
         owner = profile['account']
         if db is None:
             from perfil_db import ProfileDB
@@ -82,7 +84,7 @@ def connected(g):
 
 
 def due(g, now, retry):
-    return (connected(g) and not g.get('trial') and g.get('mode') != 'off'
+    return (connected(g) and not g.get('folder_pending') and not g.get('trial') and g.get('mode') != 'off'
             and not g.get('pending_backup') and now >= retry
             and (g.get('pending_upload') or g.get('mode') != 'manual'))
 

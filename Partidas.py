@@ -682,50 +682,166 @@ def main():
             account.config(text=tr('Google Drive pendiente de reconexión.'))
         else:
             account.config(text=tr('Modo local'))
-    def choose_cloud_root():
+    def choose_cloud_root(*,for_game=False,listing=False):
+        nonlocal zip_job
         guard_idle()
-        if upload_job or login_job:
+        if upload_job or login_job or zip_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if not connection:
             raise ValueError(tr('Conectá la cuenta de Google original.'))
-        folders=drive_folders.list_folders(connection,guard_idle)
-        by_label={f"{f['name']}  ·  {i+1}":f for i,f in enumerate(folders)}
-        pane=tk.Toplevel(root)
+        session=connection
+        owner=session[1]['permissionId']
+        current=db.root_for(owner)
+        exes=tuple(observed())
+        parent=root.grab_current() or root
+        pane=tk.Toplevel(parent)
         pane.title(tr('Carpeta de Google Drive'))
-        pane.transient(root)
+        pane.transient(parent)
         panel=ttk.Frame(pane,padding=14)
         panel.pack(fill='both',expand=True)
-        ttk.Label(panel,text=tr('Elegí una carpeta disponible para SavePhoenix o creá una nueva.'),
-                  wraplength=450).pack(anchor='w')
-        choice=ttk.Combobox(panel,state='readonly',values=list(by_label),width=46)
-        choice.pack(fill='x',pady=8)
-        if folders:choice.current(0)
-        def save_root(folder):
-            owner=connection[1]['permissionId']
-            if not db.allows_drive(owner,folder['id']):
-                msg.showerror('SavePhoenix',tr('Esta carpeta está vinculada a otra cuenta. Elegí otra carpeta.'),parent=pane)
+        note=ttk.Label(panel,text=tr('Elegí una carpeta disponible para SavePhoenix o creá una nueva.'),wraplength=480)
+        note.pack(anchor='w')
+        choice=ttk.Combobox(panel,state='readonly',width=65)
+        by_label={}
+        selected=[]
+        busy=False
+        def guard():
+            if (session is not connection or session[1]['permissionId']!=owner or db.last_account()!=owner
+                    or db.root_for(owner)!=current or active):
+                raise PermissionError()
+            guard_processes(exes)
+        def close():
+            if not busy:pane.destroy()
+        def start(task,listing=False):
+            nonlocal busy
+            if busy:return
+            busy=True
+            note.config(text=tr('Verificando respaldos…'))
+            def done(value):
+                nonlocal busy
+                busy=False
+                if isinstance(value,drive_folders.ChooseRoot):
+                    other()
+                    return
+                try:
+                    if isinstance(value,Exception):raise value
+                    if listing:
+                        folders,automatic,legacy=value
+                        by_label.clear()
+                        by_label.update({f"{f['name']}  ·  {f['id']}":f for f in folders})
+                        choice.config(values=list(by_label))
+                        choice.set('')
+                        choice.pack(fill='x',pady=8)
+                        use.pack(fill='x')
+                        note.config(text=tr('Hay destinos anteriores o ambiguos. Elegí la carpeta por su identificador.')
+                                    if legacy or len(automatic)>1 else tr('Elegí una carpeta disponible para SavePhoenix o creá una nueva.'))
+                        return
+                    guard()
+                    if not db.allows_drive(owner,value['id']):
+                        raise ValueError(tr('Esta carpeta está vinculada a otra cuenta. Elegí otra carpeta.'))
+                    db.save_root(owner,value['id'],value['name'])
+                    selected.append(value)
+                    close()
+                except Exception as exc:
+                    note.config(text=str(exc) if type(exc) is ValueError else tr('No se pudo guardar la carpeta de Drive.'))
+            background(task,done)
+        def other():
+            start(lambda:drive_folders.root_choices(session,guard),listing=True)
+        def use_default():
+            if busy:return
+            if for_game:
+                selected.append('default')
+                close()
+            else:start(lambda:drive_folders.default_root(session,owner,guard))
+        def select_root():
+            item=by_label.get(choice.get())
+            if item:start(lambda:drive_folders.verify_root(session,item['id'],guard))
+        def create_root():
+            if busy:return
+            name=simpledialog.askstring(tr('Carpeta de Google Drive'),tr('Nombre de la carpeta nueva'),parent=pane)
+            if not name:return
+            if name.strip().casefold()=='savephoenix':
+                if not current:use_default()
+                else:other()
                 return
-            db.save_root(owner,folder['id'],folder['name'])
+            start(lambda:drive_folders.create_root(session,name,guard=guard))
+        if not current:
+            ttk.Button(panel,text=tr('Usar carpeta SavePhoenix'),command=use_default).pack(fill='x',pady=3)
+        ttk.Button(panel,text=tr('Elegir otra carpeta'),command=other).pack(fill='x',pady=3)
+        ttk.Button(panel,text=tr('Crear una carpeta'),command=create_root).pack(fill='x',pady=3)
+        use=ttk.Button(panel,text=tr('Usar esta carpeta'),command=select_root)
+        pane.protocol('WM_DELETE_WINDOW',close)
+        zip_job=True
+        try:
+            pane.grab_set()
+            if current or listing:other()
+            root.wait_window(pane)
+        finally:
+            zip_job=False
+            if parent is not root and parent.winfo_exists():parent.grab_set()
+        if selected and selected[0]!='default':
             show_account()
             status.config(text=tr('Carpeta de Drive guardada. Elegila al configurar cada juego.'))
-            pane.destroy()
-            library(invite=True)
-        def select_root():
-            folder=by_label.get(choice.get())
-            if folder:save_root(folder)
-        def create_root():
-            name=simpledialog.askstring(tr('Carpeta de Google Drive'),tr('Nombre de la carpeta nueva'),
-                                        initialvalue='SavePhoenix',parent=pane)
-            if not name:return
+            if not for_game:
+                retry_folder.clear()
+                if any(g.get('pending_default') and g.get('account')==owner for g in games.values()):
+                    root.after(1,prepare_pending)
+                else:library(invite=True)
+        return selected[0] if selected else None
+
+    retry_folder={}
+    def prepare_pending():
+        nonlocal login_job
+        if (not connection or zip_job or login_job or upload_job or active
+                or root.grab_current() is not None or watcher and watcher.waiting
+                or not any(g.get('folder_pending') for g in games.values())):return
+        session=connection
+        owner=session[1]['permissionId']
+        selected=db.root_for(owner)
+        now=time.monotonic()
+        for name,g in games.items():
+            if (g.get('folder_pending') and not manual_data(g) and g.get('account')==owner
+                    and not g.get('trial') and g.get('mode')!='off' and now>=retry_folder.get(name,0)
+                    and (g.get('pending_default') or selected and selected['id']==g.get('drive_root'))):
+                break
+        else:return
+        profile=g.copy()
+        if selected and profile.get('pending_default'):
+            profile.update(drive_root=selected['id'],drive_root_name=selected['name'])
+        exes=tuple(observed())
+        def guard():
+            if (session is not connection or session[1]['permissionId']!=owner or active
+                    or games.get(name) is not g or db.last_account()!=owner or db.root_for(owner)!=selected
+                    or not db.allows_drive(owner,profile.get('drive_root'))):
+                raise PermissionError()
+            guard_processes(exes)
+        def done(result):
+            nonlocal login_job
+            login_job=False
             try:
-                guard_idle()
-                save_root(drive_folders.create_root(connection,name,guard=guard_idle))
-            except Exception:
-                msg.showerror('SavePhoenix',tr('No se pudo guardar la carpeta de Drive.'),parent=pane)
-        ttk.Button(panel,text=tr('Usar esta carpeta'),command=select_root).pack(fill='x',pady=3)
-        ttk.Button(panel,text=tr('Crear una carpeta'),command=create_root).pack(fill='x',pady=3)
-        pane.grab_set()
-        root.wait_window(pane)
+                if isinstance(result,Exception):raise result
+                guard()
+                folder,child=result
+                if not db.allows_drive(owner,folder['id']):raise PermissionError()
+                if not selected:db.save_root(owner,folder['id'],folder['name'])
+                updated=dict(g,drive_root=folder['id'],drive_root_name=folder['name'],
+                             drive_folder=child['id'],drive_linked=False)
+                updated.pop('folder_pending',None)
+                updated.pop('pending_default',None)
+                db.save_games(dict(games,**{name:updated}))
+                games[name]=updated
+                retry_folder.pop(name,None)
+                show_account()
+                status.config(text=name+' · '+tr('Carpeta de Drive lista.'))
+            except Exception as exc:
+                if isinstance(exc,drive_folders.ChooseRoot) and name not in retry_folder and not active:
+                    root.after(1,lambda:run(lambda:choose_cloud_root(listing=True),standalone=True))
+                retry_folder[name]=time.monotonic()+60
+                status.config(text=name+' · '+(str(exc) if isinstance(exc,drive_folders.ChooseRoot)
+                              else tr('Carpeta de Drive pendiente. Se conserva el historial local.')))
+            show_monitor()
+        login_job=True
+        background(lambda:drive_folders.prepare_game(session,profile,guard,allowed=db.allows_drive),done)
     def finish_login():
         nonlocal connection,login_job,account_state
         try: result,failure,interactive=login_results.get_nowait()
@@ -746,13 +862,20 @@ def main():
             if previous:
                 try:previous[0].close()
                 except Exception:diagnostico.record('sin_conexion')
+            retry_folder.clear()
             retry_upload.clear()
             steam_cache.clear()
             show_account()
             status.config(text=tr('Google Drive conectado.'))
-            library(invite=True)
-            if interactive and not db.root_for(connection[1]['permissionId']):
-                status.config(text=tr('Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».'))
+            owner=connection[1]['permissionId']
+            if any(g.get('folder_pending') and g.get('account')==owner for g in games.values()):
+                root.after(1,prepare_pending)
+            elif interactive and not db.root_for(owner) and db.offer_root(owner):
+                run(choose_cloud_root,standalone=True)
+            else:
+                library(invite=True)
+                if interactive and not db.root_for(owner):
+                    status.config(text=tr('Google Drive conectado. Elegí el destino en «Carpeta de Google Drive».'))
         elif failure or interactive:
             diagnostico.record('sin_conexion')
             account_state='pending' if db.last_account() else 'local'
@@ -924,7 +1047,8 @@ def main():
             show_account()
         g.pop('pending_upload',None)
         if intercambio.connected(g):g['synced_id']=g.get('id')
-        status.config(text=tr('Copias sincronizadas con Google Drive.') if 'account' in g else
+        status.config(text=tr('Carpeta de Drive lista.') if g.get('drive_folder') and not g.get('id') else
+                      tr('Copias sincronizadas con Google Drive.') if 'account' in g else
                       tr('Carpeta actualizada. Confirmá la subida en tu proveedor.') if g.get('mirror') else tr('Historial local actualizado.'))
     def background(task,done):
         result=queue.SimpleQueue()
@@ -1241,14 +1365,14 @@ def main():
         guard_idle()
         old=games.get(original,{})
         if old.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
-        if upload_job:
+        if upload_job or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if remote and any(g.get('account')==remote['account'] and g.get('game_key')==remote['game_id']
                           for g in games.values()):
             raise ValueError(tr('Este juego ya está vinculado en esta PC.'))
         def accept(name,g):
             guard_idle()
-            g['game_key']=remote['game_id'] if remote else old.get('game_key') or digest(name.strip().casefold().encode())
+            g['game_key']=remote['game_id'] if remote else old.get('game_key') or g.get('key') or digest(name.strip().casefold().encode())
             g['game_name']=name
             g['game_id']=g['game_key']
             if 'account' in g:
@@ -1268,8 +1392,11 @@ def main():
                     g['drive_folder']=remote['drive_folder']
                     g['drive_root']=folder['id']
                     g['drive_root_name']=folder['name']
-                if not (folder or old.get('drive_root')):
-                    raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+                if not (folder or old.get('drive_root') or g.get('pending_default')):
+                    choice=choose_cloud_root(for_game=True)
+                    if not choice:raise ValueError(tr('Elegí primero la carpeta de Google Drive.'))
+                    if choice=='default':g['pending_default']=True
+                    else:folder=choice
                 if not remote and folder and folder['id']!=old.get('drive_root'):
                     if old and not msg.askyesno('SavePhoenix',
                         tr('¿Usar esta carpeta de Drive para este juego? Las copias anteriores no se borran.')):
@@ -1278,12 +1405,15 @@ def main():
                     g['drive_root_name']=folder['name']
                     g.pop('drive_folder',None)
                     g.pop('synced_id',None)
-                    g['pending_upload']=True
+                    if g.get('id'):g['pending_upload']=True
+                if not remote and not g.get('drive_folder'):
+                    g['folder_pending']=True
             else:
+                for field in ('folder_pending','pending_default','drive_linked'):g.pop(field,None)
                 g.pop('drive_root',None)
                 g.pop('drive_root_name',None)
                 g.pop('drive_folder',None)
-            if upload_job:
+            if upload_job or login_job:
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             if old.get('external',{}).get('pending') and (g['cloud']!=old['cloud'] or layout(g)!=layout(old)):
                 raise ValueError(tr('Primero completá o desactivá la copia externa.'))
@@ -1300,6 +1430,9 @@ def main():
             retry_upload.pop(name,None)
             notices.pop(name,None)
             status.config(text=tr('Configuración guardada.'))
+            if g.get('folder_pending'):
+                retry_folder.pop(name,None)
+                root.after(1,prepare_pending)
             if remote:refresh()
         initial=old or {'device':alias}
         if remote:
@@ -1816,6 +1949,10 @@ def main():
                     notes.append(tr('Automático al cerrar'))
             elif g:
                 notes.append(tr('Solo manual') if not g.get('on_exit',True) else tr('Perfil seleccionado.'))
+            if g.get('folder_pending'):
+                notes.append(tr('Carpeta de Drive pendiente. Se conserva el historial local.'))
+            elif g.get('drive_folder') and not g.get('id'):
+                notes.append(tr('Carpeta de Drive lista.'))
             if g.get('pending_upload'):
                 notes.append(tr('Copia local verificada · sincronización pendiente'))
             elif g.get('id') and g.get('synced_id')==g.get('id'):
@@ -1928,6 +2065,7 @@ def main():
                 retry_upload[name]=now+90
                 refresh()
         show_monitor()
+        prepare_pending()
         check_steam(now)
     def watch_tick():
         nonlocal monitor_timer

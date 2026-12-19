@@ -34,7 +34,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 
 ## 3. Configurá un juego real una sola vez por equipo
 
-Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en ambos equipos y alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
+Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
 
 | Campo | Qué elegir |
 | --- | --- |
@@ -55,6 +55,16 @@ Abrí **Agregar juego** o **Configurar juego**. Usá el mismo nombre de juego en
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
 3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **Google Drive directo**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
+
+### Carpetas automáticas de Drive · versión en desarrollo posterior a PL01
+
+1. Al conectar Google por primera vez sin destino guardado, pulsá **Usar carpeta SavePhoenix** o **Elegir otra carpeta**. Podés volver desde **Carpeta de Google Drive**. Se conserva el destino elegido para esa cuenta.
+2. En la segunda PC usá la misma configuración local de Google y la misma cuenta. La opción automática busca la marca privada de la carpeta. Ignora homónimos ajenos. Si aparecen destinos antiguos o ambiguos, compará los identificadores y seleccioná el original. No se trasladan copias.
+3. Al guardar un juego nuevo con Drive directo, la app prepara su carpeta en segundo plano. **Carpeta de Drive lista** indica que el destino existe. Para comprobar la subida, respaldá, sincronizá y verificá la versión en Drive. Si falla la preparación, el perfil queda local y se reintenta al reconectar o tras un minuto de inactividad en Windows.
+
+Ejemplo de estructura — `SavePhoenix/Juego/PG-versión.zip`. Cada versión reúne todas las ubicaciones con sus identificadores, tipos y estructura interna. Los perfiles locales, de aplicaciones y de documentos quedan fuera.
+
+Cada juego nuevo creado con Drive directo tiene identidad propia. Para recuperar su historial en otra PC, usá **Biblioteca de Drive**. Recrear el título a mano no recupera la identidad que exige la importación ZIP.
 
 Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
 
