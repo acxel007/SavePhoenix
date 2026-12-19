@@ -123,6 +123,10 @@
     "en": "Drive library",
     "pt": "Biblioteca do Drive"
   },
+  "Buscar partidas conocidas": {
+    "en": "Find known saves",
+    "pt": "Buscar partidas conhecidas"
+  },
   "Cada ubicación necesita un identificador distinto.": {
     "en": "Each location needs a unique ID.",
     "pt": "Cada localização precisa de um ID único."
@@ -330,6 +334,10 @@
   "Drive no permite guardar en esta carpeta.": {
     "en": "Drive does not allow saving to this folder.",
     "pt": "O Drive não permite salvar nesta pasta."
+  },
+  "Drive sin conectar · Podés guardar en modo local.": {
+    "en": "Drive disconnected · You can save locally.",
+    "pt": "Drive desconectado · Você pode salvar localmente."
   },
   "Ejecutable directo del juego": {
     "en": "Game executable",
@@ -614,6 +622,10 @@
   "Informe guardado. Nada se envió.": {
     "en": "Report saved. Nothing was sent.",
     "pt": "Relatório salvo. Nada foi enviado."
+  },
+  "Ingresá el AppID de Steam de la lista.": {
+    "en": "Enter the Steam AppID from the list.",
+    "pt": "Digite o AppID do Steam da lista."
   },
   "Ingresá el AppID numérico de Steam para este respaldo.": {
     "en": "Enter the numeric Steam AppID for this backup.",
@@ -1150,6 +1162,10 @@
   "Ya hay una ventana de SavePhoenix abierta.": {
     "en": "SavePhoenix is already open.",
     "pt": "O SavePhoenix já está aberto."
+  },
+  "¿Agregar esta carpeta al perfil? Revisá la ruta antes de guardar.": {
+    "en": "Add this folder to the profile? Review the path before saving.",
+    "pt": "Adicionar esta pasta ao perfil? Confira o caminho antes de salvar."
   },
   "¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.": {
     "en": "Both devices synced? Apply {copy} to the set starting at {folder}. Both branches and the previous state will be kept.",

@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
 RUNTIME_SHA256 = "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932"
 LAUNCHER = "SavePhoenix.exe"
-APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py", "steam_local.py",
+APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py", "steam_local.py", "catalogo_local.py",
        "ubicaciones.py", "intercambio.py", "arcade.py", "perfil_db.py", "drive_folders.py", "diagnostico.py", "report_ui.py")
 
 

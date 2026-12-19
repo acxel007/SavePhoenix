@@ -8,6 +8,7 @@ from tkinter import ttk, filedialog as fd, messagebox as msg, simpledialog
 from pathlib import Path
 from types import SimpleNamespace
 
+import catalogo_local
 from idiomas import tr
 from ubicaciones import layout, location_rows, location_label
 
@@ -295,9 +296,13 @@ def editor(parent, original, profile, connection, accept):
     drive=tk.BooleanVar(win,value='account' in profile)
     ttk.Checkbutton(block,text=tr('Google Drive directo con la cuenta vinculada'),variable=drive,
                     state='disabled' if linking else 'normal').grid(row=6,column=0,columnspan=3,sticky='w')
-    ttk.Label(block,text=tr('Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.'),
+    hint=tr('Usá un destino exclusivo por juego. Si dejás el historial vacío, se crea una caché local.')
+    if not connection:hint=tr('Drive sin conectar · Podés guardar en modo local.')+' '+hint
+    ttk.Label(block,text=hint,
               wraplength=620).grid(row=7,column=0,columnspan=3,sticky='w',pady=3)
-    ttk.Label(block,text=tr('Partidas · mismos identificadores en ambos equipos'),foreground=AQUA,font=HEAVY).grid(row=8,column=0,columnspan=3,sticky='w',pady=5)
+    header=ttk.Frame(block)
+    header.grid(row=8,columnspan=3,sticky='ew',pady=5)
+    ttk.Label(header,text=tr('Partidas · mismos identificadores en ambos equipos'),foreground=AQUA,font=HEAVY).pack(side='left')
     items=[dict(row) for row in location_rows(profile)] if original else []
     box=tk.Listbox(block,font=FONT,height=4,width=65,background=PANEL,foreground=TEXT,selectbackground='#504c9e',
                    highlightthickness=0,borderwidth=0,exportselection=False)
@@ -330,7 +335,8 @@ def editor(parent, original, profile, connection, accept):
             box.selection_set(selection[0])
     def remove():
         if box.curselection():
-            items.pop(box.curselection()[0])
+            removed=items.pop(box.curselection()[0])
+            if suggested.pop(Path(removed['path']),None):known_button.configure(state='normal')
             redraw()
     bar=ttk.Frame(block)
     bar.grid(row=10,columnspan=3,sticky='ew',pady=6)
@@ -359,13 +365,41 @@ def editor(parent, original, profile, connection, accept):
         popup.grab_set()
         win.wait_window(popup)
         win.grab_set()
+    suggested={}
+    def known():
+        options='\n'.join(f"{r['appid']} · {r['title']}" for r in catalogo_local.CATALOG)
+        caption=tr('Buscar partidas conocidas')
+        value=simpledialog.askstring(caption,tr('Ingresá el AppID de Steam de la lista.')+'\n'+options,parent=win)
+        if not value:return
+        appid=value.strip()
+        match=catalogo_local.locate(appid)
+        if not match:
+            msg.showinfo(caption,tr('Sin sugerencias. Elegí las rutas manualmente.'),parent=win)
+            return
+        game,path=match
+        if any(Path(item['path'])==path for item in items):return
+        if msg.askyesno(caption,f'{game} · Steam {appid}\n{path}\n\n'+
+                        tr('¿Agregar esta carpeta al perfil? Revisá la ruta antes de guardar.'),parent=win):
+            if not name.get().strip():name.set(game)
+            suggested[path]=appid
+            known_button.configure(state='disabled')
+            items.append(dict(path=str(path),kind='folder'))
+            redraw()
     if not original and not linking:
+        known_button=ttk.Button(header,text=tr('Buscar partidas conocidas'),command=known)
+        known_button.pack(side='right',padx=5)
         ttk.Button(bar,text=tr('Sugerir juegos'),command=suggest).pack(side='right')
     def commit():
         try:
             n=name.get().strip()
             if not n:raise ValueError(tr('Escribí el nombre del juego.'))
             if not items:raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+            for item in items:
+                path=Path(item['path'])
+                if path in suggested:
+                    match=catalogo_local.locate(suggested[path])
+                    if not match or match[1]!=path:
+                        raise ValueError(tr('Sin sugerencias. Elegí las rutas manualmente.'))
             policy=('auto','manual','off')[modes.index(mode.get())]
             image=exe.get().strip().strip('"')
             if image or policy=='auto' or linking:

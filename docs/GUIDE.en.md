@@ -41,6 +41,17 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 - **Local history.** Leave blank for the default cache or select a dedicated local folder that stays available offline.
 - **Mode.** Automatic on exit observes the game. Manual only waits for a backup request. Disabled pauses backup and sync for that profile.
 
+### Find known saves · Windows prototype after PL01
+
+Open **Add → Add game → Find known saves** and enter the Steam AppID from the list. The links point to Steam and each game's official instructions.
+
+- [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
+- [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
+
+Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Leave Drive unchecked for local use without Google credentials. Previewing a suggestion never backs up or restores data.
+
+The catalog checks a standard local Windows path without opening saves or accessing the internet. An existing folder may be empty. For custom paths, redirected profiles, links or other games from Steam, Epic, GOG or elsewhere, use **+ Folder** or **+ Files** manually.
+
 ## Choose one destination
 
 **Local only.** Leave both cloud options empty.

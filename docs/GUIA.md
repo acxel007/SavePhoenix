@@ -45,6 +45,17 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 
 **Sugerir juegos** busca al pedirlo en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar selección** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
 
+### Buscar partidas conocidas · prototipo de Windows posterior a PL01
+
+En **Agregar → Agregar juego → Buscar partidas conocidas**, ingresá el AppID de Steam de la lista. Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
+
+- [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
+- [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
+
+Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés dejar Drive desmarcado y usar **Solo manual** sin JSON. Ver una sugerencia no respalda ni restaura.
+
+El catálogo comprueba una ruta estándar local de Windows sin abrir partidas ni consultar Internet. Una carpeta existente puede estar vacía. Si usás una ruta personalizada, un perfil redirigido, enlaces u otro juego de Steam, Epic, GOG u otra tienda, elegí **+ Carpeta** o **+ Archivos** manualmente.
+
 ## 4. Elegí cómo compartir las copias
 
 - **Solo local.** Dejá la carpeta sincronizada vacía y Drive directo desmarcado.
