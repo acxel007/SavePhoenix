@@ -71,6 +71,7 @@ class Languages(unittest.TestCase):
                             Button=button,Checkbutton=button,Combobox=MagicMock(side_effect=[language,pick])), \
              patch.object(simpledialog,'askstring',return_value=pick.get()), \
              patch.object(filedialog,'askdirectory',side_effect=[str(save),str(copies)]), \
+             patch.object(messagebox,'askokcancel',return_value=True), \
              patch.object(messagebox,'showerror',side_effect=AssertionError), \
              patch.object(messagebox,'askyesno',return_value=True) as confirm:
             with patch('arcade.shell'):

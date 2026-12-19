@@ -170,7 +170,12 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(db.load_games()['Manual']['save'],str(manual))
             self.assertEqual(self.slot.read_bytes(),b'example')
             self.assertFalse(list(self.home.rglob('*.zip')))
-            click('Respaldar ahora')
+            with patch('tkinter.messagebox.askokcancel',side_effect=[False,True]) as confirm:
+                click('Respaldar ahora')
+                self.assertFalse(list(self.home.rglob('*.zip')))
+                click('Respaldar ahora')
+                self.assertIn('Cerrá el juego',confirm.call_args.args[1])
+            self.assertFalse({'mirror','external','account'} & db.load_games()['Manual'].keys())
             self.assertEqual(len(list(Path(db.load_games()['Manual']['cloud']).glob('PG-*.zip'))),1)
             connect.assert_not_called()
             network.assert_not_called()

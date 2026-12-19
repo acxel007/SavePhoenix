@@ -79,6 +79,14 @@
     "en": "Add a game first.",
     "pt": "Adicione um jogo primeiro."
   },
+  "Al cerrar si inicio desde SavePhoenix": {
+    "en": "On exit when launched from SavePhoenix",
+    "pt": "Ao fechar se iniciado pelo SavePhoenix"
+  },
+  "Al pulsar Respaldar ahora": {
+    "en": "When I click Back up now",
+    "pt": "Ao clicar em Fazer backup agora"
+  },
   "Alias del dispositivo": {
     "en": "Device alias",
     "pt": "Apelido do dispositivo"
@@ -227,6 +235,14 @@
     "en": "Finish authorizing Google Drive in your browser.",
     "pt": "Conclua a autorização do Google Drive no navegador."
   },
+  "Completá las copias pendientes antes de cambiar el destino o el modo.": {
+    "en": "Finish pending backups before changing the destination or mode.",
+    "pt": "Conclua os backups pendentes antes de mudar o destino ou modo."
+  },
+  "Con el juego cerrado, podés usar Respaldar ahora.": {
+    "en": "With the game closed, you can use Back up now.",
+    "pt": "Com o jogo fechado, você pode usar Fazer backup agora."
+  },
   "Con el juego cerrado, ¿volver al respaldo anterior?\nSí · Restaurar la carpeta completa y guardar aparte el progreso de prueba.\nNo · Conservar los cambios y crear un respaldo local.\nCancelar · Seguir en prueba.": {
     "en": "With the game closed, revert to the previous backup?\nYes · Restore the whole folder and keep trial progress separately.\nNo · Keep changes and create a local backup.\nCancel · Stay in trial mode.",
     "pt": "Com o jogo fechado, voltar ao backup anterior?\nSim · Restaurar a pasta inteira e guardar o progresso do teste separadamente.\nNão · Manter as alterações e criar um backup local.\nCancelar · Continuar em teste."
@@ -330,6 +346,10 @@
   "Cuando termines, elegí «Conectar con Google».": {
     "en": "When done, choose “Connect with Google”.",
     "pt": "Ao terminar, escolha “Conectar com o Google”."
+  },
+  "Cuándo crear una copia": {
+    "en": "When to back up",
+    "pt": "Quando criar um backup"
   },
   "Demostración completa. Se eliminaron los datos temporales.": {
     "en": "Demo complete. Temporary data removed.",
@@ -971,10 +991,6 @@
     "en": "Back up at exit, including games launched through Steam",
     "pt": "Fazer backup ao fechar, inclusive pela Steam ou outro atalho"
   },
-  "Respaldo": {
-    "en": "Backup",
-    "pt": "Backup"
-  },
   "Respaldo automático listo: {name}": {
     "en": "Automatic backup ready: {name}",
     "pt": "Backup automático pronto: {name}"
@@ -1115,6 +1131,10 @@
     "en": "Cannot reach Drive. Local backups still work.",
     "pt": "Sem conexão com o Drive. Os backups locais continuam funcionando."
   },
+  "Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.": {
+    "en": "Without an executable, SavePhoenix cannot check whether the game is running. Close it before continuing.",
+    "pt": "Sem o executável, não é possível verificar se o jogo está aberto. Feche o jogo antes de continuar."
+  },
   "Sin sugerencias. Elegí las rutas manualmente.": {
     "en": "No suggestions found. Select paths manually.",
     "pt": "Sem sugestões. Escolha os caminhos manualmente."
@@ -1131,6 +1151,10 @@
     "en": "Sync paused during trial.",
     "pt": "Sincronização pausada durante o teste."
   },
+  "Sincronizar copias": {
+    "en": "Sync backups",
+    "pt": "Sincronizar backups"
+  },
   "Sincronizar y actualizar historial": {
     "en": "Sync and refresh history",
     "pt": "Sincronizar e atualizar histórico"
@@ -1142,6 +1166,10 @@
   "Solo manual": {
     "en": "Manual only",
     "pt": "Só manual"
+  },
+  "Solo manual (en esta PC, sin sincronizar)": {
+    "en": "Manual only (on this PC, no sync)",
+    "pt": "Só manual (neste PC, sem sincronizar)"
   },
   "Subida sin verificar": {
     "en": "Upload not verified",
@@ -1238,6 +1266,10 @@
   "¿Aplicar estas versiones con los juegos cerrados?": {
     "en": "Apply these versions with the games closed?",
     "pt": "Aplicar estas versões com os jogos fechados?"
+  },
+  "¿Cambiar la sincronización? Los historiales anteriores se conservan en sus destinos.": {
+    "en": "Change sync settings? Existing histories stay in their original locations.",
+    "pt": "Alterar a sincronização? Os históricos anteriores permanecem nos destinos originais."
   },
   "¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.": {
     "en": "Sign out on this PC? Games and backups will be kept.",

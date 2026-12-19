@@ -300,11 +300,16 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     device,_=field(1,tr('Alias del dispositivo'),profile.get('device','PC'))
     exe,_=field(2,tr('Ejecutable directo del juego'),profile.get('exe',''),
                 browse=lambda:fd.askopenfilename(parent=win,filetypes=[(tr('Juego'),'*.exe')]))
-    modes=[tr('Automático al cerrar'),tr('Solo manual'),tr('Desactivado')]
-    mode,mode_choice=field(3,tr('Respaldo'),modes[{'auto':0,'manual':1,'off':2}.get(profile.get('mode'),0 if profile.get('observe') else 1)],modes)
+    policies=('manual','auto','off','launcher')
+    modes=[tr('Al pulsar Respaldar ahora'),tr('Automático al cerrar'),tr('Desactivado'),
+           tr('Al cerrar si inicio desde SavePhoenix')]
+    previous=profile.get('mode') or ('auto' if profile.get('observe') else
+                                    'launcher' if profile.get('on_exit') else 'manual')
+    if previous not in policies:previous='auto' if profile.get('observe') else 'manual'
+    mode,mode_choice=field(3,tr('Cuándo crear una copia'),modes[policies.index(previous)],modes)
     if linking:mode_choice.configure(state='disabled')
-    ttk.Label(block,text=tr('Automático al cerrar requiere el .exe del juego. Funciona también sin Drive.'),
-              wraplength=640).grid(row=4,columnspan=3,sticky='w')
+    guidance=ttk.Label(block,wraplength=660)
+    guidance.grid(row=4,columnspan=3,sticky='w')
     ttk.Label(block,text=tr('Elegí los datos de progreso. Evitá la instalación del juego y la carpeta de los ZIP.'),
               wraplength=640).grid(row=8,columnspan=3,sticky='w',pady=(0,4))
     header=ttk.Frame(block)
@@ -454,20 +459,33 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     ttk.Label(block,text=tr('2. Dónde guarda SavePhoenix las copias'),foreground=AQUA,
               font=HEAVY).grid(row=12,columnspan=3,sticky='w',pady=(12,4))
     target=tk.StringVar(win,value='drive' if 'account' in profile else 'mirror' if profile.get('mirror') else 'pc')
+    destination=tk.StringVar(win,value='mirror' if profile.get('mirror') else 'drive')
     options=ttk.Frame(block)
     options.grid(row=13,columnspan=3,sticky='w')
+    providers=ttk.Frame(block)
+    providers.grid(row=14,columnspan=3,sticky='w')
     detail=ttk.Label(block,wraplength=660)
-    detail.grid(row=14,columnspan=3,sticky='w',pady=4)
+    detail.grid(row=15,columnspan=3,sticky='w',pady=4)
     advanced=tk.BooleanVar(win,value=False)
-    mirror,_=field(15,tr('Carpeta sincronizada'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
-    local,_=field(17,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
+    mirror,_=field(16,tr('Carpeta sincronizada'),profile.get('mirror',''),browse=lambda:fd.askdirectory(parent=win))
+    local,_=field(18,tr('Historial local'),profile.get('cloud','') if not profile.get('account') else '',
                   browse=lambda:fd.askdirectory(parent=win))
-    fields={i:block.grid_slaves(row=i) for i in (15,17)}
+    fields={i:block.grid_slaves(row=i) for i in (16,18)}
     offline=tr('Drive sin conectar. Conectá Google desde la ventana principal o elegí «En esta PC».')
     def display_target(reveal=True):
+        policy=policies[mode_choice.current()]
+        local_choice.config(text=tr('Solo manual (en esta PC, sin sincronizar)') if policy=='manual'
+                            else tr('En esta PC'))
+        help_text=tr('Con el juego cerrado, podés usar Respaldar ahora.')
+        if policy=='off':help_text=tr('Perfil desactivado. Editalo para continuar.')
+        elif policy in ('auto','launcher'):
+            help_text+=' '+tr('Automático al cerrar requiere el .exe del juego. Funciona también sin Drive.')
+        guidance.config(text=help_text)
+        if target.get()=='pc':providers.grid_remove()
+        else:providers.grid()
         direct=target.get()=='drive'
         synced=target.get()=='mirror'
-        for row,visible in [(15,synced),(17,advanced.get() and not direct)]:
+        for row,visible in [(16,synced),(18,advanced.get() and not direct)]:
             for widget in fields[row]:
                 if visible:widget.grid()
                 else:widget.grid_remove()
@@ -483,12 +501,25 @@ def editor(parent, original, profile, connection, accept, background, search_gua
         if reveal:
             win.update_idletasks()
             view.yview_moveto(1)
-    for value,caption in [('pc',tr('En esta PC')),('drive',tr('En esta PC + Google Drive')),
-                          ('mirror',tr('Carpeta sincronizada (avanzado)'))]:
-        ttk.Radiobutton(options,text=caption,value=value,variable=target,command=display_target,
-                        state='disabled' if linking else 'normal').pack(side='left',padx=(0,14))
+    state='disabled' if linking else 'normal'
+    local_choice=ttk.Radiobutton(options,variable=target,value='pc',command=display_target,state=state)
+    local_choice.pack(side='left',padx=(0,16))
+    def sync_target():
+        target.set(destination.get())
+        display_target()
+    # The provider is remembered while switching back and forth in this dialog.
+    sync_choice=ttk.Radiobutton(options,text=tr('Sincronizar copias'),variable=target,
+                                value=destination.get(),command=sync_target,state=state)
+    sync_choice.pack(side='left')
+    def provider_changed():
+        sync_choice.configure(value=destination.get())
+        sync_target()
+    for value,caption in [('drive',tr('En esta PC + Google Drive')),('mirror',tr('Carpeta sincronizada (avanzado)'))]:
+        ttk.Radiobutton(providers,text=caption,value=value,variable=destination,command=provider_changed,
+                        state=state).pack(side='left',padx=(0,14))
+    mode_choice.bind('<<ComboboxSelected>>',lambda event:display_target(False))
     toggle=ttk.Checkbutton(block,text=tr('Opciones avanzadas'),variable=advanced,command=display_target)
-    toggle.grid(row=16,columnspan=3,sticky='w')
+    toggle.grid(row=17,columnspan=3,sticky='w')
     trace=local.trace_add('write',lambda *_:display_target(False))
     display_target(False)
     def commit():
@@ -510,9 +541,9 @@ def editor(parent, original, profile, connection, accept, background, search_gua
                     if valid is None:return
                     if not valid:
                         raise ValueError(tr('Sin sugerencias. Elegí las rutas manualmente.'))
-            policy=('auto','manual','off')[modes.index(mode.get())]
+            policy=policies[modes.index(mode.get())]
             image=exe.get().strip().strip('"')
-            if image or policy=='auto' or linking:
+            if image or policy in ('auto','launcher') or linking:
                 if not Path(image).is_file() or Path(image).suffix.lower()!='.exe':
                     raise ValueError(tr('Elegí el archivo .exe del juego, no el lanzador de la tienda.'))
                 image=str(Path(image).resolve())
@@ -520,9 +551,12 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             if direct:key=profile.get('game_key') or new_drive_key
             default=Path.home()/'.partidas-cache'
             g=dict(profile,save=items[0]['path'],locations=[dict(item) for item in items],
-                   mode=policy,observe=policy=='auto',on_exit=policy=='auto',
+                   mode=policy,observe=policy=='auto',on_exit=policy in ('auto','launcher'),
                    exe=image,device=device.get().strip()[:32] or 'PC')
-            if policy!='auto':g['auto']=False
+            if original and policy==previous:
+                for flag in ('observe','on_exit'):
+                    if flag in profile:g[flag]=profile[flag]
+            elif policy!='auto':g['auto']=False
             for k in ('mirror','account','key'):
                 g.pop(k,None)
             if direct:
@@ -536,8 +570,18 @@ def editor(parent, original, profile, connection, accept, background, search_gua
                 dest=Path(local.get().strip()) if local.get().strip() else default/'local'/key
                 if target.get()=='mirror':g['mirror']=mirror.get().strip()
             g['cloud']=str(dest)
-            if profile and profile.get('pending_upload') and any(g.get(k)!=profile.get(k) for k in ('account','cloud','mirror')):
-                raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            changed=any(g.get(k)!=profile.get(k) for k in ('account','mirror'))
+            if original and ((profile.get('pending_upload') and
+                              (changed or g['cloud']!=profile['cloud'] or layout(g)!=layout(profile)))
+                             or (profile.get('pending_backup') and not g.get('observe'))
+                             or (profile.get('external',{}).get('pending') and policy=='manual' and (changed or previous!='manual'))):
+                raise ValueError(tr('Completá las copias pendientes antes de cambiar el destino o el modo.'))
+            if original and changed and not msg.askyesno('SavePhoenix',
+                    tr('¿Cambiar la sincronización? Los historiales anteriores se conservan en sus destinos.'),parent=win):
+                return
+            if changed:
+                g.pop('synced_id',None)
+                g['auto']=False
             if original and (dest!=Path(profile['cloud']) or layout(g)!=layout(profile)):
                 if not msg.askyesno('SavePhoenix',tr('Se iniciará otra base local. Las copias anteriores se conservan. ¿Continuar?'),parent=win):return
                 for k in ('id','base','manual_restore','synced_id'):

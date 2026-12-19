@@ -131,6 +131,11 @@ class ExternalBackup(unittest.TestCase):
             export = buttons['Exportar respaldo']
             buttons['Copia externa al cerrar'].invoke()
             self.assertEqual(pending(), [])
+            for running in (True,None):
+                buttons['Respaldar ahora'].invoke()
+                error.assert_called_once()
+                error.reset_mock()
+                self.assertFalse(list(self.cache.iterdir()))
             running = True
             tick(0)
             self.assertFalse(list(self.cache.iterdir()))

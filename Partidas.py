@@ -1398,6 +1398,8 @@ def main():
                     if choice=='default':g['pending_default']=True
                     else:folder=choice
                 if not remote and folder and folder['id']!=old.get('drive_root'):
+                    if old.get('pending_upload') and old.get('drive_root'):
+                        raise ValueError(tr('Completá las copias pendientes antes de cambiar el destino o el modo.'))
                     if old and not msg.askyesno('SavePhoenix',
                         tr('¿Usar esta carpeta de Drive para este juego? Las copias anteriores no se borran.')):
                         raise ValueError(tr('Se conservó la configuración anterior.'))
@@ -1618,12 +1620,17 @@ def main():
         g=game()
         enabled(g)
         if manual_data(g):return manual_job(pick.get(),g,'save')
+        if not closing and not g.get('exe'):
+            if not msg.askokcancel(tr('Respaldar ahora'),tr('Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.')):
+                return
+            enabled(g)
         if closing:backup_on_close(g,guard_idle)
         else:backup(g,guard=guard_idle)
         g.pop('pending_backup',None)
         retry_upload.pop(pick.get(),None)
         save_settings()
-        status.config(text=tr('Copia local verificada o sin cambios. '))
+        status.config(text=tr('Copia local verificada · sincronización pendiente') if g.get('pending_upload')
+                      else tr('Copia local verificada o sin cambios. '))
     def configure_external():
         nonlocal zip_job
         g=game()
@@ -1951,8 +1958,9 @@ def main():
                     notes.append(tr('Copia pendiente · esperando cierre estable'))
                 else:
                     notes.append(tr('Automático al cerrar'))
+            elif manual_data(g):notes.append(tr('Solo manual'))
             elif g:
-                notes.append(tr('Solo manual') if not g.get('on_exit',True) else tr('Perfil seleccionado.'))
+                notes.append(tr('Al pulsar Respaldar ahora') if not g.get('on_exit',True) else tr('Perfil seleccionado.'))
             if g.get('folder_pending'):
                 notes.append(tr('Carpeta de Drive pendiente. Se conserva el historial local.'))
             elif g.get('drive_folder') and not g.get('id'):

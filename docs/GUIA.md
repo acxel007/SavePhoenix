@@ -28,7 +28,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 ## 2. Hacé una prueba sin arriesgar tu progreso
 
 1. Creá una carpeta llamada `PartidaDemo` fuera de la aplicación y guardá dentro un texto que diga «Nivel 1».
-2. En **Agregar juego**, escribí «Demo», indicá «PC» como alias y elegí **Solo manual**. Usá **+ Carpeta** para agregar `PartidaDemo`. Mantené **En esta PC** y pulsá **Guardar configuración**.
+2. En **Agregar juego**, escribí «Demo», indicá «PC» como alias y elegí **Al pulsar Respaldar ahora**. Usá **+ Carpeta** para agregar `PartidaDemo`. Mantené **Solo manual (en esta PC, sin sincronizar)** y pulsá **Guardar configuración**.
 3. Pulsá **Respaldar ahora**. Cambiá el texto a «Nivel 2» y repetí. Si el contenido no cambia, la app evita crear otra versión idéntica.
 4. Seleccioná la primera versión, pulsá **Restaurar versión seleccionada**, leé la vista previa y confirmá. El texto debe decir «Nivel 1». El anterior se conserva junto a la ubicación original con el sufijo `.previa-…`.
 
@@ -44,7 +44,7 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 
 1. Escribí un nombre y elegí cuándo respaldar. El ejecutable identifica el proceso que se cierra. No indica dónde está tu progreso.
 2. **1. Dónde guarda el juego sus partidas** — con **+ Carpeta** agregá la carpeta que contiene tus partidas, o usá **+ Archivos** para archivos sueltos. Debe aparecer al menos una fila. Si solo conocés el ejecutable, probá **Buscar partidas conocidas**. No selecciones la instalación ni la carpeta de los ZIP.
-3. **2. Dónde guarda SavePhoenix las copias** — dejá **En esta PC** para empezar sin Google. Para personalizar el historial, abrí **Opciones avanzadas**. Si elegís **En esta PC + Google Drive**, conectá Google desde la ventana principal. La app recuerda la carpeta de la cuenta o te pide elegirla. No escribas una ruta de nube. Para OneDrive o Drive para escritorio elegí **Carpeta sincronizada (avanzado)**.
+3. **2. Dónde guarda SavePhoenix las copias** — dejá **Solo manual (en esta PC, sin sincronizar)** para empezar sin Google. Para personalizar el historial, abrí **Opciones avanzadas**. Si elegís **Sincronizar copias → En esta PC + Google Drive**, conectá Google desde la ventana principal. La app recuerda la carpeta de la cuenta o te pide elegirla. No escribas una ruta de nube. Para OneDrive o Drive para escritorio elegí **Carpeta sincronizada (avanzado)**.
 4. Pulsá **Guardar configuración**. Con el juego cerrado, probá **Respaldar ahora** y revisá **Historial**. El modo automático también funciona en esta PC sin Google.
 
 | Campo | Qué elegir |
@@ -52,7 +52,7 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 | Ejecutable | El archivo real del juego. En Steam podés buscarlo en Propiedades → Archivos instalados → Explorar. Evitá Steam.exe, Epic, GOG Galaxy, actualizadores y accesos .lnk. |
 | Partidas | Una carpeta exclusiva del juego o archivos individuales. Si agregás varias ubicaciones, asigná los mismos identificadores y tipos en ambos equipos (no importa el orden). Para archivos sueltos usá el mismo nombre. Las rutas locales pueden diferir. |
 | Historial local | Dejalo vacío para usar la caché local. Si lo personalizás, elegí una carpeta exclusiva, disponible sin conexión. |
-| Respaldo | **Automático al cerrar** observa el ejecutable. **Solo manual** espera a que pulses Respaldar ahora. **Desactivado** pausa el respaldo y la sincronización del perfil. |
+| Cuándo crear una copia | **Automático al cerrar** observa el ejecutable. **Al pulsar Respaldar ahora** espera tu indicación. **Desactivado** pausa el respaldo y la sincronización del perfil. |
 
 **Sugerir juegos** busca al pedirlo en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar selección** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
 
@@ -69,13 +69,17 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
 
-Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **En esta PC** y usar **Solo manual** sin JSON. Ver una sugerencia no respalda ni restaura.
+Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **Solo manual (en esta PC, sin sincronizar)** sin JSON. Ver una sugerencia no respalda ni restaura.
 
 El catálogo comprueba una ruta estándar local de Windows sin abrir partidas ni consultar Internet. Una carpeta existente puede estar vacía. Si usás una ruta personalizada, un perfil redirigido, enlaces u otro juego de Steam, Epic, GOG u otra tienda, elegí **+ Carpeta** o **+ Archivos** manualmente.
 
 ## 4. Elegí cómo compartir las copias
 
-- **En esta PC.** El historial se crea automáticamente.
+Primero elegí **Cuándo crear una copia**. Después decidí si querés sincronizarla.
+
+- **Solo manual (en esta PC, sin sincronizar)** crea el historial local automáticamente. Cerrá el juego y pulsá **Respaldar ahora**. Si no configuraste el ejecutable, confirmá que ya cerraste el juego. Este perfil nuevo no envía copias a Drive, una carpeta sincronizada ni USB.
+- **Automático al cerrar + En esta PC** usa el ejecutable real y guarda localmente. **Al cerrar si inicio desde SavePhoenix** solo cubre las sesiones lanzadas desde la app.
+- **Sincronizar copias** admite tanto el botón como el cierre automático. Elegí uno de los dos destinos siguientes. Cambiar de destino conserva los historiales anteriores. Completá los envíos pendientes antes de cambiar.
 - **Carpeta sincronizada (avanzado).** Para OneDrive o Google Drive para escritorio, creá una carpeta exclusiva del juego en el proveedor y dejala disponible sin conexión en ambas máquinas. Seleccionala en **Carpeta sincronizada** en las dos. Mantené el historial local separado. El mensaje «Carpeta actualizada» confirma la entrega a esa carpeta. Revisá en Drive que la subida y la descarga hayan terminado.
 - **En esta PC + Google Drive.** Seguí estos pasos.
 
@@ -83,6 +87,8 @@ El catálogo comprueba una ruta estándar local de Windows sin abrir partidas ni
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
 3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **En esta PC + Google Drive**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
+
+**Con el juego cerrado, podés usar Respaldar ahora.** La app verifica primero el ZIP local. Si aparece «sincronización pendiente», falta confirmar el envío. Windows puede reintentarlo en segundo plano. Para intercambiar versiones ahora, pulsá **Sincronizar y actualizar historial**. Este botón no captura una partida nueva ni aplica automáticamente una descargada. En una carpeta sincronizada, verificá también que el proveedor haya terminado la subida.
 
 ### Carpetas automáticas de Drive · versión en desarrollo posterior a PL01
 
@@ -139,7 +145,7 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 Pulsá **Vincular juego**. Podés cambiar el nombre local sin perder el vínculo. Elegí el ejecutable del juego en esta PC y agregá sus ubicaciones con **+ Carpeta** o **+ Archivos**. Si la ruta no aparece, consultá [Ubicaciones](UBICACIONES.md) y seleccionala manualmente. No elijas una carpeta general ni copies la ruta del otro equipo.
 
-Usá **Cambiar ID** para igualar los identificadores y tipos de ubicación del equipo de origen. Pulsá **Guardar configuración** y confirmá los ID. El perfil empieza en **Solo manual**. La confirmación es tuya y la comprobación del contenido se hace después de descargarlo.
+Usá **Cambiar ID** para igualar los identificadores y tipos de ubicación del equipo de origen. Pulsá **Guardar configuración** y confirmá los ID. El perfil empieza con **Sincronizar copias** y **Al pulsar Respaldar ahora**. La confirmación es tuya y la comprobación del contenido se hace después de descargarlo.
 
 ### Próximo avance de la beta privada · Recuperación selectiva
 
@@ -178,7 +184,7 @@ El archivo `PG-*.zip` contiene solo esa versión. No necesita los ZIP anteriores
 
 ### Recuperá la copia en otra PC
 
-1. Conservá el nombre del ZIP. Creá un perfil local del mismo juego, con el nombre original usado al crear el perfil, **Solo manual**, historial vacío y sin sincronización. Las rutas pueden cambiar. Conservá el tipo y los ID de las ubicaciones.
+1. Conservá el nombre del ZIP. Creá un perfil local del mismo juego, con el nombre original usado al crear el perfil, **Solo manual (en esta PC, sin sincronizar)**, historial vacío y sin sincronización. Las rutas pueden cambiar. Conservá el tipo y los ID de las ubicaciones.
 2. En **Historial**, pulsá **Importar respaldo** y elegí un ZIP de confianza. Confirmá la importación. Solo se agrega al historial. Si el juego, los ID o la integridad no coinciden, revisá el origen. Los ZIP antiguos sin identificador de juego no son compatibles con esta transferencia.
 3. Revisá la versión importada. Para reemplazar la partida, elegí **Restaurar versión seleccionada**, comprobá las rutas y los cambios, y confirmá. Se conserva el estado anterior.
 

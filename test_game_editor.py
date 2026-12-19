@@ -56,35 +56,38 @@ class GameEditor(unittest.TestCase):
     def test_empty_source_and_disconnected(self):
         def edit(win,control,widgets):
             next(w for w in widgets if type(w) is ttk.Entry).insert(0,'Demo')
-            self.assertTrue(control('En esta PC').instate(['selected']))
+            self.assertTrue(control('Solo manual (en esta PC, sin sincronizar)').instate(['selected']))
             with patch.object(arcade.msg,'showerror') as error:
                 control('Guardar configuración').invoke()
                 self.assertIn('+ Carpeta',error.call_args.args[1])
                 with patch.object(arcade.fd,'askdirectory',return_value=self.old['save']):
                     control('+ Carpeta').invoke()
-                control('En esta PC + Google Drive').invoke()
+                control('Sincronizar copias').invoke()
                 control('Guardar configuración').invoke()
                 self.assertIn('Drive sin conectar',error.call_args.args[1])
                 self.assertFalse(self.saved)
                 self.assertFalse((self.home/'.partidas-cache').exists())
-                control('En esta PC').invoke()
+                control('Solo manual (en esta PC, sin sincronizar)').invoke()
                 control('Guardar configuración').invoke()
         self.run_editor({},edit)
         self.assertNotIn('account',self.saved[0])
         self.assertTrue(Path(self.saved[0]['cloud']).is_dir())
 
     def test_preserve_existing_and_cancel(self):
-        for extra,mode in [({},'En esta PC'),({'mirror':str(self.home/'mirror')},'Carpeta sincronizada (avanzado)'),
+        for extra,mode in [({},'Solo manual (en esta PC, sin sincronizar)'),({'mirror':str(self.home/'mirror')},'Carpeta sincronizada (avanzado)'),
                            (dict(account='A',key='a'*64,game_key='a'*64,drive_root='chosen'),'En esta PC + Google Drive')]:
             old=dict(self.old,**extra)
             before=old.copy()
             def edit(win,control,widgets):
                 self.assertTrue(control(mode).instate(['selected']))
-                control('En esta PC + Google Drive').invoke()
-                control('En esta PC').invoke()
+                self.assertEqual(control('Sincronizar copias').instate(['selected']),bool(extra))
+                self.assertEqual(next(w for w in widgets if type(w) is ttk.Combobox).current(),0)
+                control('Sincronizar copias').invoke()
+                control('Solo manual (en esta PC, sin sincronizar)').invoke()
+                if extra:control('Sincronizar copias').invoke()
                 control(mode).invoke()
                 control('Guardar configuración').invoke()
-            self.run_editor(old,lambda w,c,_:(c('En esta PC').invoke(),c('Cancelar').invoke()))
+            self.run_editor(old,lambda w,c,_:(c('Solo manual (en esta PC, sin sincronizar)').invoke(),c('Cancelar').invoke()))
             self.assertEqual(old,before)
             self.assertFalse(self.saved)
             self.run_editor(old,edit)
@@ -110,7 +113,7 @@ class GameEditor(unittest.TestCase):
         exe.touch()
         profile=dict(account='A',game_name='Demo',game_key='a'*64,drive_folder='folderA')
         def edit(win,control,widgets):
-            self.assertTrue(control('En esta PC').instate(['disabled']))
+            self.assertTrue(control('Solo manual (en esta PC, sin sincronizar)').instate(['disabled']))
             self.assertTrue(control('En esta PC + Google Drive').instate(['selected','disabled']))
             entries=[w for w in widgets if type(w) is ttk.Entry]
             entries[2].insert(0,str(exe))
@@ -123,3 +126,36 @@ class GameEditor(unittest.TestCase):
         self.assertEqual(self.saved[0]['drive_folder'],'folderA')
         self.assertEqual(self.saved[0]['key'],profile['game_key'])
         self.assertIn('linked-',self.saved[0]['cloud'])
+
+    def test_auto_local_and_synchronized(self):
+        exe=self.home/'Game.exe'
+        exe.touch()
+        for mirror in (False,True):
+            old=dict(self.old,exe=str(exe))
+            if mirror:old['mirror']=str(self.home/'mirror')
+            def edit(win,control,widgets):
+                timing=next(w for w in widgets if type(w) is ttk.Combobox)
+                timing.current(1)
+                timing.event_generate('<<ComboboxSelected>>')
+                win.update_idletasks()
+                self.assertTrue(control('Sincronizar copias' if mirror else 'En esta PC').instate(['selected']))
+                control('Guardar configuración').invoke()
+            self.run_editor(old,edit)
+            saved=self.saved.pop()
+            self.assertTrue(saved['observe'] and saved['on_exit'])
+            self.assertEqual(saved.get('mirror'),old.get('mirror'))
+
+    def test_pending_and_declined_sync_change(self):
+        old=dict(self.old,mirror=str(self.home/'mirror'),pending_upload=True)
+        def edit(win,control,widgets):
+            control('Solo manual (en esta PC, sin sincronizar)').invoke()
+            with patch.object(arcade.msg,'showerror') as error, patch.object(arcade.msg,'askyesno',return_value=False) as confirm:
+                control('Guardar configuración').invoke()
+                self.assertFalse(self.saved)
+                if old['pending_upload']:error.assert_called_once()
+                else:confirm.assert_called_once()
+        self.run_editor(old,edit)
+        self.assertTrue(old['pending_upload'])
+        old['pending_upload']=False
+        self.run_editor(old,edit)
+        self.assertEqual(old['id'],'old')
