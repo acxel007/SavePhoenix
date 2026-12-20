@@ -39,7 +39,7 @@ class PortableBuild(unittest.TestCase):
         self.assertIn(VERSION, diagnostico.report_text(VERSION))
         guides = tree/'Guías'
         for name in ('README.md','README.en.md','README.pt.md','LEEME.txt','build_windows/README.md',
-                     'docs/GUIA.md','docs/GUIDE.en.md','docs/PRUEBA-RAPIDA.md','docs/PRUEBAS.md'):
+                     'docs/GUIA.md','docs/GUIDE.en.md','docs/GUIDE.fr.md','docs/PRUEBA-RAPIDA.md','docs/PRUEBAS.md'):
             text = (guides/name).read_text(encoding='utf-8')
             self.assertIn(VERSION, text.splitlines()[0])
             if 'README' in name or 'RAPIDA' in name:

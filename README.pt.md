@@ -10,7 +10,7 @@
 
 **F11** alterna a tela cheia. **Esc** volta à janela média. Em Configurar jogo, escolha o modo automático, manual ou desativado. Mantenha o histórico local separado da pasta sincronizada. Antes de jogar no outro dispositivo, aguarde Nova versão pronta e aplique com o jogo fechado.
 
-[Español](README.md) · [English](README.en.md) · **Português (Brasil)**
+[Español](README.md) · [English](README.en.md) · **Português (Brasil)** · [Français](docs/GUIDE.fr.md)
 
 Esta versão é uma candidata de desenvolvimento, não um lançamento público. Faça cópias de jogos de PC, inclusive os instalados manualmente, sem alterar a licença do jogo.
 

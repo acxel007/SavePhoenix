@@ -175,7 +175,7 @@ class MetricsTests(unittest.TestCase):
             button(root,'Configuración').invoke()
             button(root,'Respaldar ahora').invoke()
             self.assertEqual(s.preview(),'')
-            for i in range(3):
+            for i in range(len(idiomas.names)):
                 language.current(i)
                 language.event_generate('<<ComboboxSelected>>')
                 root.update()

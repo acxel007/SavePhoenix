@@ -58,14 +58,16 @@ def report_text(version, comment=''):
     version = _version(version)
     with _lock:
         events = sorted(_counts.items())
-    lines = ['SavePhoenix | Diagnóstico local / Local diagnostics',
-             f'Versión / Version: {version}', f'Sistema / OS: {_os_label()}', '',
-             'Códigos de esta sesión / Status counts in this session:']
+    from idiomas import tr
+    lines = [tr('SavePhoenix | Diagnóstico local / Local diagnostics'),
+             tr('Versión / Version: {version}').format(version=version),
+             tr('Sistema / OS: {system}').format(system=_os_label()), '',
+             tr('Códigos de esta sesión / Status counts in this session:')]
     lines.extend(f'- {code}: {count}' for code, count in events)
     if not events:
-        lines.append('- Ninguno / None')
+        lines.append(tr('- Ninguno / None'))
     if comment.strip():
-        lines.extend(('', 'Comentario del usuario / User-provided comment:', comment.strip()))
+        lines.extend(('', tr('Comentario del usuario / User-provided comment:'), comment.strip()))
     return '\n'.join(lines) + '\n'
 
 
@@ -131,10 +133,10 @@ def draft_email(address, version):
             r'[a-zA-Z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+', address):
         raise ValueError('Enter one valid email address')
     version = _version(version)
-    body = ('Adjunto un diagnóstico de SavePhoenix. / I am attaching a SavePhoenix diagnostic report.\n\n'
-            '[Revisar y adjuntar el ZIP manualmente / Review and attach the ZIP manually]')
+    from idiomas import tr
+    body = tr('Adjunto un diagnóstico de SavePhoenix. / I am attaching a SavePhoenix diagnostic report.\n\n[Revisar y adjuntar el ZIP manualmente / Review and attach the ZIP manually]')
     return 'mailto:' + quote(address, safe='@') + '?' + urlencode({
-        'subject': f'SavePhoenix {version} | Diagnóstico / Diagnostics', 'body': body,
+        'subject': tr('SavePhoenix {version} | Diagnóstico / Diagnostics').format(version=version), 'body': body,
     }, quote_via=quote)
 
 

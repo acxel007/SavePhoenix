@@ -125,7 +125,8 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertFalse(target.exists())
 
     def test_email_draft_never_encodes_path_or_injected_headers(self):
-        url = urlsplit(diag.draft_email('name+test@example.com', 'Beta 08'))
+        with patch('idiomas.current','en'):
+            url = urlsplit(diag.draft_email('name+test@example.com', 'Beta 08'))
         fields = parse_qs(url.query)
         self.assertEqual(url.scheme, 'mailto')
         self.assertEqual(set(fields), {'subject', 'body'})

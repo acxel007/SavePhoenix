@@ -1,0 +1,52 @@
+# SavePhoenix · Beta privada - Feedback 01 · Guide de prise en main
+
+[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md)
+
+Le français est prévu pour la prochaine compilation privée. Le fichier Feedback 01 déjà distribué ne le contient pas. Les essais sur Windows, Legion Go, clé USB physique et compte Google réel restent à faire pour cette version.
+
+Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
+
+## Premier essai sur ce PC
+
+1. Créez un dossier de test contenant un fichier nommé `test.sav` avec le texte « partie A ». Dans **Ajouter → Ajouter un jeu**, donnez un nom au jeu fictif.
+2. Cliquez sur **+ Dossier** et choisissez le dossier de test. Pour un vrai jeu, indiquez où il écrit la progression. Le dossier d’installation et le dossier des copies ont d’autres usages.
+3. Choisissez **Sur ce PC uniquement** et **Au clic sur « Sauvegarder »**. Laissez le chemin de l’exécutable vide pour cet essai. Cliquez sur **Enregistrer la configuration**.
+4. Fermez le jeu ou l’éditeur, cliquez sur **Sauvegarder** et vérifiez l’historique. Remplacez A par B, fermez l’éditeur et sauvegardez à nouveau.
+5. Dans **Historique**, choisissez la première version puis **Restaurer la version choisie**. Annulez et vérifiez que B est intact. Recommencez, vérifiez le dossier et confirmez avec le jeu fermé. Le fichier doit retrouver A.
+
+Pour une copie à la fermeture, indiquez l’exécutable réel du jeu, activez le mode automatique et laissez SavePhoenix ouvert. Le choix de synchroniser les copies est indépendant du moment où elles sont créées.
+
+**Rechercher des parties connues** propose les jeux Steam reconnus. Avec **Choisir par titre sans Steam**, choisissez un seul titre et vérifiez la source et le chemin avant de les accepter. Le dossier de Hades II peut inclure des réglages et des journaux. Utilisez **+ Fichiers** pour limiter la sélection. En cas de doute, indiquez vous-même les emplacements.
+
+## Documents et applications
+
+Dans **Ajouter**, choisissez **Application** ou **Fichiers et documents**. Sélectionnez uniquement les données utiles, sans mots de passe, clés ni profils de navigateur. Le filtrage a ses limites. Fermez l’application avant la copie et la restauration. Ces profils sont manuels et locaux, sans détection de processus, Drive ou copie USB automatique.
+
+## USB et archives
+
+Dans **Historique**, utilisez **Exporter la sauvegarde** pour copier une version sur une clé. Les ZIP ne sont pas chiffrés. Sur l’autre PC, configurez le même jeu avec les mêmes identifiants d’emplacement et les chemins locaux. Utilisez **Importer une sauvegarde PG (.zip)** puis choisissez explicitement la version à restaurer.
+
+Pour une ancienne partie sans archive SavePhoenix, **Importer une partie existante** accepte un seul emplacement configuré. Vérifiez la source et la destination. La copie reste à part jusqu’à votre intervention. **Restaurer une partie importée** permet de choisir la copie, jeu fermé.
+
+Pour la copie externe automatique d’un jeu, choisissez **Automatisation → Copie externe à la fermeture**. En cas d’attente, reconnectez le volume choisi, même si un autre disque porte la même lettre. Attendez la confirmation de copie avant de retirer la clé.
+
+## Google Drive entre PC et Legion Go
+
+La version standard est fournie sans identifiants Google. Si la configuration manque, demandez les instructions du responsable du test ou continuez en local.
+
+1. Choisissez **Se connecter avec Google**. Autorisez l’accès dans le navigateur et vérifiez le compte dans SavePhoenix. Utilisez **Créer ou utiliser SavePhoenix** ou retrouvez le dossier via **Paramètres → Google Drive → Changer de dossier**.
+2. Dans le profil du jeu, choisissez **Synchroniser les copies** puis **Sur ce PC + Google Drive**. Sauvegardez le jeu fermé et utilisez **Synchroniser et actualiser l’historique**. Vérifiez le transfert avant de changer de machine.
+3. Sur l’autre appareil, utilisez le même compte et le même dossier. Dans **Bibliothèque Drive**, associez le jeu à son exécutable et à ses dossiers sur cet appareil. Vérifiez les identifiants des emplacements.
+4. Cochez uniquement les jeux prêts, fermez-les et vérifiez le résumé avant de confirmer **Restaurer la sélection**. En cas de conflit, conservez les deux versions et comparez-les avant de choisir. Rouvrez le jeu pour vérifier la progression.
+
+En mode de test externe de Google, une nouvelle autorisation peut être nécessaire après sept jours. Vérifiez que la copie locale est toujours disponible avant de vous reconnecter.
+
+## Confidentialité et assistance
+
+Les statistiques locales sont facultatives et limitées à la session. **Désactiver et effacer** supprime les compteurs en mémoire. Les fichiers déjà exportés restent sur le disque.
+
+Après une interruption possible, vous pouvez examiner le rapport minimal, reporter la décision ou ignorer l’avis. La version affichée est celle de l’application actuelle. L’avis ne permet pas de déterminer la cause de l’arrêt.
+
+Dans **Signaler un problème**, relisez le texte avant l’exportation. Les commentaires peuvent révéler des données privées. Le résumé JSON des statistiques et les photos originales nécessitent chacun un accord distinct. Vérifiez les données visibles et les métadonnées EXIF, notamment les coordonnées GPS.
+
+Choisissez un dossier local non synchronisé, hors des parties et des destinations de sauvegarde. Si un volume externe configuré ne peut pas être vérifié, reconnectez-le ou vérifiez sa configuration. SavePhoenix ne détecte pas tous les services de synchronisation. Aucun envoi automatique ni destinataire prédéfini. Joignez le fichier manuellement après vérification si vous souhaitez le partager. Les signalements GitHub sont publics.

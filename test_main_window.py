@@ -92,4 +92,15 @@ class MainWindow(unittest.TestCase):
                     self.assertGreaterEqual(history.winfo_height(),40)
                     visible(status)
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+            self.assertEqual(idiomas.detect(),'fr')
+            self.assertEqual(controls['Respaldar ahora']['text'],'Sauvegarder')
+            slot=save/'level.txt'
+            slot.write_text('niveau 2')
+            with patch('tkinter.messagebox.askyesno',side_effect=[False,True]) as confirm:
+                for expected in ('niveau 2','level 1'):
+                    history.selection_set(0)
+                    controls['Restaurar versión seleccionada'].invoke()
+                    self.assertEqual(slot.read_text(),expected)
+                    self.assertEqual(confirm.call_args.kwargs['default'],'no')
+                    self.assertIn('jeu est fermé',confirm.call_args.args[1])
             error.assert_not_called()

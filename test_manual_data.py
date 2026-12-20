@@ -8,6 +8,7 @@ from tkinter import ttk, messagebox, simpledialog, filedialog
 import unittest
 from unittest.mock import patch
 
+import idiomas
 import Partidas as app
 from perfil_db import ProfileDB
 import ubicaciones
@@ -128,6 +129,13 @@ class ManualData(unittest.TestCase):
         self.assertEqual(len(app.history(g)),2)
 
     def test_add_backup_preview_cancel_restore_and_export_in_tk(self):
+        self.manual_workflow()
+
+    def test_french_manual_workflow(self):
+        with patch.object(idiomas,'current','fr'):
+            self.manual_workflow()
+
+    def manual_workflow(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
         # Finalize Tk cycles on this thread before another test starts workers.
@@ -139,7 +147,7 @@ class ManualData(unittest.TestCase):
                 yield w
                 yield from tree(w)
         def button(name):
-            return next(w for w in tree(root) if isinstance(w,ttk.Button) and w.cget('text')==name)
+            return next(w for w in tree(root) if isinstance(w,ttk.Button) and w.cget('text')==idiomas.tr(name))
         def invoke(label):
             button(label).invoke()
             deadline=time.monotonic()+7

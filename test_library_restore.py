@@ -73,6 +73,57 @@ class LibraryRestore(unittest.TestCase):
         app.apply_ready(b,self.preview('B')[1],lambda:None)
         with self.assertRaisesRegex(ValueError,'Sin versión'):self.preview('B')
 
+    def test_french_account_and_library(self):
+        import gc
+        from test_main_window import descendants
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        db=ProfileDB()
+        db.save_games(self.games)
+        db.save_root('A','chosen','Demo')
+        db.remember_account('A')
+        db.library_seen('A',mark=True)
+        db.close()
+
+        def button(title):
+            return next((w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']==title),None)
+        def wait(predicate):
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                root.update()
+                if predicate():return
+                time.sleep(.01)
+            self.fail('French UI timeout')
+        with (patch('idiomas.current','fr'),patch.object(tk,'Tk',return_value=root),
+              patch.object(root,'mainloop'),patch('nube.connect',return_value=self.conn),
+              patch('nube.credentials_path',return_value=Path(__file__)),
+              patch.object(messagebox,'showerror') as error,
+              patch.object(app,'monitor_supported',return_value=False)):
+            app.main()
+            wait(lambda:any(isinstance(w,ttk.Label) and 'Google Drive connecté.' in w['text']
+                            for w in descendants(root)))
+            avatar=button('Utilisateur actuel')
+            avatar.invoke()
+            root.update()
+            for title in ('Se déconnecter','Changer de compte Google','Créer un compte Google'):
+                self.assertTrue(button(title).winfo_viewable())
+            avatar.invoke()
+            button('Bibliothèque Drive').invoke()
+            wait(lambda:button('Restaurer la sélection'))
+            pane=root.grab_current()
+            self.assertEqual(pane.title(),'Bibliothèque Drive')
+            boxes=[w for w in descendants(pane) if isinstance(w,ttk.Checkbutton)]
+            self.assertEqual(len(boxes),5)
+            self.assertTrue(all(w.instate(['!selected']) for w in boxes))
+            self.assertLessEqual(pane.winfo_reqwidth(),root.winfo_screenwidth())
+            self.assertLessEqual(pane.winfo_reqheight(),root.winfo_screenheight()-50)
+            button('Sélectionner les jeux prêts').invoke()
+            self.assertTrue(any(w.instate(['selected']) for w in boxes))
+            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+            error.assert_not_called()
+
     def test_selection_in_tk(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))

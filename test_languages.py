@@ -25,7 +25,7 @@ class Languages(unittest.TestCase):
 
     def test_catalog(self):
         used = set()
-        for name in ['Partidas.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py', 'drive_folders.py', 'report_ui.py', 'metricas.py']:
+        for name in ['Partidas.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py', 'drive_folders.py', 'report_ui.py', 'metricas.py', 'diagnostico.py']:
             tree = ast.parse(Path(__file__).with_name(name).read_text(encoding='utf-8'))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('tr','label','option','button'):
@@ -33,13 +33,40 @@ class Languages(unittest.TestCase):
                         used.add(n.args[0].value)
         self.assertEqual(used, set(idiomas.catalog))
         def fields(s):
-            return sorted(k for _,k,_,_ in string.Formatter().parse(s) if k)
+            return sorted((k,fmt,conv) for _,k,fmt,conv in string.Formatter().parse(s) if k is not None)
         for key, values in idiomas.catalog.items():
-            self.assertEqual(set(values), {'en','pt'})
+            self.assertEqual(set(values), {'en','pt','fr'})
             for text in values.values():
                 self.assertTrue(text.strip())
                 self.assertEqual(fields(key),fields(text))
                 self.assertEqual(key.count('\n'),text.count('\n'))
+
+    def test_french_locale_and_fallback(self):
+        with patch.object(idiomas, 'os') as system, patch('idiomas.locale.getlocale') as locale:
+            system.name='posix'
+            for value in ('fr_FR','fr-FR'):
+                locale.return_value=(value,'UTF-8')
+                self.assertEqual(idiomas.detect(),'fr')
+            locale.return_value=('zz_ZZ','UTF-8')
+            self.assertEqual(idiomas.detect(),'es')
+            system.name='nt'
+            with patch('ctypes.windll',create=True) as api:
+                api.kernel32.GetUserDefaultUILanguage.return_value=0x040c
+                self.assertEqual(idiomas.detect(),'fr')
+                idiomas.settings.write_text('pt')
+                self.assertEqual(idiomas.detect(),'pt')
+        with patch.object(idiomas,'current','fr'):
+            self.assertEqual(idiomas.tr('Unknown'),'Unknown')
+
+    def test_french_report(self):
+        import diagnostico
+        from urllib.parse import urlsplit, parse_qs
+        with patch.object(idiomas,'current','fr'):
+            report=diagnostico.report_text('Demo','Essai')
+            self.assertIn('Diagnostic local',report)
+            self.assertIn('Commentaire de l’utilisateur :',report)
+            draft=diagnostico.draft_email('demo@example.invalid','Demo')
+            self.assertIn('joindre le ZIP manuellement',parse_qs(urlsplit(draft).query)['body'][0])
 
     def test_preferences(self):
         idiomas.settings.write_bytes(b'\xff')
