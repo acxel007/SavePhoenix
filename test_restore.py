@@ -127,5 +127,165 @@ with patch.object(Path, 'rename', interrupted):
             prepare_to_play(self.profile,None,lambda:None,lambda:True)
 
 
+
+class RestoreWindow(unittest.TestCase):
+    def setUp(self):
+        import gc
+        import tkinter as tk
+        from tkinter import ttk
+        import perfil_db
+        import Partidas as app
+        from test_main_window import descendants
+        try:self.root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        def dispose():
+            for timer in self.root.tk.call('after','info'):
+                self.root.after_cancel(timer)
+            self.root.destroy()
+        self.addCleanup(dispose)
+        home=Path(tmp.name)
+        self.save=home/'Demo'
+        self.cache=home/'History'
+        self.exe=home/'Game.exe'
+        self.exe.touch()
+        self.save.mkdir()
+        self.cache.mkdir()
+        self.slot=self.save/'level.sav'
+        self.slot.write_bytes(b'one')
+        self.g=dict(save=str(self.save),cloud=str(self.cache),game_key=app.digest(b'Demo'),mode='manual')
+        backup(self.g)
+        self.slot.write_bytes(b'two')
+        self.home=home
+        self.ask=self.enterContext(patch('tkinter.messagebox.askyesno',return_value=False))
+        self.error=self.enterContext(patch('tkinter.messagebox.showerror'))
+        self.sync=self.enterContext(patch('intercambio.exchange'))
+        self.states={str(self.exe):False}
+        self.enterContext(patch('vigilancia.snapshot',side_effect=lambda paths:self.states.copy()))
+        for ctx in (patch.dict(os.environ,LOCALAPPDATA=str(home),HOME=str(home)),
+                    patch.object(Path,'home',return_value=home),patch('idiomas.current','es'),
+                    patch.object(tk,'Tk',return_value=self.root),patch.object(self.root,'mainloop'),
+                    patch('nube.credentials_path',return_value=home/'absent'),
+                    patch.object(app,'monitor_supported',return_value=True)):
+            self.enterContext(ctx)
+        def open_app():
+            db=perfil_db.ProfileDB()
+            db.save_games({'Demo':self.g})
+            db.close()
+            app.main()
+            self.root.update()
+            self.buttons={w.cget('text'):w for w in descendants(self.root) if isinstance(w,ttk.Button)}
+            self.listing=next(w for w in descendants(self.root) if isinstance(w,tk.Listbox))
+            self.write=self.enterContext(patch.object(perfil_db.ProfileDB,'save_games'))
+            self.initial={p:p.read_bytes() for p in self.cache.rglob('*.zip')}
+        self.open_app=open_app
+
+    def unchanged(self):
+        self.assertEqual(self.slot.read_bytes(),b'two')
+        self.assertEqual({p:p.read_bytes() for p in self.cache.rglob('*.zip')},self.initial)
+        self.assertFalse(list(self.home.glob('Demo.previa-*')))
+        self.sync.assert_not_called()
+        self.write.assert_not_called()
+
+    def test_history_cancel_then_confirm_without_executable(self):
+        self.open_app()
+        self.listing.selection_set(0)
+        button=self.buttons['Restaurar versión seleccionada']
+        button.invoke()
+        self.ask.assert_called_once()
+        self.assertIn('juego está cerrado',self.ask.call_args.args[1])
+        self.unchanged()
+        self.ask.return_value=True
+        button.invoke()
+        self.assertEqual(self.ask.call_count,2)
+        self.assertEqual(self.slot.read_bytes(),b'one')
+        self.assertEqual(next(self.home.glob('Demo.previa-*/level.sav')).read_bytes(),b'two')
+        self.error.assert_not_called()
+
+    def test_history_open_unknown_and_reopened(self):
+        self.g['exe']=str(self.exe)
+        self.open_app()
+        for state in (True,None):
+            self.states[str(self.exe)]=state
+            self.listing.selection_set(0)
+            self.buttons['Restaurar versión seleccionada'].invoke()
+            self.assertEqual(self.slot.read_bytes(),b'two')
+        self.ask.assert_not_called()
+        self.assertEqual(self.error.call_count,2)
+        self.states[str(self.exe)]=False
+        self.listing.selection_set(0)
+        def reopen(*args,**kwargs):
+            self.states[str(self.exe)]=True
+            return True
+        self.ask.side_effect=reopen
+        self.buttons['Restaurar versión seleccionada'].invoke()
+        self.assertEqual(self.error.call_count,3)
+        self.assertEqual(self.slot.read_bytes(),b'two')
+        self.sync.assert_not_called()
+
+    def test_ready_cancel_and_confirm_once(self):
+        backup(self.g)
+        self.slot.write_bytes(b'three')
+        backup(self.g.copy())
+        self.slot.write_bytes(b'two')
+        self.open_app()
+        apply=self.buttons['Aplicar versión nueva']
+        self.assertTrue(apply.winfo_ismapped())
+        apply.invoke()
+        self.unchanged()
+        self.ask.return_value=True
+        apply.invoke()
+        self.assertEqual(self.ask.call_count,2)
+        self.assertEqual(self.slot.read_bytes(),b'three')
+        self.error.assert_not_called()
+
+    def test_auto_without_executable_never_syncs_or_installs(self):
+        profile=dict(self.g,auto=True)
+        with self.assertRaises(ValueError):
+            prepare_to_play(profile,None,self.sync,lambda:True,lambda:None)
+        self.sync.assert_not_called()
+        self.assertEqual(self.slot.read_bytes(),b'two')
+
+    def test_configured_executable_missing_cannot_fall_back_to_prompt(self):
+        self.g['exe']=str(self.exe)
+        self.open_app()
+        self.exe.unlink()
+        self.listing.selection_set(0)
+        self.buttons['Restaurar versión seleccionada'].invoke()
+        self.error.assert_called_once()
+        self.ask.assert_not_called()
+        self.assertEqual(self.slot.read_bytes(),b'two')
+
+    def test_conflict_cancel_before_sync(self):
+        other={k:v for k,v in self.g.items() if k not in ('base','id')}
+        backup(other)
+        self.g['mirror']=str(self.home/'mirror')
+        (self.home/'mirror').mkdir()
+        self.open_app()
+        self.listing.selection_set(0)
+        self.buttons['Continuar desde esta rama'].invoke()
+        self.ask.assert_called_once()
+        self.assertIn('juego está cerrado',self.ask.call_args.args[1])
+        self.unchanged()
+
+    def test_trial_cancel_and_rollback_single_question(self):
+        import Partidas as app
+        self.slot.write_bytes(b'one')
+        app.begin_trial(self.g)
+        self.slot.write_bytes(b'two')
+        self.open_app()
+        trial=self.buttons['Terminar prueba · volver o conservar']
+        with patch('tkinter.messagebox.askyesnocancel',side_effect=[None,True]) as question:
+            trial.invoke()
+            self.unchanged()
+            trial.invoke()
+            self.assertEqual(question.call_count,2)
+            self.assertIn('juego cerrado',question.call_args.args[1])
+        self.ask.assert_not_called()
+        self.error.assert_not_called()
+        self.assertEqual(self.slot.read_bytes(),b'one')
+
 if __name__ == '__main__':
     unittest.main()

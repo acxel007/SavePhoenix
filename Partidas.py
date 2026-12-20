@@ -601,6 +601,14 @@ def rollback(g,require_closed=None):
     del g['trial']
     return old
 
+def verify_game_closed(g):
+    """A configured executable must be verifiable, including in worker callbacks."""
+    import vigilancia
+    exe=g.get('exe')
+    if not exe or not Path(exe).is_file() or vigilancia.snapshot([exe]).get(exe) is not False:
+        raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+
+
 def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
     """Return local/online mode, or None if the user declines offline play."""
     s,_=paths(g)
@@ -609,6 +617,8 @@ def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
     available=True
     if 'account' in g and connection is None:
         available=False
+    elif not g.get('exe') or require_closed is None:
+        raise ValueError(tr('Pendiente de configurar'))
     elif 'account' in g:
         from requests.exceptions import ConnectionError,Timeout
         try: sync()
@@ -674,7 +684,7 @@ def library_link(games,item,session,guard):
 
 
 def library_candidate(games,item,session,guard):
-    import drive_folders,nube,vigilancia
+    import drive_folders,nube
     from ubicaciones import journal,location_rows
     match=library_link(games,item,session,guard)
     if not match:return None
@@ -685,8 +695,7 @@ def library_candidate(games,item,session,guard):
         raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
     exe=g.get('exe')
     if not exe or not Path(exe).is_file():raise ValueError(tr('Pendiente de configurar'))
-    if vigilancia.snapshot([exe]).get(exe) is not False:
-        raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+    verify_game_closed(g)
     original=[(Path(r['path']),r['kind']) for r in location_rows(g)]
     if any(os.path.lexists(p) for p in (restore_marker(Path(g['save'])),journal(roots(g)),journal(original))):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
@@ -741,6 +750,7 @@ def main():
                 done('error')
                 raise
             if result!='pending':done(result or 'error')
+            return result
         return invoke
 
     root.title('SavePhoenix  •  '+app_version)
@@ -892,10 +902,12 @@ def main():
     def run(fn, *, standalone=False):
         if zip_job:return
         # Library operations manage their own commit. Refresh can recover local files.
+        result=None
         try:
-            try: fn()
+            try: result=fn()
             finally:
-                if not standalone and not zip_job:save_settings()
+                if result!='cancel' and not standalone and not zip_job:save_settings()
+            if result=='cancel':return
         except Exception as e:
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
@@ -1336,6 +1348,13 @@ def main():
         except OSError: seen=None
         if seen is not False:
             raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+    def guard_restore(g):
+        enabled(g)
+        if g.get('exe'):verify_game_closed(g)
+    def confirm_restore(g,title,prompt):
+        if not g.get('exe'):
+            prompt+='\n'+tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')
+        return msg.askyesno(title,prompt,parent=root,default='no')
     def startup():
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run',0,winreg.KEY_SET_VALUE|winreg.KEY_QUERY_VALUE) as k:
@@ -1364,10 +1383,14 @@ def main():
                 guard_closed(g)
                 begin_trial(g)
                 status.config(text=tr('Prueba activa. Jugá y luego elegí Terminar prueba.'))
+            else:return 'cancel'
             return
+        guard_restore(g)
         answer=msg.askyesnocancel(tr('Terminar prueba'),tr('Con el juego cerrado, ¿volver al respaldo anterior?\nSí · Restaurar la carpeta completa y guardar aparte el progreso de prueba.\nNo · Conservar los cambios y crear un respaldo local.\nCancelar · Seguir en prueba.'))
+        if answer is None:return 'cancel'
+        guard_restore(g)
         if answer is True:
-            status.config(text=tr('Restaurada. Progreso de prueba en ')+str(rollback(g,require_closed=lambda:guard_closed(g))))
+            status.config(text=tr('Restaurada. Progreso de prueba en ')+str(rollback(g,require_closed=lambda:guard_restore(g))))
         elif answer is False:
             backup(g,guard=guard_idle)
             del g['trial']
@@ -1498,9 +1521,7 @@ def main():
                 raise PermissionError()
         def closed(g):
             identity()
-            exe=g['exe']
-            if not Path(exe).is_file() or vigilancia.snapshot([exe]).get(exe) is not False:
-                raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+            verify_game_closed(g)
         def release():
             nonlocal zip_job
             zip_job=False
@@ -1890,6 +1911,7 @@ def main():
             msg.showerror('SavePhoenix',name+' · '+text,parent=root)
         def guard():
             guard_processes(exes)
+            if action=='apply_import' and g.get('exe'):verify_game_closed(g)
         def destinations():
             validate_roots(g)
             result=[]
@@ -2074,11 +2096,11 @@ def main():
             raise
     def apply():
         g=game()
-        enabled(g)
+        guard_restore(g)
         if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
         expected=ready.get(pick.get())
         if not expected:raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        old=apply_ready(g,expected,lambda:guard_closed(g))
+        old=apply_ready(g,expected,lambda:guard_restore(g))
         status.config(text=tr('Carpeta anterior en ')+str(old))
         return 'ok'
     def report():
@@ -2234,25 +2256,26 @@ def main():
     def recover(done):
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
-        enabled(g)
+        guard_restore(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
         if manual_data(g):return manual_job(pick.get(),g,'restore',p,done)
         prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
-        if msg.askyesno(tr('Restaurar'),prompt):
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
+        if confirm_restore(g,tr('Restaurar'),prompt):
+            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g))))
             return 'ok'
         return 'cancel'
     def choose():
         g=game()
-        enabled(g)
+        guard_restore(g)
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
         p=rows[versions.curselection()[0]]
-        if not msg.askyesno(tr('Resolver conflicto'),preview(g,p)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)): return
+        if not confirm_restore(g,tr('Resolver conflicto'),preview(g,p)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)):return 'cancel'
+        guard_restore(g)
         original=graph(g)[0]
         if intercambio.connected(g): sync()
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        old=resolve(g,p,require_closed=lambda:guard_closed(g))
+        old=resolve(g,p,require_closed=lambda:guard_restore(g))
         save_settings()
         if intercambio.connected(g): sync()
         status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
@@ -2261,12 +2284,12 @@ def main():
         g=game()
         enabled(g)
         if not g.get('exe') or not Path(g['exe']).is_file():
-            if not choose_executable(g):return
+            if not choose_executable(g):return 'cancel'
         guard_closed(g)
         mode=prepare_to_play(
             g,connection,sync,
             lambda:msg.askyesno(tr('Jugar sin sincronizar'),tr('Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?')),
-            require_closed=lambda:guard_closed(g))
+            require_closed=lambda:guard_restore(g))
         if mode is None:return
         save_settings()
         guard_closed(g)
