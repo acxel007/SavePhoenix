@@ -15,3 +15,11 @@ In **Configure game**, add only folders or files dedicated to the game's save da
 Local paths and list order may differ between computers. For example, `DesktopSaves` and `HandheldSaveData` can both use the ID `progress`. Folder IDs match folders and file IDs match files. If IDs or types do not match the backup, SavePhoenix will not replace your saves.
 
 Keep ZIP files from earlier betas that recorded multiple locations by position only. SavePhoenix cannot verify those location mappings, so it will not automatically restore them or guess a destination. Close the game, verify your local files, and create a new backup from the device with the correct progress. Older single-folder backups remain compatible. If uncertain, practice on dummy files first.
+
+## Catálogo local de Windows / Local Windows catalog
+
+[Ubicaciones y fuentes oficiales por AppID](GUIA.md#buscar-partidas-conocidas--prototipo-de-windows) · [English guide and sources](GUIDE.en.md) · [Microsoft Known Folder IDs](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid) · [SHGetKnownFolderPath](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath)
+
+La búsqueda usa las carpetas de Windows del usuario actual. Solo admite un perfil local estándar en una unidad fija y sus rutas predeterminadas `AppData/Roaming`, `Documents` y `Saved Games`. No crea carpetas, enumera subdirectorios de partidas ni lee su contenido. Si Documentos está redirigido, por ejemplo a OneDrive, elegí la ubicación manualmente. La existencia de una carpeta no prueba que contenga el progreso actual.
+
+The lookup uses the current Windows user's known folders. Only the standard paths above in a standard profile on a fixed local drive qualify. It does not create folders, list save subdirectories or read save contents. Select redirected folders manually, including Documents moved to OneDrive. A folder’s presence does not prove it holds current progress.

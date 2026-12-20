@@ -49,3 +49,9 @@ Para identificar etapas lentas, abra **Ver opções** antes de adicionar ou conf
 ## Possível encerramento inesperado
 
 Um marcador local guarda apenas o estado da sessão. Não identifica a causa de uma interrupção e pode falhar se não houver acesso ao arquivo. Se o aplicativo iniciar minimizado, restaure a janela para ver o aviso. **Revisar relatório** mostra a versão atual e o código `POSSIBLE_UNCLEAN_EXIT`. Salvar gera um ZIP local de texto e remove o aviso. **Adiar** ou fechar mantém um único aviso para a próxima abertura. **Descartar aviso** remove o aviso sem exportar. Nada é enviado. Use **Relatar problema** separadamente para adicionar detalhes. Uma falha na inicialização pode deixar um código genérico e a versão em `startup-error-v1.txt`. Registros antigos não são lidos nem anexados.
+
+## Buscar partidas conhecidas no Windows
+
+Em **Adicionar → Adicionar jogo**, escolha **Buscar partidas conhecidas** com o jogo fechado. A busca local verifica instalações completas da Steam e caminhos padrão do perfil atual em disco fixo. **Avançado · Buscar por AppID** permite consultar o caminho sem confirmar a instalação. Revise a pasta e confirme antes de salvar. A busca não lê partidas nem inicia backup ou restauração.
+
+Além de Stardew Valley e Factorio, esta branch inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas, Epic, GOG e outros jogos, selecione manualmente o local correto.

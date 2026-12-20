@@ -70,6 +70,12 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 
 - [Stardew Valley](https://store.steampowered.com/app/413150/) · `413150` · [`%APPDATA%\StardewValley\Saves`](https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/)
 - [Factorio](https://store.steampowered.com/app/427520/) · `427520` · [`%APPDATA%\Factorio\saves`](https://wiki.factorio.com/Application_directory)
+- [Cyberpunk 2077](https://store.steampowered.com/app/1091500/) · `1091500` · [`%USERPROFILE%\Saved Games\CD Projekt Red\Cyberpunk 2077`](https://support.cdprojektred.com/en/cyberpunk%20/pc/sp-technical/issue/1706/where-are-my-game-saves-located)
+- [The Witcher 3: Wild Hunt](https://store.steampowered.com/app/292030/) · `292030` · [`%USERPROFILE%\Documents\The Witcher 3\gamesaves`](https://support.cdprojektred.com/en/witcher-3/pc/sp-technical/issue/2599/how-do-i-perform-a-clean-install-of-the-game-1)
+- [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
+- [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
+
+Estas cuatro incorporaciones desde Cyberpunk 2077 están en desarrollo y no se incluyen en el ZIP Feedback 01 ya entregado. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
 
 Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **Solo en esta PC** sin JSON. Ver una sugerencia no respalda ni restaura.
 

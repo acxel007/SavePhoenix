@@ -10,46 +10,86 @@ CATALOG = (
          source='https://www.stardewvalley.net/missing-corrupt-save-file-troubleshooting-guide/'),
     dict(appid='427520', title='Factorio', root='Roaming', relative='Factorio/saves',
          source='https://wiki.factorio.com/Application_directory'),
+    dict(appid='1091500', title='Cyberpunk 2077', root='Saved Games',
+         relative='CD Projekt Red/Cyberpunk 2077',
+         source='https://support.cdprojektred.com/en/cyberpunk%20/pc/sp-technical/issue/1706/where-are-my-game-saves-located'),
+    dict(appid='292030', title='The Witcher 3: Wild Hunt', root='Documents',
+         relative='The Witcher 3/gamesaves',
+         source='https://support.cdprojektred.com/en/witcher-3/pc/sp-technical/issue/2599/how-do-i-perform-a-clean-install-of-the-game-1'),
+    dict(appid='1145350', title='Hades II', root='Saved Games',
+         relative='Hades II',
+         source='https://www.supergiantgames.com/faqs/hades-ii/'),
+    dict(appid='377160', title='Fallout 4', root='Documents',
+         relative='My Games/Fallout4/Saves',
+         source='https://help.bethesda.net/app/answers/detail/a_id/33403/'),
 )
 
+_FOLDERS = {
+    'Profile': '5E6C858F-0E22-4760-9AFE-EA3317B67173',
+    'Roaming': '3EB685DB-65F9-4CF6-A03A-E3EF65729F3D',
+    'Documents': 'FDD39AD0-238F-46AF-ADB4-6C85480369C7',
+    'Saved Games': '4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4',
+}
+_DEFAULTS = {'Roaming': 'AppData/Roaming', 'Documents': 'Documents', 'Saved Games': 'Saved Games'}
 
-def _trusted_profile(profile, roaming):
+
+def _trusted_profile(profile, folder, kind='Roaming'):
     base = PureWindowsPath(profile)
-    return (base.is_absolute() and re.fullmatch(r'[A-Za-z]:', base.drive)
-            and len(base.parts) >= 3 and '..' not in base.parts
-            and PureWindowsPath(roaming) == base / 'AppData' / 'Roaming')
+    return (kind in _DEFAULTS and base.is_absolute() and bool(re.fullmatch(r'[A-Za-z]:', base.drive))
+            and len(base.parts) == 3 and base.parts[1].casefold() == 'users'
+            and base.name.casefold() not in ('..', 'default', 'public', 'all users', 'default user')
+            and not base.name.endswith((' ', '.')) and not re.search(r'[<>:"|?*]', base.name)
+            and PureWindowsPath(folder) == base / _DEFAULTS[kind])
 
 
-def _roaming():
-    if os.name != 'nt':
+def _known_folder(kind):
+    import ctypes as c
+    from uuid import UUID
+
+    guid = (c.c_uint32 * 4).from_buffer_copy(UUID(_FOLDERS[kind]).bytes_le)
+    get = c.windll.shell32.SHGetKnownFolderPath
+    get.argtypes = [c.c_void_p, c.c_uint32, c.c_void_p, c.POINTER(c.c_void_p)]
+    get.restype = c.c_long
+    free = c.windll.ole32.CoTaskMemFree
+    free.argtypes = [c.c_void_p]
+    free.restype = None
+    out = c.c_void_p()
+    try:
+        # KF_FLAG_DONT_VERIFY, current path of current user. Never request creation.
+        if get(c.byref(guid), 0x4000, None, c.byref(out)) or not out.value:
+            raise OSError('Known folder unavailable')
+        return c.wstring_at(out)
+    finally:
+        if out.value:
+            free(out)
+
+
+def _root(kind):
+    if os.name != 'nt' or kind not in _DEFAULTS:
         return None
     import ctypes
-    # Current user shell folders, without CSIDL_FLAG_CREATE or environment expansion here.
-    def folder(csidl):
-        out = ctypes.create_unicode_buffer(260)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, csidl | 0x4000, None, 0, out):
-            raise OSError()
-        return out.value
-    profile, roaming = folder(0x28), folder(0x1a)
-    if not _trusted_profile(profile, roaming):
+    profile, folder = _known_folder('Profile'), _known_folder(kind)
+    if not _trusted_profile(profile, folder, kind):
         return None
-    root = Path(roaming)
-    if ctypes.windll.kernel32.GetDriveTypeW(root.anchor) != 3:  # DRIVE_FIXED
+    if ctypes.windll.kernel32.GetDriveTypeW(PureWindowsPath(profile).anchor) != 3:
         return None
-    return root
+    return Path(folder)
 
 
 def locate(appid):
     """Return one exact match or decline. Never enumerate directories or open saves."""
     matches = [row for row in CATALOG if row['appid'] == appid]
-    if len(matches) != 1 or matches[0]['root'] != 'Roaming':
+    if len(matches) != 1 or matches[0]['root'] not in _DEFAULTS:
         return None
     row = matches[0]
     parts = row['relative'].split('/')
-    if len(parts) != 2 or not all(re.fullmatch('[A-Za-z0-9_-]+', p) for p in parts):
+    if not 1 <= len(parts) <= 3 or not all(
+            re.fullmatch(r'[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*', p) for p in parts):
+        return None
+    if len(parts) == 1 and (row['root'], parts[0]) != ('Saved Games', 'Hades II'):
         return None
     try:
-        root = _roaming()
+        root = _root(row['root'])
         if not root or not root.is_absolute() or '..' in root.parts:
             return None
         path = root.joinpath(*parts)
@@ -59,7 +99,7 @@ def locate(appid):
                     or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
                 return None
         return row['title'], path
-    except OSError:
+    except (OSError, AttributeError, ValueError):
         return None
 
 
