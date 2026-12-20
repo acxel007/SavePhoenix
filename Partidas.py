@@ -740,7 +740,7 @@ def main():
             except Exception:
                 done('error')
                 raise
-            if result!='pending':done(result or 'ok')
+            if result!='pending':done(result or 'error')
         return invoke
 
     root.title('SavePhoenix  •  '+app_version)
@@ -1390,6 +1390,7 @@ def main():
         status.config(text=tr('Carpeta de Drive lista.') if g.get('drive_folder') and not g.get('id') else
                       tr('Copias sincronizadas con Google Drive.') if 'account' in g else
                       tr('Carpeta actualizada. Confirmá la subida en tu proveedor.') if g.get('mirror') else tr('Historial local actualizado.'))
+        return 'ok'
     def background(task,done):
         result=queue.SimpleQueue()
         def worker():
@@ -2064,7 +2065,7 @@ def main():
                 prompt=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+warning()
                 if not msg.askyesno(category_label(g['category']),prompt,parent=root):
                     release()
-                    return
+                    return 'cancel'
             status.config(text=(tr('Respaldando…') if action=='save' else tr('Verificando respaldos…'))+' · '+name)
             background(prepare,confirm if action=='restore' else finish)
             return 'pending'
@@ -2079,6 +2080,7 @@ def main():
         if not expected:raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
         old=apply_ready(g,expected,lambda:guard_closed(g))
         status.config(text=tr('Carpeta anterior en ')+str(old))
+        return 'ok'
     def report():
         guard_idle()
         g=games.get(pick.get(),{})
@@ -2111,6 +2113,7 @@ def main():
         save_settings()
         status.config(text=tr('Copia local verificada · sincronización pendiente') if g.get('pending_upload')
                       else tr('Copia local verificada o sin cambios. '))
+        return 'ok'
     def configure_external():
         nonlocal zip_job
         g=game()
@@ -2182,7 +2185,7 @@ def main():
                 root.after(100,finish)
                 return
             release()
-            done('error' if error else 'ok')
+            done('error' if error is not None else 'ok')
             if automatic:
                 binding=g['external']
                 if error is None:
@@ -2214,7 +2217,7 @@ def main():
             if importing:
                 selected=fd.askopenfilename(parent=root,title=tr('Importar respaldo'),filetypes=[('SavePhoenix','PG-*.zip')])
                 if not selected:return 'cancel'
-                if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return
+                if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return 'cancel'
                 source,destination=Path(selected),Path(profile['cloud'])
             elif not automatic:
                 folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
@@ -2238,7 +2241,8 @@ def main():
         prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
         if msg.askyesno(tr('Restaurar'),prompt):
             status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
-        else:return 'cancel'
+            return 'ok'
+        return 'cancel'
     def choose():
         g=game()
         enabled(g)

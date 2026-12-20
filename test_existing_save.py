@@ -177,6 +177,8 @@ class ExistingSave(unittest.TestCase):
                 if not listing.winfo_viewable():return root.after(30,select_copy,cancel)
                 labels.extend(listing.get(0,'end'))
                 options={w.cget('text'):w for w in tree(panel) if isinstance(w,ttk.Button)}
+                if cancel=='close':
+                    return panel.tk.call(panel.protocol('WM_DELETE_WINDOW'))
                 if cancel:return options['Cancelar'].invoke()
                 listing.selection_set(0)
                 listing.event_generate('<<ListboxSelect>>')
@@ -191,6 +193,8 @@ class ExistingSave(unittest.TestCase):
             click(apply)
             root.after(30,select_copy,True)
             click(apply)
+            root.after(30,select_copy,'close')
+            click(apply)
             self.assertIn('Partida importada',str(labels))
             self.assertIn('Copia anterior a restauración',str(labels))
             self.assertIn('KiB',str(labels))
@@ -199,7 +203,7 @@ class ExistingSave(unittest.TestCase):
             self.assertEqual(self.old.read_bytes(),b'old')
             self.assertEqual(list(self.cache.iterdir()),[self.cache/self.g['id']])
             totals=json.loads(session.preview())['totals']
-            for op,outcome,count in [('import','cancel',1),('import','ok',1),('restore','cancel',2),('restore','ok',1)]:
+            for op,outcome,count in [('import','cancel',1),('import','ok',1),('restore','cancel',3),('restore','ok',1)]:
                 self.assertEqual(sum(r['count'] for r in totals if r['operation']==op and r['result']==outcome),count)
             exchange.assert_not_called()
             connect.assert_not_called()

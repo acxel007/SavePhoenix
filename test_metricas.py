@@ -82,6 +82,36 @@ class MetricsTests(unittest.TestCase):
         s.consent(False)
         with self.assertRaises(PermissionError):s.export(self.home/'other.json',shown,True,())
 
+    def test_export_short_write_and_destination_race(self):
+        s=self.session
+        s.consent(True)
+        s.start('import')('cancel')
+        shown=s.preview()
+        target=self.home/'summary.json'
+        write=os.write
+        def short(fd,data):
+            return write(fd,data[:5])
+        with patch('metricas.os.write',side_effect=short),self.assertRaises(OSError):
+            s.export(target,shown,True,())
+        self.assertEqual(list(self.home.iterdir()),[])
+        with patch('metricas.os.fsync',side_effect=OSError('full')),self.assertRaises(OSError):
+            s.export(target,shown,True,())
+        self.assertEqual(list(self.home.iterdir()),[])
+        def concurrent(fd):
+            target.write_bytes(b'other')
+        with patch('metricas.os.fsync',side_effect=concurrent),self.assertRaises(FileExistsError):
+            s.export(target,shown,True,())
+        self.assertEqual(list(self.home.iterdir()),[target])
+        self.assertEqual(target.read_bytes(),b'other')
+
+    def test_version_in_reports(self):
+        import diagnostico
+        self.session.consent(True)
+        self.session.start('backup')('ok')
+        self.assertNotIn('PL01',metricas.VERSION)
+        self.assertIn(metricas.VERSION,diagnostico.report_text(metricas.VERSION))
+        self.assertEqual(json.loads(self.session.preview())['version'],metricas.VERSION)
+
     def test_tk_consent_and_summary(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
@@ -124,6 +154,7 @@ class MetricsTests(unittest.TestCase):
             db.save_games({'private-game':dict(save=str(save),cloud=str(cache),mode='manual')})
             db.close()
             Partidas.main()
+            self.assertIn(metricas.VERSION,root.title())
             root.update()
             language=next(w for w in descendants(root) if isinstance(w,ttk.Combobox)
                           and tuple(w.cget('values'))==tuple(idiomas.names.values()))

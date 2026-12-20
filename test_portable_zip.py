@@ -59,7 +59,15 @@ class PortableZipTests(unittest.TestCase):
                 time.sleep(.01)
             self.assertFalse(export.instate(['disabled']))
 
-        with (patch.dict(os.environ, LOCALAPPDATA=str(home), HOME=str(home)),
+        import metricas
+        session=metricas.Session()
+        session.consent(True)
+        def count(outcome):
+            rows=json.loads(session.preview() or '{"totals":[]}')['totals']
+            return sum(r['count'] for r in rows if r['operation']=='import' and r['result']==outcome)
+
+        with (patch('metricas.Session',return_value=session),
+              patch.dict(os.environ, LOCALAPPDATA=str(home), HOME=str(home)),
               patch.object(Path, 'home', return_value=home),
               patch('idiomas.current', 'es'),
               patch('nube.credentials_path', return_value=home/'absent'),
@@ -67,7 +75,7 @@ class PortableZipTests(unittest.TestCase):
               patch.object(tk, 'Tk', return_value=root),
               patch.object(root, 'mainloop'),
               patch.object(filedialog, 'askdirectory', return_value='') as folder,
-              patch.object(messagebox, 'askyesno', return_value=True),
+              patch.object(messagebox, 'askyesno', return_value=True) as confirm,
               patch.object(messagebox, 'showerror') as error):
             db = perfil_db.ProfileDB()
             db.save_games({'Demo': dict(self.g, mode='manual'), 'Destino': self.target})
@@ -100,18 +108,38 @@ class PortableZipTests(unittest.TestCase):
                     for label in ('Restaurar versión seleccionada', 'Cambiar de cuenta de Google',
                                   'Importar respaldo PG (.zip)', 'Exportar respaldo'):
                         self.assertTrue(buttons[label].instate(['disabled']))
+                    if button==import_zip:
+                        self.assertEqual(count('ok'),0)
+                        button.invoke()  # Disabled while reserved. No second operation.
                     wait_idle()
                     self.assertEqual(responsive, [True])
 
+            import_zip=buttons['Importar respaldo PG (.zip)']
             exercise(export)
             picker = next(w for w in widgets(root) if isinstance(w, ttk.Combobox) and w.get() == 'Demo')
             picker.set('Destino')
             picker.event_generate('<<ComboboxSelected>>')
             root.update()
-            with patch.object(filedialog, 'askopenfilename', return_value=str(next(self.usb.iterdir()))):
-                exercise(buttons['Importar respaldo PG (.zip)'])
-            self.assertEqual(versions.size(), 1)
-            error.assert_called_once()
+            with patch.object(filedialog,'askopenfilename',return_value='') as choose:
+                import_zip.invoke()
+                self.assertEqual(count('cancel'),1)
+                choose.return_value=str(next(self.usb.iterdir()))
+                confirm.return_value=False
+                import_zip.invoke()
+                self.assertEqual(count('cancel'),2)
+                self.assertEqual(count('ok'),0)
+                self.assertEqual(list(self.history.iterdir()),[])
+                self.assertEqual(versions.size(),0)
+                confirm.return_value=True
+                with patch.object(app,'portable_zip',side_effect=OSError):
+                    import_zip.invoke()
+                    wait_idle()
+                self.assertEqual(count('error'),1)
+                self.assertEqual(list(self.history.iterdir()),[])
+                exercise(import_zip)
+            self.assertEqual(versions.size(),1)
+            self.assertEqual([count(k) for k in ('cancel','error','ok')],[2,1,1])
+            self.assertEqual(error.call_count,2)
             self.assertEqual(self.slot.read_bytes(), b'three')
 
     def export(self, guard=lambda:None):

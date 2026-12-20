@@ -3,11 +3,12 @@ import json
 import math
 import os
 from pathlib import Path
+import tempfile
 import time
 
 from idiomas import tr
 
-VERSION = 'Beta privada · PL01'
+VERSION = 'Beta privada - Metricas 01'
 OPERATIONS = ('add', 'configure', 'backup', 'sync', 'restore', 'import')
 RESULTS = ('ok', 'error', 'cancel')
 LIMIT = 1000
@@ -83,8 +84,30 @@ class Session:
             protected.extend(Path(profile[k]) for k in ('cloud','mirror') if profile.get(k))
         if any(path.resolve().is_relative_to(p.resolve()) for p in protected):
             raise PermissionError()
-        with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os,'O_BINARY',0), 0o600),'wb') as stream:
-            stream.write(shown.encode('utf-8'))
+        # Never expose a partial JSON or overwrite a file created during export.
+        payload = shown.encode('utf-8')
+        fd, temporary = tempfile.mkstemp(dir=path.parent, suffix='.partial')
+        tmp = Path(temporary)
+        identity = os.fstat(fd)
+        try:
+            try:
+                if os.write(fd, payload) != len(payload):
+                    raise OSError('Incomplete export')
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            if not os.path.samestat(identity, tmp.lstat()):
+                raise PermissionError()
+            if os.name == 'nt':
+                os.rename(tmp, path)  # Windows rename refuses an existing target.
+            else:
+                os.link(tmp, path)
+        finally:
+            try:
+                if os.path.samestat(identity, tmp.lstat()):
+                    tmp.unlink()
+            except FileNotFoundError:
+                pass
 
 
 def dialog(parent, session, profiles, dismiss):
