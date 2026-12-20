@@ -366,13 +366,65 @@ def import_kind(g):
     return roots(g)[0][1]
 
 
-def check_save_payload(name,stream):
+def checked_import_store(g):
+    store=import_store(g)
+    dest=Path(g['save'])
+    if not (dest if import_kind(g)=='folder' else dest.parent).is_dir():
+        raise ValueError(tr('Falta la carpeta de partidas. Abrí el juego, guardá una vez, cerralo y revisá la ubicación configurada.'))
+    for p in (store.parent,store):
+        if os.path.lexists(p):
+            check(p)
+            if getattr(p.lstat(),'st_file_attributes',0)&1024 or not p.is_dir():
+                raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+    return store
+
+
+def import_choices(g):
+    store=checked_import_store(g)
+    if not store.exists():return []
+    choices=[]
+    for p in store.iterdir():
+        if not re.fullmatch(r'(USB|PRE)-\d{8}-\d{6}--?[a-f0-9]{64}\.spimport',p.name):continue
+        check(p)
+        st=p.lstat()
+        if getattr(st,'st_file_attributes',0)&1024 or not p.is_file():continue
+        kind=tr('Partida importada') if p.name.startswith('USB-') else tr('Copia anterior a restauración')
+        stamp=datetime.datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M:%S')
+        choices.append((st.st_mtime_ns,p,f'{stamp}   ·   {kind}   ·   {st.st_size/1024:.1f} KiB'))
+    return sorted(choices,reverse=True)
+
+
+def check_save_name(name):
     from ubicaciones import check_private_name
     for part in name.split('/'):check_private_name(part)
-    if (Path(name).suffix.lower() in {'.exe','.dll','.msi','.com','.bat','.cmd','.ps1','.vbs',
-            '.js','.jar','.lnk','.url','.scr','.sys','.hta','.reg','.sh','.py','.zip','.rar','.7z'}
-            or stream.read(4).startswith((b'MZ',b'PK\x03\x04',b'PK\x05\x06',b'\x7fELF',b'#!'))):
+    if Path(name).suffix.lower() in {'.exe','.dll','.msi','.com','.bat','.cmd','.ps1','.vbs',
+            '.js','.jar','.lnk','.url','.scr','.sys','.hta','.reg','.sh','.py','.rar','.7z'}:
         raise ValueError(tr('Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP PG usá Importar respaldo.'))
+
+
+def check_save_payload(name,stream):
+    check_save_name(name)
+    header=stream.read(4)
+    if header.startswith((b'MZ',b'\x7fELF',b'#!')):
+        raise ValueError(tr('Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP PG usá Importar respaldo.'))
+    if not (name.lower().endswith('.zip') or header in (b'PK\x03\x04',b'PK\x05\x06')):return False
+    # Inspect directory metadata only. Never unpack the game's ZIP.
+    try:
+        with zipfile.ZipFile(stream) as native:
+            if (Path(name).name.upper().startswith('PG-')
+                    or 'index.json' in native.namelist()):
+                raise ValueError(tr('Para respaldos de SavePhoenix usá Importar respaldo PG (.zip).'))
+            for member in native.infolist():
+                key=member.filename.rstrip('/')
+                if (not key or any(x in ('','.','..') or x.endswith((' ','.')) for x in key.split('/'))
+                        or ':' in key or '\\' in key or member.flag_bits&1
+                        or member.external_attr&1024 or (member.external_attr>>16)&0o170000 not in (0,0o100000,0o040000)):
+                    raise ValueError(tr('Ruta no válida'))
+                check_save_name(key)
+                if key.lower().endswith('.zip'):raise ValueError(tr('Ruta no válida'))
+    except zipfile.BadZipFile:
+        raise ValueError(tr('El ZIP no es una partida reconocible. Elegí la ubicación específica del juego.')) from None
+    return True
 
 
 def isolated_save(g,path,store):
@@ -387,13 +439,9 @@ def import_preview(g,source,applying,others,guard):
     guard()
     kind=import_kind(g)
     dest=Path(g['save'])
-    store=import_store(g)
+    store=checked_import_store(g)
     validate_manual_path(dest)
-    for p in (store.parent,store):
-        if os.path.lexists(p):
-            check(p)
-            if getattr(p.lstat(),'st_file_attributes',0)&1024 or not p.is_dir():
-                raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+    if kind=='file':check_save_name(dest.name)
     if any(os.path.lexists(p) for p in (restore_marker(dest),journal(roots(g)))):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
     protected=validate_roots(g)
@@ -408,10 +456,12 @@ def import_preview(g,source,applying,others,guard):
     for i,p in enumerate(protected):
         if any(p.is_relative_to(q) or q.is_relative_to(p) for q in protected[:i]):
             raise ValueError(tr('Separá las carpetas.'))
+    native_zip=False
     def inspect(profile):
+        nonlocal native_zip
         check_manual_tree(profile)
         for _,path in source_files(roots(profile)):
-            with path.open('rb') as stream:check_save_payload(path.name,stream)
+            with path.open('rb') as stream:native_zip |= check_save_payload(path.name,stream)
         return local_files(profile)
     before=inspect(g)
     checksum=None
@@ -431,7 +481,7 @@ def import_preview(g,source,applying,others,guard):
                 raise ValueError(tr('Historial inválido.'))
             for key,h in files.items():
                 with archive.open('data/'+key) as stream:
-                    check_save_payload(dest.name if kind=='file' else key,stream)
+                    native_zip |= check_save_payload(dest.name if kind=='file' else key,stream)
                     stream.seek(0)
                     if hashlib.file_digest(stream,'sha256').hexdigest()!=h:
                         raise ValueError(tr('Falló la verificación.'))
@@ -439,12 +489,12 @@ def import_preview(g,source,applying,others,guard):
         files=inspect(isolated_save(g,source,store))
         if not files:raise ValueError(tr('No hay partidas para respaldar.'))
     guard()
-    return before,files,checksum,file_identity(source),file_identity(dest),file_identity(dest.parent)
+    return before,files,checksum,file_identity(source),file_identity(dest),file_identity(dest.parent),native_zip
 
 
 def import_existing(g,source,applying,others,guard,snapshot):
     store=import_store(g)
-    before,files,checksum,_,dest_id,parent_id=snapshot
+    before,files,checksum,_,dest_id,parent_id,_=snapshot
     def recheck():
         if import_preview(g,source,applying,others,guard)!=snapshot:
             raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
@@ -460,7 +510,7 @@ def import_existing(g,source,applying,others,guard,snapshot):
             write_snapshot(isolated,Path(tmp),sources,expected,None,None,guard)
             archive=Path(tmp)/isolated['id']
             recheck()
-            target=store/(prefix+archive.stem[2:19]+'-'+hash_file(archive)+'.spimport')
+            target=store/(prefix+archive.stem[2:18]+'-'+hash_file(archive)+'.spimport')
             if os.path.lexists(target):raise FileExistsError()
             archive.rename(target)
             fsync_directory(store)
@@ -1775,16 +1825,10 @@ def main():
         g=game()
         guard_closed(g)
         kind=import_kind(g)
-        if applying:
-            if not import_store(g).is_dir():
-                raise ValueError(tr('Primero importá una partida desde USB o disco local.'))
-            source=fd.askopenfilename(parent=root,title=tr('Restaurar importada'),
-                initialdir=str(import_store(g)),filetypes=[('SavePhoenix','*.spimport')])
-        else:
-            choose=fd.askdirectory if kind=='folder' else fd.askopenfilename
-            source=choose(parent=root,title=tr('Partida existente en USB o disco local'))
-        if source:
-            manual_job(pick.get(),g,'apply_import' if applying else 'stage_import',Path(source))
+        if applying:return manual_job(pick.get(),g,'apply_import')
+        choose=fd.askdirectory if kind=='folder' else fd.askopenfilename
+        source=choose(parent=root,title=tr('Partida existente en USB o disco local'))
+        if source:manual_job(pick.get(),g,'stage_import',Path(source))
 
     def manual_job(name,profile,action,archive=None):
         nonlocal zip_job
@@ -1895,6 +1939,48 @@ def main():
                 status.config(text=tr('Restaurando…')+' · '+name)
                 background(lambda:apply(snapshot),finish)
             except Exception as exc:fail(exc)
+        description=None
+        def select_import(choices):
+            if isinstance(choices,Exception):return fail(choices)
+            if not choices:return fail(ValueError(tr('Primero importá una partida desde USB o disco local.')))
+            try:
+                panel=tk.Toplevel(root)
+                panel.configure(bg=arcade.BG)
+                status.config(text=name+' · '+tr('Restaurar importada'))
+                panel.title(tr('Restaurar importada'))
+                panel.transient(root)
+                ttk.Label(panel,text=name+' · '+tr('Historial · hora local')).pack(pady=8)
+                body=ttk.Frame(panel)
+                body.pack(fill='both',expand=True,padx=12)
+                listing=tk.Listbox(body,width=70,height=min(8,len(choices)),exportselection=False,
+                                   bg=arcade.PANEL,fg=arcade.TEXT,selectbackground='#584fa8')
+                scroll=ttk.Scrollbar(body,command=listing.yview)
+                listing.config(yscrollcommand=scroll.set)
+                scroll.pack(side='right',fill='y')
+                listing.pack(fill='both',expand=True)
+                for _,_,label in choices:listing.insert('end',label)
+                def cancel(event=None):
+                    panel.destroy()
+                    release()
+                    status.config(text=previous)
+                def review():
+                    nonlocal archive,description
+                    if not listing.curselection():return
+                    _,archive,description=choices[listing.curselection()[0]]
+                    panel.destroy()
+                    try:background(lambda:import_preview(g,archive,True,others,guard),confirm_import)
+                    except Exception as exc:fail(exc)
+                buttons=ttk.Frame(panel)
+                buttons.pack(pady=10)
+                ttk.Button(buttons,text=tr('Cancelar'),command=cancel).pack(side='left')
+                next_btn=ttk.Button(buttons,text=tr('Revisar copia'),state='disabled',command=review)
+                next_btn.pack(side='left')
+                listing.bind('<<ListboxSelect>>',lambda e:next_btn.config(state='normal' if listing.curselection() else 'disabled'))
+                panel.protocol('WM_DELETE_WINDOW',cancel)
+                panel.bind('<Escape>',cancel)
+                panel.grab_set()
+                listing.focus_set()
+            except Exception as exc:fail(exc)
         def confirm_import(value):
             if isinstance(value,Exception):return fail(value)
             try:
@@ -1903,9 +1989,11 @@ def main():
                     count=len(files),add=len(files.keys()-before.keys()),remove=len(before.keys()-files.keys()),
                     change=sum(files[k]!=before[k] for k in files.keys()&before.keys()))
                 prompt=tr('Origen: {source}\nDestino al restaurar: {dest}\nCopias locales: {store}').format(
-                    source=archive,dest=path,store=import_store(g))
+                    source=description or archive,dest=path,store=tr('Restaurar importada'))
                 question=(tr('¿Reemplazar la partida completa? Se guardará una copia previa si hay progreso.')
                           if applying else tr('¿Guardar solo una copia local sin cifrar? No se restaura ni se sincroniza.'))
+                if value[-1]:
+                    question=tr('Hay datos ZIP. Continuá solo si confirmás que son partidas nativas del juego. Se conservarán sin extraer.')+'\n'+question
                 if not msg.askyesno('SavePhoenix',name+'\n'+prompt+'\n'+summary+'\n'+tr('Confirmá que el juego está cerrado.')+'\n'+question,parent=root):
                     release()
                     status.config(text=previous)
@@ -1926,7 +2014,7 @@ def main():
                     text=tr('Copia local verificada. Para aplicarla usá Restaurar importada.')
                 release()
                 status.config(text=name+' · '+text)
-                msg.showinfo(name,text+('\n'+str(value) if value else ''),parent=root)
+                msg.showinfo(name,text,parent=root)
             except Exception as exc:fail(exc)
         zip_job=True
         try:
@@ -1934,7 +2022,8 @@ def main():
             if action in ('stage_import','apply_import'):
                 applying=action=='apply_import'
                 status.config(text=tr('Verificando respaldos…')+' · '+name)
-                background(lambda:import_preview(g,archive,applying,others,guard),confirm_import)
+                if applying:background(lambda:import_choices(g),select_import)
+                else:background(lambda:import_preview(g,archive,False,others,guard),confirm_import)
                 return
             if action!='restore':
                 prompt=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+warning()

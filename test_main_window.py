@@ -83,8 +83,13 @@ class MainWindow(unittest.TestCase):
                     else:
                         self.assertEqual(root.winfo_height(),min(690,height-88))
                         self.assertLessEqual(root.winfo_rooty()+root.winfo_height(),height)
-                    for label in ('Agregar','Configuración','Respaldar ahora','Restaurar versión seleccionada'):
+                    for label in ('Agregar','Configuración','Respaldar ahora','Restaurar versión seleccionada',
+                                  'Importar partida existente','Restaurar importada','Importar respaldo PG (.zip)'):
                         visible(controls[label])
+                        self.assertGreaterEqual(controls[label].winfo_width(),controls[label].winfo_reqwidth())
+                    history=next(w for w in descendants(root) if isinstance(w,tk.Listbox))
+                    self.assertTrue(history.winfo_viewable())
+                    self.assertGreaterEqual(history.winfo_height(),40)
                     visible(status)
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
             error.assert_not_called()

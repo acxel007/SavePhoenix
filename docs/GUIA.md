@@ -184,8 +184,12 @@ Pulsá **Sincronizar y actualizar historial**. Los ZIP llegan a la caché local.
 
 1. Configurá el juego con **una sola ubicación** y cerralo. En **Historial → Importar partida existente**, elegí la carpeta exacta de la partida antigua o un archivo si el perfil usa un archivo. No elijas la unidad completa ni la carpeta de instalación. Para un ZIP de SavePhoenix usá **Importar respaldo PG (.zip)**.
 2. Revisá el juego, origen, destino y cuántos archivos se agregarían, cambiarían o retirarían. Confirmá y esperá **Copia local verificada** antes de retirar la USB. El original queda intacto. La copia sin cifrar queda en la carpeta personal, dentro de `.savephoenix-imports`, separada del historial, Drive y el envío automático.
-3. Para aplicarla, elegí **Restaurar importada** y el archivo `USB-…spimport` de esa ubicación. Confirmá solo si querés reemplazar **todo** el contenido indicado. Si hay progreso actual, se verifica primero una copia `PRE-…spimport`. Para volver atrás, elegí esa copia en **Restaurar importada**.
+3. En **Restaurar importada**, elegí una **Partida importada** por fecha y hora local y tamaño. Pulsá **Revisar copia** y confirmá solo si querés reemplazar **todo** el contenido indicado. Si había progreso, para volver atrás elegí **Copia anterior a restauración** en esa misma lista.
 4. Comprobá el progreso. **Respaldar ahora** crea una versión normal si hay cambios. Después de restaurar, las copias al cerrar y la sincronización siguen las opciones del perfil.
+
+Si falta la carpeta después de reinstalar, abrí el juego, guardá una vez, cerralo y comprobá el destino antes de reintentar. SavePhoenix no crea una ruta sin verificar.
+
+Si el juego guarda en ZIP (por ejemplo, Factorio), confirmá que esos archivos son partidas nativas. SavePhoenix revisa los nombres y atributos internos y conserva el archivo entero sin descomprimirlo. No uses esta opción para paquetes de transporte. Se rechazan ZIP anidados, cifrados o con `index.json` en la raíz.
 
 Usá solo partidas de confianza. Se rechazan enlaces, programas y datos sensibles reconocibles. El filtro no garantiza que el contenido sea seguro ni que sea compatible con el juego. No se admiten ZIP genéricos ni perfiles con varias ubicaciones.
 

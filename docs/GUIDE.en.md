@@ -175,8 +175,12 @@ Select **Sync and refresh history** to fetch the archives into the local cache. 
 
 1. Configure the game with **one save location** and close it. Under **History → Import existing save**, choose the exact old save folder or a file for a single-file profile. Avoid the entire drive and installation directory. Use **Import PG backup (.zip)** for a SavePhoenix ZIP.
 2. Check the game, source, destination and counts of new, changed and removed files. Confirm and wait for **Local copy verified** before unplugging USB. The original stays intact. The unencrypted copy goes under `.savephoenix-imports` in your home directory, outside normal history, Drive and automatic transfers.
-3. To apply it, use **Restore imported save** and choose the matching `USB-…spimport` file. Confirm only if you want to replace the **entire** save at that location. Existing progress is backed up and verified first as `PRE-…spimport`. Choose that file in **Restore imported save** to roll back.
+3. Under **Restore imported save**, select an **Imported save** by local date, time and size. Click **Review copy** and confirm only if you want to replace the **entire** save at that location. To recover previous progress, choose **Pre-restore backup** from the same list.
 4. Check your progress. **Back up now** adds a normal version if anything changed. After restoration, backup on exit and syncing follow the profile settings.
+
+If the save folder is missing after reinstalling, start the game, save once, close it and check the destination before retrying. SavePhoenix will not create an unverified path.
+
+For games with ZIP saves (such as Factorio), confirm these are native saves. SavePhoenix checks entry names and attributes and preserves the entire file without extracting it. Do not use this option for transport archives. Nested or encrypted ZIPs and archives with a top-level `index.json` are rejected.
 
 Only use trusted saves. Links, recognizable programs and sensitive data are rejected. Filtering cannot guarantee safety or game compatibility. Generic ZIPs and multiple save locations are unsupported.
 

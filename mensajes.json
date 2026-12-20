@@ -1,4 +1,32 @@
 {
+  "Partida importada": {
+    "en": "Imported save",
+    "pt": "Partida importada"
+  },
+  "Copia anterior a restauración": {
+    "en": "Pre-restore backup",
+    "pt": "Backup anterior à restauração"
+  },
+  "Revisar copia": {
+    "en": "Review copy",
+    "pt": "Revisar cópia"
+  },
+  "Para respaldos de SavePhoenix usá Importar respaldo PG (.zip).": {
+    "en": "For SavePhoenix backups use Import PG backup (.zip).",
+    "pt": "Para backups do SavePhoenix use Importar backup PG (.zip)."
+  },
+  "El ZIP no es una partida reconocible. Elegí la ubicación específica del juego.": {
+    "en": "Unrecognized ZIP. Choose the specific game save location.",
+    "pt": "ZIP não reconhecido. Escolha o local específico da partida."
+  },
+  "Falta la carpeta de partidas. Abrí el juego, guardá una vez, cerralo y revisá la ubicación configurada.": {
+    "en": "Save folder missing. Open the game, save once, close it and check the configured location.",
+    "pt": "Pasta de partidas ausente. Abra o jogo, salve uma vez, feche e confira o local configurado."
+  },
+  "Hay datos ZIP. Continuá solo si confirmás que son partidas nativas del juego. Se conservarán sin extraer.": {
+    "en": "ZIP data found. Continue only if you confirm these are native game saves. They will remain intact, without extraction.",
+    "pt": "Dados ZIP encontrados. Continue apenas se confirmar que são partidas nativas do jogo. Serão mantidos sem extração."
+  },
   "Importar respaldo PG (.zip)": {
     "en": "Import PG backup (.zip)",
     "pt": "Importar backup PG (.zip)"

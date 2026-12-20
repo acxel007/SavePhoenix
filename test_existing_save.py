@@ -47,6 +47,32 @@ class ExistingSave(unittest.TestCase):
             self.assertEqual(app.history(self.g),original)
             self.assertEqual(self.g,initial)
 
+    def test_native_zip_opaque_and_transport_rejected(self):
+        import zipfile
+        import shutil
+        for name in ('world.zip','slot.sav'):
+            source=self.usb/name
+            with zipfile.ZipFile(source,'w') as z:z.writestr('world/level.dat',b'level')
+            content=source.read_bytes()
+            self.assertTrue(self.preview(self.usb)[-1])
+            staged=self.commit(self.usb)
+            prior=self.commit(staged,True)
+            self.assertEqual((self.save/name).read_bytes(),content)
+            self.assertFalse((self.save/'world').exists())
+            self.commit(prior,True)
+            source.unlink()
+        for member in ('game.exe','passwords.txt','../save.dat'):
+            with zipfile.ZipFile(source,'w') as z:z.writestr(member,b'x')
+            with self.assertRaises(ValueError):self.preview(self.usb)
+        shutil.copyfile(self.cache/self.g['id'],source)
+        with self.assertRaises(ValueError):self.preview(self.usb)
+
+    def test_missing_destination(self):
+        self.save.rename(self.home/'away')
+        with patch('idiomas.current','es'),self.assertRaisesRegex(ValueError,'Abrí el juego'):
+            self.preview(self.usb)
+        self.assertFalse(self.save.exists())
+
     def test_invalid_and_overlapping(self):
         for source in self.home,self.save,self.cache,self.save/'nested':
             with self.assertRaises((ValueError,OSError)):self.preview(source)
@@ -119,7 +145,11 @@ class ExistingSave(unittest.TestCase):
             buttons={w.cget('text'):w for w in tree(root) if isinstance(w,ttk.Button)}
             stage=buttons['Importar partida existente']
             apply=buttons['Restaurar importada']
+            import zipfile
+            with zipfile.ZipFile(self.usb/'world.zip','w') as native:
+                native.writestr('world/level.dat',b'level')
             click(stage)
+            self.assertIn('partidas nativas',confirm.call_args.args[1])
             self.assertFalse(app.import_store(self.g).exists())
             confirm.return_value=True
             timer=threading.Event()
@@ -133,12 +163,34 @@ class ExistingSave(unittest.TestCase):
             self.assertIn(str(self.usb),confirm.call_args.args[1])
             staged=next(app.import_store(self.g).glob('USB*.spimport'))
             self.assertEqual(self.slot.read_bytes(),b'current')
-            with patch.object(filedialog,'askopenfilename',return_value=str(staged)):
-                confirm.return_value=False
-                click(apply)
-                self.assertEqual(self.slot.read_bytes(),b'current')
-                confirm.return_value=True
-                click(apply)
+            def select_copy(cancel=False):
+                panels=[w for w in root.winfo_children() if isinstance(w,tk.Toplevel) and w.title()=='Restaurar importada']
+                if not panels or not panels[0].winfo_viewable():
+                    root.after(30,select_copy,cancel)
+                    return
+                panel=panels[0]
+                listing=next(w for w in tree(panel) if isinstance(w,tk.Listbox))
+                if not listing.winfo_viewable():return root.after(30,select_copy,cancel)
+                labels.extend(listing.get(0,'end'))
+                options={w.cget('text'):w for w in tree(panel) if isinstance(w,ttk.Button)}
+                if cancel:return options['Cancelar'].invoke()
+                listing.selection_set(0)
+                listing.event_generate('<<ListboxSelect>>')
+                root.after(20,options['Revisar copia'].invoke)
+            labels=[]
+            confirm.return_value=False
+            root.after(30,select_copy)
+            click(apply)
+            self.assertEqual(self.slot.read_bytes(),b'current')
+            confirm.return_value=True
+            root.after(30,select_copy)
+            click(apply)
+            root.after(30,select_copy,True)
+            click(apply)
+            self.assertIn('Partida importada',str(labels))
+            self.assertIn('Copia anterior a restauración',str(labels))
+            self.assertIn('KiB',str(labels))
+            self.assertNotIn(staged.stem.split('-')[-1],str(labels)+str(confirm.call_args))
             self.assertEqual((self.save/'old.sav').read_bytes(),b'old')
             self.assertEqual(self.old.read_bytes(),b'old')
             self.assertEqual(list(self.cache.iterdir()),[self.cache/self.g['id']])
