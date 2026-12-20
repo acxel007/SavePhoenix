@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Seguridad 01 · Windows x64
+# SavePhoenix · Beta privada - Feedback 01 · Windows x64
 
-**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip` e abra `SavePhoenix.exe`.
+**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Feedback01-Windows-x64.zip` e abra `SavePhoenix.exe`.
 
 **Os backups locais funcionam sem o Google.** Apenas para o Drive, feche o aplicativo e reutilize em cada dispositivo a configuração local anterior em `app/credentials.desktop.json`. O pacote padrão não inclui um cliente pronto para convidados. Se faltar o arquivo, continue no modo local. Não envie o arquivo ao GitHub nem compartilhe sessões.
 
@@ -28,11 +28,19 @@ Nas preferências do jogo, selecione o executável real (não Steam.exe nem um a
 
 A restauração manual é respeitada na próxima execução do jogo pelo SavePhoenix. Crie um novo backup ou desative e reative a opção automática para retomar essa função. Guarde uma cópia independente dos saves reais, evite duas ferramentas restaurando o mesmo jogo e espere o fim da sincronização antes de trocar de dispositivo. A ferramenta conserva versões em conflito, mas não mistura progressos. Os arquivos ZIP não são criptografados ou apagados automaticamente. A beta ainda precisa de testes em Windows real com uma conta Google. O pacote de código inclui `Revisar.cmd` para executar as verificações automatizadas.
 
+## Teste descartável em Windows · 10–15 minutos
+
+A validação física ainda está pendente. Com os dois aparelhos preparados, crie um jogo manual local fictício com duas versões de um texto no PC. Restaure a primeira e exporte a segunda para uma pasta vazia no USB. Aguarde a confirmação antes de ejetar. No Legion Go, configure o mesmo nome e tipo de pasta com histórico vazio. Importe o ZIP PG e confira que o texto local não mudou. Com o jogo fechado, confirme a restauração e verifique a segunda versão.
+
+O pacote padrão vem sem credenciais. Google-Test é exclusivo do mantenedor para testes autorizados. Em projetos OAuth **External** em **Testing**, o token de atualização do Drive normalmente expira após **7 dias**. Confira o ZIP local antes e depois de autorizar novamente a mesma conta, verificar a pasta e repetir a sincronização.
+
 ## Privacidade do diagnóstico
 
 O ZIP local contém apenas texto por padrão. Nada é enviado. Antes de marcar a opção de incluir PNG/JPEG originais na prévia, confira os dados visíveis e os metadados EXIF, que podem revelar sua localização. O relato no GitHub é público. Não publique dados pessoais nem capturas sem revisão.
 
 Revise os dados pessoais do comentário em `diagnostico.txt`. Com métricas ativas e dados disponíveis, abra a aba **Métricas locais** e confira `metricas.json`. Marque a caixa própria para incluir o resumo, separadamente das fotos. Se os dados mudarem, revise novamente. Escolha uma pasta local sem sincronização. Desativar as métricas não apaga ZIPs exportados. O relatório mínimo de interrupção nunca inclui métricas. Se abrir um rascunho de e-mail, anexe o ZIP manualmente após a revisão.
+
+Guarde os dois tipos de relatório e o JSON em uma pasta local sem sincronização, fora de partidas, importações, históricos e destinos de backup. Se o USB configurado estiver desconectado ou não puder ser verificado, conecte a unidade correta ou confira o destino antes de tentar novamente. Nem todo sincronizador externo pode ser detectado. Não há caixa de e-mail configurada nem envio automático.
 
 ## Métricas locais opcionais
 

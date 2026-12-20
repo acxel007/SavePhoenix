@@ -1,8 +1,17 @@
-# SavePhoenix · Beta privada - Seguridad 01 · Prueba rápida
+# SavePhoenix · Beta privada - Feedback 01 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Seguridad 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Seguridad01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Feedback01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Feedback 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Feedback01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las preferencias guardadas; para probar como usuario nuevo, usá otro perfil de Windows. Empezá con archivos inventados fuera de carpetas sincronizadas. Los ZIP de respaldo no están cifrados.
+
+## Recorrido de 10–15 minutos · PC → USB → Legion Go
+
+Prueba pendiente en Windows físico. El tiempo es orientativo con ambos equipos preparados. Usá perfiles de prueba nuevos, una USB con espacio y solo datos descartables. Podés hacer los dos primeros pasos en una sola PC.
+
+1. **PC · 4 min.** Seguí el [mínimo local](#mínimo-sin-google-usb-ni-juegos-instalados) para crear dos versiones de Demo. Verificá que cancelar conserve «Nivel 2» y restaurar devuelva «Nivel 1».
+2. **USB · 2 min.** En Historial, seleccioná la copia de «Nivel 2» por fecha. Usá **Exportar respaldo** en una carpeta vacía de la USB. Esperá la confirmación y expulsá la unidad de forma segura. El archivo debe llamarse `PG-…zip` y el texto de la PC debe seguir en «Nivel 1».
+3. **Legion Go · 4 min.** Creá un perfil de juego local manual «Demo» con una carpeta de prueba distinta que contenga `nivel.txt` con «Inicio». Dejá el historial vacío y cerrá el editor. Usá **Importar respaldo PG (.zip)** desde la USB. Verificá que siga «Inicio». En Historial seleccioná la versión importada, revisá el destino y confirmá la restauración con el juego cerrado. Comprobá «Nivel 2» y conservá el original USB.
+4. **Informe · 2–5 min.** Seguí la sección [Métricas e informes](#métricas-e-informes) con datos ficticios. Anotá el resultado. La prueba de Drive y la copia externa automática se hacen por separado.
 
 ## Mínimo sin Google, USB ni juegos instalados
 
@@ -41,11 +50,20 @@ Con la escala que usás normalmente, probá **Ventana media → Pantalla complet
 3. Pulsá **Restaurar importada**, seleccioná la copia de prueba por fecha y tipo, revisá y confirmá. **Esperado:** vuelve «Nivel antiguo» y se conserva una copia anterior a restauración, disponible en el mismo selector. La USB queda intacta.
 4. Para agregar el progreso restaurado al historial normal, pulsá **Respaldar ahora** con el juego cerrado. Esta prueba admite una ubicación por juego. Si falta la carpeta de destino, creala primero guardando una partida de prueba en el juego.
 
-## Métricas voluntarias
+## Métricas e informes
 
 En **Configuración → Métricas locales** podés activar la medición solo para esa sesión. Hacé una copia y cancelá otra acción. La vista previa mostrará contadores por operación, resultado y rango de duración, sin nombres de juegos, cuentas, rutas o identificadores. **Exportar resumen** guarda un JSON únicamente tras confirmación; no lo envía a nadie. **Dejar apagadas y borrar** elimina los contadores de la sesión, no los archivos que ya exportaste.
 
+1. Cerrá las opciones sin activar y comprobá que podés seguir trabajando. Si querés probar las métricas, activalas, abrí **Configurar juego** y cancelá. Revisá el resultado y el rango de duración.
+2. Abrí **Reportar fallo → Revisar y exportar**. Revisá el comentario y guardá primero un ZIP nuevo solo con `diagnostico.txt`. Compará su contenido con la vista previa.
+3. Opcionalmente elegí una imagen ficticia. Revisá los datos visibles y los metadatos EXIF/GPS del original. En otra exportación, autorizá por separado las fotos y el JSON de **Métricas locales** si está disponible. Si cambian los contadores aprobados, revisá de nuevo. Comprobá que solo estén los archivos elegidos. No hace falta enviar nada.
+4. Si aparece **Posible cierre inesperado**, la causa es incierta. **Posponer** conserva un aviso y **Descartar aviso** lo quita. **Revisar informe** muestra la versión actual y un código. El ZIP mínimo excluye métricas y fotos. No provoqués un apagón para probarlo.
+
+**Dónde guardar el informe.** Elegí una carpeta local sin sincronización, fuera de partidas, importaciones, historiales y destinos de copia. Esta comprobación se aplica al ZIP normal, al de interrupción y al JSON de métricas. Si una unidad externa configurada está desconectada o no se puede verificar, conectá la unidad correcta o revisá el destino antes de reintentar. SavePhoenix no detecta todos los sincronizadores externos. No hay buzón configurado ni envío automático.
+
 ## Drive · PC → Legion Go → PC
+
+**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive normalmente vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva.
 
 En el perfil del juego, elegí **Sincronizar copias → En esta PC + Google Drive**. Podés seguir usando **Respaldar ahora** con el juego cerrado. **Carpeta sincronizada (avanzado)** es una carpeta local que sincroniza otro programa, como OneDrive o Drive para escritorio; no hace falta para Drive directo.
 

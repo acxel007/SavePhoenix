@@ -1,10 +1,18 @@
-SavePhoenix | Beta privada - Seguridad 01 para Windows x64
+SavePhoenix | Beta privada - Feedback 01 para Windows x64
 
 Guía ilustrada: docs/GUIA.md · English: docs/GUIDE.en.md
 
 Extraé todo el ZIP. Abrí SavePhoenix.exe. Probá primero en modo local con una
 carpeta de partidas ficticias y otra de copias. No necesitás instalar Python
 para usar el paquete portable. Leé README.md antes de restaurar partidas reales.
+
+PRUEBA DE FEEDBACK 01
+
+Seguí docs/PRUEBA-RAPIDA.md con datos ficticios. Las métricas son voluntarias.
+Revisá el texto y autorizá fotos y métricas por separado. No hay buzón
+configurado ni envío automático. Guardá el informe fuera de partidas y
+respaldos, en una carpeta sin sincronización. Si la unidad externa configurada
+no se puede verificar, reconectala y revisá el destino antes de reintentar.
 
 GOOGLE DRIVE DIRECTO (OPCIONAL)
 

@@ -1,10 +1,12 @@
-# SavePhoenix · Beta privada - Seguridad 01 · Move between a PC and Legion Go
+# SavePhoenix · Beta privada - Feedback 01 · Move between a PC and Legion Go
 
 [Español](GUIA.md) · [Home](../README.en.md) · [PC ↔ Legion Go and USB test](PRUEBAS.md)
 
 [Private PC ↔ Legion Go and USB test](PRUEBAS.md)
 
 **Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
+
+**Google is optional.** The standard ZIP ships without credentials. Google-Test is reserved for authorized maintainer testing. For an **External** OAuth project in **Testing**, the Drive refresh token normally expires after **7 days**. If prompted to authorize again, first verify the local ZIP in History. Reconnect the same account, check the folder and retry sync. Confirm that the local copy remains available.
 
 ## Local profiles
 
@@ -235,11 +237,13 @@ Close the game and choose **Report a problem**. Review the diagnostic, explain w
 
 In **Review and export**, check your comment in `diagnostico.txt`. When metrics are enabled and have data, open the **Local metrics** tab to review `metricas.json`. Only its own checkbox includes it, independently of photos. Review again if approved metrics change. Choose an unsynced local folder. Clearing or disabling metrics leaves exported ZIPs in place. The minimal interruption report never includes metrics.
 
+**Where to save the report.** Choose an unsynced local folder outside saves, imports, histories and backup destinations. This check covers both report ZIPs and the standalone metrics JSON. If a configured external drive is disconnected or cannot be verified, reconnect the correct drive or check its destination before retrying. SavePhoenix cannot detect every third-party sync tool. No mailbox is configured and nothing is sent automatically.
+
 ## Optional local metrics
 
 To spot slow steps, enable metrics before adding or configuring a game. Closing the options dismisses the invitation for this session. For help, use **Report a problem** in the main window even if you declined. The summary is never attached automatically.
 
-In **Beta privada - Seguridad 01**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
+In **Beta privada - Feedback 01**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
 
 Up to 1,000 manual actions are aggregated in memory. The summary contains the app version and rows with operation, result, duration range and count. Operations are `add` (add game), `configure` (edit game), `backup`, `sync` (sync or refresh history), `restore` and `import`. Results are `ok`, `error` and `cancel`. Batch restoration counts once. Any skipped item or failure counts as an error.
 

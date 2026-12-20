@@ -1,10 +1,12 @@
-# SavePhoenix · Beta privada - Seguridad 01 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Feedback 01 · Guía para pasar de la PC a la Legion Go
 
 [English](GUIDE.en.md) · [Inicio](../README.md) · [Pruebas realizadas](PRUEBAS.md)
 
 [Prueba privada PC ↔ Legion Go y USB](PRUEBAS.md)
 
 **Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
+
+**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive normalmente vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva.
 
 ## Perfiles locales
 
@@ -254,11 +256,13 @@ Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico,
 
 En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si activaste las métricas y hay datos, abrí la pestaña **Métricas locales** para revisar `metricas.json`. Solo se incluye si marcás su casilla, independiente de las fotos. Si las métricas aprobadas cambian, volvé a revisar antes de guardar. Usá una carpeta local sin sincronización. Borrar o desactivar métricas no elimina los ZIP exportados. El informe mínimo de interrupción nunca incluye métricas.
 
+**Dónde guardar el informe.** Elegí una carpeta local sin sincronización, fuera de partidas, importaciones, historiales y destinos de copia. Esta comprobación se aplica al ZIP normal, al de interrupción y al JSON de métricas. Si una unidad externa configurada está desconectada o no se puede verificar, conectá la unidad correcta o revisá el destino antes de reintentar. SavePhoenix no detecta todos los sincronizadores externos. No hay buzón configurado ni envío automático.
+
 ## Métricas locales opcionales
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
 
-En **Beta privada - Seguridad 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Feedback 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 
