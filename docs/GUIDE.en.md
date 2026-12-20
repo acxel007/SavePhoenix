@@ -232,3 +232,13 @@ Select **Report a problem** for the [public issue form](https://github.com/acxel
 ## Private diagnostics
 
 Close the game and choose **Report a problem**. Review the diagnostic, explain what happened, and optionally choose up to three PNG or JPG images (5 MiB each). Selected images are included as-is, so remove any sensitive details first. The diagnostic does not include save files, paths, Drive identifiers, or credentials. **Review and export** creates a local ZIP; nothing is sent. If you have a support address, **Open email draft** opens your email client. Attach the reviewed ZIP yourself and choose whether to send it. The GitHub form is public.
+
+## Optional local metrics
+
+Metrics start off every time. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
+
+Up to 1,000 manual actions are aggregated in memory. The summary contains the app version and rows with operation, result, duration range and count. Operations are `add` (add game), `configure` (edit game), `backup`, `sync` (sync or refresh history), `restore` and `import`. Results are `ok`, `error` and `cancel`. Batch restoration counts once. Any skipped item or failure counts as an error.
+
+Durations include time spent deciding in dialogs. Adding a game is timed from choosing Game. Ranges in seconds are under 1, 1 to under 5, 5 to under 30, 30 to under 120, and 120 or more. Play time and automatic tasks are excluded. No names, IDs, paths, accounts, error text, screenshots or exact timestamps are recorded.
+
+**Clear metrics** resets the totals and continues counting. **Turn off and clear** also stops measurement. Exiting discards the session. Minimizing keeps it open. Nothing is sent and the diagnostic report stays separate. To keep the previewed JSON, choose **Export summary**, select a new file in an unsynced local folder outside saves and backups, and confirm. Delete exported files separately.

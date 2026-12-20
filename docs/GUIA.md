@@ -251,3 +251,13 @@ Para el diagnóstico básico, ejecutá `.\SavePhoenix.exe --self-test` desde Pow
 ## Informe de diagnóstico privado
 
 Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico, agregar hasta tres fotos PNG o JPG de hasta 5 MiB cada una y explicar qué pasó. Revisá cualquier foto antes de incluirla y ocultá datos personales; los archivos seleccionados se incluyen tal cual. El diagnóstico no agrega partidas, rutas, identificadores de Drive ni credenciales. **Revisar y exportar** crea un ZIP local. No se envía solo. Si tenés una dirección de soporte, **Abrir borrador de correo** abre tu cliente de correo; adjuntá vos el ZIP revisado y decidí si enviarlo. El formulario de GitHub es público.
+
+## Métricas locales opcionales
+
+Cada inicio comienza con las métricas apagadas. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+
+Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
+
+La duración incluye el tiempo de decisión en los diálogos de la operación. Para agregar un juego empieza al elegir Juego. Los rangos son menos de 1 segundo, de 1 a menos de 5, de 5 a menos de 30, de 30 a menos de 120 y 120 o más. No se mide el tiempo de juego ni las tareas automáticas. No se registran nombres, identificadores, rutas, cuentas, mensajes de error, capturas ni horas exactas.
+
+**Borrar métricas** vacía el resumen y permite seguir contando. **Dejar apagadas y borrar** también detiene la medición. Salir de la aplicación descarta los datos. Minimizarla mantiene la sesión abierta. No se envía nada y el informe de fallos es independiente. Para conservar el JSON de la vista previa, pulsá **Exportar resumen**, elegí un archivo nuevo fuera de las partidas y respaldos en una carpeta local sin sincronización y confirmá. Los archivos exportados se borran por separado.

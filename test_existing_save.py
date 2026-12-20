@@ -130,7 +130,11 @@ class ExistingSave(unittest.TestCase):
                 time.sleep(.01)
             self.assertFalse(button.instate(['disabled']))
             self.assertFalse(error.called,error.call_args)
-        with (patch.dict(os.environ,LOCALAPPDATA=str(self.home),HOME=str(self.home)),
+        import metricas,json
+        session=metricas.Session()
+        session.consent(True)
+        with (patch('metricas.Session',return_value=session),
+              patch.dict(os.environ,LOCALAPPDATA=str(self.home),HOME=str(self.home)),
               patch('idiomas.current','es'),patch('nube.credentials_path',return_value=self.home/'absent'),
               patch.object(app,'monitor_supported',return_value=False),patch.object(tk,'Tk',return_value=root),
               patch.object(root,'mainloop'),patch.object(filedialog,'askdirectory',return_value=str(self.usb)),
@@ -194,5 +198,8 @@ class ExistingSave(unittest.TestCase):
             self.assertEqual((self.save/'old.sav').read_bytes(),b'old')
             self.assertEqual(self.old.read_bytes(),b'old')
             self.assertEqual(list(self.cache.iterdir()),[self.cache/self.g['id']])
+            totals=json.loads(session.preview())['totals']
+            for op,outcome,count in [('import','cancel',1),('import','ok',1),('restore','cancel',2),('restore','ok',1)]:
+                self.assertEqual(sum(r['count'] for r in totals if r['operation']==op and r['result']==outcome),count)
             exchange.assert_not_called()
             connect.assert_not_called()

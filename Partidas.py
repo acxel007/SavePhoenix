@@ -723,7 +723,26 @@ def main():
     import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
     from perfil_db import ProfileDB
     root=tk.Tk()
-    app_version='Beta privada · PL01'
+    import metricas
+    app_version=metricas.VERSION
+    metrics=metricas.Session()
+
+    def measured(operation, action):
+        # Only explicit UI actions. Workers complete on the UI thread.
+        def invoke():
+            try:record=metrics.start(operation)
+            except Exception:record=metricas.noop
+            def done(result):
+                try:record(result)
+                except Exception:pass
+            try:
+                result=action(done)
+            except Exception:
+                done('error')
+                raise
+            if result!='pending':done(result or 'ok')
+        return invoke
+
     root.title('SavePhoenix  •  '+app_version)
     cfg=Path.home()/'.partidas-pg.json'
     if os.name=='nt':
@@ -848,6 +867,8 @@ def main():
                         and not g.get('trial') and g.get('mode')!='off'):
                     check_layout(g,info(Path(g['cloud'])/heads[0]))
                     ready[pick.get()]=heads[0]
+                    # Keep the version list usable when the update banner needs the last row.
+                    if root.winfo_screenheight()<688:offer.pack_forget()
                     apply_btn.pack(fill='x',pady=3)
                     summary.config(text=tr('Versión nueva lista'))
             except Exception:
@@ -916,6 +937,8 @@ def main():
             account.config(text=tr('Google Drive pendiente de reconexión.'))
         else:
             account.config(text=tr('Modo local'))
+    def privacy(parent):
+        metricas.dialog(parent,metrics,games.values(),offer.pack_forget)
     def settings():
         if login_job or upload_job is not None:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -937,6 +960,7 @@ def main():
             pane.destroy()
         ttk.Button(panel,text=tr('Cambiar carpeta'),command=select,
                    state='normal' if owner else 'disabled').pack(fill='x')
+        ttk.Button(panel,text=tr('Métricas locales'),command=lambda:privacy(pane)).pack(fill='x',pady=(8,0))
         ttk.Button(panel,text=tr('Cerrar'),command=pane.destroy).pack(fill='x',pady=(6,0))
         pane.bind('<Escape>',lambda event:pane.destroy())
         pane.grab_set()
@@ -1602,19 +1626,21 @@ def main():
             background(verify,finish)
         def select_all():
             for var,*_ in ready_rows:var.set(True)
-        def restore_selected():
+        def restore_selected(done):
             chosen=[row for row in ready_rows if row[0].get()]
-            if not chosen:return
+            if not chosen:return 'cancel'
             summary='\n'.join(f'{v[0]} · {v[1]}' for _,_,v,_ in chosen)
-            if not msg.askyesno('SavePhoenix',tr('¿Aplicar estas versiones con los juegos cerrados?')+'\n'+summary,parent=pane):return
+            if not msg.askyesno('SavePhoenix',tr('¿Aplicar estas versiones con los juegos cerrados?')+'\n'+summary,parent=pane):return 'cancel'
             lock()
             note.config(text=tr('Verificando respaldos…'))
-            advance(chosen)
-        def advance(pending,stop=False):
+            advance(chosen,done)
+            return 'pending'
+        def advance(pending,done,failed=False,stop=False):
             nonlocal busy
             if stop:
                 for _,_,_,label in pending:label.config(text=tr('Omitido')+' · '+unavailable)
             if stop or not pending:
+                done('error' if failed or stop else 'ok')
                 busy=False
                 note.config(text=tr('Revisá el resultado de cada juego. Cerrá y volvé a abrir para actualizar.'))
                 return
@@ -1652,7 +1678,7 @@ def main():
                         text=tr('Aplicado, pero no se pudo guardar el perfil.')
                         stop=True
                 label.config(text=text)
-                advance(pending,stop)
+                advance(pending,done,failed or isinstance(value,Exception),stop)
             background(apply_one,finish)
         def reason(exc):
             return str(exc) if type(exc) is ValueError else tr('Falló la verificación.')
@@ -1706,7 +1732,7 @@ def main():
                         btn=ttk.Button(rows,text=tr('Vincular juego'),command=lambda x=item:link(x))
                         btn.grid(row=i,column=4)
                         controls_batch.append(btn)
-            for title,action in [(tr('Seleccionar todos los listos'),select_all),(tr('Restaurar seleccionados'),restore_selected)]:
+            for title,action in [(tr('Seleccionar todos los listos'),select_all),(tr('Restaurar seleccionados'),measured('restore',restore_selected))]:
                 btn=ttk.Button(bar,text=title,command=action,state='normal' if ready_rows else 'disabled')
                 btn.pack(side='left',padx=5)
                 controls_batch.append(btn)
@@ -1714,6 +1740,9 @@ def main():
         zip_job=True
         background(preview_all,render)
     def edit(original='',remote=None):
+        return measured('configure' if original else 'add',lambda done:edit_game(original,remote))()
+    def edit_game(original,remote):
+        outcome='cancel'
         guard_idle()
         old=games.get(original,{})
         if old.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
@@ -1723,6 +1752,8 @@ def main():
                           for g in games.values()):
             raise ValueError(tr('Este juego ya está vinculado en esta PC.'))
         def accept(name,g):
+            nonlocal outcome
+            outcome='error'
             guard_idle()
             g['game_key']=remote['game_id'] if remote else old.get('game_key') or g.get('key') or digest(name.strip().casefold().encode())
             g['game_name']=name
@@ -1777,6 +1808,7 @@ def main():
             validate_profile(name,g,{k:v for k,v in games.items() if k!=original})
             db.save_games(dict(games,**{name:g}))
             games[name]=g
+            outcome='ok'
             pick.config(values=list(games))
             pick.set(name)
             ui.intro.pack_forget()
@@ -1797,6 +1829,7 @@ def main():
             if active:raise ValueError()
             guard_processes(exes)
         arcade.editor(root,original,initial,connection,accept,background,search_guard)
+        return outcome
     def category_label(kind):
         return tr('Aplicación') if kind=='application' else tr('Archivos/documentos')
     def warning():
@@ -1821,16 +1854,17 @@ def main():
         g=dict(category=kind,mode='manual',on_exit=False,save=str(path),locations=[row],
                cloud=str(cache),game_key=key)
         manual_job(name,g,'add')
-    def existing_save(applying=False):
+    def existing_save(done,applying=False):
         g=game()
         guard_closed(g)
         kind=import_kind(g)
-        if applying:return manual_job(pick.get(),g,'apply_import')
+        if applying:return manual_job(pick.get(),g,'apply_import',done=done)
         choose=fd.askdirectory if kind=='folder' else fd.askopenfilename
         source=choose(parent=root,title=tr('Partida existente en USB o disco local'))
-        if source:manual_job(pick.get(),g,'stage_import',Path(source))
+        if not source:return 'cancel'
+        return manual_job(pick.get(),g,'stage_import',Path(source),done)
 
-    def manual_job(name,profile,action,archive=None):
+    def manual_job(name,profile,action,archive=None,done=metricas.noop):
         nonlocal zip_job
         from copy import deepcopy
         if zip_job or login_job or upload_job is not None or active:
@@ -1843,12 +1877,13 @@ def main():
         path,cache=Path(g['save']),Path(g['cloud'])
         previous=status.cget('text')
         states=[(w,w.cget('state')) for w in [*controls,versions]]
-        def release():
+        def release(result='cancel'):
+            done(result)
             nonlocal zip_job
             zip_job=False
             for w,state in states:w.config(state=state)
         def fail(exc):
-            release()
+            release('error')
             text=str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')
             status.config(text=name+' · '+text)
             msg.showerror('SavePhoenix',name+' · '+text,parent=root)
@@ -1923,7 +1958,7 @@ def main():
                     text=(tr('Carpeta anterior en ')+str(value) if action=='restore'
                           else tr('Copia local verificada o sin cambios. '))
             except Exception as exc:return fail(exc)
-            release()
+            release('ok')
             status.config(text=name+' · '+text)
             try:refresh(prepared=prepared)
             except Exception as exc:status.config(text=str(exc))
@@ -2012,7 +2047,7 @@ def main():
                     text=tr('Partida restaurada. Usá Respaldar ahora para agregarla al historial.')
                 else:
                     text=tr('Copia local verificada. Para aplicarla usá Restaurar importada.')
-                release()
+                release('ok')
                 status.config(text=name+' · '+text)
                 msg.showinfo(name,text,parent=root)
             except Exception as exc:fail(exc)
@@ -2024,7 +2059,7 @@ def main():
                 status.config(text=tr('Verificando respaldos…')+' · '+name)
                 if applying:background(lambda:import_choices(g),select_import)
                 else:background(lambda:import_preview(g,archive,False,others,guard),confirm_import)
-                return
+                return 'pending'
             if action!='restore':
                 prompt=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+warning()
                 if not msg.askyesno(category_label(g['category']),prompt,parent=root):
@@ -2032,13 +2067,14 @@ def main():
                     return
             status.config(text=(tr('Respaldando…') if action=='save' else tr('Verificando respaldos…'))+' · '+name)
             background(prepare,confirm if action=='restore' else finish)
+            return 'pending'
         except Exception:
-            release()
+            release('error')
             raise
     def apply():
         g=game()
         enabled(g)
-        if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return
+        if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
         expected=ready.get(pick.get())
         if not expected:raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
         old=apply_ready(g,expected,lambda:guard_closed(g))
@@ -2057,16 +2093,16 @@ def main():
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version)
-    def save(closing=False):
+    def save(closing=False,done=metricas.noop):
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
-            return
+            return 'error'
         g=game()
         enabled(g)
-        if manual_data(g):return manual_job(pick.get(),g,'save')
+        if manual_data(g):return manual_job(pick.get(),g,'save',done=done)
         if not closing and not g.get('exe'):
             if not msg.askokcancel(tr('Respaldar ahora'),tr('Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.')):
-                return
+                return 'cancel'
             enabled(g)
         if closing:backup_on_close(g,guard_idle)
         else:backup(g,guard=guard_idle)
@@ -2103,7 +2139,7 @@ def main():
                 retry_external.pop(pick.get(),None)
         finally:
             zip_job=False
-    def transfer_zip(importing=False,*,external_name=None):
+    def transfer_zip(importing=False,*,external_name=None,done=metricas.noop):
         nonlocal zip_job
         from copy import deepcopy
         automatic=external_name is not None
@@ -2146,6 +2182,7 @@ def main():
                 root.after(100,finish)
                 return
             release()
+            done('error' if error else 'ok')
             if automatic:
                 binding=g['external']
                 if error is None:
@@ -2176,30 +2213,32 @@ def main():
             for w,_ in states:w.config(state='disabled')
             if importing:
                 selected=fd.askopenfilename(parent=root,title=tr('Importar respaldo'),filetypes=[('SavePhoenix','PG-*.zip')])
-                if not selected:return
+                if not selected:return 'cancel'
                 if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return
                 source,destination=Path(selected),Path(profile['cloud'])
             elif not automatic:
                 folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
                 if not folder:return
                 destination=Path(folder)
-            if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+str(source)+' → '+str(destination),parent=root):return
+            if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+str(source)+' → '+str(destination),parent=root):return 'cancel'
             status.config(text=(tr('Importando…') if importing else tr('Exportando…'))+' · '+name)
             threading.Thread(target=worker,daemon=True,name='SavePhoenix-ZIP').start()
             started=True
             root.after(100,finish)
+            return 'pending'
         finally:
             if not started:release()
-    def recover():
+    def recover(done):
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
         enabled(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
-        if manual_data(g):return manual_job(pick.get(),g,'restore',p)
+        if manual_data(g):return manual_job(pick.get(),g,'restore',p,done)
         prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
         if msg.askyesno(tr('Restaurar'),prompt):
             status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_closed(g))))
+        else:return 'cancel'
     def choose():
         g=game()
         enabled(g)
@@ -2296,10 +2335,10 @@ def main():
     button('Minimizar',root.iconify,ui.top)
     monitor_note=label('',bar=ui.banner)
     monitor_note.config(foreground=arcade.GOLD,wraplength=620)
-    apply_btn=button('Aplicar versión nueva',apply,ui.banner,'Ready.TButton',False)
+    apply_btn=button('Aplicar versión nueva',measured('restore',lambda done:apply()),ui.banner,'Ready.TButton',False)
     bar=line()
-    button('Respaldar ahora',save,bar,'Action.TButton')
-    game_only.append(button('Sincronizar y actualizar historial',sync,bar))
+    button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton')
+    game_only.append(button('Sincronizar y actualizar historial',measured('sync',lambda done:sync()),bar))
     game_start=len(controls)
     settings_bar=line(ui.settings)
     button('Elegir ejecutable del juego',configure_exe,settings_bar)
@@ -2338,10 +2377,10 @@ def main():
     game_only.extend(controls[game_start:])
     bar=line()
     button('Exportar respaldo',transfer_zip,bar,standalone=True)
-    button('Importar respaldo PG (.zip)',lambda:transfer_zip(True),bar,standalone=True)
+    button('Importar respaldo PG (.zip)',measured('import',lambda done:transfer_zip(True,done=done)),bar,standalone=True)
     bar=line()
-    game_only.append(button('Importar partida existente',existing_save,bar,standalone=True))
-    game_only.append(button('Restaurar importada',lambda:existing_save(True),bar,standalone=True))
+    game_only.append(button('Importar partida existente',measured('import',existing_save),bar,standalone=True))
+    game_only.append(button('Restaurar importada',measured('restore',lambda done:existing_save(done,True)),bar,standalone=True))
     summary=label('Historial · hora local',17)
     summary.config(foreground=arcade.TEXT)
     actions=line()
@@ -2354,9 +2393,16 @@ def main():
     scroll.pack(side='right',fill='y')
     versions.config(yscrollcommand=scroll.set)
     versions.pack(fill='both',expand=True)
-    button('Restaurar versión seleccionada',recover,actions)
+    button('Restaurar versión seleccionada',measured('restore',recover),actions)
     resolve_btn=button('Continuar desde esta rama',choose,actions)
     resolve_btn.config(state='disabled')
+    offer=ttk.Frame(ui.foot)
+    offer.pack(fill='x')
+    notice=ttk.Label(offer,text=tr('Métricas opcionales apagadas · solo locales'))
+    notice.pack(side='left')
+    fixed.append((notice,'Métricas opcionales apagadas · solo locales'))
+    button('Ver opciones',lambda:privacy(root),offer,standalone=True)
+    button('Ahora no',offer.pack_forget,offer,standalone=True)
     status=label('Elegí una carpeta exclusiva de copias para cada juego.',bar=ui.foot)
     status.config(wraplength=640)
     def empty_hint():

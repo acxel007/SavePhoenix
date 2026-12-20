@@ -1,4 +1,64 @@
 {
+  "Continuar sin activar": {
+    "en": "Continue without enabling",
+    "pt": "Continuar sem ativar"
+  },
+  "Métricas locales": {
+    "en": "Local metrics",
+    "pt": "Métricas locais"
+  },
+  "Métricas opcionales apagadas · solo locales": {
+    "en": "Optional local metrics are off",
+    "pt": "Métricas locais opcionais desligadas"
+  },
+  "Ver opciones": {
+    "en": "View options",
+    "pt": "Ver opções"
+  },
+  "Ahora no": {
+    "en": "Not now",
+    "pt": "Agora não"
+  },
+  "Opcional. Contamos acciones manuales de configuración, respaldo, sincronización, restauración e importación por resultado y rango de duración. Solo en memoria durante esta sesión, hasta 1000 acciones. Sin nombres, cuentas ni rutas. No se envía nada.": {
+    "en": "Optional. We count manual setup, backup, sync, restore and import actions by result and duration range. In memory for this session only, up to 1000 actions. No names, accounts or paths. Nothing is sent.",
+    "pt": "Opcional. Contamos ações manuais de configuração, backup, sincronização, restauração e importação por resultado e faixa de duração. Só na memória nesta sessão, até 1000 ações. Sem nomes, contas ou caminhos. Nada é enviado."
+  },
+  "Activadas · vista previa exacta": {
+    "en": "Enabled · exact preview",
+    "pt": "Ativadas · prévia exata"
+  },
+  "Desactivadas": {
+    "en": "Disabled",
+    "pt": "Desativadas"
+  },
+  "Dejar apagadas y borrar": {
+    "en": "Turn off and clear",
+    "pt": "Desativar e apagar"
+  },
+  "Activar esta sesión": {
+    "en": "Enable for this session",
+    "pt": "Ativar nesta sessão"
+  },
+  "Borrar métricas": {
+    "en": "Clear metrics",
+    "pt": "Apagar métricas"
+  },
+  "Exportar resumen": {
+    "en": "Export summary",
+    "pt": "Exportar resumo"
+  },
+  "¿Guardar solo el resumen visible en un archivo local? Borrar métricas no elimina archivos exportados.": {
+    "en": "Save only the visible summary to a local file? Clearing metrics does not delete exported files.",
+    "pt": "Salvar apenas o resumo visível em um arquivo local? Apagar métricas não exclui arquivos exportados."
+  },
+  "Elegí un archivo JSON nuevo en una carpeta local fuera de partidas y respaldos.": {
+    "en": "Choose a new JSON file in a local folder outside saves and backups.",
+    "pt": "Escolha um novo arquivo JSON em uma pasta local fora de partidas e backups."
+  },
+  "Resumen guardado en este equipo.": {
+    "en": "Summary saved on this computer.",
+    "pt": "Resumo salvo neste computador."
+  },
   "Partida importada": {
     "en": "Imported save",
     "pt": "Partida importada"
