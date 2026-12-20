@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import catalogo_local
 from idiomas import tr
+from version_savephoenix import VERSION
 from ubicaciones import layout, location_rows, location_label
 
 BG, PANEL, EDGE = '#0d1023', '#171c36', '#323957'
@@ -51,7 +52,7 @@ def brand(parent,compact=False):
                 art.create_rectangle(a,b,a+5,b+5,outline='',fill=['','#ff4673','#ff863f','#fff1a1'][int(c)])
     if compact:return
     art.create_text(120,107,text='SAVE PHOENIX',font=('Consolas',-24,'bold'),fill=TEXT)
-    art.create_text(119,128,text='—   B E T A   0 7   —',font=('Consolas',-11,'bold'),fill=AQUA)
+    art.create_text(119,128,text=VERSION,font=('Consolas',-11,'bold'),fill=AQUA)
 
 
 def theme(root):

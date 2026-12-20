@@ -1,8 +1,8 @@
-# SavePhoenix · Alfa 06 para Windows · Teste privado
+# SavePhoenix · Beta privada - Seguridad 01 · Windows x64
 
-**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia o ZIP privado do Windows que você já recebeu e abra `SavePhoenix.exe`.
+**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip` e abra `SavePhoenix.exe`.
 
-**Os backups locais funcionam sem o Google.** Apenas para o Drive, feche o aplicativo e reutilize em cada dispositivo a configuração local anterior em `app/credentials.desktop.json`. O pacote privado não inclui um cliente pronto para convidados. Se faltar o arquivo, continue no modo local. Não envie o arquivo ao GitHub nem compartilhe sessões.
+**Os backups locais funcionam sem o Google.** Apenas para o Drive, feche o aplicativo e reutilize em cada dispositivo a configuração local anterior em `app/credentials.desktop.json`. O pacote padrão não inclui um cliente pronto para convidados. Se faltar o arquivo, continue no modo local. Não envie o arquivo ao GitHub nem compartilhe sessões.
 
 [Roteiro PC ↔ Legion Go e USB em espanhol e inglês](docs/PRUEBAS.md)
 
@@ -18,7 +18,7 @@ Esta versão é uma candidata de desenvolvimento, não um lançamento público. 
 
 1. Extraia todo o ZIP portátil para uma pasta permanente e abra **SavePhoenix.exe**. Mantenha o executável junto das pastas incluídas; não é preciso instalar Python para usar o pacote portátil.
 2. Use duas pastas de teste, uma para o jogo e outra para as cópias. Cadastre o jogo, faça duas cópias de um arquivo de teste e restaure a primeira com o jogo fechado. A pasta anterior fica ao lado, com o sufixo `.previa-…`.
-3. Use uma pasta disponível off-line com Drive para computador ou siga os passos para conexão direta. Confira a configuração local do Drive acima. Clientes já importados têm prioridade. Use **Conectar com o Google** e autorize em cada dispositivo; o aplicativo tenta reconectar em segundo plano e pede nova autorização se necessário. Em **Pasta do Google Drive**, selecione a mesma pasta acessível ao aplicativo ou crie uma. A permissão `drive.file` não lista todas as suas pastas. Ative o Drive direto no primeiro computador e vincule o backup pela biblioteca do Drive no segundo. Para migrar, termine as transferências antigas, edite cada perfil e confirme o novo destino. As cópias antigas não são removidas.
+3. Use uma pasta disponível off-line com Drive para computador ou siga os passos para conexão direta. Confira a configuração local do Drive acima. Clientes já importados têm prioridade. Use **Conectar com o Google** e autorize em cada dispositivo; o aplicativo tenta reconectar em segundo plano e pede nova autorização se necessário. Em **Configurações → Google Drive**, selecione a mesma pasta acessível ao aplicativo ou crie uma. A permissão `drive.file` não lista todas as suas pastas. Ative o Drive direto no primeiro computador e vincule o backup pela biblioteca do Drive no segundo. Para migrar, termine as transferências antigas, edite cada perfil e confirme o novo destino. As cópias antigas não são removidas.
 
 Os perfis ficam no SQLite local, por usuário do Windows e dispositivo. A pasta do Drive é separada por conta Google. O JSON antigo é importado sem alteração do original. Use os mesmos identificadores lógicos para as localizações nos dois dispositivos. A restauração antiga de múltiplas localizações posicionais é bloqueada; uma localização compatível continua suportada. Use **Reportar problema** no aplicativo, sem anexar dados privados.
 

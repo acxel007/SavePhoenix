@@ -1,0 +1,79 @@
+"""Check the portable layout without building binaries or loading OAuth data."""
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from build_windows import portable_build as build
+import diagnostico
+import metricas
+from version_savephoenix import VERSION
+
+
+class PortableBuild(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.stage = self.root / 'SavePhoenix'
+        self.stage.mkdir()
+
+    def test_standard_resources_and_guides(self):
+        build.stage_resources(self.stage)
+        archive = build.write_portable(self.stage, self.root)
+        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip')
+        self.assertEqual((self.root/'SHA256SUMS.txt').read_text().strip(),
+                         f'{build.hash_file(archive)}  {archive.name}')
+        with ZipFile(archive) as z:
+            self.assertIsNone(z.testzip())
+            z.extractall(self.root/'extracted')
+        tree = self.root/'extracted'/'SavePhoenix'
+        app = tree/'app'
+        self.assertEqual({p.name for p in app.iterdir()}, set(build.APP)|{'boot_savephoenix.py'})
+        modules = {p.name for p in build.SOURCE.glob('*.py') if not p.name.startswith('test_')}
+        self.assertEqual(modules - {'Demo.py','prueba.py'}, set(build.APP)-{'mensajes.json'})
+        self.assertTrue(json.loads((app/'mensajes.json').read_text(encoding='utf-8')))
+        self.assertEqual(metricas.VERSION, VERSION)
+        self.assertIn(VERSION, diagnostico.report_text(VERSION))
+        guides = tree/'Guías'
+        for name in ('README.md','README.en.md','README.pt.md','LEEME.txt','build_windows/README.md',
+                     'docs/GUIA.md','docs/GUIDE.en.md','docs/PRUEBA-RAPIDA.md','docs/PRUEBAS.md'):
+            text = (guides/name).read_text(encoding='utf-8')
+            self.assertIn(VERSION, text.splitlines()[0])
+            if 'README' in name or 'RAPIDA' in name:
+                self.assertIn(archive.name, text)
+        intro = (tree/'ABRIR.txt').read_text(encoding='utf-8')
+        self.assertIn(VERSION, intro)
+        self.assertNotIn('PRUEBA AUTORIZADA', intro)
+        for page in guides.rglob('*.md'):
+            for link in re.findall(r'\]\(([^)]+)\)',page.read_text(encoding='utf-8')):
+                path = link.split('#')[0]
+                if '://' not in path and path.lower().endswith(('.md','.png','.txt')):
+                    target = (page.parent/path).resolve()
+                    self.assertTrue(target.is_relative_to(tree) and target.is_file(), (page.name,link))
+
+    def test_private_variant_requires_explicit_selection(self):
+        self.assertEqual(build.portable_name(True),
+                         'SavePhoenix-BetaPrivada-Seguridad01-Google-Test-Windows-x64.zip')
+        build.stage_resources(self.stage, desktop=b'fixture')
+        self.assertIn('PRUEBA AUTORIZADA', (self.stage/'ABRIR.txt').read_text(encoding='utf-8'))
+        with self.assertRaises(ValueError):
+            build.write_portable(self.stage, self.root)
+        self.assertFalse(list(self.root.glob('*.zip')))
+
+    def test_normal_rejects_unexpected_private_files_before_writing(self):
+        build.stage_resources(self.stage)
+        for name in ('credentials.json','credentials.desktop.json','client_secret_demo.json',
+                     'token.json','settings.sqlite3','profile.db','.partidas-pg.json','demo.pyc'):
+            with self.subTest(name=name):
+                path = self.stage/'app'/name
+                path.touch()
+                with self.assertRaises(ValueError):
+                    build.write_portable(self.stage, self.root)
+                path.unlink()
+        (self.stage/'app'/'__pycache__').mkdir()
+        with self.assertRaises(ValueError):
+            build.write_portable(self.stage,self.root)
+        self.assertFalse(list(self.root.glob('*.zip')))

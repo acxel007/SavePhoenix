@@ -1,6 +1,6 @@
-SavePhoenix | Beta 08 candidata portable | Windows 10/11 x64
+SavePhoenix | Beta privada - Seguridad 01 | Windows 10/11 x64
 
-Guías/docs/GUIA.md · Guías/docs/GUIDE.en.md · F11 / Esc
+Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
 
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
 2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.
@@ -10,11 +10,9 @@ Guías/docs/GUIA.md · Guías/docs/GUIDE.en.md · F11 / Esc
 4. Pulsá Elegir ejecutable del juego, elegí su .exe real y activá el
    respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.
    Activá el inicio con Windows para que SavePhoenix se abra minimizado.
-5. Para nube podés usar una carpeta sincronizada por Drive para escritorio.
-   En el portable con Google, pulsá Conectar con Google y autorizá en el
-   navegador. Después elegí o creá el destino con
-   Carpeta de Google Drive. Consultá LEEME.txt en Guías.
-   La guía completa en tres idiomas está en la carpeta Guías.
+5. El paquete estándar funciona sin Google y no incluye configuración de
+   Drive. Para una prueba autorizada, consultá Guías/LEEME.txt. Si ya tenés
+   conexión, elegí el destino en Configuración → Google Drive.
 
 Este ejecutable beta no tiene firma Authenticode. No desactivés las
 protecciones de Windows ni el antivirus para ejecutarlo.

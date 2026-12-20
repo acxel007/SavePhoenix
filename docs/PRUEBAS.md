@@ -1,10 +1,10 @@
-# SavePhoenix · Alfa 06 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Seguridad 01 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Base `7b24d2bc` · 81 pruebas aprobadas en Code/Linux** con Tk real, archivos ficticios y unidades simuladas. **Pendiente** ejecutar el portable en Windows con un invitado, Drive real, Legion Go y dos unidades físicas. La ventana puede conservar el rótulo Beta 08. Registrá la versión del paquete y el rótulo visible por separado.
+**Histórico de Alfa 06 · `7b24d2bc` · 81 pruebas aprobadas en Code/Linux** con Tk real, archivos ficticios y unidades simuladas. **Pendiente** ejecutar el portable en Windows con un invitado, Drive real, Legion Go y dos unidades físicas. Registrá la versión del paquete y el rótulo visible por separado.
 
-**Build `7b24d2bc` · 81 tests passed in Code/Linux** using real Tk, fictional files and simulated drives. **Pending** private portable testing on Windows with a guest tester, live Drive, Legion Go and two physical drives. The window may still say Beta 08. Record the package version and displayed label separately.
+**Alpha 06 history · `7b24d2bc` · 81 tests passed in Code/Linux** using real Tk, fictional files and simulated drives. **Pending** private portable testing on Windows with a guest tester, live Drive, Legion Go and two physical drives. Record the package version and displayed label separately.
 
 ## PC → Legion Go → PC
 
@@ -31,7 +31,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Alfa 06 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Seguridad 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 

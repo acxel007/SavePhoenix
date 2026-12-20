@@ -1,10 +1,10 @@
-# SavePhoenix · Alfa 06 para Windows · Prueba privada
+# SavePhoenix · Beta privada - Seguridad 01 · Windows x64
 
-**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé el ZIP privado de Windows que ya recibiste y abrí `SavePhoenix.exe`.
+**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
 
-**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete privado no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
+**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
-[**Prueba rápida · Alfa 06 y desarrollo PL01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
+[**Prueba rápida · Seguridad 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md)
 
@@ -47,7 +47,7 @@ Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en 
 
 1. Verificá la configuración local de Drive indicada al inicio. Si ya importaste un cliente propio, se conserva su prioridad.
 2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
-3. Abrí **Carpeta de Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Activá **Google Drive directo** en el equipo de origen. En el segundo, vinculá el respaldo desde **Biblioteca de Drive**.
+3. Abrí **Configuración → Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Activá **Google Drive directo** en el equipo de origen. En el segundo, vinculá el respaldo desde **Biblioteca de Drive**.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
 Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.

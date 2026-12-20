@@ -1,14 +1,14 @@
-# SavePhoenix · Alfa 06 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Seguridad 01 · Guía para pasar de la PC a la Legion Go
 
 [English](GUIDE.en.md) · [Inicio](../README.md) · [Pruebas realizadas](PRUEBAS.md)
 
 [Prueba privada PC ↔ Legion Go y USB](PRUEBAS.md)
 
-**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete privado no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
+**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
-## Beta privada · PL01 · Perfiles locales
+## Perfiles locales
 
-[Prueba rápida para Acxel con resultados esperados](PRUEBA-RAPIDA.md). Estos perfiles pertenecen a la rama de desarrollo. El portable Alfa 06 conserva **Agregar juego**. En PL01 usá **Agregar → Agregar juego** para conservar ese flujo.
+[Prueba rápida para Acxel con resultados esperados](PRUEBA-RAPIDA.md). Para juegos, usá **Agregar → Agregar juego**.
 
 1. Cerrá el programa que usa los datos. En **Agregar** elegí **Aplicación** para un proyecto o **Archivos/documentos** para documentos. Escribí un nombre único y elegí una carpeta exclusiva o un archivo de un disco local fijo. Revisá la ruta de los datos y del historial. La selección queda fija para ese perfil.
 2. Usá **Respaldar ahora** con la aplicación cerrada. No se detecta ni ejecuta el programa. Estos perfiles no activan Drive, avisos de Steam, inicio con Windows ni copias automáticas. Los juegos mantienen sus propios ajustes.
@@ -56,7 +56,7 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 
 **Sugerir juegos** busca al pedirlo en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar selección** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
 
-### Buscar partidas conocidas · prototipo de Windows posterior a PL01
+### Buscar partidas conocidas · prototipo de Windows
 
 1. Cerrá el juego. En **Agregar → Agregar juego**, pulsá **Buscar partidas conocidas**. Solo al pedirlo se consultan los manifiestos de las bibliotecas locales de Steam para los juegos del catálogo.
 2. Elegí un juego y revisá la carpeta. La lista exige una única instalación completa por AppID y una carpeta existente. Si cancelás, volvés al editor sin agregar nada.
@@ -90,7 +90,7 @@ En **Cuándo crear una copia**, elegí **Al pulsar Respaldar ahora** para hacer 
 
 **Con el juego cerrado, podés usar Respaldar ahora.** La app verifica primero el ZIP local. Si aparece «sincronización pendiente», falta confirmar el envío. Windows puede reintentarlo en segundo plano. Para intercambiar versiones ahora, pulsá **Sincronizar y actualizar historial**. Este botón no captura una partida nueva ni aplica automáticamente una descargada. En una carpeta sincronizada, verificá también que el proveedor haya terminado la subida.
 
-### Carpetas automáticas de Drive · versión en desarrollo posterior a PL01
+### Carpetas automáticas de Drive
 
 1. Al conectar o cambiar de cuenta desde la app, si falta el destino, aparece una bienvenida. Pulsá **Crear o usar SavePhoenix** para buscar la carpeta propia de la cuenta. Si falta, pulsá **Confirmar creación**. También podés **Elegir una carpeta existente** entre las visibles para la app o usar **Crear una carpeta** con otro nombre. Cerrar antes de confirmar conserva la sesión y permite seguir en local. La reconexión de fondo no abre la bienvenida.
 2. En la segunda PC usá la misma configuración local de Google y la misma cuenta. La opción automática busca la marca privada de la carpeta. Ignora homónimos ajenos. Si aparecen destinos antiguos o ambiguos, compará los identificadores y seleccioná el original. No se trasladan copias.
@@ -136,13 +136,13 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 *Captura de la app en Linux con Drive simulado y un juego ficticio. El código junto al título identifica el juego.*
 
-### Si ya sincronizaste en esta misma PC con PL01
+### Si ya sincronizaste en esta misma PC con una versión anterior
 
 La versión de desarrollo ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
 Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
-### Avisos opcionales de Steam en Windows · Próxima beta privada
+### Avisos opcionales de Steam en Windows
 
 1. Abrí **Biblioteca de Drive** y buscá la fila del respaldo correcto. Pulsá **Steam opcional · AppID**, ingresá el número que figura en la dirección de la tienda de Steam después de `/app/` y confirmá. Se guarda solo el AppID como dato adicional privado en la carpeta del juego en Drive. Para corregirlo, pulsá **Steam** junto al número, quitá la asociación y volvé a abrir la biblioteca. Las copias antiguas necesitan esta asociación explícita.
 2. En el equipo donde querés recibir avisos, elegí la misma cuenta y carpeta y pulsá **Activar avisos de Steam** en la biblioteca. La opción empieza desactivada. Usá **Desactivar avisos de Steam** para detenerla sin quitar las asociaciones.
@@ -155,9 +155,9 @@ Pulsá **Vincular juego**. Podés cambiar el nombre local sin perder el vínculo
 
 Usá **Cambiar ID** para igualar los identificadores y tipos de ubicación del equipo de origen. Pulsá **Guardar configuración** y confirmá los ID. El perfil empieza con **Sincronizar copias** y **Al pulsar Respaldar ahora**. La confirmación es tuya y la comprobación del contenido se hace después de descargarlo.
 
-### Próximo avance de la beta privada · Recuperación selectiva
+### Recuperación selectiva
 
-Esta función pertenece a la rama de desarrollo. El portable Alfa 06 ya entregado conserva su nombre y su flujo individual. La captura anterior muestra la biblioteca de Alfa 06.
+La captura anterior muestra una versión previa de la biblioteca.
 
 1. Al encontrar respaldos en la carpeta elegida, SavePhoenix ofrece abrir la biblioteca una vez por cuenta en este equipo. Podés rechazar la invitación y abrir **Biblioteca de Drive** más tarde. La invitación consulta solo metadatos.
 2. Para cada juego **Pendiente de configurar**, vinculá la instalación como se indica arriba. Si ya tiene perfil, revisá el ejecutable y los destinos en **Configurar juego**. Cerrá la biblioteca y pulsá **Sincronizar y actualizar historial** en cada perfil vinculado. Esta operación puede enviar también copias locales pendientes. Volvé a abrir la biblioteca.
@@ -254,7 +254,7 @@ Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico,
 
 ## Métricas locales opcionales
 
-En **Beta privada - Metricas 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Seguridad 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 

@@ -7,8 +7,8 @@ import tempfile
 import time
 
 from idiomas import tr
+from version_savephoenix import VERSION
 
-VERSION = 'Beta privada - Metricas 01'
 OPERATIONS = ('add', 'configure', 'backup', 'sync', 'restore', 'import')
 RESULTS = ('ok', 'error', 'cancel')
 LIMIT = 1000

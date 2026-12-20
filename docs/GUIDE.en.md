@@ -1,14 +1,14 @@
-# SavePhoenix · Alpha 06 · Move between a PC and Legion Go
+# SavePhoenix · Beta privada - Seguridad 01 · Move between a PC and Legion Go
 
 [Español](GUIA.md) · [Home](../README.en.md) · [PC ↔ Legion Go and USB test](PRUEBAS.md)
 
 [Private PC ↔ Legion Go and USB test](PRUEBAS.md)
 
-**Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The private package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
+**Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
 
-## Private beta · PL01 · Local profiles
+## Local profiles
 
-These profiles are on the development branch. The Alpha 06 portable retains **Add game**. In PL01 choose **Add → Add game** for that workflow.
+For games, choose **Add → Add game**.
 
 1. Close the program using the data. Under **Add**, choose **Application** for a project or **Files/documents** for documents. Enter a unique name and choose a dedicated folder or a single file on a fixed local disk. Check the source and history paths. The selection stays fixed for that profile.
 2. Select **Back up now** while the application is closed. SavePhoenix does not detect or launch that program. These profiles do not enable Drive, Steam alerts, Windows startup or automatic transfers. Game settings remain independent.
@@ -52,7 +52,7 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 - **Local history.** Leave blank for the default cache or select a dedicated local folder that stays available offline.
 - **When to back up.** Automatic on exit observes the game. When I click Back up now waits for a backup request. Disabled pauses backup and sync for that profile.
 
-### Find known saves · Windows prototype after PL01
+### Find known saves · Windows prototype
 
 1. Close the game. In **Add → Add game**, select **Find known saves**. This checks the local Steam library manifests for catalog games on demand.
 2. Choose a game and review the folder. Each result requires exactly one complete installation for that AppID and an existing save folder. Cancel to return to the editor without adding anything.
@@ -83,7 +83,7 @@ Under **When to back up**, choose **When I click Back up now** for on-demand bac
 
 **With the game closed, you can use Back up now.** SavePhoenix verifies the local ZIP first. Pending sync means delivery is still unconfirmed. Windows can retry in the background. Use **Sync and refresh history** to exchange existing versions now. This action neither captures a new save nor automatically applies a download. For synced folders, also check upload completion in your provider.
 
-### Automatic Drive folders · development build after PL01
+### Automatic Drive folders
 
 1. When you connect or switch accounts yourself, a welcome dialog appears if the account has no destination. Select **Create or use SavePhoenix** to look for the account’s own folder. If missing, select **Confirm creation**. You can also select **Choose an existing folder** from those visible to the app or create one with another name. Closing before confirmation keeps you signed in and local backups available. Background reconnection skips the welcome dialog.
 2. Use the same local Google configuration and account on the second PC. Automatic setup checks the private folder marker and ignores unrelated folders with the same name. If older or ambiguous destinations appear, compare their IDs and select the original. Existing backups stay in place.
@@ -127,13 +127,13 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 *Actual Spanish interface on Linux with simulated Drive data. The code beside the title identifies the game.*
 
-### If you already synced on this PC with PL01
+### If you already synced on this PC with an older build
 
 The development build offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
 
 Reopen the library. A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
 
-### Optional Steam alerts on Windows · Next private beta
+### Optional Steam alerts on Windows
 
 1. Open **Drive library** and locate the correct backup. Select **Optional Steam · AppID**, enter the number after `/app/` in the Steam store address and confirm. Only the AppID is added as private metadata on the game's Drive folder. To correct it, click **Steam** beside the number, remove the association and reopen the library. Older backups require explicit association.
 2. On the receiving device, choose the same account and folder and select **Enable Steam alerts** in the library. Alerts start disabled. Select **Disable Steam alerts** to stop them while keeping the associations.
@@ -146,9 +146,9 @@ Select **Link game**. You can rename the local profile without breaking the link
 
 Use **Change ID** to match location IDs and types to the first PC. Select **Save settings** and confirm the IDs. The profile starts with **Sync backups** and **When I click Back up now**. You confirm the mapping here. SavePhoenix checks the archive contents after download.
 
-### Next private beta milestone · Selective recovery
+### Selective recovery
 
-This feature is on the development branch. The previously delivered Alpha 06 portable keeps its filename and individual workflow. The screenshot above shows the Alpha 06 library.
+The screenshot above shows an earlier version of the library.
 
 1. When backups are found in the selected folder, SavePhoenix offers to open the library once per account on this device. Decline and open **Drive library** later if you prefer. The invitation only reads metadata.
 2. For each **Setup required** entry, link the local installation as described above. For an existing profile check its executable and destinations in **Game settings**. Close the library and select **Sync and refresh history** for each linked profile. This can also upload pending local copies. Reopen the library.
@@ -235,7 +235,7 @@ Close the game and choose **Report a problem**. Review the diagnostic, explain w
 
 ## Optional local metrics
 
-In **Beta privada - Metricas 01**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
+In **Beta privada - Seguridad 01**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
 
 Up to 1,000 manual actions are aggregated in memory. The summary contains the app version and rows with operation, result, duration range and count. Operations are `add` (add game), `configure` (edit game), `backup`, `sync` (sync or refresh history), `restore` and `import`. Results are `ok`, `error` and `cancel`. Batch restoration counts once. Any skipped item or failure counts as an error.
 

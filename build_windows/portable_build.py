@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import runpy
 import shutil
 import struct
 import subprocess
@@ -15,9 +16,11 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
 RUNTIME_SHA256 = "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932"
+# The build script can run directly without importing the UI or changing sys.path.
+portable_name = runpy.run_path(str(SOURCE / "version_savephoenix.py"))["portable_name"]
 LAUNCHER = "SavePhoenix.exe"
 APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py", "steam_local.py", "catalogo_local.py",
-       "ubicaciones.py", "intercambio.py", "arcade.py", "perfil_db.py", "drive_folders.py", "diagnostico.py", "metricas.py", "report_ui.py")
+       "ubicaciones.py", "intercambio.py", "arcade.py", "perfil_db.py", "drive_folders.py", "diagnostico.py", "metricas.py", "version_savephoenix.py", "report_ui.py")
 
 
 def hash_file(p):
@@ -70,6 +73,60 @@ def desktop_resource():
         raise ValueError("Expected the external SavePhoenix Desktop export and matching project ID") from None
 
 
+def stage_resources(stage, desktop=None):
+    app = stage / "app"
+    app.mkdir()
+    for name in APP:
+        shutil.copy2(SOURCE / name, app / name)
+    shutil.copy2(HERE / "boot_savephoenix.py", app)
+    if desktop:
+        (app / "credentials.desktop.json").write_bytes(desktop)
+    docs = stage / "Guías"
+    docs.mkdir()
+    (docs / 'docs').mkdir()
+    for item in (
+        'GUIA.md', 'GUIDE.en.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
+        'arcade.png', 'configurar-juego.png', 'drive-library.png', 'drive-ready.png',
+        'google-account-menu.png', 'portable-zip.png',
+    ):
+        shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
+    (docs / 'build_windows').mkdir()
+    shutil.copy2(HERE / 'README.md', docs / 'build_windows' / 'README.md')
+    for name in ("LEEME.txt", "README.md", "README.en.md", "README.pt.md"):
+        text=(SOURCE / name).read_text(encoding='utf-8')
+        text=text.replace('](SHA256SUMS.txt)', '](https://github.com/acxel007/SavePhoenix/blob/main/SHA256SUMS.txt)')
+        (docs / name).write_text(text,encoding='utf-8')
+    intro = (HERE / "ABRIR.txt").read_text(encoding="utf-8")
+    if desktop:
+        intro = "PRUEBA AUTORIZADA CON GOOGLE · No distribuir. Incluye el cliente público Desktop.\n" + intro
+    (stage / "ABRIR.txt").write_text(intro, encoding="utf-8")
+
+def write_portable(stage, output, *, google_desktop=False):
+    files = []
+    client = stage / "app" / "credentials.desktop.json"
+    for path in stage.rglob("*"):
+        name = path.name.casefold()
+        if path.is_symlink() or name in {"__pycache__", ".partidas-cache", ".savephoenix-imports", ".cache", ".partidas-pg.json"}:
+            raise ValueError("Unexpected link or private cache in portable")
+        if not path.is_file():
+            continue
+        if path != client and (re.match(r"(credentials|client_secret|tokens?|refresh_token).*\.(json|pickle|pkl|txt)$", name)
+                               or name.endswith((".db", ".sqlite", ".sqlite3", ".sqlite3-wal", ".sqlite3-shm", ".pyc"))):
+            raise ValueError("Unexpected private data in portable")
+        files.append(path)
+    if (client in files) != google_desktop:
+        raise ValueError("Desktop configuration does not match the selected variant")
+    final = output / portable_name(google_desktop)
+    with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for path in sorted(files):
+            z.write(path, path.relative_to(stage.parent).as_posix())
+    with zipfile.ZipFile(final) as z:
+        if z.testzip() is not None:
+            raise ValueError("Portable ZIP integrity check failed")
+    (output / "SHA256SUMS.txt").write_text(f"{hash_file(final)}  {final.name}\n", encoding="ascii")
+    return final
+
+
 def assemble(opts):
     desktop = desktop_resource() if opts.google_desktop else None
     output = opts.output.resolve()
@@ -109,29 +166,7 @@ def assemble(opts):
             d.unlink()
         for row in lock:
             wheel_install(opts.wheels / row["name"], site)
-        app = stage / "app"
-        app.mkdir()
-        for name in APP:
-            shutil.copy2(SOURCE / name, app / name)
-        shutil.copy2(HERE / "boot_savephoenix.py", app)
-        if desktop:
-            (app / "credentials.desktop.json").write_bytes(desktop)
-        docs = stage / "Guías"
-        docs.mkdir()
-        (docs / 'docs').mkdir()
-        for item in (
-            'GUIA.md', 'GUIDE.en.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
-            'arcade.png', 'configurar-juego.png', 'drive-library.png', 'drive-ready.png',
-            'google-account-menu.png', 'portable-zip.png',
-        ):
-            shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
-        (docs / 'build_windows').mkdir()
-        shutil.copy2(HERE / 'README.md', docs / 'build_windows' / 'README.md')
-        for name in ("LEEME.txt", "README.md", "README.en.md", "README.pt.md"):
-            text=(SOURCE / name).read_text(encoding='utf-8')
-            text=text.replace('](SHA256SUMS.txt)', '](https://github.com/acxel007/SavePhoenix/blob/main/SHA256SUMS.txt)')
-            (docs / name).write_text(text,encoding='utf-8')
-        shutil.copy2(HERE / "ABRIR.txt", stage)
+        stage_resources(stage, desktop)
         notices = stage / "Licencias"
         shutil.copytree(HERE / "notices", notices)
         shutil.copy2(runtime / "LICENSE.txt", notices / "CPython-LICENSE.txt")
@@ -170,16 +205,7 @@ def assemble(opts):
             lib / "encodings" / "__init__.py", site / "certifi" / "cacert.pem",
         ):
             assert p.is_file(), p
-        assert not list(stage.rglob("credentials.json"))
-        names = [p.relative_to(scratch).as_posix() for p in stage.rglob("*") if p.is_file()]
-        final = output / ("SavePhoenix-Alfa02-Google-Test-Windows-x64-Portable.zip" if desktop
-                          else "SavePhoenix-Beta08-Windows-x64-Portable.zip")
-        with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-            for name in sorted(names):
-                z.write(scratch / name, name)
-        with zipfile.ZipFile(final) as z:
-            assert z.testzip() is None
-        (output / "SHA256SUMS.txt").write_text(f"{hash_file(final)}  {final.name}\n", encoding="ascii")
+        final = write_portable(stage, output, google_desktop=opts.google_desktop)
         if opts.keep_stage:
             target = output / "SavePhoenix"
             if target.exists():

@@ -1,8 +1,8 @@
-# SavePhoenix · Alpha 06 for Windows · Private test
+# SavePhoenix · Beta privada - Seguridad 01 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract the private Windows ZIP you already received and open `SavePhoenix.exe`.
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip` and open `SavePhoenix.exe`.
 
-**Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The private package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
+**Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 
@@ -16,7 +16,7 @@ Back up PC game saves, including manually installed games. SavePhoenix works wit
 
 1. Extract the entire portable ZIP into a permanent folder and open **SavePhoenix.exe**. Keep the executable and bundled folders together; no separate Python installation is needed for the portable package.
 2. Create separate sample save and backup folders. Add them as a game, save two versions of a sample file, and try restoring the first version with the game closed. SavePhoenix keeps the previous folder beside the restored folder as `.previa-…`.
-3. Use a shared, offline-ready folder with Drive for desktop, or use direct Drive. Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Google Drive folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive on the first PC and link the backup through **Drive library** on the second. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+3. Use a shared, offline-ready folder with Drive for desktop, or use direct Drive. Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Settings → Google Drive**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive on the first PC and link the backup through **Drive library** on the second. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
 
 Profiles are stored in local SQLite per Windows user/device; Drive roots are separate per Google account. Existing JSON profiles are imported once without altering the original file. Match logical location IDs across devices rather than list order. Old positional multi-location restores are blocked; a compatible single location is still supported. Select **Report a problem** in the app to open GitHub; do not attach private data.
 

@@ -1,4 +1,6 @@
-# Compilar el portátil de Windows x64
+# SavePhoenix · Beta privada - Seguridad 01 · Compilar el portable de Windows x64
+
+El paquete estándar `SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Seguridad01-Google-Test-Windows-x64.zip`. Esta variante es para pruebas autorizadas y no se distribuye.
 
 El lanzador nativo se compila en Go, sin dependencias externas. Incluye un runtime relocatable de CPython con Tcl/Tk y los paquetes opcionales de OAuth.
 
@@ -37,4 +39,4 @@ try {
 
 El ZIP de prueba incluye solo `client_id` y el valor `client_secret` del [cliente público Desktop](https://developers.google.com/identity/protocols/oauth2/native-app) en `app/credentials.desktop.json`. Ambos son legibles por quien reciba el ZIP. Nunca uses un secreto confidencial, un cliente Web, credenciales de terceros ni tokens. No imprimas ni subas el JSON a Git. El inicio usa PKCE y retorno a 127.0.0.1 con puerto efímero.
 
-4. Probá en un perfil limpio de Windows. Abrí SavePhoenix.exe, pulsá **Conectar con Google**, consentí en el navegador y comprobá el correo en la app. Reiniciá y verificá que no se abra el navegador. Elegí una carpeta de prueba desde **Carpeta de Google Drive**. Usá un archivo ficticio para respaldar, sincronizar y restaurar. Repetí cancelando el consentimiento y sin red, verificando que **Respaldar ahora** funciona localmente. Un cliente personal previo mantiene prioridad. Si cambia el cliente, volvé a autorizar y comprobá la carpeta antes de aceptar cualquier cambio de destino.
+4. Probá en un perfil limpio de Windows. Abrí SavePhoenix.exe, pulsá **Conectar con Google**, consentí en el navegador y comprobá el correo en la app. Reiniciá y verificá que no se abra el navegador. Elegí una carpeta de prueba desde **Configuración → Google Drive**. Usá un archivo ficticio para respaldar, sincronizar y restaurar. Repetí cancelando el consentimiento y sin red, verificando que **Respaldar ahora** funciona localmente. Un cliente personal previo mantiene prioridad. Si cambia el cliente, volvé a autorizar y comprobá la carpeta antes de aceptar cualquier cambio de destino.

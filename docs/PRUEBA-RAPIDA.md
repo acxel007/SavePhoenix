@@ -1,6 +1,6 @@
-# SavePhoenix · Prueba rápida de la beta privada
+# SavePhoenix · Beta privada - Seguridad 01 · Prueba rápida
 
-Usá **`SavePhoenix-BetaPrivada-Metricas-Windows-x64.zip`**, el portable que recibiste por chat, identificado en la ventana como **Beta privada - Metricas 01**. Extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. **Code → Download ZIP** en GitHub descarga el código fuente, no el portable de Windows.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Seguridad01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Seguridad 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Seguridad01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las preferencias guardadas; para probar como usuario nuevo, usá otro perfil de Windows. Empezá con archivos inventados fuera de carpetas sincronizadas. Los ZIP de respaldo no están cifrados.
 
@@ -9,7 +9,7 @@ Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las 
 1. En un disco local, fuera de la aplicación y de carpetas sincronizadas, creá una carpeta exclusiva llamada `DemoNivel`. Guardá adentro `nivel.txt` con «Nivel 1» y cerrá el editor.
 2. En **Agregar → Agregar juego**, poné «Demo». En **1. Dónde guarda el juego sus partidas**, usá **+ Carpeta** y elegí `DemoNivel`. Elegí **Al pulsar Respaldar ahora** para el momento de la copia y **Solo en esta PC** como destino. Dejá el historial local predeterminado y guardá. **Esperado:** aparece el perfil sin pedir ejecutable ni cuenta.
 3. Pulsá **Respaldar ahora**. Si no vinculaste un ejecutable, confirmá que el juego está cerrado. Cambiá el texto a «Nivel 2», cerrá el editor y volvé a respaldar. **Esperado** — dos versiones en Historial.
-4. Seleccioná la primera copia por fecha y pulsá **Restaurar versión seleccionada**. Cancelá y comprobá «Nivel 2». Repetí y confirmá tras revisar el destino. **Esperado** — vuelve «Nivel 1», queda una carpeta hermana con sufijo `.previa-…` que contiene «Nivel 2» y siguen las dos versiones.
+4. Seleccioná la primera copia por fecha y pulsá **Restaurar versión seleccionada**. Cancelá y comprobá «Nivel 2». Repetí y confirmá tras revisar el destino y comprobar que el juego está cerrado. **Esperado** — vuelve «Nivel 1», queda una carpeta hermana con sufijo `.previa-…` que contiene «Nivel 2» y siguen las dos versiones.
 
 Si esto falla, conservá los archivos y anotá en qué paso ocurrió. El resto es opcional.
 
@@ -67,4 +67,4 @@ Anotá versión del paquete, rótulo de ventana, Windows, equipo, paso, resultad
 
 ## Si conservás un portable anterior
 
-Identificá la versión por el nombre del ZIP, no por el arte de la pantalla. Alfa 06 tiene restauración individual; Biblioteca y Steam agregó casillas de restauración y avisos de Steam; PL01 agregó perfiles locales de aplicaciones y documentos. Esos portables usan rótulos anteriores, como **Solo manual**, y no tienen el menú nuevo para cambiar la carpeta de Drive. Para seguir esta guía, abrí el ZIP **Metricas** indicado al inicio.
+Los paquetes anteriores conservan sus nombres y funciones originales. Para este recorrido, comprobá el nombre del ZIP y el título indicados al principio.
