@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from build_windows import boot_savephoenix as boot
 import diagnostico
 import idiomas
 import Partidas
@@ -61,7 +62,8 @@ class Interruption(unittest.TestCase):
         old=self.directory/'startup-error.txt'
         old.write_text('legacy')
         code=('import runpy,sys,ctypes,types,Partidas;sys.modules["google_auth_oauthlib"]=None;'
-              'ctypes.windll=types.SimpleNamespace(user32=types.SimpleNamespace(MessageBoxW=lambda *a:0));'
+              'ctypes.windll=getattr(ctypes,"windll",types.SimpleNamespace());'
+              'ctypes.windll.user32=types.SimpleNamespace(MessageBoxW=lambda *a:0);'
               'Partidas._window=lambda *a:1/0;'
               'runpy.run_path("build_windows/boot_savephoenix.py",run_name="__main__")')
         for args in (['--self-test'],[]):
@@ -93,6 +95,57 @@ class Interruption(unittest.TestCase):
         marker=diagnostico.RunMarker(self.directory)
         self.assertFalse(marker.pending)
         marker.close(True)
+        self.assertEqual(other.read_bytes(),diagnostico.RunMarker.prefix+b'1')
+
+    def check_redirect(self, base):
+        with patch.dict(os.environ, LOCALAPPDATA=str(base)):
+            boot.startup_error()
+            marker=diagnostico.RunMarker(base/'SavePhoenix')
+            self.assertFalse(marker.pending)
+            self.assertIsNone(marker.stream)
+            marker.close(True)
+
+    def test_redirected_parent_and_final(self):
+        target=self.home/'target'
+        target.mkdir()
+        try:
+            self.directory.symlink_to(target,target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(str(exc))
+        self.check_redirect(self.home)
+        self.check_redirect(self.directory)
+        self.check_redirect(self.directory/'missing')
+        self.assertEqual(list(target.iterdir()),[])
+
+    def test_reparse_without_symlink_privileges(self):
+        # Simulate the Windows reparse attribute on a normal directory.
+        from types import SimpleNamespace
+        import stat
+        self.directory.mkdir()
+        original=Path.lstat
+        def lstat(path):
+            if path==self.directory:
+                return SimpleNamespace(st_mode=stat.S_IFDIR,
+                                       st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            return original(path)
+        with patch.object(Path,'lstat',lstat):
+            self.check_redirect(self.home)
+            self.check_redirect(self.directory)
+        self.assertEqual(list(self.directory.iterdir()),[])
+
+    def test_linked_marker_and_existing_startup_file(self):
+        self.directory.mkdir()
+        other=self.home/'other'
+        other.write_bytes(diagnostico.RunMarker.prefix+b'1')
+        startup=self.directory/'startup-error-v1.txt'
+        os.link(other,startup)
+        boot.startup_error()
+        self.assertEqual(other.read_bytes(),diagnostico.RunMarker.prefix+b'1')
+        try:
+            self.path.symlink_to(other)
+        except OSError as exc:
+            self.skipTest(str(exc))
+        self.check_redirect(self.home)
         self.assertEqual(other.read_bytes(),diagnostico.RunMarker.prefix+b'1')
 
     def test_main_minimized_then_restored(self):
@@ -143,6 +196,9 @@ class Interruption(unittest.TestCase):
                 marker.close(True)
                 marker=show()
                 click('Revisar informe')
+                label=idiomas.tr('Versión actual de SavePhoenix. La sesión anterior pudo usar otra versión.')
+                self.assertTrue(any(isinstance(w,ttk.Label) and w['text']==label and w.winfo_ismapped()
+                                    for w in descendants(root)))
                 out=self.home/(lang+'.zip')
                 with patch.object(filedialog,'asksaveasfilename',side_effect=['',str(out)]),patch.object(messagebox,'showinfo'):
                     click('Guardar ZIP local (solo texto)')

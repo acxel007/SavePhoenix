@@ -2,7 +2,9 @@
 
 from collections import Counter
 from pathlib import Path
+import os
 import platform
+import stat
 import re
 import threading
 from urllib.parse import quote, urlencode
@@ -128,7 +130,34 @@ def draft_email(address, version):
 
 
 def interruption_text(version):
-    return f'SavePhoenix {_version(version)}\nPOSSIBLE_UNCLEAN_EXIT\n'
+    return f'SavePhoenix CURRENT_VERSION {_version(version)}\nPOSSIBLE_UNCLEAN_EXIT\n'
+
+
+def _plain(info, kind):
+    return (kind(info.st_mode) and not
+            getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def diagnostic_directory(directory):
+    """Check from the filesystem root down. Only the final directory may be new."""
+    if (not directory.is_absolute() or '..' in directory.parts
+            or directory.anchor.startswith('//') or directory.drive.startswith('\\')):
+        raise OSError('Invalid diagnostic directory')
+    if os.name == 'nt':
+        import ctypes
+        if ctypes.windll.kernel32.GetDriveTypeW(directory.anchor) != 3:
+            raise OSError('Expected a fixed local drive')
+    for component in (*reversed(directory.parents), directory):
+        try:
+            info = component.lstat()
+        except FileNotFoundError:
+            if component != directory:
+                raise
+            component.mkdir()
+            info = component.lstat()
+        if not _plain(info, stat.S_ISDIR):
+            raise OSError('Invalid diagnostic directory')
+    return directory
 
 
 class RunMarker:
@@ -136,23 +165,15 @@ class RunMarker:
     prefix = b'SavePhoenix-run-v1:'
     # 0 clean, 1 running, 2 running with prior notice, 3 deferred after clean exit.
     def __init__(self, directory):
-        import os
-        import stat
         self.pending = False
         self.stream = None
         try:
-            directory.mkdir(parents=True, exist_ok=True)
-            def safe(info, kind):
-                return (kind(info.st_mode) and not
-                        getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
-            if not safe(directory.lstat(), stat.S_ISDIR):
-                return
-            path = directory / 'run-v1.state'
+            path = diagnostic_directory(directory) / 'run-v1.state'
             try:
                 stream = path.open('x+b', buffering=0)
             except FileExistsError:
                 info = path.lstat()
-                if not safe(info, stat.S_ISREG) or info.st_nlink != 1:
+                if not _plain(info, stat.S_ISREG) or info.st_nlink != 1:
                     return
                 stream = path.open('r+b', buffering=0)
                 self.stream = stream
@@ -173,7 +194,7 @@ class RunMarker:
             if self._set(b'2' if pending else b'1'):
                 self.pending = pending
                 return
-        except OSError:
+        except (OSError, ValueError, ImportError, AttributeError):
             pass
         self.close(False)
 

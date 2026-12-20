@@ -10,8 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 def diagnostics_dir():
     p = Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")) / "SavePhoenix"
-    p.mkdir(exist_ok=True, parents=True)
-    return p
+    from diagnostico import diagnostic_directory
+    return diagnostic_directory(p)
 
 
 def self_test():

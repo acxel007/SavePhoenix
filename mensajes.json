@@ -1634,5 +1634,9 @@
   "Si querés agregar detalles, usá «Reportar fallo» por separado en la ventana principal.": {
     "en": "To add details, use “Report a problem” separately in the main window.",
     "pt": "Para incluir detalhes, use “Relatar problema” separadamente na janela principal."
+  },
+  "Versión actual de SavePhoenix. La sesión anterior pudo usar otra versión.": {
+    "en": "Current SavePhoenix version. The previous session may have used a different version.",
+    "pt": "Versão atual do SavePhoenix. A sessão anterior pode ter usado outra versão."
   }
 }

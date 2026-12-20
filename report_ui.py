@@ -162,6 +162,7 @@ def interruption(parent, version, marker):
     for title, action in ((tr('Revisar informe'), review), (tr('Posponer'), pane.destroy),
                           (tr('Descartar aviso'), discard)):
         ttk.Button(row, text=title, command=action).pack(side='left', expand=True, fill='x')
+    ttk.Label(details, wraplength=460, text=tr('Versión actual de SavePhoenix. La sesión anterior pudo usar otra versión.')).pack(anchor='w')
     ttk.Label(details, text=diagnostico.interruption_text(version)).pack(anchor='w')
     save = ttk.Button(details, text=tr('Guardar ZIP local (solo texto)'), command=export)
     save.pack(fill='x')
