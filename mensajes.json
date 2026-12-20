@@ -1,4 +1,60 @@
 {
+  "Importar respaldo PG (.zip)": {
+    "en": "Import PG backup (.zip)",
+    "pt": "Importar backup PG (.zip)"
+  },
+  "Importar partida existente": {
+    "en": "Import existing save",
+    "pt": "Importar partida existente"
+  },
+  "Restaurar importada": {
+    "en": "Restore imported save",
+    "pt": "Restaurar partida importada"
+  },
+  "Primero importá una partida desde USB o disco local.": {
+    "en": "First import a save from USB or a local drive.",
+    "pt": "Primeiro importe uma partida de um USB ou disco local."
+  },
+  "Partida existente en USB o disco local": {
+    "en": "Existing save on USB or local drive",
+    "pt": "Partida existente em USB ou disco local"
+  },
+  "Solo se admite un juego con una ubicación de partida.": {
+    "en": "Only games with one save location are supported.",
+    "pt": "Somente jogos com um único local de partida são aceitos."
+  },
+  "Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP PG usá Importar respaldo.": {
+    "en": "Choose save data without programs or archives. For PG ZIPs use Import PG backup.",
+    "pt": "Escolha dados sem programas nem arquivos compactados. Para ZIP PG use Importar backup PG."
+  },
+  "{count} archivos · {add} nuevos · {change} cambios · {remove} retirados": {
+    "en": "{count} files · {add} new · {change} changed · {remove} removed",
+    "pt": "{count} arquivos · {add} novos · {change} alterados · {remove} removidos"
+  },
+  "Origen: {source}\nDestino al restaurar: {dest}\nCopias locales: {store}": {
+    "en": "Source: {source}\nRestore destination: {dest}\nLocal copies: {store}",
+    "pt": "Origem: {source}\nDestino da restauração: {dest}\nCópias locais: {store}"
+  },
+  "¿Reemplazar la partida completa? Se guardará una copia previa si hay progreso.": {
+    "en": "Replace the entire save? Existing progress will be backed up first.",
+    "pt": "Substituir toda a partida? O progresso atual será salvo antes."
+  },
+  "¿Guardar solo una copia local sin cifrar? No se restaura ni se sincroniza.": {
+    "en": "Save an unencrypted local copy only? Nothing will be restored or synced.",
+    "pt": "Salvar apenas uma cópia local sem criptografia? Nada será restaurado ou sincronizado."
+  },
+  "Confirmá que el juego está cerrado.": {
+    "en": "Confirm the game is closed.",
+    "pt": "Confirme que o jogo está fechado."
+  },
+  "Partida restaurada. Usá Respaldar ahora para agregarla al historial.": {
+    "en": "Save restored. Use Back up now to add it to history.",
+    "pt": "Partida restaurada. Use Fazer backup agora para adicioná-la ao histórico."
+  },
+  "Copia local verificada. Para aplicarla usá Restaurar importada.": {
+    "en": "Local copy verified. Use Restore imported save to apply it.",
+    "pt": "Cópia local verificada. Use Restaurar partida importada para aplicá-la."
+  },
   "Volvé a SavePhoenix para confirmar la conexión.": {
     "en": "Return to SavePhoenix to confirm the connection.",
     "pt": "Volte ao SavePhoenix para confirmar a conexão."

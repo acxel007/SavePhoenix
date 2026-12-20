@@ -258,12 +258,12 @@ def check_private_name(name):
         raise ValueError(tr('La selección contiene datos sensibles o archivos de bloqueo. Elegí otro destino.'))
 
 
-def validate_manual_path(path):
+def validate_manual_path(path, *, removable=False):
     if not path.is_absolute() or '..' in path.parts or path.drive.startswith('\\\\'):
         raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
     if os.name == 'nt':
         import ctypes
-        if ctypes.windll.kernel32.GetDriveTypeW(path.anchor) != 3:
+        if ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in ((2,3) if removable else (3,)):
             raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
     for p in reversed([path,*path.parents]):
         if p != path or os.path.lexists(p):

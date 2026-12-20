@@ -180,6 +180,15 @@ Pulsá **Sincronizar y actualizar historial**. Los ZIP llegan a la caché local.
 | ID incompatibles o cambios locales | No fuerces el reemplazo. Comprobá las ubicaciones y protegé el progreso local. |
 | Dos ramas | Sincronizá ambos equipos y revisá [Conflictos y vuelta atrás](#6-conflictos-y-vuelta-atrás) antes de elegir una rama. |
 
+## Recuperá una partida antigua de USB o disco local
+
+1. Configurá el juego con **una sola ubicación** y cerralo. En **Historial → Importar partida existente**, elegí la carpeta exacta de la partida antigua o un archivo si el perfil usa un archivo. No elijas la unidad completa ni la carpeta de instalación. Para un ZIP de SavePhoenix usá **Importar respaldo PG (.zip)**.
+2. Revisá el juego, origen, destino y cuántos archivos se agregarían, cambiarían o retirarían. Confirmá y esperá **Copia local verificada** antes de retirar la USB. El original queda intacto. La copia sin cifrar queda en la carpeta personal, dentro de `.savephoenix-imports`, separada del historial, Drive y el envío automático.
+3. Para aplicarla, elegí **Restaurar importada** y el archivo `USB-…spimport` de esa ubicación. Confirmá solo si querés reemplazar **todo** el contenido indicado. Si hay progreso actual, se verifica primero una copia `PRE-…spimport`. Para volver atrás, elegí esa copia en **Restaurar importada**.
+4. Comprobá el progreso. **Respaldar ahora** crea una versión normal si hay cambios. Después de restaurar, las copias al cerrar y la sincronización siguen las opciones del perfil.
+
+Usá solo partidas de confianza. Se rechazan enlaces, programas y datos sensibles reconocibles. El filtro no garantiza que el contenido sea seguro ni que sea compatible con el juego. No se admiten ZIP genéricos ni perfiles con varias ubicaciones.
+
 ## Llevá una versión en ZIP sin Google
 
 Con el juego cerrado, elegí el perfil y seleccioná **una fila** de **Historial**. Pulsá **Exportar respaldo** y elegí una carpeta existente en la PC o en una unidad USB, fuera de las partidas y de los historiales. Esperá la confirmación de verificación antes de desconectar la unidad.
@@ -193,7 +202,7 @@ El archivo `PG-*.zip` contiene solo esa versión. No necesita los ZIP anteriores
 ### Recuperá la copia en otra PC
 
 1. Conservá el nombre del ZIP. Creá un perfil local del mismo juego, con el nombre original usado al crear el perfil, **Solo en esta PC**, historial vacío y sin sincronización. Las rutas pueden cambiar. Conservá el tipo y los ID de las ubicaciones.
-2. En **Historial**, pulsá **Importar respaldo** y elegí un ZIP de confianza. Confirmá la importación. Solo se agrega al historial. Si el juego, los ID o la integridad no coinciden, revisá el origen. Los ZIP antiguos sin identificador de juego no son compatibles con esta transferencia.
+2. En **Historial**, pulsá **Importar respaldo PG (.zip)** y elegí un ZIP de confianza. Confirmá la importación. Solo se agrega al historial. Si el juego, los ID o la integridad no coinciden, revisá el origen. Los ZIP antiguos sin identificador de juego no son compatibles con esta transferencia.
 3. Revisá la versión importada. Para reemplazar la partida, elegí **Restaurar versión seleccionada**, comprobá las rutas y los cambios, y confirmá. Se conserva el estado anterior.
 
 Si el historial ya tiene versiones, usá otro perfil local independiente en un equipo limpio. No borres tus copias para vaciarlo. La exportación es manual y necesita espacio temporal en la PC y en el destino.
@@ -207,7 +216,7 @@ Si el historial ya tiene versiones, usá otro perfil local independiente en un e
 
 El portable usa el identificador de volumen de Windows. Puede cambiar la letra. Otra unidad con la letra anterior no sirve. Si cambia el identificador al formatear, volvé a configurar el destino. Se requiere una unidad local con letra al elegirla y Python 3.12 o superior si ejecutás el código fuente. No se crean carpetas ausentes. Evitá enlaces y ubicaciones de red.
 
-Los ZIP no están cifrados. Se verifican antes de publicarse, sin reemplazar versiones existentes. Una desconexión brusca puede dejar un archivo `.partial` que no se usa para restaurar. Si la versión local está dañada o tiene nombres de archivo restringidos, revisala con **Exportar respaldo**. Drive y la exportación manual funcionan por separado. Para recuperar el progreso usá **Importar respaldo** como se explica arriba.
+Los ZIP no están cifrados. Se verifican antes de publicarse, sin reemplazar versiones existentes. Una desconexión brusca puede dejar un archivo `.partial` que no se usa para restaurar. Si la versión local está dañada o tiene nombres de archivo restringidos, revisala con **Exportar respaldo**. Drive y la exportación manual funcionan por separado. Para recuperar el progreso usá **Importar respaldo PG (.zip)** como se explica arriba.
 
 ## 5. Jugá y cambiá de equipo
 

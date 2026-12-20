@@ -212,7 +212,7 @@ class ManualData(unittest.TestCase):
                         observations.append((threading.current_thread()!=threading.main_thread(),tick.wait(2)))
                     return original(*args,**kwargs)
                 def heartbeat():
-                    if button('Agregar').instate(['disabled']) and button('Importar respaldo').instate(['disabled']):
+                    if button('Agregar').instate(['disabled']) and button('Importar respaldo PG (.zip)').instate(['disabled']):
                         tick.set()
                 with patch.object(app,operation,side_effect=slow):
                     def schedule():

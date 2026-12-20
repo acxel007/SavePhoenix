@@ -171,6 +171,15 @@ Select **Sync and refresh history** to fetch the archives into the local cache. 
 | Mismatched IDs or local changes | Review the locations and protect local progress before replacing anything. |
 | Two branches | Sync both devices. Review [Recovery and support](#recovery-and-support) before selecting a branch. |
 
+## Recover an older save from USB or a local drive
+
+1. Configure the game with **one save location** and close it. Under **History → Import existing save**, choose the exact old save folder or a file for a single-file profile. Avoid the entire drive and installation directory. Use **Import PG backup (.zip)** for a SavePhoenix ZIP.
+2. Check the game, source, destination and counts of new, changed and removed files. Confirm and wait for **Local copy verified** before unplugging USB. The original stays intact. The unencrypted copy goes under `.savephoenix-imports` in your home directory, outside normal history, Drive and automatic transfers.
+3. To apply it, use **Restore imported save** and choose the matching `USB-…spimport` file. Confirm only if you want to replace the **entire** save at that location. Existing progress is backed up and verified first as `PRE-…spimport`. Choose that file in **Restore imported save** to roll back.
+4. Check your progress. **Back up now** adds a normal version if anything changed. After restoration, backup on exit and syncing follow the profile settings.
+
+Only use trusted saves. Links, recognizable programs and sensitive data are rejected. Filtering cannot guarantee safety or game compatibility. Generic ZIPs and multiple save locations are unsupported.
+
 ## Transfer one backup as a ZIP without Google
 
 Close the game, choose its profile and select **one row** in **History**. Select **Export backup** and choose an existing folder on the PC or a USB drive outside save and history folders. Wait for verification to finish before unplugging the drive.
@@ -184,7 +193,7 @@ The `PG-*.zip` file contains one independent version. It needs no earlier ZIPs. 
 ### Recover the backup on another PC
 
 1. Keep the ZIP filename unchanged. Create a local profile for the same game using its original profile name, **Only on this PC**, an empty history and no sync. Paths may differ. Match the original location types and IDs.
-2. Under **History**, select **Import backup** and choose a trusted ZIP. Confirm the import. This only adds the version to history. If game, location or integrity checks fail, verify the source. Older ZIPs without a game ID cannot use this transfer.
+2. Under **History**, select **Import PG backup (.zip)** and choose a trusted ZIP. Confirm the import. This only adds the version to history. If game, location or integrity checks fail, verify the source. Older ZIPs without a game ID cannot use this transfer.
 3. Review the imported version. To replace local saves, choose **Restore selected version**, review the paths and changes, then confirm. SavePhoenix keeps the previous state.
 
 If the history already contains versions, use a separate local profile on a clean PC. Keep your existing backups. Export is manual and requires temporary space on the PC and free space at the destination.
@@ -198,7 +207,7 @@ If the history already contains versions, use a separate local profile on a clea
 
 The portable app uses the Windows volume ID. The drive letter can change. Another drive assigned the old letter will not receive backups. Configure the destination again if formatting changes its ID. Choose a local volume with a drive letter. Running from source requires Python 3.12 or later. Missing folders are never created. Avoid links and network shares.
 
-ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and keeps existing versions. Sudden removal may leave a `.partial` file, which cannot be used for recovery. If a local version is damaged or contains restricted filenames, check it with **Export backup**. Drive and manual export work independently. Use **Import backup** as described above to recover progress.
+ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and keeps existing versions. Sudden removal may leave a `.partial` file, which cannot be used for recovery. If a local version is damaged or contains restricted filenames, check it with **Export backup**. Drive and manual export work independently. Use **Import PG backup (.zip)** as described above to recover progress.
 
 ## Play and switch devices
 

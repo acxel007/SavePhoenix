@@ -98,7 +98,7 @@ class PortableZipTests(unittest.TestCase):
                     root.after(100, tick.set)
                     button.invoke()
                     for label in ('Restaurar versión seleccionada', 'Cambiar de cuenta de Google',
-                                  'Importar respaldo', 'Exportar respaldo'):
+                                  'Importar respaldo PG (.zip)', 'Exportar respaldo'):
                         self.assertTrue(buttons[label].instate(['disabled']))
                     wait_idle()
                     self.assertEqual(responsive, [True])
@@ -109,7 +109,7 @@ class PortableZipTests(unittest.TestCase):
             picker.event_generate('<<ComboboxSelected>>')
             root.update()
             with patch.object(filedialog, 'askopenfilename', return_value=str(next(self.usb.iterdir()))):
-                exercise(buttons['Importar respaldo'])
+                exercise(buttons['Importar respaldo PG (.zip)'])
             self.assertEqual(versions.size(), 1)
             error.assert_called_once()
             self.assertEqual(self.slot.read_bytes(), b'three')
