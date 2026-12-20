@@ -115,6 +115,120 @@ def forget_account(account, session=None):
             raise RuntimeError()
 
 
+def _return_page(rejected, nonce):
+    import idiomas
+    from html import escape
+    title = tr('Volvé a SavePhoenix para confirmar la conexión.')
+    if rejected:
+        title = tr('No se pudo completar la autorización. Volvé a SavePhoenix.')
+    hint = tr('Podés cerrar esta pestaña.')
+    return f"""<!doctype html>
+<html lang="{idiomas.current}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SavePhoenix · Google Drive</title>
+<script nonce="{nonce}">history.replaceState(null,"","/")</script>
+<style nonce="{nonce}">
+body{{margin:0;min-height:100vh;display:grid;place-items:center;background:
+radial-gradient(ellipse at top,#113449,transparent 65%),#070c19;color:#f4f8ff;
+font:1rem system-ui,sans-serif;text-align:center}}
+main{{margin:1rem;padding:clamp(1rem,5vw,3rem);max-width:29rem;background:#10192c;
+border:2px solid #284362;box-shadow:0 6px #050911,inset 0 3px #4ee8ee}}
+header{{font:bold 1.15rem monospace;letter-spacing:.08em;color:#66f4ff}}
+span{{color:#ff9954}}
+svg{{display:block;margin:1.6rem auto;width:11rem;max-width:100%}}
+small{{color:#66f4ff;font:bold .85rem monospace;letter-spacing:.16em}}
+h1{{font-size:clamp(1.25rem,4vw,1.8rem);line-height:1.25;text-wrap:balance}}
+p{{color:#bdccdf;margin-bottom:0}}
+</style></head><body><main>
+<header>Save<span>Phoenix</span></header>
+<svg viewBox="0 0 44 30" shape-rendering="crispEdges" aria-hidden="true">
+<g id="wing">
+<path fill="#f34b32" d="M2 1h2v3h4v3h4v2h4v2h5v8h-6v2H9v-2h3v-2H7v-2H5v-2h4v-2H5V9H2Z"/>
+<path fill="#ff932b" d="M4 5h2v2h4v2h3v2h4v2h4v4h-6v-2h-4v-2h3v-2h-4V9H6V7H4Z"/>
+<path fill="#55e7ef" d="M2 19h2v2H2zM13 3h2v2h-2zM6 24h1v1H6z"/>
+</g><use href="#wing" transform="translate(44 0) scale(-1 1)"/>
+<path fill="#ff7025" d="M17 3h4v2h5v2h2v2h-4v5h3v5h-2v4h-2v5h-2v-3h-2v-4h-3v-4h3V9h2V7h-2V5h-2Z"/>
+<path fill="#ffda68" d="M23 7h4v1h3v2h-6v3h-2v4h3v2h-2v4h-2v-4h-2v-4h2v-4h2Z"/>
+<path fill="#10192c" d="M23 7h2v2h-2z"/></svg>
+<small>GOOGLE DRIVE</small><h1>{escape(title)}</h1><p>{escape(hint)}</p>
+</main></body></html>""".encode('utf-8')
+
+
+def _browser_login(flow, timeout=180):
+    """Only replace the plain-text listener. OAuthlib still verifies the full response."""
+    import secrets
+    import socket
+    import time
+    import webbrowser
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from urllib.parse import parse_qs
+    from oauthlib.oauth2 import MismatchingStateError
+
+    class LocalServer(HTTPServer):
+        allow_reuse_address = False
+
+        def server_bind(self):
+            if os.name == 'nt':
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
+        def handle_error(self, request, client_address):
+            # Never print request details on a broken browser connection.
+            pass
+
+    class Callback(BaseHTTPRequestHandler):
+        timeout = 3
+
+        def log_message(self, *args):
+            pass  # The default access log includes the authorization code.
+
+        def do_GET(self):
+            if self.headers.get('Host') != host or not self.path.startswith('/?'):
+                self.send_error(404)
+                return
+            params = parse_qs(self.path[2:], keep_blank_values=True)
+            valid = params.get('state') == [state]
+            codes = params.get('code', [])
+            rejected = not valid or 'error' in params or len(codes) != 1 or not codes[0]
+            nonce = secrets.token_urlsafe()
+            page = _return_page(rejected, nonce)
+            self.send_response(400 if rejected else 200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(page)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('Content-Security-Policy',
+                f"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; "
+                f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'")
+            self.end_headers()
+            self.wfile.write(page)
+            self.server.result = (valid, rejected, params.get('error'), self.path)
+
+    with LocalServer(('127.0.0.1', 0), Callback) as server:
+        host = f'127.0.0.1:{server.server_port}'
+        flow.redirect_uri = f'http://{host}/'
+        url, state = flow.authorization_url(prompt='select_account consent')
+        webbrowser.get().open(url, new=1, autoraise=True)
+        server.result = None
+        deadline = time.monotonic() + timeout
+        while server.result is None:
+            server.timeout = deadline - time.monotonic()
+            if server.timeout <= 0:
+                raise TimeoutError()
+            server.handle_request()
+        valid, rejected, errors, path = server.result
+    if not valid:
+        raise MismatchingStateError()
+    if rejected:
+        if errors != ['access_denied']:
+            raise ValueError('Invalid OAuth response')
+        from oauthlib.oauth2 import AccessDeniedError
+        raise AccessDeniedError()
+    # As in InstalledAppFlow, use HTTPS for oauthlib parsing only.
+    flow.fetch_token(authorization_response='https://' + host + path)
+    return flow.credentials
+
+
 def connect(interactive, expected_account=None, *, allow_legacy=True):
     """Use the browser only on request. Verify the Drive account before saving access."""
     client = credentials_path()
@@ -129,8 +243,7 @@ def connect(interactive, expected_account=None, *, allow_legacy=True):
     if interactive:
         flow = Flow.from_client_config(config, [DRIVE_SCOPE],
                                             autogenerate_code_verifier=True)
-        c = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True, prompt='select_account consent',
-                                  authorization_prompt_message=None, timeout_seconds=180)
+        c = _browser_login(flow)
     else:
         # The old single-account token is only accepted after checking account identity.
         raw = (keyring.get_password(service, 'drive:' + expected_account)

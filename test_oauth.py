@@ -8,6 +8,71 @@ import nube
 
 
 class OAuthTests(unittest.TestCase):
+    def test_browser_callback(self):
+        import concurrent.futures
+        import contextlib
+        import http.client
+        import io
+        from urllib.parse import urlsplit
+        try:
+            from oauthlib.oauth2 import AccessDeniedError, MismatchingStateError
+        except ImportError:
+            self.skipTest('OAuth dependency unavailable')
+
+        def visit(url, **kwargs):
+            dest=urlsplit(flow.redirect_uri)
+            self.assertEqual(dest.hostname,'127.0.0.1')
+            self.assertGreater(dest.port,0)
+            def request():
+                with contextlib.closing(http.client.HTTPConnection(dest.hostname,dest.port,timeout=3)) as conn:
+                    conn.request('GET','/?'+query)
+                    response=conn.getresponse()
+                    self.assertEqual(response.getheader('Cache-Control'),'no-store')
+                    self.assertEqual(response.getheader('Content-Type'),'text/html; charset=utf-8')
+                    self.assertIn("default-src 'none'",response.getheader('Content-Security-Policy'))
+                    return response.status,response.read().decode()
+            visits.append(pool.submit(request))
+            return True
+
+        for query,error in [('state=demo-state&code=private-value',None),
+                            ('state=demo-state&error=access_denied&error_description=private-value',AccessDeniedError),
+                            ('state=wrong&code=private-value',MismatchingStateError)]:
+            with self.subTest(query=query), concurrent.futures.ThreadPoolExecutor() as pool, \
+                    patch('webbrowser.get') as browser, contextlib.redirect_stderr(io.StringIO()) as logs:
+                flow=self.flow.from_client_config.return_value
+                flow.reset_mock()
+                self.vault.reset_mock()
+                flow.authorization_url.return_value=('https://example.invalid','demo-state')
+                flow.credentials=self.personal
+                visits=[]
+                browser.return_value.open.side_effect=visit
+                if error:
+                    with self.assertRaises(error):
+                        nube.connect(True)
+                    flow.fetch_token.assert_not_called()
+                    self.vault.set_password.assert_not_called()
+                else:
+                    nube.connect(True)
+                    flow.fetch_token.assert_called_once_with(
+                        authorization_response=flow.redirect_uri.replace('http:', 'https:')+'?'+query)
+                    self.vault.set_password.assert_called_once()
+                flow.authorization_url.assert_called_once_with(prompt='select_account consent')
+                status,html=visits[0].result()
+                self.assertEqual(status,400 if error else 200)
+                self.assertIn('SavePhoenix',html)
+                self.assertNotIn('private-value',html+logs.getvalue())
+                self.assertNotIn('demo-state',html+logs.getvalue())
+                self.assertNotIn('fake@example.invalid',html)
+
+        with patch('webbrowser.get'), self.assertRaises(TimeoutError):
+            nube._browser_login(flow,timeout=0.01)
+
+    def test_return_languages(self):
+        for lang,word in [('es','confirmar la conexión'),('en','confirm the connection'),('pt','confirmar a conexão')]:
+            with patch('idiomas.current',lang):
+                self.assertIn(word,nube._return_page(False,'demo').decode())
+                self.assertNotIn(word,nube._return_page(True,'demo').decode())
+
     def setUp(self):
         t=tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
@@ -31,17 +96,14 @@ class OAuthTests(unittest.TestCase):
             self.addCleanup(c.stop)
 
     def test_explicit_browser_consent_then_vault(self):
-        self.flow.from_client_config.return_value.run_local_server.return_value=self.personal
+        browser=patch.object(nube,"_browser_login",return_value=self.personal)
+        browser.start()
+        self.addCleanup(browser.stop)
         _, user=nube.connect(True)
         self.assertEqual(user['permissionId'],'A')
         args=self.flow.from_client_config.call_args
         self.assertEqual(args.args[1],[nube.DRIVE_SCOPE])
         self.assertTrue(args.kwargs['autogenerate_code_verifier'])
-        run=self.flow.from_client_config.return_value.run_local_server.call_args.kwargs
-        self.assertTrue(run['open_browser'])
-        self.assertIsNone(run['authorization_prompt_message'])
-        self.assertEqual(run['host'],'127.0.0.1')
-        self.assertEqual(run['prompt'],'select_account consent')
         self.assertEqual(self.vault.set_password.call_args.args[1:],('drive:A','dummy-refresh'))
 
     def test_login_failure_categories(self):
@@ -201,7 +263,9 @@ class OAuthTests(unittest.TestCase):
         self.flow.from_client_config.assert_not_called()
 
     def test_forget_only_current_account_and_never_read_legacy_on_switch(self):
-        self.flow.from_client_config.return_value.run_local_server.return_value=self.personal
+        browser=patch.object(nube,"_browser_login",return_value=self.personal)
+        browser.start()
+        self.addCleanup(browser.stop)
         session,_=nube.connect(True)
         service=self.vault.set_password.call_args.args[0]
         self.vault.get_password.side_effect=['stored',None]
@@ -217,7 +281,9 @@ class OAuthTests(unittest.TestCase):
         store={}
         self.vault.set_password.side_effect=lambda service,key,value:store.update({(service,key):value})
         self.vault.get_password.side_effect=lambda service,key:store.get((service,key))
-        self.flow.from_client_config.return_value.run_local_server.return_value=self.personal
+        browser=patch.object(nube,"_browser_login",return_value=self.personal)
+        browser.start()
+        self.addCleanup(browser.stop)
         nube.connect(True)
         self.client.write_bytes(self.client.read_bytes().replace(b'demo.apps',b'other.apps'))
         self.assertIsNone(nube.connect(False,'A'))

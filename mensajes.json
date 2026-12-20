@@ -1,4 +1,16 @@
 {
+  "Volvé a SavePhoenix para confirmar la conexión.": {
+    "en": "Return to SavePhoenix to confirm the connection.",
+    "pt": "Volte ao SavePhoenix para confirmar a conexão."
+  },
+  "No se pudo completar la autorización. Volvé a SavePhoenix.": {
+    "en": "Authorization could not be completed. Return to SavePhoenix.",
+    "pt": "Não foi possível concluir a autorização. Volte ao SavePhoenix."
+  },
+  "Podés cerrar esta pestaña.": {
+    "en": "You can close this tab.",
+    "pt": "Você pode fechar esta guia."
+  },
   "   • Base local": {
     "en": "   • Local base",
     "pt": "   • Base local"
