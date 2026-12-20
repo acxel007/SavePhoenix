@@ -233,6 +233,8 @@ Select **Report a problem** for the [public issue form](https://github.com/acxel
 
 Close the game and choose **Report a problem**. Review the diagnostic, explain what happened, and optionally choose up to three PNG or JPG images (5 MiB each). The ZIP contains only text by default. To include originals, check the box in the preview after reviewing visible details and EXIF metadata, which may reveal your location. The diagnostic does not include save files, paths, Drive identifiers, or credentials. **Review and export** creates a local ZIP; nothing is sent. If you have a support address, **Open email draft** opens your email client. Attach the reviewed ZIP yourself and choose whether to send it. The GitHub form is public.
 
+In **Review and export**, check your comment in `diagnostico.txt`. When metrics are enabled and have data, open the **Local metrics** tab to review `metricas.json`. Only its own checkbox includes it, independently of photos. Review again if approved metrics change. Choose an unsynced local folder. Clearing or disabling metrics leaves exported ZIPs in place. The minimal interruption report never includes metrics.
+
 ## Optional local metrics
 
 To spot slow steps, enable metrics before adding or configuring a game. Closing the options dismisses the invitation for this session. For help, use **Report a problem** in the main window even if you declined. The summary is never attached automatically.
@@ -243,7 +245,7 @@ Up to 1,000 manual actions are aggregated in memory. The summary contains the ap
 
 Durations include time spent deciding in dialogs. Adding a game is timed from choosing Game. Ranges in seconds are under 1, 1 to under 5, 5 to under 30, 30 to under 120, and 120 or more. Play time and automatic tasks are excluded. No names, IDs, paths, accounts, error text, screenshots or exact timestamps are recorded.
 
-**Clear metrics** resets the totals and continues counting. **Turn off and clear** also stops measurement. Exiting discards the session. Minimizing keeps it open. Nothing is sent and the diagnostic report stays separate. To keep the previewed JSON, choose **Export summary**, select a new file in an unsynced local folder outside saves and backups, and confirm. Delete exported files separately.
+**Clear metrics** resets the totals and continues counting. **Turn off and clear** also stops measurement. Exiting discards the session. Minimizing keeps it open. Nothing is sent and including the summary in a diagnostic report is optional. To keep the previewed JSON, choose **Export summary**, select a new file in an unsynced local folder outside saves and backups, and confirm. Delete exported files separately.
 
 ## Possible unexpected exit
 

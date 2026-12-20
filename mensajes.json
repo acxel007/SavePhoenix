@@ -1595,10 +1595,6 @@
     "en": "When you add or configure a game, back up, sync, restore or import, we group manual attempts by approximate duration and outcome (success, error or cancellation).",
     "pt": "Ao adicionar ou configurar um jogo, fazer backup, sincronizar, restaurar ou importar, agrupamos as tentativas manuais por duração aproximada e resultado (sucesso, erro ou cancelamento)."
   },
-  "Opcional. Hasta 1000 intentos en memoria solo esta sesión. Sin datos personales, partidas ni tiempo de juego. Exportar guarda un archivo local. Nada se envía ni se adjunta.": {
-    "en": "Optional. Up to 1,000 attempts in memory this session only. No personal data, saves or play time. Export saves a local file. Nothing is sent or attached.",
-    "pt": "Opcional. Até 1000 tentativas na memória só nesta sessão. Sem dados pessoais, partidas ou tempo de jogo. A exportação salva um arquivo local. Nada é enviado ou anexado."
-  },
   "¿Necesitás ayuda? Usá «Reportar fallo» en la ventana principal, incluso con las métricas apagadas.": {
     "en": "Need help? Use “Report a problem” in the main window, even with metrics off.",
     "pt": "Precisa de ajuda? Use “Relatar problema” na janela principal, mesmo com as métricas desligadas."
@@ -1638,5 +1634,29 @@
   "Versión actual de SavePhoenix. La sesión anterior pudo usar otra versión.": {
     "en": "Current SavePhoenix version. The previous session may have used a different version.",
     "pt": "Versão atual do SavePhoenix. A sessão anterior pode ter usado outra versão."
+  },
+  "Opcional. Hasta 1000 intentos en memoria solo esta sesión. Sin datos personales, partidas ni tiempo de juego. Exportar guarda un archivo local. Nada se envía ni se adjunta automáticamente.": {
+    "en": "Optional. Up to 1,000 attempts in memory this session only. No personal data, saves or play time. Export saves a local file. Nothing is sent or attached automatically.",
+    "pt": "Opcional. Até 1000 tentativas na memória só nesta sessão. Sem dados pessoais, partidas ou tempo de jogo. A exportação salva um arquivo local. Nada é enviado ou anexado automaticamente."
+  },
+  "Los comentarios y fotos pueden revelar datos privados. Elegí una carpeta sin sincronización. Desactivar métricas no borra archivos exportados.": {
+    "en": "Comments and photos may reveal private data. Choose an unsynced folder. Turning metrics off does not delete exported files.",
+    "pt": "Comentários e fotos podem revelar dados privados. Escolha uma pasta sem sincronização. Desativar as métricas não apaga arquivos exportados."
+  },
+  "Revisé el JSON y quiero incluir estas métricas": {
+    "en": "I reviewed the JSON and want to include these metrics",
+    "pt": "Revisei o JSON e quero incluir estas métricas"
+  },
+  "Las métricas cambiaron. No se guardó el ZIP. Volvé a revisar el informe.": {
+    "en": "Metrics changed. The ZIP was not saved. Review the report again.",
+    "pt": "As métricas mudaram. O ZIP não foi salvo. Revise o relatório novamente."
+  },
+  "Guardar ZIP local con fotos y métricas": {
+    "en": "Save local ZIP with photos and metrics",
+    "pt": "Salvar ZIP local com fotos e métricas"
+  },
+  "Guardar ZIP local con métricas": {
+    "en": "Save local ZIP with metrics",
+    "pt": "Salvar ZIP local com métricas"
   }
 }

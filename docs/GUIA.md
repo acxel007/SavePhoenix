@@ -252,6 +252,8 @@ Para el diagnóstico básico, ejecutá `.\SavePhoenix.exe --self-test` desde Pow
 
 Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico, agregar hasta tres fotos PNG o JPG de hasta 5 MiB cada una y explicar qué pasó. El ZIP incluye solo texto por defecto. Para incluir originales, marcá la casilla en la vista previa después de revisar los datos visibles y los metadatos EXIF, que pueden revelar tu ubicación. El diagnóstico no agrega partidas, rutas, identificadores de Drive ni credenciales. **Revisar y exportar** crea un ZIP local. No se envía solo. Si tenés una dirección de soporte, **Abrir borrador de correo** abre tu cliente de correo; adjuntá vos el ZIP revisado y decidí si enviarlo. El formulario de GitHub es público.
 
+En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si activaste las métricas y hay datos, abrí la pestaña **Métricas locales** para revisar `metricas.json`. Solo se incluye si marcás su casilla, independiente de las fotos. Si las métricas aprobadas cambian, volvé a revisar antes de guardar. Usá una carpeta local sin sincronización. Borrar o desactivar métricas no elimina los ZIP exportados. El informe mínimo de interrupción nunca incluye métricas.
+
 ## Métricas locales opcionales
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
@@ -262,7 +264,7 @@ Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versi�
 
 La duración incluye el tiempo de decisión en los diálogos de la operación. Para agregar un juego empieza al elegir Juego. Los rangos son menos de 1 segundo, de 1 a menos de 5, de 5 a menos de 30, de 30 a menos de 120 y 120 o más. No se mide el tiempo de juego ni las tareas automáticas. No se registran nombres, identificadores, rutas, cuentas, mensajes de error, capturas ni horas exactas.
 
-**Borrar métricas** vacía el resumen y permite seguir contando. **Dejar apagadas y borrar** también detiene la medición. Salir de la aplicación descarta los datos. Minimizarla mantiene la sesión abierta. No se envía nada y el informe de fallos es independiente. Para conservar el JSON de la vista previa, pulsá **Exportar resumen**, elegí un archivo nuevo fuera de las partidas y respaldos en una carpeta local sin sincronización y confirmá. Los archivos exportados se borran por separado.
+**Borrar métricas** vacía el resumen y permite seguir contando. **Dejar apagadas y borrar** también detiene la medición. Salir de la aplicación descarta los datos. Minimizarla mantiene la sesión abierta. No se envía nada y adjuntar el resumen al informe de fallos es opcional. Para conservar el JSON de la vista previa, pulsá **Exportar resumen**, elegí un archivo nuevo fuera de las partidas y respaldos en una carpeta local sin sincronización y confirmá. Los archivos exportados se borran por separado.
 
 ## Posible cierre inesperado
 

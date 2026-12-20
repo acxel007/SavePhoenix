@@ -70,6 +70,10 @@ class Session:
                 for (o,r,d),count in sorted(self._counts.items())]
         return json.dumps(dict(version=VERSION, totals=rows), ensure_ascii=False, indent=2)
 
+    def review_snapshot(self):
+        """Clearing invalidates approval even if identical totals are collected again."""
+        return self._generation, self.preview()
+
     def export(self, target, shown, confirmed, profiles):
         from ubicaciones import validate_manual_path, roots
         if confirmed is not True or not self.enabled or type(shown) is not str or not shown or shown != self.preview():
@@ -120,7 +124,7 @@ def dialog(parent, session, profiles, dismiss):
     body.pack(fill='both', expand=True)
     ttk.Label(body, text=tr('¿Qué pasos de la beta llevan más tiempo?')).pack(anchor='w')
     for line in (tr('Al agregar o configurar un juego, respaldar, sincronizar, restaurar o importar, agrupamos los intentos manuales por duración aproximada y resultado (éxito, error o cancelación).'),
-                 tr('Opcional. Hasta 1000 intentos en memoria solo esta sesión. Sin datos personales, partidas ni tiempo de juego. Exportar guarda un archivo local. Nada se envía ni se adjunta.'),
+                 tr('Opcional. Hasta 1000 intentos en memoria solo esta sesión. Sin datos personales, partidas ni tiempo de juego. Exportar guarda un archivo local. Nada se envía ni se adjunta automáticamente.'),
                  tr('¿Necesitás ayuda? Usá «Reportar fallo» en la ventana principal, incluso con las métricas apagadas.')):
         ttk.Label(body, wraplength=540, text=line).pack(anchor='w', pady=(4,0))
     state = ttk.Label(body)

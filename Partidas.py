@@ -2133,7 +2133,7 @@ def _window(cfg,marker):
                 if 'base' in g and local_files(g)!=g['base']:diagnostico.record('cambios_locales')
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
-        report_ui.open_report(root,app_version)
+        report_ui.open_report(root,app_version,metrics)
     def save(closing=False,done=metricas.noop):
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))

@@ -9,7 +9,7 @@ from idiomas import tr
 ISSUE_FORM = 'https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml'
 
 
-def open_report(parent, version):
+def open_report(parent, version, metrics=None):
     import tkinter as tk
     from tkinter import ttk, filedialog as fd, messagebox as msg
 
@@ -58,10 +58,32 @@ def open_report(parent, version):
         preview.title(tr('Revisar antes de compartir'))
         pane = ttk.Frame(preview,padding=12)
         pane.pack(fill='both',expand=True)
-        report = tk.Text(pane,height=10,width=68,wrap='word')
-        report.insert('1.0',result)
-        report.configure(state='disabled')
-        report.pack(fill='both',expand=True)
+        snapshot = metrics.review_snapshot() if save and metrics is not None else None
+        summary = snapshot[1] if snapshot else ''
+        attach = tk.BooleanVar(master=preview, value=False)
+        tabs = ttk.Notebook(pane)
+        tabs.pack(fill='both', expand=True)
+
+        def page(name, text):
+            tab = ttk.Frame(tabs)
+            tabs.add(tab, text=name)
+            area = ttk.Frame(tab)
+            area.pack(fill='both', expand=True)
+            view = tk.Text(area, height=7, width=68, wrap='word')
+            scroll = ttk.Scrollbar(area, command=view.yview)
+            view.configure(yscrollcommand=scroll.set)
+            scroll.pack(side='right', fill='y')
+            view.insert('1.0', text)
+            view.configure(state='disabled')
+            view.pack(fill='both', expand=True)
+            return tab
+
+        page('diagnostico.txt', result)
+        if summary:
+            tab = page(tr('Métricas locales')+' · metricas.json', summary)
+            ttk.Checkbutton(tab, text=tr('Revisé el JSON y quiero incluir estas métricas'), variable=attach,
+                            command=lambda: save_button.configure(text=caption())).pack(anchor='w')
+        ttk.Label(pane, text=tr('Los comentarios y fotos pueden revelar datos privados. Elegí una carpeta sin sincronización. Desactivar métricas no borra archivos exportados.'), wraplength=510).pack(anchor='w', pady=4)
         selected = tuple(photos)
         include = tk.BooleanVar(master=preview, value=False)
         if selected:
@@ -74,16 +96,25 @@ def open_report(parent, version):
                 ttk.Checkbutton(pane, text=tr('Revisé las fotos y quiero incluir los originales'), variable=include,
                                 command=lambda: save_button.configure(text=caption())).pack(anchor='w')
             def caption():
+                if attach.get():
+                    return tr('Guardar ZIP local con fotos y métricas') if include.get() else tr('Guardar ZIP local con métricas')
                 return tr('Guardar ZIP local con fotos') if include.get() else tr('Guardar ZIP local (solo texto)')
 
             def export():
                 approved_photos = selected if include.get() else ()
+                approved_summary = summary if attach.get() else None
+                attach.set(False)
                 include.set(False)
                 save_button.configure(text=caption())
                 out=fd.asksaveasfilename(parent=preview,initialfile='SavePhoenix-reporte.zip',
                                          defaultextension='.zip',filetypes=[('ZIP','*.zip')])
                 if not out:return
-                try: diagnostico.export_report(out,version,detail,approved_photos)
+                if approved_summary and snapshot != metrics.review_snapshot():
+                    msg.showwarning('SavePhoenix', tr('Las métricas cambiaron. No se guardó el ZIP. Volvé a revisar el informe.'), parent=preview)
+                    preview.destroy()
+                    return
+                try:
+                    diagnostico.export_reviewed(out,result,approved_photos,summary=approved_summary)
                 except (OSError,ValueError):
                     msg.showerror('SavePhoenix',tr('No se guardó el ZIP. Revisá el comentario y el tamaño de los archivos.'),
                                   parent=preview)

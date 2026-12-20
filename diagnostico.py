@@ -91,12 +91,17 @@ def _photo(path):
 
 def export_report(destination, version, comment='', photos=(), *, interruption=False):
     """Create a ZIP locally; preserve original images as-is using anonymous filenames."""
-    target = Path(destination)
-    if target.suffix.casefold() != '.zip':
-        raise ValueError('Select a .zip destination')
     if interruption and (photos or comment):
         raise ValueError('Minimal report only')
     report = interruption_text(version) if interruption else report_text(version, comment)
+    return export_reviewed(destination, report, photos)
+
+
+def export_reviewed(destination, report, photos=(), *, summary=None):
+    """Write only the frozen text and attachments approved in the preview."""
+    target = Path(destination)
+    if target.suffix.casefold() != '.zip':
+        raise ValueError('Select a .zip destination')
     photos = tuple(photos)
     if len(photos) > MAX_PHOTOS:
         raise ValueError('At most 3 photos are supported')
@@ -106,6 +111,8 @@ def export_report(destination, version, comment='', photos=(), *, interruption=F
         try:
             with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
                 archive.writestr('diagnostico.txt', report.encode('utf-8'))
+                if summary:
+                    archive.writestr('metricas.json', summary.encode('utf-8'))
                 for i, (extension, body) in enumerate(attachments, 1):
                     archive.writestr(f'foto-{i:02d}.{extension}', body)
         except BaseException:
