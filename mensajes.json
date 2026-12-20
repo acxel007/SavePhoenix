@@ -239,6 +239,10 @@
     "en": "Close the application and check file permissions.",
     "pt": "Feche o aplicativo e confira as permissões do arquivo."
   },
+  "Cerrá y volvé a abrir la biblioteca para comprobar si hay una versión nueva.": {
+    "en": "Close and reopen the library to check for a new version.",
+    "pt": "Feche e reabra a biblioteca para verificar se há uma nova versão."
+  },
   "Cliente OAuth importado. Ahora podés vincular Google Drive.": {
     "en": "OAuth client imported. You can now link Google Drive.",
     "pt": "Cliente OAuth importado. Agora você pode vincular o Google Drive."
@@ -371,6 +375,10 @@
     "en": "When done, choose “Connect with Google”.",
     "pt": "Ao terminar, escolha “Conectar com o Google”."
   },
+  "Cuenta distinta. Conectá la cuenta original.": {
+    "en": "Different account. Connect the original account.",
+    "pt": "Conta diferente. Conecte a conta original."
+  },
   "Cuándo crear una copia": {
     "en": "When to back up",
     "pt": "Quando criar um backup"
@@ -394,6 +402,10 @@
   "Destino actual: {name}": {
     "en": "Current destination: {name}",
     "pt": "Destino atual: {name}"
+  },
+  "Destino distinto. Revisá la carpeta original en Configuración.": {
+    "en": "Different destination. Check the original folder in Settings.",
+    "pt": "Destino diferente. Confira a pasta original em Configurações."
   },
   "Detección en segundo plano": {
     "en": "Background monitoring",
@@ -430,6 +442,10 @@
   "Ejecutable: {name}": {
     "en": "Executable: {name}",
     "pt": "Executável: {name}"
+  },
+  "El ID del juego no coincide. Revisá el perfil original.": {
+    "en": "Game ID mismatch. Check the original profile.",
+    "pt": "O ID do jogo não corresponde. Confira o perfil original."
   },
   "El historial local ya contiene datos. Revisá el destino.": {
     "en": "Local history already contains data. Check the destination.",
@@ -587,6 +603,10 @@
     "en": "Save data required. Use + Folder or + Files to add it.",
     "pt": "Falta a partida. Use + Pasta ou + Arquivos para adicioná-la."
   },
+  "Faltan identificadores locales del vínculo.": {
+    "en": "Local link IDs are missing.",
+    "pt": "Faltam IDs locais do vínculo."
+  },
   "Fantasma": {
     "en": "Ghost",
     "pt": "Fantasma"
@@ -658,6 +678,10 @@
   "Hay varias carpetas de Drive para el mismo juego. Revisá el destino.": {
     "en": "Multiple Drive folders match this game. Check the destination.",
     "pt": "Há várias pastas do Drive para este jogo. Confira o destino."
+  },
+  "Hay varios perfiles posibles. Revisá sus identificadores antes de continuar.": {
+    "en": "Multiple possible profiles. Check their IDs before continuing.",
+    "pt": "Há vários perfis possíveis. Confira os IDs antes de continuar."
   },
   "Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.": {
     "en": "Conflicting versions. Check the history and choose one to continue.",
@@ -819,10 +843,6 @@
     "en": "The location IDs do not match this backup.",
     "pt": "Os IDs das localizações não correspondem a este backup."
   },
-  "Marcá los juegos listos o vinculá cada instalación pendiente.": {
-    "en": "Check ready games or link each pending installation.",
-    "pt": "Marque os jogos prontos ou vincule cada instalação pendente."
-  },
   "Minimizar": {
     "en": "Minimize",
     "pt": "Minimizar"
@@ -955,6 +975,10 @@
     "en": "Operation interrupted. Check the history before playing.",
     "pt": "Operação interrompida. Confira o histórico antes de jogar."
   },
+  "Otra carpeta de juego. Verificá el destino original sin mover las copias.": {
+    "en": "Different game folder. Check the original destination without moving backups.",
+    "pt": "Outra pasta de jogo. Confira o destino original sem mover os backups."
+  },
   "Pantalla completa · F11": {
     "en": "Full screen · F11",
     "pt": "Tela cheia · F11"
@@ -1014,6 +1038,10 @@
   "Reintentar conexión": {
     "en": "Retry connection",
     "pt": "Tentar conectar novamente"
+  },
+  "Reparar vínculo": {
+    "en": "Repair link",
+    "pt": "Reparar vínculo"
   },
   "Reportar fallo": {
     "en": "Report a problem",
@@ -1199,9 +1227,9 @@
     "en": "No suggestions found. Select paths manually.",
     "pt": "Sem sugestões. Escolha os caminhos manualmente."
   },
-  "Sin versión nueva elegible": {
-    "en": "No eligible new version",
-    "pt": "Nenhuma nova versão elegível"
+  "Sin versión nueva elegible. Para volver a una anterior, revisá Historial.": {
+    "en": "No eligible new version. To go back, check History.",
+    "pt": "Sem versão nova elegível. Para voltar a uma anterior, confira o Histórico."
   },
   "Sincronización en pausa.": {
     "en": "Sync paused.",
@@ -1234,6 +1262,14 @@
   "Solo manual": {
     "en": "Manual only",
     "pt": "Só manual"
+  },
+  "Solo podés marcar y restaurar juegos listos con una versión nueva verificada.": {
+    "en": "Only ready games with a verified new version can be selected and restored.",
+    "pt": "Só é possível selecionar e restaurar jogos prontos com uma nova versão verificada."
+  },
+  "Steam opcional": {
+    "en": "Optional Steam",
+    "pt": "Steam opcional"
   },
   "Subida sin verificar": {
     "en": "Upload not verified",
@@ -1303,6 +1339,10 @@
     "en": "Authorize Google Drive again.",
     "pt": "Autorize o Google Drive novamente."
   },
+  "Vínculo reparado.": {
+    "en": "Link repaired.",
+    "pt": "Vínculo reparado."
+  },
   "Ya existe un juego con ese nombre.": {
     "en": "A game with this name already exists.",
     "pt": "Já existe um jogo com esse nome."
@@ -1334,6 +1374,10 @@
   "¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.": {
     "en": "Sign out on this PC? Games and backups will be kept.",
     "pt": "Sair da conta neste computador? Seus jogos e backups serão mantidos."
+  },
+  "¿Completar solo los identificadores faltantes del perfil local? No se descargan ni restauran partidas.": {
+    "en": "Fill in only the missing local profile IDs? No saves will be downloaded or restored.",
+    "pt": "Completar apenas os IDs ausentes no perfil local? Nenhuma partida será baixada ou restaurada."
   },
   "¿Confirmás que los ID de las ubicaciones coinciden con los del otro equipo?": {
     "en": "Do the location IDs match those on the other computer?",

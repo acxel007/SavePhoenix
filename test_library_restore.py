@@ -180,3 +180,125 @@ class LibraryRestore(unittest.TestCase):
             self.assertEqual(confirm.call_count,6)
             error.assert_not_called()
             self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in self.conn[0].calls))
+
+    def test_legacy_only_missing_fields(self):
+        original=self.games['A']
+        item=self.items['A']
+        for fields in [('game_id',),('drive_folder',),('game_id','drive_folder')]:
+            profile={k:v for k,v in original.items() if k not in fields}
+            games={'Alias':profile}
+            with self.assertRaises(app.IncompleteLink):
+                app.library_candidate(games,item,self.conn,lambda:None)
+            _,_,patch_ids=app.library_link(games,item,self.conn,lambda:None)
+            self.assertEqual(dict(profile,**patch_ids),original)
+            self.assertEqual(set(patch_ids),set(fields))
+        for change in (dict(account='B'),dict(drive_root='other'),dict(key='c'*64),
+                       dict(game_key='b'*64),dict(game_id='c'*64),dict(drive_folder='wrong'),
+                       dict(drive_folder=''),dict(game_id=None),dict(pending_upload=True)):
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                app.library_link({'Demo':dict(profile,**change)},item,self.conn,lambda:None)
+        with self.assertRaises(ValueError):
+            app.library_link(dict(A=profile,B=profile),item,self.conn,lambda:None)
+        drive=self.conn[0]
+        drive.folder('duplicate','Alias','chosen',drive.entries[item['drive_folder']]['appProperties'])
+        with self.assertRaises(ValueError):
+            app.library_link(games,item,self.conn,lambda:None)
+        self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in drive.calls))
+
+    def test_pl01_repair_in_tk(self):
+        import gc
+        import intercambio
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','chosen','Demo')
+        db.library_seen('A',mark=True)
+        # Reproduce PL01: backup and exchange on this same PC, no saved folder ID.
+        g=self.games['A'].copy()
+        app.apply_ready(g,self.preview('A')[1],lambda:None)
+        g.pop('drive_folder')
+        g.update(device='Demo',game_name='Example',on_exit=False)
+        slot=Path(g['save'])/'slot'
+        slot.write_text('example')
+        app.backup(g)
+        intercambio.exchange(g,self.conn,lambda:None,db=db)
+        self.assertNotIn('drive_folder',g)
+        g.pop('pending_upload')
+        g['synced_id']=g['id']
+        db.save_games({'Example':g})
+        drive=self.conn[0]
+        drive.calls.clear()
+        cache=Path(g['cloud'])
+        original={p.name:p.read_bytes() for p in cache.iterdir()}
+        def tree(w):
+            for child in w.winfo_children():
+                yield child
+                yield from tree(child)
+        def button(text):
+            return next((w for w in tree(root) if isinstance(w,ttk.Button) and w.cget('text')==text),None)
+        def label(text):
+            return any(isinstance(w,ttk.Label) and text in w.cget('text') for w in tree(root))
+        def wait(check):
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                root.update()
+                if check():return
+                time.sleep(.01)
+            self.fail('timeout')
+        def close():
+            pane=root.grab_current()
+            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+              patch('nube.credentials_path',return_value=Path(__file__)),
+              patch('nube.connect',return_value=self.conn) as login,
+              patch.object(messagebox,'askyesno',side_effect=[False,True,True]),
+              patch.object(messagebox,'showerror') as error,
+              patch.object(app,'monitor_supported',return_value=False),
+              patch.object(app,'restore') as restore,patch('nube.sync') as sync):
+            app.main()
+            wait(lambda:login.called and label('Google Drive conectado.'))
+            for changed in (True,False):
+                button('Biblioteca de Drive').invoke()
+                wait(lambda:button('Reparar vínculo'))
+                self.assertTrue(button('Restaurar seleccionados').instate(['disabled']))
+                if changed:
+                    button('Reparar vínculo').invoke()
+                    self.assertEqual(db.load_games()['Example'],g)
+                    db.remember_account('B')
+                button('Reparar vínculo').invoke()
+                if changed:
+                    wait(lambda:label('No se pudo verificar la biblioteca'))
+                    self.assertEqual(db.load_games()['Example'],g)
+                    db.remember_account('A')
+                else:
+                    wait(lambda:label('Vínculo reparado.'))
+                    self.assertEqual(db.load_games()['Example'],dict(g,drive_folder=self.items['A']['drive_folder']))
+                close()
+            button('Biblioteca de Drive').invoke()
+            wait(lambda:label('Sin versión nueva elegible'))
+            self.assertTrue(button('Seleccionar todos los listos').instate(['disabled']))
+            self.assertIsNone(button('Reparar vínculo'))
+            close()
+            restore.assert_not_called()
+            sync.assert_not_called()
+            error.assert_not_called()
+        self.assertEqual(original,{p.name:p.read_bytes() for p in cache.iterdir()})
+        self.assertEqual(slot.read_text(),'example')
+        self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in drive.calls))
+
+    def test_repair_does_not_overwrite_changed_profile(self):
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','chosen','Demo')
+        old=self.games['A'].copy()
+        folder=old.pop('drive_folder')
+        changed=dict(old,drive_folder='another')
+        db.save_games({'Example':changed})
+        with self.assertRaises(PermissionError):
+            db.complete_drive_link('Example',old,dict(drive_folder=folder))
+        self.assertEqual(db.load_games()['Example'],changed)
+        with self.assertRaises(ValueError):
+            db.complete_drive_link('Example',changed,dict(drive_folder=folder))

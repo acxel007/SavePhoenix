@@ -120,6 +120,24 @@ class ProfileDB:
             conn.execute('BEGIN IMMEDIATE')
             self._write_games(conn, games)
 
+    def complete_drive_link(self, name, expected, missing):
+        """Only extend the unchanged profile; never recreate a removed game."""
+        if not missing or not missing.keys() <= {'drive_folder','game_id'} or missing.keys() & expected.keys():
+            raise ValueError('Invalid link update')
+        with self._connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            row = conn.execute(
+                'SELECT g.profile FROM games g JOIN settings s ON s.device_id=g.device_id '
+                'JOIN drive_roots r ON r.account_id=s.last_account '
+                'WHERE g.device_id=? AND g.name=? AND g.account_id=s.last_account AND r.folder_id=?',
+                (self.device,name,expected['drive_root'])).fetchone()
+            if not row or json.loads(row[0]) != expected:
+                raise PermissionError()
+            updated = dict(expected, **missing)
+            conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
+                         (json.dumps(updated, ensure_ascii=False, allow_nan=False),self.device,name))
+            return updated
+
     def root_for(self, account_id):
         self._text(account_id, 'account ID')
         with self._connect() as conn:

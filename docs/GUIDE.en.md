@@ -127,9 +127,15 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 *Actual Spanish interface on Linux with simulated Drive data. The code beside the title identifies the game.*
 
+### If you already synced on this PC with PL01
+
+The development build offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
+
+Reopen the library. A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
+
 ### Optional Steam alerts on Windows · Next private beta
 
-1. Open **Drive library** and locate the correct backup. Select **Steam AppID**, enter the number after `/app/` in the Steam store address and confirm. Only the AppID is added as private metadata on the game's Drive folder. To correct it, click **Steam** beside the number, remove the association and reopen the library. Older backups require explicit association.
+1. Open **Drive library** and locate the correct backup. Select **Optional Steam · AppID**, enter the number after `/app/` in the Steam store address and confirm. Only the AppID is added as private metadata on the game's Drive folder. To correct it, click **Steam** beside the number, remove the association and reopen the library. Older backups require explicit association.
 2. On the receiving device, choose the same account and folder and select **Enable Steam alerts** in the library. Alerts start disabled. Select **Disable Steam alerts** to stop them while keeping the associations.
 3. Keep SavePhoenix open. While idle it checks existing and new installations about once a minute. Associations added on another PC may take ten minutes to appear. It checks Steam's registered local libraries and manifests for linked AppIDs only. Alerts require a complete installation, a unique match and online verification. Titles are never used for matching.
 4. **Yes** opens the library with that backup first. **No** dismisses the alert for this device, account, folder and association. **Cancel** postpones it until SavePhoenix restarts. The alert never downloads or applies saves or starts a game. Continue with linking and review below. For Epic, manual installations or missed detections, open the library manually.

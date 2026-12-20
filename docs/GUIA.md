@@ -136,9 +136,15 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 *Captura de la app en Linux con Drive simulado y un juego ficticio. El código junto al título identifica el juego.*
 
+### Si ya sincronizaste en esta misma PC con PL01
+
+La versión de desarrollo ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
+
+Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
+
 ### Avisos opcionales de Steam en Windows · Próxima beta privada
 
-1. Abrí **Biblioteca de Drive** y buscá la fila del respaldo correcto. Pulsá **Steam AppID**, ingresá el número que figura en la dirección de la tienda de Steam después de `/app/` y confirmá. Se guarda solo el AppID como dato adicional privado en la carpeta del juego en Drive. Para corregirlo, pulsá **Steam** junto al número, quitá la asociación y volvé a abrir la biblioteca. Las copias antiguas necesitan esta asociación explícita.
+1. Abrí **Biblioteca de Drive** y buscá la fila del respaldo correcto. Pulsá **Steam opcional · AppID**, ingresá el número que figura en la dirección de la tienda de Steam después de `/app/` y confirmá. Se guarda solo el AppID como dato adicional privado en la carpeta del juego en Drive. Para corregirlo, pulsá **Steam** junto al número, quitá la asociación y volvé a abrir la biblioteca. Las copias antiguas necesitan esta asociación explícita.
 2. En el equipo donde querés recibir avisos, elegí la misma cuenta y carpeta y pulsá **Activar avisos de Steam** en la biblioteca. La opción empieza desactivada. Usá **Desactivar avisos de Steam** para detenerla sin quitar las asociaciones.
 3. Dejá SavePhoenix abierto. En reposo revisa instalaciones existentes y nuevas aproximadamente cada minuto. Los cambios de asociación hechos en otra PC pueden tardar diez minutos. Solo consulta las bibliotecas locales declaradas por Steam y los manifiestos de los AppID asociados. Requiere una instalación completa, una coincidencia única y verificación en línea. No usa títulos para emparejar juegos.
 4. **Sí** abre la biblioteca con el respaldo primero, **No** descarta ese aviso para este equipo, cuenta, carpeta y asociación, y **Cancelar** lo aplaza hasta reiniciar SavePhoenix. El aviso no descarga ni aplica partidas ni abre juegos. Seguí los pasos de vinculación y revisión. Para Epic, instalaciones manuales o detección fallida, abrí la biblioteca manualmente.

@@ -434,21 +434,64 @@ def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
         raise ValueError(tr('No hay una partida local y Google Drive no está disponible.'))
     return 'offline' if confirm_offline() else None
 
+class IncompleteLink(ValueError):
+    """A verified metadata repair is available, never a restore candidate."""
+
+
+def library_link(games,item,session,guard):
+    import drive_folders,nube
+    guard()
+    key=item['game_id']
+    account=item['account']
+    if not drive_folders.GAME.fullmatch(key) or not account or not item.get('drive_folder') or not item.get('drive_root'):
+        raise ValueError(tr('Historial inválido.'))
+    if not session or session[1]['permissionId']!=account:
+        raise ValueError(tr('Cuenta distinta. Conectá la cuenta original.'))
+    related=[(name,g) for name,g in games.items()
+             if key in (g.get('game_key'),g.get('key'),g.get('game_id'))
+             or g.get('drive_folder')==item['drive_folder']]
+    if not related:return None
+    matches=[(name,g) for name,g in related if g.get('account')==account]
+    if not matches:raise ValueError(tr('Cuenta distinta. Conectá la cuenta original.'))
+    if len(matches)!=1:
+        raise ValueError(tr('Hay varios perfiles posibles. Revisá sus identificadores antes de continuar.'))
+    name,g=matches[0]
+    if g.get('drive_root')!=item['drive_root']:
+        raise ValueError(tr('Destino distinto. Revisá la carpeta original en Configuración.'))
+    if (manual_data(g) or g.get('game_key')!=key or g.get('key')!=key
+            or g.get('game_id',key)!=key):
+        raise ValueError(tr('El ID del juego no coincide. Revisá el perfil original.'))
+    if g.get('drive_folder',item['drive_folder'])!=item['drive_folder']:
+        raise ValueError(tr('Otra carpeta de juego. Verificá el destino original sin mover las copias.'))
+    missing={field:item[field] for field in ('drive_folder','game_id') if field not in g}
+    if missing:
+        if g.get('trial') or g.get('folder_pending') or g.get('pending_backup') or g.get('pending_upload'):
+            raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+        # Read-only discovery rejects duplicate scopes and verifies all remote ZIP metadata.
+        # Never call paths(), history() or sync() here: they may recover or create files.
+        remote=drive_folders.library_versions(session,item,guard)
+        if not remote:raise ValueError(tr('Historial inválido.'))
+        if 'id' in g:
+            version=g['id']
+            if version not in remote:raise ValueError(tr('Sincronizá el historial y volvé a abrir la biblioteca.'))
+            archive=Path(g['cloud'])/version
+            check(archive.parent)
+            check(archive)
+            index=info(archive)
+            if not isinstance(index,dict) or index.get('game_key')!=key or nube._checksum(archive)!=remote[version]:
+                raise ValueError(tr('Falló la verificación.'))
+        guard()
+    return name,g,missing
+
+
 def library_candidate(games,item,session,guard):
     import drive_folders,nube,vigilancia
     from ubicaciones import journal,location_rows
-    guard()
+    match=library_link(games,item,session,guard)
+    if not match:return None
+    name,g,missing=match
+    if missing:raise IncompleteLink(name)
     key=item['game_id']
-    matches=[(n,g) for n,g in games.items() if g.get('game_key')==key and g.get('account')==item['account']]
-    if not matches:
-        if any(g.get('game_key')==key for g in games.values()):
-            raise ValueError(tr('Revisá la cuenta, la carpeta y el juego.'))
-        return None
-    if len(matches)!=1:raise ValueError(tr('Historial inválido.'))
-    name,g=matches[0]
-    if (g.get('drive_root')!=item['drive_root'] or g.get('drive_folder')!=item['drive_folder']
-            or g.get('key')!=key or g.get('game_id')!=key):
-        raise ValueError(tr('Revisá la cuenta, la carpeta y el juego.'))
     if g.get('mode')=='off' or g.get('trial') or g.get('pending_backup') or g.get('pending_upload'):
         raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
     exe=g.get('exe')
@@ -470,7 +513,7 @@ def library_candidate(games,item,session,guard):
         if not isinstance(index,dict) or index.get('game_key')!=key or nube._checksum(p)!=remote[p.name]:
             raise ValueError(tr('Falló la verificación.'))
     p=candidate(g)
-    if not p:raise ValueError(tr('Sin versión nueva elegible'))
+    if not p:raise ValueError(tr('Sin versión nueva elegible. Para volver a una anterior, revisá Historial.'))
     with zipfile.ZipFile(p) as archive:
         index=verified_index(g,archive)
         if index.get('layout')!=layout(g):raise ValueError(tr('Revisá las ubicaciones y su orden.'))
@@ -505,6 +548,8 @@ def main():
             return
     db=ProfileDB(legacy_path=cfg)
     games=db.load_games()
+    # A legacy fallback derived from a display name is not proof of a Drive link.
+    inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
     def save_settings():
         db.save_games(games)
     alias=next((g['device'] for g in games.values() if g.get('device')),'PC-'+uuid.uuid4().hex[:5].upper())
@@ -1340,6 +1385,32 @@ def main():
                 leave()
                 run(lambda:edit(remote=item),standalone=True)
             background(scan,finish)
+        def repair(item,name,label):
+            from copy import deepcopy
+            snapshot=deepcopy(games)
+            question=tr('¿Completar solo los identificadores faltantes del perfil local? No se descargan ni restauran partidas.')
+            if not msg.askyesno(tr('Reparar vínculo'),name+' · '+item['game_id'][:12]+'\n'+question,parent=pane):return
+            lock()
+            def verify():
+                identity()
+                guard_idle()
+                return library_link(snapshot,item,session,identity)
+            def finish(result):
+                nonlocal busy
+                busy=False
+                try:
+                    identity()
+                    if isinstance(result,Exception):raise result
+                    if not result or result[0]!=name or not result[2] or games!=snapshot or name in inferred_keys:
+                        raise ValueError(unavailable)
+                    guard_idle()
+                    games[name]=db.complete_drive_link(name,snapshot[name],result[2])
+                    label.config(text=tr('Vínculo reparado.'))
+                    note.config(text=tr('Cerrá y volvé a abrir la biblioteca para comprobar si hay una versión nueva.'))
+                except Exception as exc:
+                    note.config(text=str(exc) if type(exc) is ValueError else unavailable)
+            note.config(text=tr('Verificando respaldos…'))
+            background(verify,finish)
         def select_all():
             for var,*_ in ready_rows:var.set(True)
         def restore_selected():
@@ -1402,6 +1473,9 @@ def main():
             output=[]
             for item in sorted(scan(),key=lambda entry:entry!=focus):
                 try:value=library_candidate(snapshot,item,session,identity)
+                except IncompleteLink as exc:
+                    value=(tr('El ID del juego no coincide. Revisá el perfil original.')
+                           if str(exc) in inferred_keys else exc.with_traceback(None))
                 except (ValueError,zipfile.BadZipFile,KeyError,OSError,TypeError,RuntimeError) as exc:
                     if isinstance(exc,PermissionError):raise
                     value=unavailable if isinstance(exc,ConnectionError) else reason(exc)
@@ -1413,7 +1487,7 @@ def main():
             if isinstance(found,Exception) or not found:
                 note.config(text=unavailable if found else tr('No hay respaldos verificables en esta carpeta.'))
                 return
-            note.config(text=tr('Marcá los juegos listos o vinculá cada instalación pendiente.'))
+            note.config(text=tr('Solo podés marcar y restaurar juegos listos con una versión nueva verificada.'),wraplength=820)
             for i,(item,value) in enumerate(found):
                 var=tk.BooleanVar(pane,False)
                 box=ttk.Checkbutton(rows,variable=var)
@@ -1421,8 +1495,8 @@ def main():
                 ttk.Label(rows,text=item['name']+' · '+item['game_id'][:12],wraplength=220).grid(row=i,column=1,sticky='w')
                 label=ttk.Label(rows,wraplength=245)
                 label.grid(row=i,column=2,sticky='w',padx=6,pady=6)
-                if supported:
-                    steam=ttk.Button(rows,text='Steam '+item.get('steam_id','AppID'),command=lambda x=item:associate(x))
+                if supported and not isinstance(value,IncompleteLink):
+                    steam=ttk.Button(rows,text=tr('Steam opcional')+' · '+item.get('steam_id','AppID'),command=lambda x=item:associate(x))
                     steam.grid(row=i,column=3)
                     controls_batch.append(steam)
                 if isinstance(value,tuple):
@@ -1431,6 +1505,13 @@ def main():
                     controls_batch.append(box)
                 else:
                     box.config(state='disabled')
+                    if isinstance(value,IncompleteLink):
+                        label.config(text=tr('Faltan identificadores locales del vínculo.'))
+                        btn=ttk.Button(rows,text=tr('Reparar vínculo'),
+                                       command=lambda x=item,n=str(value),w=label:repair(x,n,w))
+                        btn.grid(row=i,column=3)
+                        controls_batch.append(btn)
+                        continue
                     label.config(text=value or tr('Pendiente de configurar'))
                     if value is None:
                         btn=ttk.Button(rows,text=tr('Vincular juego'),command=lambda x=item:link(x))
