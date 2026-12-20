@@ -27,3 +27,7 @@ Os perfis ficam no SQLite local, por usuário do Windows e dispositivo. A pasta 
 Nas preferências do jogo, selecione o executável real (não Steam.exe nem um atalho) e ative o backup ao fechar. Deixe o SavePhoenix aberto ou minimizado e inicie o jogo normalmente. O backup começa depois que o último processo correspondente termina. Ative a opção de iniciar com o Windows para abrir minimizado ao entrar na sua conta. A detecção não aplica versões remotas a jogos que já iniciaram. Sincronize e restaure com o jogo fechado antes de mudar de dispositivo.
 
 A restauração manual é respeitada na próxima execução do jogo pelo SavePhoenix. Crie um novo backup ou desative e reative a opção automática para retomar essa função. Guarde uma cópia independente dos saves reais, evite duas ferramentas restaurando o mesmo jogo e espere o fim da sincronização antes de trocar de dispositivo. A ferramenta conserva versões em conflito, mas não mistura progressos. Os arquivos ZIP não são criptografados ou apagados automaticamente. A beta ainda precisa de testes em Windows real com uma conta Google. O pacote de código inclui `Revisar.cmd` para executar as verificações automatizadas.
+
+## Privacidade do diagnóstico
+
+O ZIP local contém apenas texto por padrão. Nada é enviado. Antes de marcar a opção de incluir PNG/JPEG originais na prévia, confira os dados visíveis e os metadados EXIF, que podem revelar sua localização. O relato no GitHub é público. Não publique dados pessoais nem capturas sem revisão.

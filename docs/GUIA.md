@@ -250,7 +250,7 @@ Para el diagnóstico básico, ejecutá `.\SavePhoenix.exe --self-test` desde Pow
 
 ## Informe de diagnóstico privado
 
-Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico, agregar hasta tres fotos PNG o JPG de hasta 5 MiB cada una y explicar qué pasó. Revisá cualquier foto antes de incluirla y ocultá datos personales; los archivos seleccionados se incluyen tal cual. El diagnóstico no agrega partidas, rutas, identificadores de Drive ni credenciales. **Revisar y exportar** crea un ZIP local. No se envía solo. Si tenés una dirección de soporte, **Abrir borrador de correo** abre tu cliente de correo; adjuntá vos el ZIP revisado y decidí si enviarlo. El formulario de GitHub es público.
+Con el juego cerrado, pulsá **Reportar fallo**. Podés revisar el diagnóstico, agregar hasta tres fotos PNG o JPG de hasta 5 MiB cada una y explicar qué pasó. El ZIP incluye solo texto por defecto. Para incluir originales, marcá la casilla en la vista previa después de revisar los datos visibles y los metadatos EXIF, que pueden revelar tu ubicación. El diagnóstico no agrega partidas, rutas, identificadores de Drive ni credenciales. **Revisar y exportar** crea un ZIP local. No se envía solo. Si tenés una dirección de soporte, **Abrir borrador de correo** abre tu cliente de correo; adjuntá vos el ZIP revisado y decidí si enviarlo. El formulario de GitHub es público.
 
 ## Métricas locales opcionales
 

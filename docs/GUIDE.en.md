@@ -231,7 +231,7 @@ Select **Report a problem** for the [public issue form](https://github.com/acxel
 
 ## Private diagnostics
 
-Close the game and choose **Report a problem**. Review the diagnostic, explain what happened, and optionally choose up to three PNG or JPG images (5 MiB each). Selected images are included as-is, so remove any sensitive details first. The diagnostic does not include save files, paths, Drive identifiers, or credentials. **Review and export** creates a local ZIP; nothing is sent. If you have a support address, **Open email draft** opens your email client. Attach the reviewed ZIP yourself and choose whether to send it. The GitHub form is public.
+Close the game and choose **Report a problem**. Review the diagnostic, explain what happened, and optionally choose up to three PNG or JPG images (5 MiB each). The ZIP contains only text by default. To include originals, check the box in the preview after reviewing visible details and EXIF metadata, which may reveal your location. The diagnostic does not include save files, paths, Drive identifiers, or credentials. **Review and export** creates a local ZIP; nothing is sent. If you have a support address, **Open email draft** opens your email client. Attach the reviewed ZIP yourself and choose whether to send it. The GitHub form is public.
 
 ## Optional local metrics
 

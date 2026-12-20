@@ -771,10 +771,6 @@
     "en": "Public GitHub form",
     "pt": "Formulário público do GitHub"
   },
-  "Fotos incluidas en el ZIP:": {
-    "en": "Photos included in the ZIP:",
-    "pt": "Fotos incluídas no ZIP:"
-  },
   "Fénix": {
     "en": "Phoenix",
     "pt": "Fênix"
@@ -798,10 +794,6 @@
   "Google no devolvió una sesión persistente.": {
     "en": "Google did not return a persistent session.",
     "pt": "O Google não retornou uma sessão persistente."
-  },
-  "Guardar ZIP local": {
-    "en": "Save ZIP locally",
-    "pt": "Salvar ZIP localmente"
   },
   "Guardar configuración": {
     "en": "Save settings",
@@ -1299,10 +1291,6 @@
     "en": "Check the account, folder and game.",
     "pt": "Confira a conta, a pasta e o jogo."
   },
-  "Revisá las fotos: se incluyen tal como las elegís y pueden contener datos privados.": {
-    "en": "Review photos: they are included as selected and may contain private data.",
-    "pt": "Revise as fotos: elas serão incluídas como foram selecionadas e podem conter dados privados."
-  },
   "Revisá las ubicaciones y su orden.": {
     "en": "Check the save locations and their order.",
     "pt": "Confira os locais e a ordem deles."
@@ -1578,5 +1566,29 @@
   "¿Usar la carpeta propia de SavePhoenix y crearla solo si falta?": {
     "en": "Use the dedicated SavePhoenix folder and create it only if missing?",
     "pt": "Usar a pasta própria do SavePhoenix e criá-la somente se não existir?"
+  },
+  "Revisá los PNG/JPEG originales. Pueden mostrar datos personales y conservar metadatos EXIF con tu ubicación GPS.": {
+    "en": "Review original PNG/JPEG images. They may show personal details and retain EXIF metadata with your GPS location.",
+    "pt": "Confira os PNG/JPEG originais. Podem mostrar dados pessoais e manter metadados EXIF com sua localização GPS."
+  },
+  "Fotos elegidas: {n}": {
+    "en": "Photos selected: {n}",
+    "pt": "Fotos selecionadas: {n}"
+  },
+  "Revisé las fotos y quiero incluir los originales": {
+    "en": "I reviewed the photos and want to include the originals",
+    "pt": "Revisei as fotos e quero incluir os originais"
+  },
+  "Guardar ZIP local (solo texto)": {
+    "en": "Save local ZIP (text only)",
+    "pt": "Salvar ZIP local (só texto)"
+  },
+  "Guardar ZIP local con fotos": {
+    "en": "Save local ZIP with photos",
+    "pt": "Salvar ZIP local com fotos"
+  },
+  "El informe que publiques en GitHub será público. No pegues datos personales ni adjuntes capturas sin revisar. ¿Abrir el formulario vacío?": {
+    "en": "Your GitHub issue will be public. Do not paste personal data or attach unreviewed screenshots. Open the blank form?",
+    "pt": "O relato publicado no GitHub será público. Não cole dados pessoais nem anexe capturas sem revisar. Abrir o formulário em branco?"
   }
 }
