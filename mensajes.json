@@ -177,7 +177,7 @@
     "en": "Replace the entire save? Existing progress will be backed up first.",
     "pt": "Substituir toda a partida? O progresso atual será salvo antes.",
     "fr": "Remplacer toute la partie ? Si vous avez déjà progressé, une copie sera conservée avant la restauration.",
-    "de": "Den gesamten Spielstand ersetzen? Der aktuelle Fortschritt wird zuerst gesichert."
+    "de": "Den gesamten Spielstand ersetzen? Der aktuelle Fortschritt wird, sofern vorhanden, zuerst gesichert."
   },
   "¿Guardar solo una copia local sin cifrar? No se restaura ni se sincroniza.": {
     "en": "Save an unencrypted local copy only? Nothing will be restored or synced.",
@@ -1791,7 +1791,7 @@
     "en": "Back up at exit, including games launched through Steam",
     "pt": "Fazer backup ao fechar, inclusive pela Steam ou outro atalho",
     "fr": "Sauvegarder à la fermeture, même depuis Steam ou un raccourci",
-    "de": "Beim Beenden sichern, auch bei Start über Steam"
+    "de": "Beim Beenden sichern, auch bei Start über Steam oder andere Verknüpfungen"
   },
   "Respaldo automático listo: {name}": {
     "en": "Automatic backup ready: {name}",
@@ -1941,7 +1941,7 @@
     "en": "Replace configured locations starting at {folder} with {copy}. The previous state will be kept.",
     "pt": "Substituir os locais configurados a partir de {folder} por {copy}. O estado anterior será mantido.",
     "fr": "Les emplacements configurés seront remplacés à partir de {folder} avec {copy}. L’état précédent sera conservé.",
-    "de": "Konfigurierte Speicherorte ab {folder} durch {copy} ersetzen. Der vorherige Zustand bleibt erhalten."
+    "de": "Die Daten an den konfigurierten Speicherorten (erster Speicherort: {folder}) werden mit der Sicherung {copy} überschrieben. Der vorherige Zustand bleibt erhalten."
   },
   "Seleccionar todos los listos": {
     "en": "Select all ready games",
