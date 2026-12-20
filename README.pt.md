@@ -52,6 +52,8 @@ Um marcador local guarda apenas o estado da sessão. Não identifica a causa de 
 
 ## Buscar partidas conhecidas no Windows
 
-Em **Adicionar → Adicionar jogo**, escolha **Buscar partidas conhecidas** com o jogo fechado. A busca local verifica instalações completas da Steam e caminhos padrão do perfil atual em disco fixo. **Avançado · Buscar por AppID** permite consultar o caminho sem confirmar a instalação. Revise a pasta e confirme antes de salvar. A busca não lê partidas nem inicia backup ou restauração.
+Em **Adicionar → Adicionar jogo**, escolha **Buscar partidas conhecidas** com o jogo fechado. A busca inicial consulta instalações completas da Steam. Para outras lojas, use **Escolher por nome sem Steam**, selecione um título e clique em **Buscar pasta**. Não precisa digitar um número. A busca verifica só a pasta padrão do título escolhido. Ela pode existir mesmo após a desinstalação.
 
-Além de Stardew Valley e Factorio, esta branch inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas, Epic, GOG e outros jogos, selecione manualmente o local correto.
+Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades II, cancele e use **+ Arquivos**.
+
+Além de Stardew Valley e Factorio, esta branch inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas ou jogos fora do catálogo, selecione manualmente o local correto.

@@ -263,6 +263,59 @@ def suggestions():
     return found
 
 
+def _catalog_choices(parent, rows, finish, *, by_name=False, matched=False):
+    """One explicit selection. The list never starts a search on its own."""
+    names=tk.Listbox(parent,height=6,width=48,exportselection=False,selectmode='browse')
+    names.pack(fill='x')
+    for _,title,_ in rows:
+        names.insert('end',title)
+    details=ttk.Frame(parent)
+    details.pack(fill='x',pady=5)
+    text=tk.Text(details,height=5,width=62,wrap='char',state='disabled')
+    scroll=ttk.Scrollbar(details,command=text.yview)
+    text.configure(yscrollcommand=scroll.set)
+    scroll.pack(side='right',fill='y')
+    text.pack(fill='x',expand=True)
+    warning=ttk.Label(parent,wraplength=490)
+    warning.pack(anchor='w')
+
+    def selected():
+        indices=names.curselection()
+        if len(indices)!=1:return
+        row=rows[indices[0]]
+        entries=[e for e in catalogo_local.CATALOG if (e['appid'],e['title'])==row[:2]]
+        if len(entries)==1:return row,entries[0]['source']
+
+    def display(event=None):
+        choice=selected()
+        use.config(state='normal' if choice else 'disabled')
+        text.config(state='normal')
+        text.delete('1.0','end')
+        warning.config(text='')
+        if choice:
+            (key,_,path),source=choice
+            if path is not None:text.insert('end',str(path)+'\n')
+            text.insert('end',tr('Fuente oficial')+' · '+source)
+            if key=='1145350':
+                warning.config(text=tr('Hades II también puede incluir ajustes y registros. Para guardar solo el progreso, cancelá y usá «+ Archivos».'))
+        text.config(state='disabled')
+
+    def choose():
+        choice=selected()
+        if choice:
+            use.config(state='disabled')
+            finish(choice[0])
+
+    use=ttk.Button(parent,text=tr('Buscar carpeta') if by_name else tr('Revisar carpeta'),
+                   command=choose,state='disabled')
+    use.pack(pady=3)
+    names.bind('<<ListboxSelect>>',display)
+    if matched:
+        names.selection_set(0)  # The user already chose this exact title.
+        display()
+    names.focus_set()
+
+
 def editor(parent, original, profile, connection, accept, background, search_guard):
     win=tk.Toplevel(parent)
     win.transient(parent)
@@ -390,7 +443,7 @@ def editor(parent, original, profile, connection, accept, background, search_gua
         win.wait_window(popup)
         win.grab_set()
     suggested={}
-    def search(appid=None,advanced=False,verify=None):
+    def search(appid=None,advanced=False,verify=None,*,by_name=False):
         cancelled=Event()
         def guard():
             if cancelled.is_set():raise InterruptedError()
@@ -406,32 +459,42 @@ def editor(parent, original, profile, connection, accept, background, search_gua
         def finish(value):
             result.append(value)
             pane.destroy()
+        def approve(row):
+            _,game,path=row
+            if any(Path(item['path'])==path for item in items):
+                finish(None)
+                return
+            question=tr('¿Agregar esta carpeta al perfil? Revisá la ruta antes de guardar.')
+            ok=msg.askyesno(pane.title(),game+'\n\n'+question,parent=pane,default=msg.NO)
+            finish(row if ok else None)
         def done(rows):
             if not pane.winfo_exists():return
             if isinstance(rows,Exception):
-                note.config(text=tr('Cerrá el juego y verificá que Steam esté disponible.'))
+                note.config(text=tr('Cerrá el juego y volvé a intentar.') if advanced else
+                            tr('Cerrá el juego y verificá que Steam esté disponible.'))
                 return
             if verify is not None:
                 finish(rows==[verify])
                 return
-            if advanced:
-                finish(rows[0] if len(rows)==1 else False)
+            if not rows or (advanced and (len(rows)!=1 or rows[0][0]!=appid)):
+                note.config(text=tr('Sin sugerencias. Elegí las rutas manualmente.'))
                 return
-            note.config(text=tr('Elegí un juego instalado. Revisá la ruta.') if rows else
-                        tr('Sin sugerencias. Elegí las rutas manualmente.'))
-            for row in rows:
-                key,game,path=row
-                ttk.Button(choices,text=f'{game} · Steam {key}',
-                           command=lambda value=row:finish(value)).pack(fill='x')
-                ttk.Label(choices,text=str(path),wraplength=510).pack(anchor='w',pady=5)
-        if not advanced and verify is None:
-            ttk.Button(pane,text=tr('Avanzado · Buscar por AppID'),command=lambda:finish('advanced')).pack(pady=4)
+            note.config(text=tr('Carpeta encontrada por nombre. No se comprobó la instalación.') if advanced
+                        else tr('Instalados en Steam. Elegí un juego y revisá la ruta.'))
+            _catalog_choices(choices,rows,approve,matched=advanced)
+        if not advanced and verify is None and not by_name:
+            ttk.Button(pane,text=tr('Elegir por nombre sin Steam'),command=lambda:finish('manual')).pack(pady=4)
         ttk.Button(pane,text=tr('Cancelar'),command=pane.destroy).pack(pady=8)
         pane.bind('<Escape>',lambda event:pane.destroy())
         pane.grab_set()
         pane.focus_set()
         try:
-            background(lambda:catalogo_local.candidates(guard,appid=appid,advanced=advanced),done)
+            if by_name:
+                note.config(text=tr('Elegí un título. Solo se buscará su carpeta estándar, sin comprobar la instalación.'))
+                titles=[(r['appid'],r['title'],None) for r in catalogo_local.CATALOG]
+                _catalog_choices(choices,titles,finish,by_name=True)
+            else:
+                background(lambda:catalogo_local.candidates(guard,appid=appid,advanced=advanced),done)
             win.wait_window(pane)
         finally:
             cancelled.set()
@@ -439,26 +502,19 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             if win.winfo_exists():win.grab_set()
         return result[0] if result else None
     def known():
-        caption=tr('Buscar partidas conocidas')
         row=search()
-        advanced=row=='advanced'
+        advanced=row=='manual'
         if advanced:
-            options='\n'.join(f"{r['appid']} · {r['title']}" for r in catalogo_local.CATALOG)
-            value=simpledialog.askstring(caption,tr('Ingresá el AppID de Steam de la lista.')+'\n'+options,parent=win)
-            if not value:return
-            row=search(value.strip(),True)
-            if row is False:
-                msg.showinfo(caption,tr('Sin sugerencias. Elegí las rutas manualmente.'),parent=win)
+            title=search(by_name=True)
+            if not title:return
+            row=search(title[0],True)
         if not row:return
-        appid,game,path=row
-        if any(Path(item['path'])==path for item in items):return
-        if msg.askyesno(caption,f'{game} · Steam {appid}\n{path}\n\n'+
-                        tr('¿Agregar esta carpeta al perfil? Revisá la ruta antes de guardar.'),parent=win):
-            if not name.get().strip():name.set(game)
-            suggested[path]=(row,advanced)
-            known_button.configure(state='disabled')
-            items.append(dict(path=str(path),kind='folder'))
-            redraw()
+        _,game,path=row
+        if not name.get().strip():name.set(game)
+        suggested[path]=(row,advanced)
+        known_button.configure(state='disabled')
+        items.append(dict(path=str(path),kind='folder'))
+        redraw()
     if not original and not linking:
         known_button=ttk.Button(header,text=tr('Buscar partidas conocidas'),command=known)
         known_button.pack(side='right',padx=5)

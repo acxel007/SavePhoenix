@@ -9,7 +9,7 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import catalogo_local as catalog
 import Partidas
@@ -155,6 +155,8 @@ class CatalogTests(unittest.TestCase):
         def scan():return catalog.candidates(lambda:None)
         expected=[('427520','Factorio',self.save)]
         self.assertEqual(scan(),[])
+        with patch.object(steam_local,'installed',side_effect=AssertionError):
+            self.assertEqual(catalog.candidates(lambda:None,appid='Unknown',advanced=True),[])
         self.assertEqual(catalog.candidates(lambda:None,appid='427520',advanced=True),expected)
         self.manifest(2)
         self.assertEqual(scan(),[])
@@ -169,6 +171,137 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(scan(),[])
         self.save.rename(self.home/'old')
         self.assertEqual(scan(),[])
+
+    def test_six_results_and_manual_picker(self):
+        import arcade
+        import idiomas
+        from test_main_window import descendants
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        root.update()
+        for row in catalog.CATALOG:
+            (self.home/row['root']/row['relative']).mkdir(parents=True)
+            key=row['appid']
+            (self.base/f'appmanifest_{key}.acf').write_text(
+                f'"AppState" {{ "appid" "{key}" "StateFlags" "4" "installdir" "Demo" "buildid" "12" }}')
+        catalog._root.side_effect=lambda kind:self.home/kind
+        extra=self.home/'other'
+        extra.mkdir()
+        errors=[]
+        def widget(parent,kind):
+            return next(w for w in descendants(parent) if isinstance(w,kind))
+        def button(parent,key):
+            return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w['text']==idiomas.tr(key))
+        def visit(pane):
+            try:
+                if not pane.winfo_exists():return  # Synchronous revalidation already finished.
+                pane.update()
+                mode=steps.pop(0)
+                if mode=='offline':
+                    button(pane,'Elegir por nombre sin Steam').invoke()
+                    return
+                if mode=='none':
+                    self.assertFalse(any(isinstance(w,tk.Listbox) for w in descendants(pane)))
+                    button(pane,'Cancelar').invoke()
+                    return
+                names=widget(pane,tk.Listbox)
+                detail=widget(pane,tk.Text)
+                if mode=='folder':
+                    self.assertEqual(names.get(0,'end'),('Hades II',))
+                    self.assertIn(str(hades),detail.get('1.0','end'))
+                    button(pane,'Revisar carpeta').invoke()
+                    return
+                self.assertEqual(names.size(),6)
+                self.assertFalse(names.curselection())
+                action=button(pane,'Buscar carpeta' if mode=='manual' else 'Revisar carpeta')
+                self.assertTrue(action.instate(['disabled']))
+                action.invoke()
+                for index in range(6):
+                    names.selection_clear(0,'end')
+                    names.selection_set(index)
+                    names.event_generate('<<ListboxSelect>>')
+                    pane.update()
+                    entry=next(r for r in catalog.CATALOG if r['title']==names.get(index))
+                    contents=detail.get('1.0','end')
+                    self.assertIn(entry['source'],contents)
+                    if mode!='manual':
+                        self.assertIn(str(self.home/entry['root']/entry['relative']),contents)
+                    self.assertLessEqual(pane.winfo_reqheight(),pane.winfo_screenheight()-65)
+                    self.assertLessEqual(pane.winfo_reqwidth(),pane.winfo_screenwidth()-32)
+                    for b in (action,button(pane,'Cancelar')):
+                        self.assertTrue(b.winfo_ismapped())
+                        self.assertGreaterEqual(b.winfo_width(),b.winfo_reqwidth())
+                names.selection_clear(0,'end')
+                names.selection_set(names.get(0,'end').index('Hades II'))
+                names.event_generate('<<ListboxSelect>>')
+                pane.update()
+                self.assertTrue(any(isinstance(w,ttk.Label) and idiomas.tr('+ Archivos') in w['text']
+                                    for w in descendants(pane)))
+                if mode=='cancel':
+                    for _ in range(2):
+                        names.event_generate('<Button-1>',x=10,y=5)
+                        names.event_generate('<ButtonRelease-1>',x=10,y=5)
+                    pane.update()
+                    confirm.assert_not_called()
+                    button(pane,'Cancelar').invoke()
+                elif mode=='manual':
+                    action.invoke()
+                else:
+                    button(pane,'Elegir por nombre sin Steam').invoke()
+            except Exception as exc:
+                errors.append(exc)
+                if pane.winfo_exists():pane.destroy()
+
+        hades=self.home/'Saved Games'/'Hades II'
+        def edit(win):
+            win.update()
+            title=next(w for w in descendants(win) if type(w) is ttk.Entry)
+            title.insert(0,'Demo')
+            button(win,'+ Carpeta').invoke()
+            locations=widget(win,tk.Listbox)
+            for actions in (['cancel'],['offline','manual','none'],['steam','manual','folder']):
+                steps.extend(actions)
+                if actions[0]=='offline':
+                    hades.rmdir()
+                    with patch.object(steam_local,'installed',side_effect=FileNotFoundError):
+                        button(win,'Buscar partidas conocidas').invoke()
+                    self.assertEqual(locations.size(),1)
+                    confirm.assert_not_called()
+                    hades.mkdir()
+                else:
+                    button(win,'Buscar partidas conocidas').invoke()
+                if errors:raise errors[0]
+                self.assertFalse(steps)
+                self.assertEqual(title.get(),'Demo')
+                self.assertIn(str(extra),locations.get(0))
+            self.assertEqual(locations.size(),2)
+            self.assertEqual(confirm.call_args.kwargs['default'],'no')
+            accept.assert_not_called()
+            with patch.object(steam_local,'installed',side_effect=AssertionError):
+                hades.rmdir()
+                button(win,'Guardar configuración').invoke()
+                error.assert_called_once()
+                accept.assert_not_called()
+                hades.mkdir()
+                button(win,'Guardar configuración').invoke()
+                accept.assert_called_once()
+                self.assertEqual(accept.call_args.args[1]['locations'][1]['path'],str(hades))
+        def background(task,done):
+            done(task())
+        for lang in ('es','en','pt'):
+            steps=[]
+            errors.clear()
+            with (self.subTest(lang=lang),patch.object(idiomas,'current',lang),
+                  patch.object(root,'wait_window',side_effect=edit),
+                  patch.object(tk.Toplevel,'wait_window',side_effect=visit),
+                  patch('tkinter.filedialog.askdirectory',return_value=str(extra)),
+                  patch('tkinter.messagebox.askyesno',return_value=True) as confirm,
+                  patch('tkinter.messagebox.showerror') as error,
+                  patch('socket.socket.connect',side_effect=AssertionError)):
+                accept=Mock()
+                arcade.editor(root,'',{},None,accept,background,lambda:None)
 
     def test_tk_offline_add(self):
         try:root=tk.Tk()
@@ -188,6 +321,19 @@ class CatalogTests(unittest.TestCase):
                 yield from tree(w)
         def click(text):
             next(w for w in tree(root.grab_current() or root) if isinstance(w,ttk.Button) and w.cget('text')==text).invoke()
+        def choose(title,action):
+            pane=root.grab_current()
+            try:
+                names=next(w for w in tree(pane) if isinstance(w,tk.Listbox))
+                names.selection_set(names.get(0,'end').index(title))
+                names.event_generate('<<ListboxSelect>>')
+                pane.update_idletasks()
+                if title=='Cyberpunk 2077' and action=='Revisar carpeta':
+                    self.assertIn(str(cyber),next(w for w in tree(pane) if isinstance(w,tk.Text)).get('1.0','end'))
+                click(action)
+            except Exception as exc:
+                errors.append(exc)
+                pane.destroy()
         def add(known):
             def edit():
                 win=root.grab_current()
@@ -199,13 +345,15 @@ class CatalogTests(unittest.TestCase):
                         root.after(40,lambda:click('Cancelar'))
                         click('Buscar partidas conocidas')
                         self.assertIs(root.grab_current(),win)
-                        root.after(40,lambda:click('Avanzado · Buscar por AppID'))
+                        root.after(40,lambda:click('Elegir por nombre sin Steam'))
+                        root.after(120,lambda:choose('Cyberpunk 2077','Buscar carpeta'))
+                        root.after(650,lambda:choose('Cyberpunk 2077','Revisar carpeta'))
                         click('Buscar partidas conocidas')
-                        self.assertIn(str(cyber),consent.call_args.args[1])
+                        self.assertEqual(consent.call_args.kwargs['default'],'no')
                         self.assertEqual(box.size(),0)
                         started=time.monotonic()
                         root.after(100,lambda:ticks.append(time.monotonic()-started))
-                        root.after(500,lambda:click('Factorio · Steam 427520'))
+                        root.after(500,lambda:choose('Factorio','Revisar carpeta'))
                         click('Buscar partidas conocidas')
                         self.assertLess(ticks[0],.25)
                         self.assertIn(str(self.save),box.get(0))
@@ -242,7 +390,6 @@ class CatalogTests(unittest.TestCase):
               patch.object(catalog,'candidates',side_effect=delayed) as scan,
               patch('nube.connect') as connect,patch('socket.socket.connect') as network,
               patch('tkinter.filedialog.askdirectory',return_value=str(manual)),
-              patch('tkinter.simpledialog.askstring',return_value='1091500'),
               patch('tkinter.messagebox.askyesno',side_effect=[False,True]) as consent,
               patch('tkinter.messagebox.showerror') as error):
             Partidas.main()

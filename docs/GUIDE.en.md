@@ -60,7 +60,9 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 2. Choose a game and review the folder. Each result requires exactly one complete installation for that AppID and an existing save folder. Cancel to return to the editor without adding anything.
 3. Saving rechecks the suggested installation and path. For backup on exit, select the game's `.exe` yourself.
 
-If a game is missing, **Advanced · Find by AppID** lets you enter a listed number to check only the folder, even if Steam cannot confirm the installation.
+For a game from another store or without Steam, choose **Choose by title without Steam**. Select one title and press **Find folder**. This only checks whether its standard Windows folder exists. A match can come from an old installation. No number is required.
+
+In either mode, select the result and read the full path and official source in the scrollable panel. Click **Review folder** and confirm only if it is your save. **No** is the default. Double-clicking never confirms. Your existing name and locations are preserved. For Hades II progress alone, cancel and use **+ Files** to avoid including settings and logs.
 
 The links point to Steam and each game's official instructions.
 

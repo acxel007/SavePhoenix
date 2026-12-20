@@ -64,7 +64,9 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 2. Elegí un juego y revisá la carpeta. La lista exige una única instalación completa por AppID y una carpeta existente. Si cancelás, volvés al editor sin agregar nada.
 3. Al guardar, SavePhoenix vuelve a comprobar la instalación y la ruta sugeridas. Para respaldar al cerrar, elegí el archivo `.exe` del juego.
 
-Si no aparece, **Avanzado · Buscar por AppID** permite ingresar el número de la lista para comprobar solo la carpeta, aunque Steam no confirme la instalación.
+Para un juego de otra tienda o sin Steam, pulsá **Elegir por nombre sin Steam**. Seleccioná un título de la lista y pulsá **Buscar carpeta**. Solo se comprueba si existe su carpeta estándar de Windows. Una coincidencia puede ser de una instalación anterior. No necesitás escribir ningún número.
+
+En ambos casos, seleccioná el resultado y leé la ruta y la fuente oficial en el panel desplazable. Pulsá **Revisar carpeta** y confirmá solo si es tu partida. La respuesta predeterminada es **No**. El doble clic no confirma. El nombre y las ubicaciones que ya elegiste se conservan. Si querés solo los archivos de progreso de Hades II, cancelá y usá **+ Archivos** para evitar ajustes y registros.
 
 Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 

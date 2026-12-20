@@ -283,10 +283,6 @@
     "en": "Authorization expired or revoked. Connect with Google again. Local backups still work.",
     "pt": "Autorização expirada ou revogada. Vincule o Google Drive novamente. Os backups locais continuam funcionando."
   },
-  "Avanzado · Buscar por AppID": {
-    "en": "Advanced · Find by AppID",
-    "pt": "Avançado · Buscar por AppID"
-  },
   "Aún no pude confirmar el estado del juego.": {
     "en": "The game status could not be confirmed yet.",
     "pt": "Ainda não foi possível confirmar o estado do jogo."
@@ -655,10 +651,6 @@
     "en": "Select a specific file or folder on a local disk.",
     "pt": "Escolha um arquivo ou pasta específica em um disco local."
   },
-  "Elegí un juego instalado. Revisá la ruta.": {
-    "en": "Select an installed game. Check the path.",
-    "pt": "Escolha um jogo instalado. Confira o caminho."
-  },
   "Elegí una carpeta de Google Drive.": {
     "en": "Choose a Google Drive folder.",
     "pt": "Escolha uma pasta do Google Drive."
@@ -890,10 +882,6 @@
   "Informe guardado. Nada se envió.": {
     "en": "Report saved. Nothing was sent.",
     "pt": "Relatório salvo. Nada foi enviado."
-  },
-  "Ingresá el AppID de Steam de la lista.": {
-    "en": "Enter the Steam AppID from the list.",
-    "pt": "Digite o AppID do Steam da lista."
   },
   "Ingresá el AppID numérico de Steam para este respaldo.": {
     "en": "Enter the numeric Steam AppID for this backup.",
@@ -1658,5 +1646,41 @@
   "Elegí una carpeta local sin sincronización, fuera de partidas y respaldos.": {
     "en": "Choose an unsynced local folder outside saves and backups.",
     "pt": "Escolha uma pasta local sem sincronização, fora de partidas e backups."
+  },
+  "Fuente oficial": {
+    "en": "Official source",
+    "pt": "Fonte oficial"
+  },
+  "Hades II también puede incluir ajustes y registros. Para guardar solo el progreso, cancelá y usá «+ Archivos».": {
+    "en": "Hades II may also include settings and logs. To save only progress, cancel and use “+ Files”.",
+    "pt": "Hades II também pode incluir configurações e registros. Para salvar só o progresso, cancele e use “+ Arquivos”."
+  },
+  "Buscar carpeta": {
+    "en": "Find folder",
+    "pt": "Buscar pasta"
+  },
+  "Revisar carpeta": {
+    "en": "Review folder",
+    "pt": "Revisar pasta"
+  },
+  "Carpeta encontrada por nombre. No se comprobó la instalación.": {
+    "en": "Folder found by title. Installation was not checked.",
+    "pt": "Pasta encontrada pelo título. A instalação não foi verificada."
+  },
+  "Instalados en Steam. Elegí un juego y revisá la ruta.": {
+    "en": "Installed on Steam. Choose a game and check its path.",
+    "pt": "Instalados na Steam. Escolha um jogo e confira o caminho."
+  },
+  "Elegir por nombre sin Steam": {
+    "en": "Choose by title without Steam",
+    "pt": "Escolher por nome sem Steam"
+  },
+  "Elegí un título. Solo se buscará su carpeta estándar, sin comprobar la instalación.": {
+    "en": "Choose a title. Only its default folder will be checked, without verifying installation.",
+    "pt": "Escolha um título. Só a pasta padrão será consultada, sem verificar a instalação."
+  },
+  "Cerrá el juego y volvé a intentar.": {
+    "en": "Close the game and try again.",
+    "pt": "Feche o jogo e tente novamente."
   }
 }
