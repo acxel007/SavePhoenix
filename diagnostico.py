@@ -87,12 +87,14 @@ def _photo(path):
     raise ValueError('Photo content does not match PNG or JPEG')
 
 
-def export_report(destination, version, comment='', photos=()):
+def export_report(destination, version, comment='', photos=(), *, interruption=False):
     """Create a ZIP locally; preserve original images as-is using anonymous filenames."""
     target = Path(destination)
     if target.suffix.casefold() != '.zip':
         raise ValueError('Select a .zip destination')
-    report = report_text(version, comment)
+    if interruption and (photos or comment):
+        raise ValueError('Minimal report only')
+    report = interruption_text(version) if interruption else report_text(version, comment)
     photos = tuple(photos)
     if len(photos) > MAX_PHOTOS:
         raise ValueError('At most 3 photos are supported')
@@ -123,3 +125,76 @@ def draft_email(address, version):
     return 'mailto:' + quote(address, safe='@') + '?' + urlencode({
         'subject': f'SavePhoenix {version} | Diagnóstico / Diagnostics', 'body': body,
     }, quote_via=quote)
+
+
+def interruption_text(version):
+    return f'SavePhoenix {_version(version)}\nPOSSIBLE_UNCLEAN_EXIT\n'
+
+
+class RunMarker:
+    """Held under the app instance lock. One state byte after a fixed signature."""
+    prefix = b'SavePhoenix-run-v1:'
+    # 0 clean, 1 running, 2 running with prior notice, 3 deferred after clean exit.
+    def __init__(self, directory):
+        import os
+        import stat
+        self.pending = False
+        self.stream = None
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            def safe(info, kind):
+                return (kind(info.st_mode) and not
+                        getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            if not safe(directory.lstat(), stat.S_ISDIR):
+                return
+            path = directory / 'run-v1.state'
+            try:
+                stream = path.open('x+b', buffering=0)
+            except FileExistsError:
+                info = path.lstat()
+                if not safe(info, stat.S_ISREG) or info.st_nlink != 1:
+                    return
+                stream = path.open('r+b', buffering=0)
+                self.stream = stream
+                if not os.path.samestat(info, os.fstat(stream.fileno())):
+                    self.close(False)
+                    return
+                data = stream.read(len(self.prefix)+2)
+                if data not in [self.prefix+bytes([n]) for n in b'0123']:
+                    self.close(False)
+                    return
+                pending = data[-1:] != b'0'
+            else:
+                self.stream = stream
+                if stream.write(self.prefix) != len(self.prefix):
+                    self.close(False)
+                    return
+                pending = False
+            if self._set(b'2' if pending else b'1'):
+                self.pending = pending
+                return
+        except OSError:
+            pass
+        self.close(False)
+
+    def _set(self, value):
+        try:
+            self.stream.seek(len(self.prefix))
+            return self.stream.write(value) == 1
+        except OSError:
+            return False
+
+    def discard(self):
+        if self.pending and self.stream and self._set(b'1'):
+            self.pending = False
+        return not self.pending
+
+    def close(self, normal):
+        if self.stream:
+            if normal:
+                self._set(b'3' if self.pending else b'0')
+            try:
+                self.stream.close()
+            except OSError:
+                pass
+            self.stream = None

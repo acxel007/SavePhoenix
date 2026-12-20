@@ -17,7 +17,7 @@ Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
 Este ejecutable beta no tiene firma Authenticode. No desactivés las
 protecciones de Windows ni el antivirus para ejecutarlo.
 Los avisos de inicio, si existen, se guardan en
-%LOCALAPPDATA%\SavePhoenix\startup-error.txt (sin rutas del usuario ni tokens).
+%LOCALAPPDATA%\SavePhoenix\startup-error-v1.txt (solo código y versión, sin reemplazar archivos).
 
 EN: Extract the entire ZIP, then open SavePhoenix.exe. No admin or Python
 installation is required. Use test saves first. See Guías/README.en.md.

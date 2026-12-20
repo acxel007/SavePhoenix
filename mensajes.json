@@ -1602,5 +1602,37 @@
   "¿Necesitás ayuda? Usá «Reportar fallo» en la ventana principal, incluso con las métricas apagadas.": {
     "en": "Need help? Use “Report a problem” in the main window, even with metrics off.",
     "pt": "Precisa de ajuda? Use “Relatar problema” na janela principal, mesmo com as métricas desligadas."
+  },
+  "Posible cierre inesperado": {
+    "en": "Possible unexpected exit",
+    "pt": "Possível encerramento inesperado"
+  },
+  "Una sesión anterior pudo interrumpirse. No sabemos si fue un fallo, un apagón o un cierre forzado. Nada se envía.": {
+    "en": "A previous session may have been interrupted. We cannot tell whether it was a crash, power loss or forced exit. Nothing is sent.",
+    "pt": "Uma sessão anterior pode ter sido interrompida. Não sabemos se houve falha, queda de energia ou fechamento forçado. Nada é enviado."
+  },
+  "No se pudo quitar el aviso. Puede volver a aparecer.": {
+    "en": "Could not clear this notice. It may appear again.",
+    "pt": "Não foi possível remover o aviso. Ele pode aparecer novamente."
+  },
+  "Elegí un ZIP nuevo en una carpeta con permiso de escritura.": {
+    "en": "Choose a new ZIP in a writable folder.",
+    "pt": "Escolha um novo ZIP em uma pasta com permissão de gravação."
+  },
+  "Revisar informe": {
+    "en": "Review report",
+    "pt": "Revisar relatório"
+  },
+  "Posponer": {
+    "en": "Remind me later",
+    "pt": "Adiar"
+  },
+  "Descartar aviso": {
+    "en": "Dismiss notice",
+    "pt": "Descartar aviso"
+  },
+  "Si querés agregar detalles, usá «Reportar fallo» por separado en la ventana principal.": {
+    "en": "To add details, use “Report a problem” separately in the main window.",
+    "pt": "Para incluir detalhes, use “Relatar problema” separadamente na janela principal."
   }
 }

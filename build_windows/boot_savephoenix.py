@@ -3,7 +3,7 @@ import ctypes
 import os
 from pathlib import Path
 import sys
-import traceback
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -58,6 +58,15 @@ def self_test():
         root.destroy()
 
 
+def startup_error():
+    try:
+        from version_savephoenix import VERSION
+        with (diagnostics_dir() / "startup-error-v1.txt").open("x", encoding="utf-8") as output:
+            output.write(f"STARTUP_ERROR {VERSION}\n")
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--self-test"]:
@@ -65,20 +74,13 @@ if __name__ == "__main__":
         else:
             from Partidas import main
             main()
-    except Exception as exc:
-        try:
-            frames = traceback.extract_tb(exc.__traceback__)
-            lines = [type(exc).__name__] + [
-                f"{Path(frame.filename).name}:{frame.lineno} ({frame.name})"
-                for frame in frames
-            ]
-            (diagnostics_dir() / "startup-error.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        except OSError:
-            pass
+    except Exception:
+        if sys.argv[1:] != ["--self-test"]:
+            startup_error()
         ctypes.windll.user32.MessageBoxW(
             0,
             "SavePhoenix no pudo iniciarse. / SavePhoenix failed to start.\n"
-            "Para diagnóstico / For diagnostics: %LOCALAPPDATA%\\SavePhoenix\\startup-error.txt",
+            "STARTUP_ERROR",
             "SavePhoenix",
             0x10,
         )

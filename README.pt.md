@@ -35,3 +35,7 @@ O ZIP local contém apenas texto por padrão. Nada é enviado. Antes de marcar a
 ## Métricas locais opcionais
 
 Para identificar etapas lentas, abra **Ver opções** antes de adicionar ou configurar um jogo. Fechar ou recusar dispensa o aviso nesta sessão. Em **Configurações → Métricas locais**, você pode ativar, apagar ou desativar e apagar. Até 1000 tentativas manuais ficam agrupadas por faixa de duração e resultado (sucesso, erro ou cancelamento) na memória até sair. Confira a prévia antes de confirmar a exportação local. Apagar as métricas não remove arquivos já exportados. Use **Relatar problema** mesmo com as métricas desligadas. Nada é enviado ou anexado automaticamente.
+
+## Possível encerramento inesperado
+
+Um marcador local guarda apenas o estado da sessão. Não identifica a causa de uma interrupção e pode falhar se não houver acesso ao arquivo. Se o aplicativo iniciar minimizado, restaure a janela para ver o aviso. **Revisar relatório** mostra a versão atual e o código `POSSIBLE_UNCLEAN_EXIT`. Salvar gera um ZIP local de texto e remove o aviso. **Adiar** ou fechar mantém um único aviso para a próxima abertura. **Descartar aviso** remove o aviso sem exportar. Nada é enviado. Use **Relatar problema** separadamente para adicionar detalhes. Uma falha na inicialização pode deixar um código genérico e a versão em `startup-error-v1.txt`. Registros antigos não são lidos nem anexados.

@@ -727,6 +727,33 @@ def monitor_supported():
     return sys.platform=='win32'
 
 def main():
+    from tkinter import messagebox as msg
+    from perfil_db import default_path
+    from diagnostico import RunMarker
+
+    cfg=Path.home()/'.partidas-pg.json'
+    with cfg.with_suffix('.lock').open('a+b') as lock:
+        lock.seek(0)
+        try:
+            if os.name=='nt':
+                import msvcrt
+                msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError:
+            msg.showwarning('SavePhoenix',tr('Ya hay una ventana de SavePhoenix abierta.'))
+            return
+        marker=RunMarker(default_path().parent)
+        normal=False
+        try:
+            _window(cfg,marker)
+            normal=True
+        finally:
+            marker.close(normal)
+
+
+def _window(cfg,marker):
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
     import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
@@ -754,16 +781,6 @@ def main():
         return invoke
 
     root.title('SavePhoenix  •  '+app_version)
-    cfg=Path.home()/'.partidas-pg.json'
-    if os.name=='nt':
-        import msvcrt
-        lock=cfg.with_suffix('.lock').open('a+b')
-        lock.seek(0)
-        try: msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-        except OSError:
-            lock.close()
-            msg.showwarning('SavePhoenix',tr('Ya hay una ventana de SavePhoenix abierta.'))
-            return
     db=ProfileDB(legacy_path=cfg)
     games=db.load_games()
     # A legacy fallback derived from a display name is not proof of a Drive link.
@@ -2628,8 +2645,14 @@ def main():
     if (not games or any(not manual_data(g) for g in games.values())) and db.allows_drive() and nube.credentials_path().is_file():
         root.after(700,lambda:login(False))
     if '--minimized' in sys.argv[1:]:root.iconify()
+    if marker.pending:
+        def offer_recovery():
+            if root.state() in ('iconic','withdrawn') or root.grab_current():
+                root.after(500,offer_recovery)
+            else:
+                report_ui.interruption(root,app_version,marker)
+        root.after(150,offer_recovery)
     try: root.mainloop()
     finally:
         db.close()
-        if os.name=='nt': lock.close()
 if __name__=='__main__':main()

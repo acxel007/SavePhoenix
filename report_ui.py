@@ -120,3 +120,51 @@ def open_report(parent, version):
     ttk.Button(frame,text=tr('Formulario público de GitHub'),command=public_form).pack(anchor='w')
     dlg.grab_set()
     parent.wait_window(dlg)
+
+
+def interruption(parent, version, marker):
+    """Closing this notice is equivalent to deferring it until the next start."""
+    import tkinter as tk
+    from tkinter import ttk, filedialog, messagebox
+
+    pane = tk.Toplevel(parent)
+    pane.transient(parent)
+    pane.title(tr('Posible cierre inesperado'))
+    body = ttk.Frame(pane, padding=12)
+    body.pack(fill='both', expand=True)
+    ttk.Label(body, wraplength=460, text=tr('Una sesión anterior pudo interrumpirse. No sabemos si fue un fallo, un apagón o un cierre forzado. Nada se envía.')).pack(anchor='w')
+    details = ttk.Frame(body)
+    row = ttk.Frame(body)
+    row.pack(fill='x', pady=6)
+
+    def discard():
+        if not marker.discard():
+            messagebox.showwarning('SavePhoenix', tr('No se pudo quitar el aviso. Puede volver a aparecer.'), parent=pane)
+        pane.destroy()
+
+    def export():
+        path = filedialog.asksaveasfilename(parent=pane, initialfile='SavePhoenix-reporte.zip',
+                                            defaultextension='.zip', filetypes=[('ZIP','*.zip')])
+        if not path:
+            return
+        try:
+            diagnostico.export_report(path, version, interruption=True)
+        except (OSError, ValueError):
+            messagebox.showerror('SavePhoenix', tr('Elegí un ZIP nuevo en una carpeta con permiso de escritura.'), parent=pane)
+            return
+        messagebox.showinfo('SavePhoenix', tr('Informe guardado. Nada se envió.'), parent=pane)
+        discard()
+
+    def review():
+        details.pack(fill='x')
+        save.focus_set()
+
+    for title, action in ((tr('Revisar informe'), review), (tr('Posponer'), pane.destroy),
+                          (tr('Descartar aviso'), discard)):
+        ttk.Button(row, text=title, command=action).pack(side='left', expand=True, fill='x')
+    ttk.Label(details, text=diagnostico.interruption_text(version)).pack(anchor='w')
+    save = ttk.Button(details, text=tr('Guardar ZIP local (solo texto)'), command=export)
+    save.pack(fill='x')
+    ttk.Label(details, wraplength=460, text=tr('Si querés agregar detalles, usá «Reportar fallo» por separado en la ventana principal.')).pack(anchor='w', pady=4)
+    pane.bind('<Escape>', lambda event: pane.destroy())
+    pane.grab_set()

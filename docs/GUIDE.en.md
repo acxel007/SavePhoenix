@@ -244,3 +244,13 @@ Up to 1,000 manual actions are aggregated in memory. The summary contains the ap
 Durations include time spent deciding in dialogs. Adding a game is timed from choosing Game. Ranges in seconds are under 1, 1 to under 5, 5 to under 30, 30 to under 120, and 120 or more. Play time and automatic tasks are excluded. No names, IDs, paths, accounts, error text, screenshots or exact timestamps are recorded.
 
 **Clear metrics** resets the totals and continues counting. **Turn off and clear** also stops measurement. Exiting discards the session. Minimizing keeps it open. Nothing is sent and the diagnostic report stays separate. To keep the previewed JSON, choose **Export summary**, select a new file in an unsynced local folder outside saves and backups, and confirm. Delete exported files separately.
+
+## Possible unexpected exit
+
+A local marker can indicate that a previous session did not end normally. It cannot identify the cause. If SavePhoenix starts minimized, the notice waits for you to restore the window.
+
+- **Review report** shows the current version and `POSSIBLE_UNCLEAN_EXIT`. Saving creates a local text-only ZIP and clears the notice. Nothing is sent.
+- **Remind me later** or closing keeps a single notice for the next start. **Dismiss notice** clears it without exporting.
+- To add details voluntarily, open **Report a problem** separately.
+
+The marker stores only state. Detection may fail if it cannot be read or updated. A startup failure may leave a generic code and version in `startup-error-v1.txt`. The app does not read or attach historical logs.

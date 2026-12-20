@@ -263,3 +263,13 @@ Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versi�
 La duración incluye el tiempo de decisión en los diálogos de la operación. Para agregar un juego empieza al elegir Juego. Los rangos son menos de 1 segundo, de 1 a menos de 5, de 5 a menos de 30, de 30 a menos de 120 y 120 o más. No se mide el tiempo de juego ni las tareas automáticas. No se registran nombres, identificadores, rutas, cuentas, mensajes de error, capturas ni horas exactas.
 
 **Borrar métricas** vacía el resumen y permite seguir contando. **Dejar apagadas y borrar** también detiene la medición. Salir de la aplicación descarta los datos. Minimizarla mantiene la sesión abierta. No se envía nada y el informe de fallos es independiente. Para conservar el JSON de la vista previa, pulsá **Exportar resumen**, elegí un archivo nuevo fuera de las partidas y respaldos en una carpeta local sin sincronización y confirmá. Los archivos exportados se borran por separado.
+
+## Posible cierre inesperado
+
+Al abrir SavePhoenix, un marcador local puede indicar que una sesión no terminó normalmente. No identifica la causa. Si la app arranca minimizada, el aviso espera a que vuelvas a la ventana.
+
+- **Revisar informe** muestra la versión actual y el código `POSSIBLE_UNCLEAN_EXIT`. Guardar crea un ZIP local de texto y quita el aviso. Nada se envía.
+- **Posponer** o cerrar conserva un único aviso para el próximo inicio. **Descartar aviso** lo quita sin exportar.
+- Para añadir detalles por decisión propia, abrí **Reportar fallo** por separado.
+
+El marcador solo guarda el estado. Si no se puede leer o actualizar, la detección puede fallar. Un fallo de inicio puede dejar un código genérico y la versión en `startup-error-v1.txt`. La app no lee ni adjunta registros anteriores.
