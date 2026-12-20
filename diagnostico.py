@@ -89,15 +89,15 @@ def _photo(path):
     raise ValueError('Photo content does not match PNG or JPEG')
 
 
-def export_report(destination, version, comment='', photos=(), *, interruption=False):
+def export_report(destination, version, comment='', photos=(), *, interruption=False, profiles=None):
     """Create a ZIP locally; preserve original images as-is using anonymous filenames."""
     if interruption and (photos or comment):
         raise ValueError('Minimal report only')
     report = interruption_text(version) if interruption else report_text(version, comment)
-    return export_reviewed(destination, report, photos)
+    return export_reviewed(destination, report, photos, profiles=profiles)
 
 
-def export_reviewed(destination, report, photos=(), *, summary=None):
+def export_reviewed(destination, report, photos=(), *, summary=None, profiles=None):
     """Write only the frozen text and attachments approved in the preview."""
     target = Path(destination)
     if target.suffix.casefold() != '.zip':
@@ -106,6 +106,8 @@ def export_reviewed(destination, report, photos=(), *, summary=None):
     if len(photos) > MAX_PHOTOS:
         raise ValueError('At most 3 photos are supported')
     attachments = [_photo(p) for p in photos]
+    from ubicaciones import validate_feedback_path
+    validate_feedback_path(target, profiles)
     # Exclusive open: a diagnosis must not replace any existing file.
     with target.open('xb') as stream:
         try:

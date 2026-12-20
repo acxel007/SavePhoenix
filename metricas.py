@@ -75,19 +75,13 @@ class Session:
         return self._generation, self.preview()
 
     def export(self, target, shown, confirmed, profiles):
-        from ubicaciones import validate_manual_path, roots
+        from ubicaciones import validate_feedback_path
         if confirmed is not True or not self.enabled or type(shown) is not str or not shown or shown != self.preview():
             raise PermissionError()
         path = Path(target)
-        validate_manual_path(path)
+        validate_feedback_path(path, profiles)
         if path.suffix.lower() != '.json' or os.path.lexists(path):
             raise ValueError()
-        protected = [Path.home()/'.savephoenix-imports']
-        for profile in profiles:
-            protected.extend(p for p,_ in roots(profile))
-            protected.extend(Path(profile[k]) for k in ('cloud','mirror') if profile.get(k))
-        if any(path.resolve().is_relative_to(p.resolve()) for p in protected):
-            raise PermissionError()
         # Never expose a partial JSON or overwrite a file created during export.
         payload = shown.encode('utf-8')
         fd, temporary = tempfile.mkstemp(dir=path.parent, suffix='.partial')

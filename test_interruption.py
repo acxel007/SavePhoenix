@@ -174,13 +174,16 @@ class Interruption(unittest.TestCase):
         except tk.TclError as exc:self.skipTest(str(exc))
         self.addCleanup(root.destroy)
         root.update()
+        mirror=self.home/'mirror'
+        mirror.mkdir()
+        blocked=mirror/'report.zip'
         for lang in ('es','en','pt'):
             with patch.object(idiomas,'current',lang),patch('webbrowser.open') as browser:
                 diagnostico.RunMarker(self.directory).close(False)
                 def show():
                     marker=diagnostico.RunMarker(self.directory)
                     self.assertTrue(marker.pending)
-                    report_ui.interruption(root,VERSION,marker)
+                    report_ui.interruption(root,VERSION,marker,profiles=[dict(save=str(self.home/'save'),mirror=str(mirror))])
                     root.update()
                     return marker
                 def click(key):
@@ -200,9 +203,14 @@ class Interruption(unittest.TestCase):
                 self.assertTrue(any(isinstance(w,ttk.Label) and w['text']==label and w.winfo_ismapped()
                                     for w in descendants(root)))
                 out=self.home/(lang+'.zip')
-                with patch.object(filedialog,'asksaveasfilename',side_effect=['',str(out)]),patch.object(messagebox,'showinfo'):
+                with patch.object(filedialog,'asksaveasfilename',side_effect=['',str(blocked),str(out)]), \
+                     patch.object(messagebox,'showinfo'), patch.object(messagebox,'showerror') as error:
                     click('Guardar ZIP local (solo texto)')
                     self.assertTrue(marker.pending)
+                    click('Guardar ZIP local (solo texto)')
+                    self.assertTrue(marker.pending)
+                    error.assert_called_once()
+                    self.assertFalse(blocked.exists())
                     self.assertFalse(out.exists())
                     click('Guardar ZIP local (solo texto)')
                 self.assertFalse(marker.pending)

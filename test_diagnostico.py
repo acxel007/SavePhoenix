@@ -40,7 +40,7 @@ class DiagnosticsTests(unittest.TestCase):
             photo = root / 'name-with-private-info.png'
             photo.write_bytes(PIXEL)
             target = root / 'diagnostic.zip'
-            self.assertEqual(diag.export_report(target, '08', 'Comentario voluntario', [photo]), target)
+            self.assertEqual(diag.export_report(target, '08', 'Comentario voluntario', [photo], profiles=()), target)
             with ZipFile(target) as z:
                 self.assertEqual(z.namelist(), ['diagnostico.txt', 'foto-01.png'])
                 self.assertEqual(z.read('foto-01.png'), PIXEL)
@@ -49,7 +49,7 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertIn('conflicto: 1', report)
                 self.assertNotIn(photo.name, report)
             with self.assertRaises(FileExistsError):
-                diag.export_report(target, '08')
+                diag.export_report(target, '08', profiles=())
 
     def test_invalid_or_oversize_attachments_do_not_create_zip(self):
         with TemporaryDirectory() as tmp:
@@ -66,6 +66,63 @@ class DiagnosticsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     diag.export_report(target, '08', photos=[bad])
             self.assertFalse(target.exists())
+
+    def test_all_reports_respect_profile_boundaries(self):
+        with TemporaryDirectory() as tmp, patch.object(Path,'home',return_value=Path(tmp)):
+            home=Path(tmp)
+            save,extra,cache,mirror,external,imports=[home/name for name in
+                ('saves','extra','cache','mirror','external','.savephoenix-imports')]
+            profiles=[dict(save=str(save),cloud=str(cache),mirror=str(mirror),
+                           locations=[dict(path=str(folder),kind='folder') for folder in (save,extra)],
+                           external=dict(volume='fake',parts=['external']))]
+            forbidden=[save,extra,cache,mirror,external,imports,home/'.partidas-cache']
+            for folder in forbidden:
+                (folder/'sub').mkdir(parents=True)
+            with patch('intercambio.external_folder',return_value=external):
+                for minimal in (True,False):
+                    for folder in forbidden:
+                        for dest in (folder,folder/'sub'):
+                            path=dest/'report.zip'
+                            with self.subTest(path=path,minimal=minimal),self.assertRaises((OSError,ValueError)):
+                                diag.export_report(path,'test',interruption=minimal,profiles=profiles)
+                            self.assertFalse(path.exists())
+                    for bad in ('https://example.invalid/r.zip','relative.zip',extra/'..'/'new.zip'):
+                        with self.assertRaises((OSError,ValueError)):
+                            diag.export_report(bad,'test',interruption=minimal,profiles=profiles)
+                    path=home/f'local-{minimal}.zip'
+                    for unavailable in (None,iter(()),[{}],[dict(save='relative')]):
+                        with self.assertRaises(PermissionError):
+                            diag.export_report(path,'test',profiles=unavailable,interruption=minimal)
+                        self.assertFalse(path.exists())
+                    diag.export_report(path,'test',profiles=profiles,interruption=minimal)
+                    original=path.read_bytes()
+                    with self.assertRaises(FileExistsError):
+                        diag.export_report(path,'test',profiles=profiles,interruption=minimal)
+                    self.assertEqual(path.read_bytes(),original)
+            with patch('intercambio.external_folder',side_effect=OSError):
+                with self.assertRaises(OSError):
+                    diag.export_reviewed(home/'missing.zip','text',profiles=profiles)
+                self.assertFalse((home/'missing.zip').exists())
+
+    def test_redirect_and_directory_alias(self):
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            source=folder/'save'
+            source.mkdir()
+            target=source/'report.zip'
+            # Different spelling/device path but same directory identity.
+            alias=folder/'alias'
+            original=Path.stat
+            with patch.object(Path,'stat',lambda p,*a,**kw: original(source if p==alias else p,*a,**kw)):
+                with self.assertRaises(PermissionError):
+                    diag.export_reviewed(target,'test',profiles=[dict(save=str(alias))])
+                self.assertFalse(target.exists())
+            try: alias.symlink_to(source,target_is_directory=True)
+            except OSError as exc:self.skipTest(str(exc))
+            for minimal in (True,False):
+                with self.assertRaises((OSError,ValueError)):
+                    diag.export_report(alias/'report.zip','test',profiles=(),interruption=minimal)
+                self.assertFalse(target.exists())
 
     def test_email_draft_never_encodes_path_or_injected_headers(self):
         url = urlsplit(diag.draft_email('name+test@example.com', 'Beta 08'))

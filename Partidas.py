@@ -2133,7 +2133,7 @@ def _window(cfg,marker):
                 if 'base' in g and local_files(g)!=g['base']:diagnostico.record('cambios_locales')
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
-        report_ui.open_report(root,app_version,metrics)
+        report_ui.open_report(root,app_version,metrics,profiles=games.values())
     def save(closing=False,done=metricas.noop):
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
@@ -2650,7 +2650,7 @@ def _window(cfg,marker):
             if root.state() in ('iconic','withdrawn') or root.grab_current():
                 root.after(500,offer_recovery)
             else:
-                report_ui.interruption(root,app_version,marker)
+                report_ui.interruption(root,app_version,marker,profiles=games.values())
         root.after(150,offer_recovery)
     try: root.mainloop()
     finally:

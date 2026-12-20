@@ -9,7 +9,7 @@ from idiomas import tr
 ISSUE_FORM = 'https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml'
 
 
-def open_report(parent, version, metrics=None):
+def open_report(parent, version, metrics=None, *, profiles=None):
     import tkinter as tk
     from tkinter import ttk, filedialog as fd, messagebox as msg
 
@@ -114,9 +114,9 @@ def open_report(parent, version, metrics=None):
                     preview.destroy()
                     return
                 try:
-                    diagnostico.export_reviewed(out,result,approved_photos,summary=approved_summary)
+                    diagnostico.export_reviewed(out,result,approved_photos,summary=approved_summary,profiles=profiles)
                 except (OSError,ValueError):
-                    msg.showerror('SavePhoenix',tr('No se guardó el ZIP. Revisá el comentario y el tamaño de los archivos.'),
+                    msg.showerror('SavePhoenix',tr('No se guardó el ZIP. Elegí un archivo nuevo en una carpeta local sin sincronización, fuera de partidas, importaciones y respaldos. Revisá los adjuntos.'),
                                   parent=preview)
                     return
                 msg.showinfo('SavePhoenix',tr('Informe guardado. Nada se envió.'),parent=preview)
@@ -153,7 +153,7 @@ def open_report(parent, version, metrics=None):
     parent.wait_window(dlg)
 
 
-def interruption(parent, version, marker):
+def interruption(parent, version, marker, *, profiles=None):
     """Closing this notice is equivalent to deferring it until the next start."""
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
@@ -179,9 +179,9 @@ def interruption(parent, version, marker):
         if not path:
             return
         try:
-            diagnostico.export_report(path, version, interruption=True)
+            diagnostico.export_report(path, version, interruption=True, profiles=profiles)
         except (OSError, ValueError):
-            messagebox.showerror('SavePhoenix', tr('Elegí un ZIP nuevo en una carpeta con permiso de escritura.'), parent=pane)
+            messagebox.showerror('SavePhoenix', tr('No se guardó el ZIP. Elegí un archivo nuevo en una carpeta local sin sincronización, fuera de partidas, importaciones y respaldos. Revisá los adjuntos.'), parent=pane)
             return
         messagebox.showinfo('SavePhoenix', tr('Informe guardado. Nada se envió.'), parent=pane)
         discard()
@@ -195,6 +195,7 @@ def interruption(parent, version, marker):
         ttk.Button(row, text=title, command=action).pack(side='left', expand=True, fill='x')
     ttk.Label(details, wraplength=460, text=tr('Versión actual de SavePhoenix. La sesión anterior pudo usar otra versión.')).pack(anchor='w')
     ttk.Label(details, text=diagnostico.interruption_text(version)).pack(anchor='w')
+    ttk.Label(details, text=tr('Elegí una carpeta local sin sincronización, fuera de partidas y respaldos.'), wraplength=460).pack(anchor='w')
     save = ttk.Button(details, text=tr('Guardar ZIP local (solo texto)'), command=export)
     save.pack(fill='x')
     ttk.Label(details, wraplength=460, text=tr('Si querés agregar detalles, usá «Reportar fallo» por separado en la ventana principal.')).pack(anchor='w', pady=4)

@@ -118,7 +118,7 @@ class ReportPrivacy(unittest.TestCase):
              patch.object(messagebox, 'showinfo'), patch.object(messagebox, 'showerror') as error, \
              patch.object(messagebox, 'askyesno', side_effect=[False, True]) as ask, \
              patch.object(report_ui.webbrowser, 'open') as browser:
-            report_ui.open_report(root, VERSION)
+            report_ui.open_report(root, VERSION, profiles=())
 
     def test_session_attachments(self):
         try:
@@ -133,6 +133,9 @@ class ReportPrivacy(unittest.TestCase):
 
     def session_cases(self, root, folder):
         session = metricas.Session()
+        source=folder/'save'
+        source.mkdir()
+        profiles=[dict(save=str(source))]
         photo = folder/'private.png'
         photo.write_bytes(PIXEL)
         errors = []
@@ -178,10 +181,10 @@ class ReportPrivacy(unittest.TestCase):
                     self.assertEqual(snapshot,session.preview())
                     if mode!='decline':
                         checks[0].invoke()
-                    if mode in ('both','fail','cancel'):
+                    if mode in ('both','fail','cancel','protected'):
                         checks[1].invoke()
                 save.invoke()
-                if mode in ('cancel','fail'):
+                if mode in ('cancel','fail','protected'):
                     self.assertTrue(all(not b.instate(['selected']) for b in checks))
                     self.assertFalse(target.exists())
                     return
@@ -208,8 +211,8 @@ class ReportPrivacy(unittest.TestCase):
             nonlocal mode,target
             try:
                 button(w,'Elegir fotos').invoke()
-                for mode in ('off','empty','decline','metrics','both','cancel','fail','change','clear','disable','recreate'):
-                    target=folder/(mode+'.zip')
+                for mode in ('off','empty','decline','metrics','both','cancel','fail','protected','change','clear','disable','recreate'):
+                    target=(source if mode=='protected' else folder)/(mode+'.zip')
                     session.clear()
                     session.consent(mode!='off')
                     if mode!='empty':
@@ -234,8 +237,8 @@ class ReportPrivacy(unittest.TestCase):
               patch.object(report_ui.webbrowser,'open') as browser,
               patch.object(diagnostico,'_counts',diagnostico.Counter()),
               patch.object(metricas.time,'monotonic',return_value=1)):
-            report_ui.open_report(root,VERSION,session)
+            report_ui.open_report(root,VERSION,session,profiles=profiles)
             browser.assert_not_called()
             self.assertEqual(stale.call_count,4)
-            failure.assert_called_once()
+            self.assertEqual(failure.call_count,2)
             self.assertEqual(photo.read_bytes(),PIXEL)

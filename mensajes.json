@@ -1047,10 +1047,6 @@
     "en": "Saved session not found. Select “Connect with Google”.",
     "pt": "Sessão salva não encontrada. Escolha “Conectar com o Google”."
   },
-  "No se guardó el ZIP. Revisá el comentario y el tamaño de los archivos.": {
-    "en": "The ZIP was not saved. Check the comment and file sizes.",
-    "pt": "O ZIP não foi salvo. Confira o comentário e o tamanho dos arquivos."
-  },
   "No se pudo abrir el navegador.": {
     "en": "Could not open the browser.",
     "pt": "Não foi possível abrir o navegador."
@@ -1611,10 +1607,6 @@
     "en": "Could not clear this notice. It may appear again.",
     "pt": "Não foi possível remover o aviso. Ele pode aparecer novamente."
   },
-  "Elegí un ZIP nuevo en una carpeta con permiso de escritura.": {
-    "en": "Choose a new ZIP in a writable folder.",
-    "pt": "Escolha um novo ZIP em uma pasta com permissão de gravação."
-  },
   "Revisar informe": {
     "en": "Review report",
     "pt": "Revisar relatório"
@@ -1658,5 +1650,13 @@
   "Guardar ZIP local con métricas": {
     "en": "Save local ZIP with metrics",
     "pt": "Salvar ZIP local com métricas"
+  },
+  "No se guardó el ZIP. Elegí un archivo nuevo en una carpeta local sin sincronización, fuera de partidas, importaciones y respaldos. Revisá los adjuntos.": {
+    "en": "ZIP not saved. Choose a new file in an unsynced local folder outside saves, imports and backups. Check your attachments.",
+    "pt": "ZIP não salvo. Escolha um arquivo novo em uma pasta local sem sincronização, fora de partidas, importações e backups. Confira os anexos."
+  },
+  "Elegí una carpeta local sin sincronización, fuera de partidas y respaldos.": {
+    "en": "Choose an unsynced local folder outside saves and backups.",
+    "pt": "Escolha uma pasta local sem sincronização, fora de partidas e backups."
   }
 }

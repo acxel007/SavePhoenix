@@ -288,6 +288,47 @@ def validate_manual_path(path, *, removable=False):
             raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
 
 
+def validate_feedback_path(path, profiles):
+    """Keep manual diagnostic exports out of monitored and replicated trees."""
+    from collections.abc import ValuesView
+    # An exhausted iterator must never look like an empty profile list on retry.
+    if (not isinstance(profiles, (list, tuple, ValuesView))
+            or str(path).startswith('//') or ':' in str(path)[len(path.anchor):]):
+        raise PermissionError()
+    validate_manual_path(path)
+    destination = path.resolve()
+    ancestors = [parent.stat() for parent in path.parents]
+
+    def exclude(folder):
+        if not folder.is_absolute() or destination.is_relative_to(folder.resolve()):
+            raise PermissionError()
+        try:
+            info = folder.stat()
+        except FileNotFoundError:
+            return
+        # Volume GUIDs, drive letters and aliases can denote the same directory.
+        if any(os.path.samestat(info, parent) for parent in ancestors):
+            raise PermissionError()
+
+    exclude(Path.home()/'.savephoenix-imports')
+    exclude(Path.home()/'.partidas-cache')
+    try:
+        for profile in profiles:
+            locations = roots(profile)
+            if not locations:
+                raise PermissionError()
+            for folder, _ in locations:
+                exclude(folder)
+            for key in ('save', 'cloud', 'mirror'):
+                if profile.get(key):
+                    exclude(Path(profile[key]))
+            if profile.get('external') is not None:
+                from intercambio import external_folder
+                exclude(external_folder(profile['external']))
+    except (KeyError, TypeError, AttributeError, RuntimeError) as exc:
+        raise PermissionError() from exc
+
+
 def check_closed_file(path):
     if os.name != 'nt':
         return
