@@ -31,3 +31,7 @@ A restauração manual é respeitada na próxima execução do jogo pelo SavePho
 ## Privacidade do diagnóstico
 
 O ZIP local contém apenas texto por padrão. Nada é enviado. Antes de marcar a opção de incluir PNG/JPEG originais na prévia, confira os dados visíveis e os metadados EXIF, que podem revelar sua localização. O relato no GitHub é público. Não publique dados pessoais nem capturas sem revisão.
+
+## Métricas locais opcionais
+
+Para identificar etapas lentas, abra **Ver opções** antes de adicionar ou configurar um jogo. Fechar ou recusar dispensa o aviso nesta sessão. Em **Configurações → Métricas locais**, você pode ativar, apagar ou desativar e apagar. Até 1000 tentativas manuais ficam agrupadas por faixa de duração e resultado (sucesso, erro ou cancelamento) na memória até sair. Confira a prévia antes de confirmar a exportação local. Apagar as métricas não remove arquivos já exportados. Use **Relatar problema** mesmo com as métricas desligadas. Nada é enviado ou anexado automaticamente.

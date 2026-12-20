@@ -118,14 +118,18 @@ def dialog(parent, session, profiles, dismiss):
     pane.transient(parent)
     body = ttk.Frame(pane, padding=12)
     body.pack(fill='both', expand=True)
-    ttk.Label(body, wraplength=540, text=tr('Opcional. Contamos acciones manuales de configuración, respaldo, sincronización, restauración e importación por resultado y rango de duración. Solo en memoria durante esta sesión, hasta 1000 acciones. Sin nombres, cuentas ni rutas. No se envía nada.')).pack(anchor='w')
+    ttk.Label(body, text=tr('¿Qué pasos de la beta llevan más tiempo?')).pack(anchor='w')
+    for line in (tr('Al agregar o configurar un juego, respaldar, sincronizar, restaurar o importar, agrupamos los intentos manuales por duración aproximada y resultado (éxito, error o cancelación).'),
+                 tr('Opcional. Hasta 1000 intentos en memoria solo esta sesión. Sin datos personales, partidas ni tiempo de juego. Exportar guarda un archivo local. Nada se envía ni se adjunta.'),
+                 tr('¿Necesitás ayuda? Usá «Reportar fallo» en la ventana principal, incluso con las métricas apagadas.')):
+        ttk.Label(body, wraplength=540, text=line).pack(anchor='w', pady=(4,0))
     state = ttk.Label(body)
     state.pack(anchor='w', pady=5)
     options = ttk.Frame(body)
     options.pack(fill='x')
     area = ttk.Frame(body)
     area.pack(fill='both', expand=True, pady=8)
-    preview = tk.Text(area, width=62, height=8, wrap='none', font=('Consolas',-13))
+    preview = tk.Text(area, width=62, height=6, wrap='none', font=('Consolas',-13))
     scroll = ttk.Scrollbar(area, command=preview.yview)
     scroll.pack(side='right', fill='y')
     preview.configure(yscrollcommand=scroll.set)
@@ -146,7 +150,6 @@ def dialog(parent, session, profiles, dismiss):
     def choose(enabled):
         declined = not enabled and not session.enabled
         session.consent(enabled)
-        dismiss()
         if declined:
             pane.destroy()
         else:
@@ -183,6 +186,7 @@ def dialog(parent, session, profiles, dismiss):
         button.pack(side='left',fill='x',expand=True)
     refresh()
     pane.bind('<Escape>',lambda event:pane.destroy())
+    dismiss()  # Opening the options consumes this session’s invitation, even on close.
     pane.grab_set()
     parent.wait_window(pane)
     if parent.winfo_exists() and isinstance(parent,tk.Toplevel):

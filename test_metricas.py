@@ -135,6 +135,12 @@ class MetricsTests(unittest.TestCase):
                 screen=pane.winfo_screenheight()
                 self.assertLessEqual(pane.winfo_reqheight(),screen-50)
                 self.assertLessEqual(pane.winfo_reqwidth(),pane.winfo_screenwidth()-30)
+                self.assertTrue(any(idiomas.tr('Reportar fallo') in w.cget('text')
+                                    for w in descendants(pane) if isinstance(w,ttk.Label)))
+                for w in descendants(pane):
+                    if isinstance(w,ttk.Button):
+                        self.assertTrue(w.winfo_ismapped())
+                        self.assertGreaterEqual(w.winfo_width(),w.winfo_reqwidth())
                 preview=next(w for w in descendants(pane) if isinstance(w,tk.Text))
                 self.assertEqual(preview.get('1.0','end-1c'),s.preview())
                 button(pane,action).invoke()
@@ -148,7 +154,7 @@ class MetricsTests(unittest.TestCase):
               patch('nube.connect') as network,patch('Partidas.monitor_supported',return_value=False),
               patch.object(messagebox,'askokcancel',return_value=True) as proceed,
               patch.object(messagebox,'askyesno',return_value=False) as confirm,
-              patch.object(filedialog,'asksaveasfilename',return_value=str(out)),
+              patch.object(filedialog,'asksaveasfilename',return_value=str(out)) as destination,
               patch.object(messagebox,'showinfo'),patch.object(messagebox,'showerror') as error):
             db=ProfileDB()
             db.save_games({'private-game':dict(save=str(save),cloud=str(cache),mode='manual')})
@@ -158,14 +164,26 @@ class MetricsTests(unittest.TestCase):
             root.update()
             language=next(w for w in descendants(root) if isinstance(w,ttk.Combobox)
                           and tuple(w.cget('values'))==tuple(idiomas.names.values()))
+            action='Cerrar'
+            invitation=button(root,'Ver opciones')
+            self.assertTrue(invitation.winfo_ismapped())
+            invitation.invoke()
+            root.update()
+            self.assertFalse(invitation.winfo_ismapped())
+            self.assertFalse(s.enabled)
             action='Continuar sin activar'
-            button(root,'Ver opciones').invoke()
+            button(root,'Configuración').invoke()
             button(root,'Respaldar ahora').invoke()
             self.assertEqual(s.preview(),'')
             for i in range(3):
                 language.current(i)
                 language.event_generate('<<ComboboxSelected>>')
                 root.update()
+                self.assertFalse(invitation.winfo_ismapped())
+                self.assertFalse(s.enabled)
+                for action in ('Cerrar','Continuar sin activar'):
+                    button(root,'Configuración').invoke()
+                    self.assertFalse(s.enabled)
                 action='Activar esta sesión'
                 button(root,'Configuración').invoke()
                 self.assertTrue(s.enabled)
@@ -180,7 +198,8 @@ class MetricsTests(unittest.TestCase):
                         (save/'private-slot').write_bytes(b'changed')
                         button(root,'Respaldar ahora').invoke()
                     self.assertEqual(len(list(cache.glob('PG-*.zip'))),2)
-                    with patch('arcade.editor'),patch('arcade.add_kind',return_value='game'):
+                    with patch('arcade.editor'),patch('arcade.add_kind',return_value='game'),patch('metricas.time') as clock:
+                        clock.monotonic.side_effect=[10,17,25,66]
                         button(root,'Agregar').invoke()
                         button(root,'Configurar juego').invoke()
                     with patch('intercambio.exchange',side_effect=ValueError('private')):
@@ -188,15 +207,21 @@ class MetricsTests(unittest.TestCase):
                     error.assert_called_once()
                     error.reset_mock()
                     totals=json.loads(s.preview())['totals']
+                    self.assertEqual({r['operation']:r['duration'] for r in totals
+                                      if r['operation'] in ('add','configure')},
+                                     {'add':'5-30s','configure':'30-120s'})
                     for op,result in [('add','cancel'),('configure','cancel'),('sync','error')]:
                         self.assertTrue(any(r['operation']==op and r['result']==result for r in totals))
                     self.assertNotIn('private',s.preview())
-                    action='Exportar resumen'
-                    button(root,'Configuración').invoke()
-                    self.assertFalse(out.exists())
-                    confirm.return_value=True
-                    button(root,'Configuración').invoke()
-                    self.assertEqual(out.read_bytes(),s.preview().encode())
+                out=home/f'summary-{i}.json'
+                destination.return_value=str(out)
+                confirm.return_value=False
+                action='Exportar resumen'
+                button(root,'Configuración').invoke()
+                self.assertFalse(out.exists())
+                confirm.return_value=True
+                button(root,'Configuración').invoke()
+                self.assertEqual(out.read_bytes(),s.preview().encode())
                 action='Borrar métricas'
                 button(root,'Configuración').invoke()
                 self.assertEqual(s.preview(),'')

@@ -7,10 +7,6 @@
     "en": "Local metrics",
     "pt": "Métricas locais"
   },
-  "Métricas opcionales apagadas · solo locales": {
-    "en": "Optional local metrics are off",
-    "pt": "Métricas locais opcionais desligadas"
-  },
   "Ver opciones": {
     "en": "View options",
     "pt": "Ver opções"
@@ -18,10 +14,6 @@
   "Ahora no": {
     "en": "Not now",
     "pt": "Agora não"
-  },
-  "Opcional. Contamos acciones manuales de configuración, respaldo, sincronización, restauración e importación por resultado y rango de duración. Solo en memoria durante esta sesión, hasta 1000 acciones. Sin nombres, cuentas ni rutas. No se envía nada.": {
-    "en": "Optional. We count manual setup, backup, sync, restore and import actions by result and duration range. In memory for this session only, up to 1000 actions. No names, accounts or paths. Nothing is sent.",
-    "pt": "Opcional. Contamos ações manuais de configuração, backup, sincronização, restauração e importação por resultado e faixa de duração. Só na memória nesta sessão, até 1000 ações. Sem nomes, contas ou caminhos. Nada é enviado."
   },
   "Activadas · vista previa exacta": {
     "en": "Enabled · exact preview",
@@ -1590,5 +1582,25 @@
   "El informe que publiques en GitHub será público. No pegues datos personales ni adjuntes capturas sin revisar. ¿Abrir el formulario vacío?": {
     "en": "Your GitHub issue will be public. Do not paste personal data or attach unreviewed screenshots. Open the blank form?",
     "pt": "O relato publicado no GitHub será público. Não cole dados pessoais nem anexe capturas sem revisar. Abrir o formulário em branco?"
+  },
+  "Beta · ¿Medir pasos lentos? Métricas apagadas": {
+    "en": "Beta · Check for slow steps? Metrics off",
+    "pt": "Beta · Medir etapas lentas? Métricas desligadas"
+  },
+  "¿Qué pasos de la beta llevan más tiempo?": {
+    "en": "Which steps take longest in the beta?",
+    "pt": "Quais etapas da versão beta demoram mais?"
+  },
+  "Al agregar o configurar un juego, respaldar, sincronizar, restaurar o importar, agrupamos los intentos manuales por duración aproximada y resultado (éxito, error o cancelación).": {
+    "en": "When you add or configure a game, back up, sync, restore or import, we group manual attempts by approximate duration and outcome (success, error or cancellation).",
+    "pt": "Ao adicionar ou configurar um jogo, fazer backup, sincronizar, restaurar ou importar, agrupamos as tentativas manuais por duração aproximada e resultado (sucesso, erro ou cancelamento)."
+  },
+  "Opcional. Hasta 1000 intentos en memoria solo esta sesión. Sin datos personales, partidas ni tiempo de juego. Exportar guarda un archivo local. Nada se envía ni se adjunta.": {
+    "en": "Optional. Up to 1,000 attempts in memory this session only. No personal data, saves or play time. Export saves a local file. Nothing is sent or attached.",
+    "pt": "Opcional. Até 1000 tentativas na memória só nesta sessão. Sem dados pessoais, partidas ou tempo de jogo. A exportação salva um arquivo local. Nada é enviado ou anexado."
+  },
+  "¿Necesitás ayuda? Usá «Reportar fallo» en la ventana principal, incluso con las métricas apagadas.": {
+    "en": "Need help? Use “Report a problem” in the main window, even with metrics off.",
+    "pt": "Precisa de ajuda? Use “Relatar problema” na janela principal, mesmo com as métricas desligadas."
   }
 }
