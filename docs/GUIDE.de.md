@@ -1,0 +1,50 @@
+# SavePhoenix · Beta privada - Feedback 01 · Kurzanleitung
+
+[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Français](GUIDE.fr.md)
+
+Deutsch ist für die nächste private Testversion vorgesehen. Das bereits verteilte Feedback-01-Paket enthält diese Übersetzung noch nicht. Tests auf einem Windows-PC und einem Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus.
+
+Entpacke das Paket in einen neuen Ordner und folge der Startanleitung in ABRIR.txt. Wähle im Sprachmenü **Deutsch**. SavePhoenix merkt sich die Auswahl. Für den ersten Test brauchst du kein Google-Konto.
+
+## Einen Spielstand sichern und wiederherstellen
+
+1. Erstelle einen eigenen Testordner mit der Datei `test.sav` und dem Inhalt „Stand A“. Schließe den Editor.
+2. Wähle **Hinzufügen → Spiel hinzufügen**. Gib einen Testnamen ein und wähle über **+ Ordner** den Testordner. Bei einem echten Spiel gehört hier der Ordner mit deinem Fortschritt hin. Vermeide den Installationsordner und das Ziel der Sicherungen.
+3. Wähle **Nur auf diesem PC** und **Per Klick auf „Jetzt sichern“**. Für diesen Test bleibt die Startdatei leer. Klicke auf **Einstellungen speichern**.
+4. Klicke auf **Jetzt sichern**. Ändere die Datei auf „Stand B“, schließe den Editor und sichere erneut.
+5. Wähle im **Verlauf** die erste Version und **Gewählte Version wiederherstellen**. Brich zuerst ab und prüfe, ob B erhalten bleibt. Wiederhole den Schritt, prüfe den Zielpfad und bestätige bei beendetem Spiel. Die Datei sollte wieder „Stand A“ enthalten.
+
+Für **Automatisch beim Beenden** brauchst du die tatsächliche .exe des Spiels. Aktiviere die Hintergrundüberwachung, wenn du über Steam oder eine Verknüpfung startest. Lass SavePhoenix geöffnet. Wann eine Sicherung entsteht und ob sie synchronisiert wird, legst du getrennt fest.
+
+**Bekannte Spielstände suchen** schlägt erkannte Steam-Spiele vor. Mit **Ohne Steam nach Titel wählen** prüfst du den Standardordner eines einzelnen Titels, ohne die Installation zu prüfen. Kontrolliere Quelle und Pfad vor der Übernahme. Bei Hades II kann der Ordner auch Einstellungen und Protokolle enthalten. Mit **+ Dateien** kannst du gezielt Spielstände auswählen.
+
+## Anwendungen und Dokumente
+
+Wähle unter **Hinzufügen** die Kategorie **Anwendung** oder **Dateien/Dokumente**. Wähle nur die benötigten Daten aus. Lass Browserprofile, Passwörter und Schlüssel weg. Der Filter erkennt nicht alle vertraulichen Daten. Schließe die Anwendung vor Sicherung und Wiederherstellung. Diese Profile arbeiten manuell und lokal, ohne Prozessüberwachung, Drive oder automatische USB-Kopie.
+
+## USB und ZIP
+
+- **Verlauf → Sicherung exportieren** kopiert die gewählte Version auf ein Laufwerk. Das ZIP ist unverschlüsselt. Richte auf dem Zielgerät ein manuelles lokales Profil mit leerem Verlauf, denselben Speicherort-IDs und den dortigen Pfaden ein. Wähle **PG-Sicherung importieren (.zip)**. Prüfe danach den Verlauf und stelle die gewünschte Version ausdrücklich wieder her.
+- Für ältere Spielstände ohne SavePhoenix-Archiv nutze **Spielstand importieren**. Das Spiel darf nur einen Speicherort haben. Prüfe Quelle und Ziel. Die lokale Kopie bleibt separat. Mit **Import wiederherstellen** kannst du sie bei beendetem Spiel übernehmen.
+- Für eine automatische Kopie aktiviere **Automatik → Externe Sicherung beim Beenden**. Bei ausstehender Sicherung schließe das ursprünglich gewählte Laufwerk an. Derselbe Laufwerksbuchstabe reicht nicht. Warte vor dem Entfernen auf die Bestätigung.
+
+## Google Drive auf PC und Legion Go
+
+Die Standardversion enthält keine Google-Zugangsdaten. Fehlt die Einrichtung, frage das Testteam oder arbeite lokal weiter.
+
+1. Wähle **Mit Google verbinden**, erteile die Berechtigung im Browser und prüfe das Konto in SavePhoenix. Wähle **SavePhoenix erstellen oder verwenden** oder gehe zu **Einstellungen → Google Drive → Ordner ändern**.
+2. Wähle im Spielprofil **Sicherungen synchronisieren** und **Auf diesem PC + Google Drive**. Sichere bei beendetem Spiel und wähle **Verlauf synchronisieren und aktualisieren**. Prüfe vor dem Gerätewechsel, ob der Upload abgeschlossen ist.
+3. Verwende auf dem zweiten Gerät dasselbe Konto und denselben Drive-Ordner. Wähle in der **Drive-Bibliothek** bei Bedarf **Spiel verknüpfen**. Gib die lokale Startdatei und die dortigen Speicherorte an. Prüfe die IDs.
+4. Markiere nur bereite Spiele, beende sie und prüfe die Zusammenfassung vor **Auswahl wiederherstellen**. Bei Konflikten beide Versionen behalten und zuerst vergleichen. Öffne das Spiel anschließend und prüfe den Fortschritt.
+
+Bei Google OAuth im Modus External/Testing mit der Berechtigung drive.file läuft das Aktualisierungstoken nach sieben Tagen ab. Autorisiere dasselbe Konto erneut. Die lokale Sicherung bleibt erhalten. Prüfe sie im Verlauf.
+
+## Datenschutz und Hilfe
+
+**Lokale Statistiken** sind freiwillig und gelten nur für die aktuelle Sitzung. **Deaktivieren und löschen** entfernt die Zähler im Arbeitsspeicher. Bereits exportierte Dateien bleiben erhalten.
+
+Nach einer möglichen Unterbrechung kannst du den Kurzbericht prüfen, dich später erinnern lassen oder den Hinweis verwerfen. Die Ursache ist unbekannt. Angezeigt wird die aktuelle Programmversion.
+
+Unter **Problem melden → Prüfen und exportieren** siehst du den Bericht vor dem Speichern. Für die JSON-Statistik und Originalfotos ist jeweils eine eigene Zustimmung nötig. Prüfe Kommentare, sichtbare Bildinhalte und EXIF-Metadaten einschließlich GPS-Standort.
+
+Wähle einen lokalen, nicht synchronisierten Ordner außerhalb von Spielständen, Importen und Sicherungszielen. Ist ein eingerichtetes externes Laufwerk nicht überprüfbar, schließe es an oder prüfe die Zieleinstellungen. SavePhoenix erkennt nicht jeden Synchronisierungsdienst. Es gibt keinen automatischen Versand und keine voreingestellte Empfängeradresse. Hänge die geprüfte Datei bei Bedarf selbst an. GitHub-Issues sind öffentlich.

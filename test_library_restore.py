@@ -74,6 +74,16 @@ class LibraryRestore(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Sin versión'):self.preview('B')
 
     def test_french_account_and_library(self):
+        self.localized_library('fr','Google Drive connecté.','Utilisateur actuel',
+                               ('Se déconnecter','Changer de compte Google','Créer un compte Google'),
+                               'Bibliothèque Drive','Restaurer la sélection','Sélectionner les jeux prêts')
+
+    def test_german_account_and_library(self):
+        self.localized_library('de','Google Drive verbunden.','Aktueller Benutzer',
+                               ('Abmelden','Google-Konto wechseln','Google-Konto erstellen'),
+                               'Drive-Bibliothek','Auswahl wiederherstellen','Alle bereiten Spiele auswählen')
+
+    def localized_library(self,lang,status,user,actions,library,restore,select):
         import gc
         from test_main_window import descendants
         try:root=tk.Tk()
@@ -95,31 +105,31 @@ class LibraryRestore(unittest.TestCase):
                 root.update()
                 if predicate():return
                 time.sleep(.01)
-            self.fail('French UI timeout')
-        with (patch('idiomas.current','fr'),patch.object(tk,'Tk',return_value=root),
+            self.fail('Localized UI timeout')
+        with (patch('idiomas.current',lang),patch.object(tk,'Tk',return_value=root),
               patch.object(root,'mainloop'),patch('nube.connect',return_value=self.conn),
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch.object(messagebox,'showerror') as error,
               patch.object(app,'monitor_supported',return_value=False)):
             app.main()
-            wait(lambda:any(isinstance(w,ttk.Label) and 'Google Drive connecté.' in w['text']
+            wait(lambda:any(isinstance(w,ttk.Label) and status in w['text']
                             for w in descendants(root)))
-            avatar=button('Utilisateur actuel')
+            avatar=button(user)
             avatar.invoke()
             root.update()
-            for title in ('Se déconnecter','Changer de compte Google','Créer un compte Google'):
+            for title in actions:
                 self.assertTrue(button(title).winfo_viewable())
             avatar.invoke()
-            button('Bibliothèque Drive').invoke()
-            wait(lambda:button('Restaurer la sélection'))
+            button(library).invoke()
+            wait(lambda:button(restore))
             pane=root.grab_current()
-            self.assertEqual(pane.title(),'Bibliothèque Drive')
+            self.assertEqual(pane.title(),library)
             boxes=[w for w in descendants(pane) if isinstance(w,ttk.Checkbutton)]
             self.assertEqual(len(boxes),5)
             self.assertTrue(all(w.instate(['!selected']) for w in boxes))
             self.assertLessEqual(pane.winfo_reqwidth(),root.winfo_screenwidth())
             self.assertLessEqual(pane.winfo_reqheight(),root.winfo_screenheight()-50)
-            button('Sélectionner les jeux prêts').invoke()
+            button(select).invoke()
             self.assertTrue(any(w.instate(['selected']) for w in boxes))
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
             error.assert_not_called()

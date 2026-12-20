@@ -35,7 +35,7 @@ class Languages(unittest.TestCase):
         def fields(s):
             return sorted((k,fmt,conv) for _,k,fmt,conv in string.Formatter().parse(s) if k is not None)
         for key, values in idiomas.catalog.items():
-            self.assertEqual(set(values), {'en','pt','fr'})
+            self.assertEqual(set(values), {'en','pt','fr','de'})
             for text in values.values():
                 self.assertTrue(text.strip())
                 self.assertEqual(fields(key),fields(text))
@@ -67,6 +67,33 @@ class Languages(unittest.TestCase):
             self.assertIn('Commentaire de l’utilisateur :',report)
             draft=diagnostico.draft_email('demo@example.invalid','Demo')
             self.assertIn('joindre le ZIP manuellement',parse_qs(urlsplit(draft).query)['body'][0])
+
+    def test_german_locale_and_fallback(self):
+        with patch.object(idiomas, 'os') as system, patch('idiomas.locale.getlocale') as locale:
+            system.name='posix'
+            for value in ('de_DE','de-DE'):
+                locale.return_value=(value,'UTF-8')
+                self.assertEqual(idiomas.detect(),'de')
+            locale.return_value=('zz_ZZ','UTF-8')
+            self.assertEqual(idiomas.detect(),'es')
+            system.name='nt'
+            with patch('ctypes.windll',create=True) as api:
+                api.kernel32.GetUserDefaultUILanguage.return_value=0x0407
+                self.assertEqual(idiomas.detect(),'de')
+                idiomas.settings.write_text('pt')
+                self.assertEqual(idiomas.detect(),'pt')
+        with patch.object(idiomas,'current','de'):
+            self.assertEqual(idiomas.tr('Unknown'),'Unknown')
+
+    def test_german_report(self):
+        import diagnostico
+        from urllib.parse import urlsplit, parse_qs
+        with patch.object(idiomas,'current','de'):
+            report=diagnostico.report_text('Demo','Essai')
+            self.assertIn('Lokale Diagnose',report)
+            self.assertIn('Dein Kommentar:',report)
+            draft=diagnostico.draft_email('demo@example.invalid','Demo')
+            self.assertIn('manuell anhängen',parse_qs(urlsplit(draft).query)['body'][0])
 
     def test_preferences(self):
         idiomas.settings.write_bytes(b'\xff')

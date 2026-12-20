@@ -85,7 +85,7 @@ def stage_resources(stage, desktop=None):
     docs.mkdir()
     (docs / 'docs').mkdir()
     for item in (
-        'GUIA.md', 'GUIDE.en.md', 'GUIDE.fr.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
+        'GUIA.md', 'GUIDE.en.md', 'GUIDE.fr.md', 'GUIDE.de.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
         'arcade.png', 'configurar-juego.png', 'drive-library.png', 'drive-ready.png',
         'google-account-menu.png', 'portable-zip.png',
     ):

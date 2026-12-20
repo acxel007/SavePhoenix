@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-names = {'es': 'Español', 'en': 'English', 'pt': 'Português (Brasil)', 'fr': 'Français'}
+names = {'es': 'Español', 'en': 'English', 'pt': 'Português (Brasil)', 'fr': 'Français', 'de': 'Deutsch'}
 catalog = json.loads(Path(__file__).with_name('mensajes.json').read_text(encoding='utf-8'))
 settings = Path.home() / '.savephoenix-lang'
 

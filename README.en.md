@@ -10,7 +10,7 @@
 
 Use **F11** for full screen and **Esc** to return to the medium window. In Game settings choose automatic, manual or disabled. Use a private local cache and a separate synced folder. Before playing on the other PC, wait for New version ready, then apply it while the game is closed.
 
-[Español](README.md) · **English** · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md)
+[Español](README.md) · **English** · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md)
 
 Back up PC game saves, including manually installed games. SavePhoenix works with save files; it does not change game licensing. This development candidate is not a public release.
 

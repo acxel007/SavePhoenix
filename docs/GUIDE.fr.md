@@ -39,7 +39,7 @@ La version standard est fournie sans identifiants Google. Si la configuration ma
 3. Sur l’autre appareil, utilisez le même compte et le même dossier. Dans **Bibliothèque Drive**, associez le jeu à son exécutable et à ses dossiers sur cet appareil. Vérifiez les identifiants des emplacements.
 4. Cochez uniquement les jeux prêts, fermez-les et vérifiez le résumé avant de confirmer **Restaurer la sélection**. En cas de conflit, conservez les deux versions et comparez-les avant de choisir. Rouvrez le jeu pour vérifier la progression.
 
-En mode de test externe de Google, une nouvelle autorisation peut être nécessaire après sept jours. Vérifiez que la copie locale est toujours disponible avant de vous reconnecter.
+Avec Google OAuth en mode External/Testing et l’accès drive.file, le jeton d’actualisation expire après sept jours. Autorisez de nouveau le même compte. La copie locale est conservée. Vérifiez sa présence dans l’historique.
 
 ## Confidentialité et assistance
 

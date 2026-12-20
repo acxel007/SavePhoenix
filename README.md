@@ -8,7 +8,7 @@
 
 [**Prueba rápida · Feedback 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
-**Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md)
+**Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md)
 
 Respalda partidas de PC, conserva versiones anteriores y permite mover el progreso entre una computadora y una Legion Go.
 

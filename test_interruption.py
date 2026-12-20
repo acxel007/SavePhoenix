@@ -177,7 +177,7 @@ class Interruption(unittest.TestCase):
         mirror=self.home/'mirror'
         mirror.mkdir()
         blocked=mirror/'report.zip'
-        for lang in ('es','en','pt','fr'):
+        for lang in ('es','en','pt','fr','de'):
             with patch.object(idiomas,'current',lang),patch('webbrowser.open') as browser:
                 diagnostico.RunMarker(self.directory).close(False)
                 def show():
