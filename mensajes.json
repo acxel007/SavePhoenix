@@ -858,7 +858,7 @@
     "pt": "Backup pendente · aguardando encerramento",
     "fr": "Copie en attente · fermeture à confirmer",
     "de": "Sicherung ausstehend · Warte auf Spielende",
-    "zh-CN": "等待备份 · 请退出游戏"
+    "zh-CN": "等待备份 · 正在确认游戏已退出"
   },
   "Copias sincronizadas con Google Drive.": {
     "en": "Backups synced with Google Drive.",
@@ -2132,7 +2132,7 @@
     "pt": "Restauração manual ativa: sua escolha será mantida ao jogar.",
     "fr": "Restauration manuelle active : votre choix sera conservé au lancement du jeu.",
     "de": "Manuelle Wiederherstellung aktiv. Deine Auswahl bleibt beim Spielen erhalten.",
-    "zh-CN": "已手动恢复。启动游戏时将保留你选择的版本。"
+    "zh-CN": "手动恢复模式已启用：启动游戏时会保留你选择的版本。"
   },
   "Restaurada. Progreso de prueba en ": {
     "en": "Restored. Trial progress saved in ",
@@ -2265,7 +2265,7 @@
     "pt": "Substituir os locais configurados a partir de {folder} por {copy}. O estado anterior será mantido.",
     "fr": "Les emplacements configurés seront remplacés à partir de {folder} avec {copy}. L’état précédent sera conservé.",
     "de": "Die Daten an den konfigurierten Speicherorten (erster Speicherort: {folder}) werden mit der Sicherung {copy} überschrieben. Der vorherige Zustand bleibt erhalten.",
-    "zh-CN": "将用 {copy} 覆盖从 {folder} 开始的已配置位置。会保留覆盖前的状态。"
+    "zh-CN": "将使用备份 {copy} 覆盖已配置位置中的数据（首个位置：{folder}）。覆盖前的状态将保留。"
   },
   "Seleccionar todos los listos": {
     "en": "Select all ready games",
@@ -2587,7 +2587,7 @@
     "pt": "Ambos sincronizados? Aplicar {copy} ao conjunto a partir de {folder}. Ambos os ramos e o estado anterior serão mantidos.",
     "fr": "Les deux appareils sont-ils synchronisés ? La copie {copy} de {folder} sera appliquée. Les deux branches et l’état précédent seront conservés.",
     "de": "Beide Geräte synchronisiert? {copy} auf die Speicherorte ab {folder} anwenden? Beide Zweige und der vorherige Zustand bleiben erhalten.",
-    "zh-CN": "两台设备都已同步吗？要将 {copy} 应用到从 {folder} 开始的这组位置吗？两个分支和原状态都会保留。"
+    "zh-CN": "两台设备都已同步吗？要将备份 {copy} 应用到已配置的位置（首个位置：{folder}）吗？两个分支及应用前的状态都会保留。"
   },
   "¿Aplicar estas versiones con los juegos cerrados?": {
     "en": "Apply these versions with the games closed?",
