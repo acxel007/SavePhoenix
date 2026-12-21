@@ -32,6 +32,198 @@ class Preparation(unittest.TestCase):
     def prepare(self,**changes):
         return folders.prepare_game(self.conn,dict(self.g,**changes),lambda:None)
 
+    def test_expired_manual_sync(self):
+        self.expiration('es', 'manual')
+
+    def test_expired_background_sync(self):
+        self.expiration('en', 'background')
+
+    def test_expired_startup(self):
+        self.expiration('en', 'startup')
+
+    def test_expired_library(self):
+        self.expiration('es', 'library')
+
+    def test_expired_folder(self):
+        self.expiration('en', 'folder')
+
+    def test_expired_not_confused_with_quota(self):
+        self.expiration('en', 'quota')
+
+    def test_expired_not_confused_with_offline(self):
+        self.expiration('es', 'offline')
+
+    def expiration(self, language, phase):
+        import gc
+        from unittest.mock import MagicMock
+        from test_main_window import descendants
+        from test_drive_folders import Reply
+        import idiomas
+        try:
+            from google.auth.exceptions import RefreshError
+            from requests.exceptions import HTTPError, ConnectionError as Offline
+        except ImportError:
+            self.skipTest('Optional Drive libraries unavailable')
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        db=ProfileDB()
+        self.addCleanup(db.close)
+        parent,child=self.prepare()
+        db.remember_account('A')
+        db.save_root('A',parent['id'],'SavePhoenix')
+        db.library_seen('A',mark=True)
+        save=self.home/'game'
+        save.mkdir()
+        slot=save/'level'
+        slot.write_text('original')
+        g=dict(self.g,save=str(save),cloud=str(self.home/'cache'),mode='manual',
+               on_exit=False,drive_root=parent['id'],drive_folder=child['id'])
+        del g['folder_pending'],g['pending_default']
+        Path(g['cloud']).mkdir()
+        app.backup(g)
+        folders.sync(self.conn,g)
+        g.pop('pending_upload')
+        g['synced_id']=g['id']
+        first=g['id']
+        slot.write_text('second')
+        if phase in ('startup','folder'):app.backup(g)
+        if phase=='folder':g['folder_pending']=True
+        db.save_games({'Demo':g})
+        client=self.home/'client.json'
+        client.write_text('{"installed":{"client_id":"demo.apps.googleusercontent.com","client_secret":"fake"}}')
+        vault,flow,session,request,credentials=[MagicMock() for _ in range(5)]
+        vault.get_password.return_value='synthetic'
+        token=credentials.return_value
+        token.refresh_token='synthetic'
+        expired=RefreshError('private',{'error':'invalid_grant'})
+        if phase=='startup':token.refresh.side_effect=expired
+        def get(url,**kw):
+            if url.endswith('/about'):return Reply({'user':{'permissionId':'A'}})
+            return self.drive.get(url,**kw)
+        session.return_value.get.side_effect=get
+        session.return_value.post.side_effect=self.drive.post
+        def click(key):
+            next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                 and w['text']==idiomas.tr(key)).invoke()
+        def shown(key):
+            return any(isinstance(w,ttk.Label) and idiomas.tr(key) in w['text'] for w in descendants(root))
+        def wait(condition):
+            end=time.monotonic()+6
+            while time.monotonic()<end:
+                root.update()
+                if condition():return
+                time.sleep(.02)
+            self.fail('Timeout: '+phase)
+        after=root.after
+        def schedule(ms,fn,*args):
+            return after(100 if fn.__name__=='watch_tick' and ms==3500 else ms,fn,*args)
+        sync='Sincronizar y actualizar historial'
+        authorize='Volvé a autorizar Google Drive.'
+        with (patch.object(idiomas,'current',language),patch.object(tk,'Tk',return_value=root),
+              patch.object(root,'mainloop'),patch.object(root,'after',schedule),
+              patch.object(app,'monitor_supported',return_value=phase not in ('manual','library')),
+              patch('nube.credentials_path',return_value=client),
+              patch('nube._oauth_components',return_value=(vault,flow,session,request,credentials)),
+              patch('nube._browser_login',return_value=token) as browser,
+              patch.object(messagebox,'askokcancel',return_value=True),
+              patch.object(messagebox,'showerror') as error):
+            app.main()
+            if phase=='folder':
+                with patch.object(self.drive,'get',side_effect=expired):
+                    wait(lambda:shown(authorize))
+                self.assertTrue(db.load_games()['Demo']['folder_pending'])
+            elif phase in ('quota','offline'):
+                wait(lambda:shown('Google Drive conectado.'))
+                failure=Offline() if phase=='offline' else HTTPError(response=MagicMock(status_code=403))
+                with patch.object(self.drive,'get',side_effect=failure) as attempts:
+                    click('Respaldar ahora')
+                    wait(lambda:shown('Error de sincronización. Se reintentará.'))
+                    elapsed=[]
+                    after(350,lambda:elapsed.append(True))
+                    wait(lambda:elapsed)
+                    attempts.assert_called_once()
+                self.assertFalse(shown(authorize))
+                session.return_value.close.assert_not_called()
+                browser.assert_not_called()
+                self.assertTrue(db.load_games()['Demo']['pending_upload'])
+                click(sync)
+                self.assertEqual(len(self.drive.payloads),2)
+                return
+            elif phase!='startup':
+                wait(lambda:shown('Google Drive conectado.'))
+                with patch.object(self.drive,'get',side_effect=expired if phase=='manual' else
+                                  HTTPError(response=MagicMock(status_code=401))):
+                    click('Respaldar ahora')
+                    if phase=='manual':click(sync)
+                    if phase=='library':click('Biblioteca de Drive')
+                    wait(lambda:shown(authorize))
+                    if phase=='library':
+                        pane=root.grab_current()
+                        pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+                        self.assertFalse(pane.winfo_exists())
+                session.return_value.close.assert_called_once()
+            else:
+                wait(lambda:shown(authorize))
+            self.assertTrue(shown('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.'))
+            self.assertFalse(shown('Copias sincronizadas con Google Drive.'))
+            vault.delete_password.assert_not_called()
+            self.assertNotIn('private',str(error.call_args_list))
+            saved=db.load_games()['Demo']
+            self.assertTrue(saved['pending_upload'])
+            self.assertEqual(saved['synced_id'],first)
+            self.assertEqual(db.last_account(),'A')
+            self.assertEqual(db.root_for('A')['id'],parent['id'])
+            self.assertEqual(len(self.drive.payloads),1)
+            copies={p.name:p.read_bytes() for p in app.history(saved)}
+            self.assertEqual(set(copies),{first,saved['id']})
+            click(sync)
+            token.refresh.assert_called_once()
+            browser.assert_not_called()
+            slot.write_text('untouched')
+            def reconnect(owner):
+                click('Conectar con Google')
+                wait(lambda:db.last_account()==owner and shown('Google Drive conectado.'))
+                done=[]
+                after(300,lambda:done.append(True))
+                wait(lambda:done)
+            if phase=='background':
+                other=Drive()
+                other.folder('other','Other')
+                db.save_root('B','other','Other')
+                calls=len(self.drive.calls)
+                def get_other(url,**kw):
+                    if url.endswith('/about'):return Reply({'user':{'permissionId':'B'}})
+                    return other.get(url,**kw)
+                other_session=MagicMock()
+                other_session.get.side_effect=get_other
+                other_session.post.side_effect=other.post
+                session.side_effect=[other_session,session.return_value]
+                reconnect('B')
+                error.reset_mock()
+                click(sync)
+                self.assertIn(idiomas.tr('Conectá la cuenta de Google original.'),error.call_args.args)
+                self.assertTrue(db.load_games()['Demo']['pending_upload'])
+                self.assertEqual(len(self.drive.calls),calls)
+                self.assertFalse(other.payloads)
+                self.assertEqual(len(other.calls),1)  # Only verification of B's root.
+            reconnect('A')
+            self.assertEqual(browser.call_count,2 if phase=='background' else 1)
+            if phase in ('manual','library'):click(sync)
+            wait(lambda:not db.load_games()['Demo'].get('pending_upload'))
+            click(sync)
+            final=db.load_games()['Demo']
+            for key in ('account','drive_root','drive_folder','game_id','key','game_key','id'):
+                self.assertEqual(final[key],saved[key])
+            self.assertEqual(final['synced_id'],saved['id'])
+            self.assertEqual(len(self.drive.entries),4)
+            self.assertEqual({self.drive.entries[k]['name']:v for k,v in self.drive.payloads.items()},copies)
+            self.assertEqual({p.name:p.read_bytes() for p in app.history(final)},copies)
+            item,=folders.discover(self.conn,'A',parent['id'])
+            self.assertEqual(item['drive_folder'],child['id'])
+            self.assertEqual(slot.read_text(),'untouched')
+
     def test_default_cross_device_same_name_distinct_identity(self):
         self.drive.folder('foreign','SavePhoenix')
         root,child=self.prepare()

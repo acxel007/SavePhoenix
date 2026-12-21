@@ -701,7 +701,9 @@ def library_candidate(games,item,session,guard):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
     validate_profile(name,g,{n:v for n,v in games.items() if n!=name})
     try:remote=drive_folders.library_versions(session,item,guard)
-    except OSError as exc:raise ConnectionError() from exc
+    except OSError as exc:
+        if nube.login_failure(exc)=='authorization':raise
+        raise ConnectionError() from exc
     copies=history(g)
     if set(remote)!={p.name for p in copies}:
         raise ValueError(tr('Sincronizá el historial y volvé a abrir la biblioteca.'))
@@ -916,6 +918,8 @@ def _window(cfg,marker):
                 except Exception: device='?'
                 versions.insert('end',f'  {stamp}    {device}    {file_stat(p).st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
             if not manual and len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
+    class AuthorizationRequired(ValueError):
+        pass
     def run(fn, *, standalone=False):
         if zip_job:return
         # Library operations manage their own commit. Refresh can recover local files.
@@ -925,6 +929,10 @@ def _window(cfg,marker):
             finally:
                 if result!='cancel' and not standalone and not zip_job:save_settings()
             if result=='cancel':return
+        except AuthorizationRequired as e:
+            diagnostico.record('sin_conexion')
+            status.config(text=str(e))
+            msg.showerror('SavePhoenix',str(e))
         except Exception as e:
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
@@ -966,6 +974,18 @@ def _window(cfg,marker):
             account.config(text=tr('Google Drive pendiente de reconexión.'))
         else:
             account.config(text=tr('Modo local'))
+    def require_authorization():
+        nonlocal connection,account_state
+        if connection:
+            try:connection[0].close()
+            except Exception:diagnostico.record('sin_conexion')
+            connection=None
+        account_state='authorize'
+        retry_drive.pack_forget()
+        show_account()
+        notice=tr('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.')
+        status.config(text=notice)
+        return notice
     def privacy(parent):
         metricas.dialog(parent,metrics,games.values(),offer.pack_forget)
     def settings():
@@ -1189,6 +1209,9 @@ def _window(cfg,marker):
                 show_account()
                 status.config(text=name+' · '+tr('Carpeta de Drive lista.'))
             except Exception as exc:
+                if session is connection and nube.login_failure(exc)=='authorization':
+                    require_authorization()
+                    return
                 if isinstance(exc,drive_folders.ChooseRoot) and name not in retry_folder and not active:
                     root.after(1,lambda:run(lambda:choose_cloud_root(listing=True),standalone=True))
                 retry_folder[name]=time.monotonic()+60
@@ -1214,6 +1237,7 @@ def _window(cfg,marker):
                 return
             previous=connection
             connection=result
+            account_state='connected'
             if previous:
                 try:previous[0].close()
                 except Exception:diagnostico.record('sin_conexion')
@@ -1232,7 +1256,9 @@ def _window(cfg,marker):
                     nonlocal login_job
                     login_job=False
                     if session is not connection or current!=db.root_for(owner):return
-                    if isinstance(value,Exception):
+                    if isinstance(value,Exception) and nube.login_failure(value)=='authorization':
+                        require_authorization()
+                    elif isinstance(value,Exception):
                         status.config(text=tr('No se pudo verificar el destino. Revisá la conexión o usá Configuración → Google Drive → Cambiar carpeta.'))
                     else:prepare_pending()
                 exes=tuple(observed())
@@ -1247,8 +1273,9 @@ def _window(cfg,marker):
             else:library(invite=True)
         elif failure or interactive:
             diagnostico.record('sin_conexion')
-            account_state='pending' if db.last_account() else 'local'
-            if failure=='authorization':
+            if account_state!='authorize':
+                account_state='pending' if db.last_account() else 'local'
+            if failure=='authorization' and not connection:
                 account_state='authorize'
             show_account()
             if failure=='cancelled':
@@ -1279,7 +1306,7 @@ def _window(cfg,marker):
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if interactive and not nube.credentials_path().is_file():
             raise ValueError(tr('Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.'))
-        if not interactive and (connection or not db.allows_drive()):return
+        if not interactive and (connection or account_state=='authorize' or not db.allows_drive()):return
         expected=None if interactive else db.last_account()
         if interactive:
             status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
@@ -1421,7 +1448,14 @@ def _window(cfg,marker):
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         paths(g)
         previous=connection
-        connection=intercambio.exchange(g,connection,guard_idle,db=db)
+        if g.get('account') and account_state=='authorize':
+            raise AuthorizationRequired(tr('Volvé a autorizar Google Drive.'))
+        try:
+            connection=intercambio.exchange(g,connection,guard_idle,db=db)
+        except Exception as exc:
+            if g.get('account') and nube.login_failure(exc)=='authorization':
+                raise AuthorizationRequired(require_authorization()) from None
+            raise
         if connection and not previous:
             db.remember_account(connection[1]['permissionId'])
             show_account()
@@ -1550,6 +1584,9 @@ def _window(cfg,marker):
             def suggest(found):
                 nonlocal login_job
                 login_job=False
+                if isinstance(found,Exception) and session is connection and nube.login_failure(found)=='authorization':
+                    require_authorization()
+                    return
                 if isinstance(found,Exception) or not found or active or root.grab_current():return
                 try:identity()
                 except PermissionError:return
@@ -1577,6 +1614,17 @@ def _window(cfg,marker):
         rows=ttk.Frame(canvas)
         canvas.create_window(0,0,window=rows,anchor='nw')
         rows.bind('<Configure>',lambda e:canvas.configure(scrollregion=canvas.bbox('all')))
+        def library_job(task,done):
+            def finish(value):
+                expired=(isinstance(value,Exception) and session is connection
+                         and nube.login_failure(value)=='authorization')
+                if expired:
+                    require_authorization()
+                    value=PermissionError()  # Stop any remaining batch restorations.
+                done(value)
+                if expired and pane.winfo_exists():
+                    note.config(text=tr('Volvé a autorizar Google Drive.'))
+            background(task,finish)
         ready_rows=[]
         controls_batch=[]
         busy=True
@@ -1625,7 +1673,7 @@ def _window(cfg,marker):
                 steam_cache.clear()
                 note.config(text=tr('Asociación actualizada. Volvé a abrir la biblioteca.') if result is None else
                             tr('No se pudo confirmar la asociación. Revisá el AppID, los duplicados y la conexión.'))
-            background(lambda:drive_folders.set_steam_id(session,item,appid,identity),finish)
+            library_job(lambda:drive_folders.set_steam_id(session,item,appid,identity),finish)
         def link(item):
             lock()
             def finish(value):
@@ -1636,7 +1684,7 @@ def _window(cfg,marker):
                     return
                 leave()
                 run(lambda:edit(remote=item),standalone=True)
-            background(scan,finish)
+            library_job(scan,finish)
         def repair(item,name,label):
             from copy import deepcopy
             snapshot=deepcopy(games)
@@ -1662,7 +1710,7 @@ def _window(cfg,marker):
                 except Exception as exc:
                     note.config(text=str(exc) if type(exc) is ValueError else unavailable)
             note.config(text=tr('Verificando respaldos…'))
-            background(verify,finish)
+            library_job(verify,finish)
         def select_all():
             for var,*_ in ready_rows:var.set(True)
         def restore_selected(done):
@@ -1718,7 +1766,7 @@ def _window(cfg,marker):
                         stop=True
                 label.config(text=text)
                 advance(pending,done,failed or isinstance(value,Exception),stop)
-            background(apply_one,finish)
+            library_job(apply_one,finish)
         def reason(exc):
             return str(exc) if type(exc) is ValueError else tr('Falló la verificación.')
         def preview_all():
@@ -1731,7 +1779,7 @@ def _window(cfg,marker):
                     value=(tr('El ID del juego no coincide. Revisá el perfil original.')
                            if str(exc) in inferred_keys else exc.with_traceback(None))
                 except (ValueError,zipfile.BadZipFile,KeyError,OSError,TypeError,RuntimeError) as exc:
-                    if isinstance(exc,PermissionError):raise
+                    if isinstance(exc,PermissionError) or nube.login_failure(exc)=='authorization':raise
                     value=unavailable if isinstance(exc,ConnectionError) else reason(exc)
                 output.append((item,value))
             return output
@@ -1777,7 +1825,7 @@ def _window(cfg,marker):
                 controls_batch.append(btn)
         pane.grab_set()
         zip_job=True
-        background(preview_all,render)
+        library_job(preview_all,render)
     def edit(original='',remote=None):
         return measured('configure' if original else 'add',lambda done:edit_game(original,remote))()
     def edit_game(original,remote):
@@ -2507,7 +2555,9 @@ def _window(cfg,marker):
             elif g.get('id') and g.get('synced_id')==g.get('id'):
                 if 'account' in g:notes.append(tr('Copias sincronizadas con Google Drive.'))
                 elif g.get('mirror'):notes.append(tr('Carpeta actualizada. Confirmá la subida en tu proveedor.'))
-            if name in notices:notes.append(notices[name])
+            if g.get('account') and account_state=='authorize':
+                notes.append(tr('Volvé a autorizar Google Drive.'))
+            elif name in notices:notes.append(notices[name])
         if g.get('external'):
             notes.append(tr('Copia externa pendiente') if g['external']['pending'] else tr('Copia externa activada'))
         note='  /  '.join(notes)
@@ -2527,9 +2577,10 @@ def _window(cfg,marker):
                 result=intercambio.exchange(profile,session,guard_idle,db=db)
                 guard_idle()
                 changed=before!=set(Path(profile['cloud']).glob('PG-*.zip'))
-                upload_outcomes.put((name,profile.get('id'),True,result,changed))
-            except Exception:
-                upload_outcomes.put((name,profile.get('id'),False,None,False))
+                upload_outcomes.put((name,profile.get('id'),None,result,changed))
+            except Exception as exc:
+                failure=nube.login_failure(exc) if profile.get('account') else 'unknown'
+                upload_outcomes.put((name,profile.get('id'),failure,None,False))
         threading.Thread(target=upload,daemon=True,name='SavePhoenix-Sync').start()
 
     def monitor_frame_tick():
@@ -2556,12 +2607,12 @@ def _window(cfg,marker):
         show_monitor()
         if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
             return
-        try: finished,version,uploaded,session,new_files=upload_outcomes.get_nowait()
+        try: finished,version,failure,session,new_files=upload_outcomes.get_nowait()
         except queue.Empty:pass
         else:
             upload_job=None
             profile=games.get(finished)
-            if uploaded:
+            if failure is None:
                 notices.pop(finished,None)
                 if session and not connection:
                     connection=session
@@ -2578,7 +2629,11 @@ def _window(cfg,marker):
                         status.config(text=tr('Hay versiones para revisar en {name}.').format(name=finished))
             else:
                 diagnostico.record('error_sincronizacion')
-                notices[finished]=tr('Error de sincronización. Se reintentará.')
+                if failure=='authorization':
+                    notices.pop(finished,None)
+                    require_authorization()
+                else:
+                    notices[finished]=tr('Error de sincronización. Se reintentará.')
         if deferred_refresh: refresh()
         for name,g in games.items():
             if g.get('trial') or g.get('mode')=='off':continue
@@ -2602,7 +2657,7 @@ def _window(cfg,marker):
                 retry_external[name]=now+30
                 transfer_zip(external_name=name)
                 break
-            if g.get('account') and not db.allows_drive(g['account'],g.get('drive_root')):
+            if g.get('account') and (account_state=='authorize' or not db.allows_drive(g['account'],g.get('drive_root'))):
                 continue
             if intercambio.due(g,now,retry_upload.get(name,0)):
                 guard_idle()
