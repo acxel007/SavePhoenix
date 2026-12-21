@@ -1,8 +1,10 @@
-# SavePhoenix · Beta privada - Internacional 01 · Prueba rápida
+# SavePhoenix · Beta privada - Internacional 02 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Internacional 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Internacional01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Internacional 02**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Internacional02-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las preferencias guardadas; para probar como usuario nuevo, usá otro perfil de Windows. Empezá con archivos inventados fuera de carpetas sincronizadas. Los ZIP de respaldo no están cifrados.
+
+En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un núcleo según la cantidad de perfiles y unos 33 MiB de memoria residente. Con el juego activo o su estado incierto no hubo operaciones de ZIP, respaldo, copia, sincronización ni red. Falta medir en Windows y Legion Go. [Resultados de laboratorio](PRUEBAS.md). Las capturas de las guías pueden mostrar ediciones anteriores.
 
 ## Recorrido de 10–15 minutos · PC ↔ Legion Go por USB
 

@@ -1,14 +1,16 @@
-# SavePhoenix · Beta privada - Internacional 01 · Windows x64
+# SavePhoenix · Beta privada - Internacional 02 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip` and open `SavePhoenix.exe`.
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip` and open `SavePhoenix.exe`.
 
 **Seven languages** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
+
+On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% of one core across profile counts, with about 33 MiB resident memory. No ZIP, backup, copy, sync or network operations occurred while the game was active or its state was unknown. Windows and Legion Go measurements are pending. Screenshots may show earlier versions.
 
 Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II and Fallout 4. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
 
 **Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
 
-**Internacional 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
+**Internacional 02** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 

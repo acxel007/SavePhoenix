@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Internacional 01 · Guide de prise en main
+# SavePhoenix · Beta privada - Internacional 02 · Guide de prise en main
 
-[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Deutsch](GUIDE.de.md)
+[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Deutsch](GUIDE.de.md) · [简体中文](GUIDE.zh-CN.md) · [日本語](GUIDE.ja.md)
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 
@@ -52,3 +52,5 @@ Après une interruption possible, vous pouvez examiner le rapport minimal, repor
 Dans **Signaler un problème**, relisez le texte avant l’exportation. Les commentaires peuvent révéler des données privées. Le résumé JSON des statistiques et les photos originales nécessitent chacun un accord distinct. Vérifiez les données visibles et les métadonnées EXIF, notamment les coordonnées GPS.
 
 Choisissez un dossier local non synchronisé, hors des parties et des destinations de sauvegarde. Si un volume externe configuré ne peut pas être vérifié, reconnectez-le ou vérifiez sa configuration. SavePhoenix ne détecte pas tous les services de synchronisation. Aucun envoi automatique ni destinataire prédéfini. Joignez le fichier manuellement après vérification si vous souhaitez le partager. Les signalements GitHub sont publics.
+
+Sous Linux, avec un jeu simulé en cours, la consommation moyenne représentait 0,29 à 0,72 % d’un cœur selon le nombre de profils, pour environ 33 Mio de mémoire résidente. Aucune opération ZIP, sauvegarde, copie, synchronisation ou connexion réseau pendant le jeu ou lorsque son état était incertain. Ces mesures ne concernent pas Windows. Les captures peuvent montrer une ancienne version.

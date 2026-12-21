@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Internacional 01 · Kurzanleitung
+# SavePhoenix · Beta privada - Internacional 02 · Kurzanleitung
 
-[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Français](GUIDE.fr.md)
+[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Français](GUIDE.fr.md) · [简体中文](GUIDE.zh-CN.md) · [日本語](GUIDE.ja.md)
 
 Diese private Beta unterstützt sieben Sprachen. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Tests auf Windows-PC und Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus. Google-Test ist ausschließlich für autorisierte Tests durch die Projektleitung bestimmt. Gib diese Variante nicht weiter.
 
@@ -50,3 +50,5 @@ Nach einer möglichen Unterbrechung kannst du den Kurzbericht prüfen, dich spä
 Unter **Problem melden → Prüfen und exportieren** siehst du den Bericht vor dem Speichern. Für die JSON-Statistik und Originalfotos ist jeweils eine eigene Zustimmung nötig. Prüfe Kommentare, sichtbare Bildinhalte und EXIF-Metadaten einschließlich GPS-Standort.
 
 Wähle einen lokalen, nicht synchronisierten Ordner außerhalb von Spielständen, Importen und Sicherungszielen. Ist ein eingerichtetes externes Laufwerk nicht überprüfbar, schließe es an oder prüfe die Zieleinstellungen. SavePhoenix erkennt nicht jeden Synchronisierungsdienst. Es gibt keinen automatischen Versand und keine voreingestellte Empfängeradresse. Hänge die geprüfte Datei bei Bedarf selbst an. GitHub-Issues sind öffentlich.
+
+Unter Linux lag die mittlere CPU-Last bei simuliertem Spielbetrieb je nach Profilanzahl bei 0,29–0,72 % eines Kerns. Der residente Speicher betrug etwa 33 MiB. Bei laufendem Spiel oder unklarem Status gab es keine ZIP-, Sicherungs-, Kopier-, Synchronisierungs- oder Netzwerkvorgänge. Das sind keine Windows-Messwerte. Abbildungen können ältere Versionen zeigen.

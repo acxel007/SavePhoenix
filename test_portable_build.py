@@ -23,7 +23,7 @@ class PortableBuild(unittest.TestCase):
     def test_standard_resources_and_guides(self):
         build.stage_resources(self.stage)
         archive = build.write_portable(self.stage, self.root)
-        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip')
+        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip')
         self.assertEqual((self.root/'SHA256SUMS.txt').read_text().strip(),
                          f'{build.hash_file(archive)}  {archive.name}')
         with ZipFile(archive) as z:
@@ -36,7 +36,7 @@ class PortableBuild(unittest.TestCase):
         self.assertEqual(modules - {'Demo.py','prueba.py'}, set(build.APP)-{'mensajes.json'})
         catalog = json.loads((app/'mensajes.json').read_text(encoding='utf-8'))
         self.assertTrue(catalog)
-        # Spanish keys carry the source text. All four translations ship together.
+        # Spanish keys carry the source text. All six translations ship together.
         for key, translations in catalog.items():
             self.assertEqual(set(translations), {'en', 'pt', 'fr', 'de', 'zh-CN', 'ja'}, key)
         self.assertEqual((app/'version_savephoenix.py').read_bytes(),
@@ -52,6 +52,8 @@ class PortableBuild(unittest.TestCase):
                 self.assertIn(archive.name, text)
         intro = (tree/'ABRIR.txt').read_text(encoding='utf-8')
         self.assertIn(VERSION, intro)
+        for language in ("Español", "English", "Português (Brasil)", "Français", "Deutsch", "简体中文", "日本語"):
+            self.assertIn(language, intro)
         self.assertNotIn('PRUEBA AUTORIZADA', intro)
         for source in (build.SOURCE/'docs').iterdir():
             if source.suffix in ('.md', '.png'):
@@ -65,7 +67,7 @@ class PortableBuild(unittest.TestCase):
 
     def test_private_variant_requires_explicit_selection(self):
         self.assertEqual(build.portable_name(True),
-                         'SavePhoenix-BetaPrivada-Internacional01-Google-Test-Windows-x64.zip')
+                         'SavePhoenix-BetaPrivada-Internacional02-Google-Test-Windows-x64.zip')
         build.stage_resources(self.stage, desktop=b'fixture')
         self.assertIn('PRUEBA AUTORIZADA', (self.stage/'ABRIR.txt').read_text(encoding='utf-8'))
         with self.assertRaises(ValueError):

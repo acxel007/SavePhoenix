@@ -1,4 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 01 · Move between a PC and Legion Go
+# SavePhoenix · Beta privada - Internacional 02 · Move between a PC and Legion Go
+
+Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
+
+On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% of one core across profile counts, with about 33 MiB resident memory. No ZIP, backup, copy, sync or network operations occurred while the game was active or its state was unknown. Windows and Legion Go measurements are pending. [Method and results](PRUEBAS.md). Screenshots may show earlier versions.
 
 [Español](GUIA.md) · [Home](../README.en.md) · [PC ↔ Legion Go and USB test](PRUEBAS.md)
 
@@ -23,7 +27,7 @@ For games, choose **Add → Add game**.
 
 Extract the entire Windows x64 portable ZIP into a permanent folder. Run **SavePhoenix.exe**. Keep the executable together with the `runtime` and `app` folders. Python is bundled. GitHub’s source ZIP is for development.
 
-Choose Spanish, English, Brazilian Portuguese, French or German at the top right. **Medium window** restores the desktop layout. **F11** toggles full screen and **Escape** exits it. Minimize the window to keep monitoring. Toggle Windows startup to run minimized at sign-in. Toggle it again to turn it off before moving the application.
+Choose Spanish, English, Brazilian Portuguese, French, German, Simplified Chinese or Japanese at the top right. **Medium window** restores the desktop layout. **F11** toggles full screen and **Escape** exits it. Minimize the window to keep monitoring. Toggle Windows startup to run minimized at sign-in. Toggle it again to turn it off before moving the application.
 
 Close Beta 06 before upgrading. Back up your real saves and keep a private copy of `%USERPROFILE%\.partidas-pg.json`. Settings remain local to each PC. Never synchronize this file or the app directory.
 
@@ -37,7 +41,7 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 
 Open **Game settings** or **Add game**. For Drive games, link the backup from the library on the second PC. Use a different device alias on each PC. The alias is shared with the history. Avoid personal information.
 
-### Game settings in Internacional 01
+### Game settings in Internacional 02
 
 ![Spanish game editor showing a missing save location and Only on this PC selected](configurar-juego.png)
 
@@ -73,7 +77,7 @@ The links point to Steam and each game's official instructions.
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
 
-Internacional 01 includes all six games. The previous Feedback 01 portable included only Stardew Valley and Factorio. Windows must identify the current profile’s standard folders on a fixed local drive. Review the folder contents before adding it. Hades II can also store settings and logs there. For [Hades](https://www.supergiantgames.com/faqs/hades/), select the active folder manually because `/alternatesavemount` changes its location.
+Internacional 02 includes all six games. The older Feedback 01 portable included only Stardew Valley and Factorio. Windows must identify the current profile’s standard folders on a fixed local drive. Review the folder contents before adding it. Hades II can also store settings and logs there. For [Hades](https://www.supergiantgames.com/faqs/hades/), select the active folder manually because `/alternatesavemount` changes its location.
 
 Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Choose **Only on this PC** for local use without Google credentials. Previewing a suggestion never backs up or restores data.
 
@@ -139,7 +143,7 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 ### If you already synced on this PC with an older build
 
-Internacional 01 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
+Internacional 02 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
 
 Reopen the library. A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
 
@@ -251,7 +255,7 @@ In **Review and export**, check your comment in `diagnostico.txt`. When metrics 
 
 To spot slow steps, enable metrics before adding or configuring a game. Closing the options dismisses the invitation for this session. For help, use **Report a problem** in the main window even if you declined. The summary is never attached automatically.
 
-In **Beta privada - Internacional 01**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
+In **Beta privada - Internacional 02**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
 
 Up to 1,000 manual actions are aggregated in memory. The summary contains the app version and rows with operation, result, duration range and count. Operations are `add` (add game), `configure` (edit game), `backup`, `sync` (sync or refresh history), `restore` and `import`. Results are `ok`, `error` and `cancel`. Batch restoration counts once. Any skipped item or failure counts as an error.
 

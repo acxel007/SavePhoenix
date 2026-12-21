@@ -1,14 +1,26 @@
-# SavePhoenix · Beta privada - Internacional 01 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Internacional 02 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Internacional 01 · base `2ba6d5e`**. Dos corridas de 176 pruebas pasaron en Linux con Tk a 1024×576, datos ficticios y servicios simulados. Probá el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md). La validación física de esta edición sigue pendiente.
+**Internacional 02 · base `8740768`**. Pasaron 184 pruebas en Linux con Tk y datos ficticios. En cada resolución (1024×576 y 1280×800) pasaron 33 comprobaciones focalizadas con fuentes CJK. Falta ejecutar el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md) en Windows físico.
 
-**International test status.** Two runs of 176 tests passed on the application baseline with Tk on Linux and simulated services. Windows hardware, USB volumes, Steam and live Drive still need hands-on checks for this edition.
+**Internacional 02 · application baseline `8740768`**. All 184 tests passed on Linux with Tk and fixtures. The 33 focused checks passed at each resolution with CJK fonts. Windows, Legion Go, physical USB drives, Steam and live Drive still require testing.
+
+**Histórico · Internacional 01 · base `2ba6d5e`**. Dos corridas de 176 pruebas pasaron en Linux con Tk a 1024×576, datos ficticios y servicios simulados.
+
+**Historical results · Internacional 01.** Two runs of 176 tests passed on the application baseline with Tk on Linux and simulated services. Windows hardware, USB volumes, Steam and live Drive still need hands-on checks for this edition.
 
 **Histórico de Alfa 06 · `7b24d2bc` · 81 pruebas aprobadas en Code/Linux** con Tk real, archivos ficticios y unidades simuladas. **Pendiente** ejecutar el portable en Windows con un invitado, Drive real, Legion Go y dos unidades físicas. Registrá la versión del paquete y el rótulo visible por separado.
 
 **Alpha 06 history · `7b24d2bc` · 81 tests passed in Code/Linux** using real Tk, fictional files and simulated drives. **Pending** private portable testing on Windows with a guest tester, live Drive, Legion Go and two physical drives. Record the package version and displayed label separately.
+
+## Medición simulada / Simulated benchmark
+
+En Linux con Tk, sobre la base histórica `5469297`, se hicieron dos repeticiones por configuración. Con un juego simulado activo, las medias de CPU del proceso fueron 0,72 % de un núcleo con un perfil y 0,29 % con diez. La memoria residente fue de unos 33 MiB. Con el juego activo o en estado incierto hubo cero operaciones de ZIP, respaldo, copia, intercambio, conexión o Drive. Tras el cierre estable se escribió una versión por recorrido. La muestra es breve y no permite concluir que más perfiles reduzcan el consumo.
+
+The Linux/Tk benchmark used simulated game states on `5469297`, twice per configuration. With one active game, mean process CPU was 0.72% of one core with one profile and 0.29% with ten. Resident memory was about 33 MiB. No ZIP, backup, copy, exchange, connection or Drive operations occurred while active or uncertain. Each stable exit produced one version. These short runs do not measure Windows or Legion Go performance.
+
+Método y registros en el repositorio / Method and logs in the repository: `tools/BENCHMARK.md`, `tools/monitor-linux.jsonl`.
 
 ## 10–15 min · PC ↔ Legion Go via USB
 
@@ -44,7 +56,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Internacional 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Internacional 02 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 

@@ -1,14 +1,16 @@
-SavePhoenix | Beta privada - Internacional 01 | Windows 10/11 x64
+SavePhoenix | Beta privada - Internacional 02 | Windows 10/11 x64
 
-Español · English · Português (Brasil) · Français · Deutsch
+Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
 
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
 2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.
    Conservá app, runtime y el .exe juntos.
-3. Empezá con una carpeta de partidas ficticias y otra carpeta para las copias.
+3. En Agregar juego, elegí + Carpeta o + Archivos con datos ficticios.
+   Buscar partidas conocidas → Elegir por nombre sin Steam no consulta Steam.
+   Usá Solo en esta PC y Respaldar ahora con el juego cerrado.
    No uses esta beta como único respaldo de partidas que te importen.
-4. Pulsá Elegir ejecutable del juego, elegí su .exe real y activá el
+4. Solo si querés automatizar, elegí el .exe real del juego y activá el
    respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.
    Activá el inicio con Windows para que SavePhoenix se abra minimizado.
 5. El paquete estándar funciona sin Google y no incluye configuración de
@@ -32,3 +34,9 @@ fictives. Consultez Guías/docs/GUIDE.fr.md.
 
 DE: Entpacke das gesamte ZIP und öffne SavePhoenix.exe. Verwende Testdaten.
 Die Anleitung findest du unter Guías/docs/GUIDE.de.md.
+
+简体中文：完整解压 ZIP 后打开 SavePhoenix.exe。请先使用测试数据。
+详见 Guías/docs/GUIDE.zh-CN.md。
+
+日本語：ZIP 全体を展開し、SavePhoenix.exe を開いてください。
+まずはテスト用データを使ってください。手順は Guías/docs/GUIDE.ja.md にあります。

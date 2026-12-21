@@ -1,6 +1,6 @@
-# SavePhoenix 简体中文快速指南 · Beta privada - Internacional 01
+# SavePhoenix 简体中文快速指南 · Beta privada - Internacional 02
 
-**Beta privada - Internacional 01 · 内测开发分支**。本指南适用于加入简体中文后的构建。旧版压缩包不含此更新。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
+**Beta privada - Internacional 02 · 内测开发分支**。本指南适用于加入简体中文后的构建。旧版压缩包不含此更新。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
 
 ## 第一次备份
 
@@ -28,3 +28,7 @@
 ![1024×576 主窗口，历史记录中可见立即备份和恢复所选版本](main.zh-CN.png)
 
 ![1280×800 Drive 备份库，列出可恢复和待配置的测试游戏](library.zh-CN.png)
+
+Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
+
+Linux 模拟测试中，游戏运行时，按配置数量分组的平均 CPU 占用为单核的 0.29%–0.72%，常驻内存约 33 MiB。游戏运行或状态不明时，没有 ZIP 处理、备份、复制、同步或网络操作。这不是 Windows 实机测量结果。截图来自上一版 Internacional 01。
