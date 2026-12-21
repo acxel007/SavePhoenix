@@ -851,6 +851,7 @@ def main():
 
 
 def _window(cfg,marker):
+    import sqlite3
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
     import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
@@ -1045,7 +1046,6 @@ def _window(cfg,marker):
     login_job=False
     login_results=queue.SimpleQueue()
     def choose_avatar(name):
-        import sqlite3
         try:
             db.save_avatar(db.last_account(),name)
         except sqlite3.Error:
@@ -2760,15 +2760,17 @@ def _window(cfg,marker):
                     guard_closed(g)
                     backup_on_close(g,guard_idle)
                     g.pop('pending_backup',None)
-                    retry_upload.pop(name,None)
                     save_settings()
-                except (OSError,ValueError,RuntimeError,zipfile.BadZipFile):
+                except (OSError,sqlite3.DatabaseError,ValueError,RuntimeError,zipfile.BadZipFile):
+                    # Keep the verified id/base so an unchanged retry reuses the ZIP.
+                    g['pending_backup']=True
                     if name not in failed_backups:
                         diagnostico.record('error_respaldo_automatico')
                         failed_backups.add(name)
                     retry_backup[name]=now+30
                     status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
                 else:
+                    retry_upload.pop(name,None)
                     failed_backups.discard(name)
                     status.config(text=tr('Respaldo automático listo: {name}').format(name=name))
                     if pick.get()==name:refresh()

@@ -1,5 +1,7 @@
 """Run on a real Tk display at both 1024x576 and 1280x800."""
+from contextlib import contextmanager
 import gc
+import sqlite3
 import os
 from pathlib import Path
 import tempfile
@@ -21,9 +23,9 @@ def descendants(widget):
 
 
 class MainWindow(unittest.TestCase):
-    def test_monitor_diagnostic_episodes(self):
+    @contextmanager
+    def monitor_window(self):
         import diagnostico
-        import errno
         try:
             root=tk.Tk()
         except tk.TclError as exc:
@@ -66,57 +68,88 @@ class MainWindow(unittest.TestCase):
                 root.update_idletasks()
             with patch.object(Partidas,'time') as clock:
                 clock.monotonic.return_value=time.monotonic()+10
-                snapshot.side_effect=RuntimeError('PrivateGame '+key)
-                tick()
-                tick()
-                backup.assert_not_called()
-                self.assertIn('Error del monitor. Se reintentará.',labels())
-                self.assertIn('Aún no pude confirmar el estado del juego.',labels())
-                self.assertIn('error_monitor: 1',report())
-                snapshot.side_effect=None
-                snapshot.return_value={key:None}
-                tick()
-                backup.assert_not_called()
-                snapshot.return_value={key:False}
-                backup.side_effect=OSError(errno.ENOSPC,'PrivateGame',key)
-                tick()
-                tick()
-                self.assertEqual(backup.call_count,1)
-                self.assertTrue(any(t.startswith('Respaldo pendiente para') for t in labels()))
-                self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+                yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
+
+    def test_monitor_persistence_retry(self):
+        for error in (OSError,sqlite3.OperationalError):
+            with self.subTest(error=error), self.monitor_window() as window:
+                _,backup,clock,tick,report,labels,key,cache,tmp=window
+                with patch.object(ProfileDB,'save_games',side_effect=error(key)) as persist:
+                    tick()
+                    profile=backup.call_args.args[0]
+                    version,base=profile['id'],profile['base'].copy()
+                    archive=cache/version
+                    original=archive.read_bytes()
+                    self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+                    tick()
+                    persist.assert_called_once()
+                    self.assertTrue(ProfileDB().load_games()['PrivateGame']['pending_backup'])
                 clock.monotonic.return_value+=31
                 tick()
-                self.assertEqual(backup.call_count,2)
+                stored=ProfileDB().load_games()['PrivateGame']
+                self.assertFalse(stored.get('pending_backup'))
+                self.assertEqual((stored['id'],stored['base']),(version,base))
+                self.assertEqual(list(cache.glob('PG-*.zip')),[archive])
+                self.assertEqual(archive.read_bytes(),original)
+                self.assertIn('Respaldo automático listo: PrivateGame',labels())
                 self.assertIn('error_respaldo_automatico: 1',report())
-                self.assertFalse(list(cache.glob('PG-*.zip')))
-                backup.side_effect=None
-                clock.monotonic.return_value+=31
+                self.assertNotIn(tmp,report())
+                self.assertNotIn('PrivateGame',report())
+
+    def test_monitor_diagnostic_episodes(self):
+        import errno
+        with self.monitor_window() as window:
+            snapshot,backup,clock,tick,report,labels,key,cache,tmp=window
+            snapshot.side_effect=RuntimeError('PrivateGame '+key)
+            tick()
+            tick()
+            backup.assert_not_called()
+            self.assertIn('Error del monitor. Se reintentará.',labels())
+            self.assertIn('Aún no pude confirmar el estado del juego.',labels())
+            self.assertIn('error_monitor: 1',report())
+            snapshot.side_effect=None
+            snapshot.return_value={key:None}
+            tick()
+            backup.assert_not_called()
+            snapshot.return_value={key:False}
+            backup.side_effect=OSError(errno.ENOSPC,'PrivateGame',key)
+            tick()
+            tick()
+            self.assertEqual(backup.call_count,1)
+            self.assertTrue(any(t.startswith('Respaldo pendiente para') for t in labels()))
+            self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+            clock.monotonic.return_value+=31
+            tick()
+            self.assertEqual(backup.call_count,2)
+            self.assertIn('error_respaldo_automatico: 1',report())
+            self.assertFalse(list(cache.glob('PG-*.zip')))
+            backup.side_effect=None
+            clock.monotonic.return_value+=31
+            tick()
+            self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+            snapshot.side_effect=RuntimeError(key)
+            tick()
+            self.assertIn('error_monitor: 2',report())
+            snapshot.side_effect=None
+            backup.side_effect=OSError(errno.ENOSPC,'PrivateGame',key)
+            with patch('vigilancia.time') as timer:
+                timer.monotonic.return_value=100
+                snapshot.return_value={key:True}
                 tick()
-                self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+                snapshot.return_value={key:False}
+                tick()
+                timer.monotonic.return_value+=6
                 snapshot.side_effect=RuntimeError(key)
                 tick()
-                self.assertIn('error_monitor: 2',report())
                 snapshot.side_effect=None
-                backup.side_effect=OSError(errno.ENOSPC,'PrivateGame',key)
-                with patch('vigilancia.time') as timer:
-                    timer.monotonic.return_value=100
-                    snapshot.return_value={key:True}
-                    tick()
-                    snapshot.return_value={key:False}
-                    tick()
-                    timer.monotonic.return_value+=6
-                    snapshot.side_effect=RuntimeError(key)
-                    tick()
-                    snapshot.side_effect=None
-                    timer.monotonic.return_value+=2
-                    tick()
-                    self.assertEqual(backup.call_count,3)
-                    timer.monotonic.return_value+=8
-                    tick()
-                self.assertIn('error_respaldo_automatico: 2',report())
-                for private in ('PrivateGame',tmp,'private.exe','Traceback'):
-                    self.assertNotIn(private,report())
-
+                timer.monotonic.return_value+=2
+                tick()
+                self.assertEqual(backup.call_count,3)
+                timer.monotonic.return_value+=8
+                tick()
+            self.assertIn('error_respaldo_automatico: 2',report())
+            for private in ('PrivateGame',tmp,'private.exe','Traceback'):
+                self.assertNotIn(private,report())
     def test_backup_footer_and_window_modes(self):
         try:
             root=tk.Tk()
