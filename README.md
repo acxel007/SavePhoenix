@@ -2,6 +2,8 @@
 
 **Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
 
+[Kit de prueba privada para voluntarios · 10–15 min](https://github.com/acxel007/SavePhoenix/blob/beta-privada/kit-voluntarios/docs/voluntarios/TESTERS-PRIVADOS.md)
+
 **Conservación de partidas.** Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración con varias ubicaciones, se comprueban el registro, los destinos y las copias previas antes de mover archivos durante la recuperación. Si falla esa comprobación, mantené el juego cerrado, conservá los archivos y el registro y restablecé el acceso a todas las ubicaciones antes de reintentar.
 
 **Siete idiomas** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
