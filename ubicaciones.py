@@ -147,32 +147,87 @@ def previous(p, token):
     return p.with_name(p.name + '.previa-' + token)
 
 
+def _entry(path):
+    # Only absence is safe to interpret as a missing file. Propagate I/O errors.
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+
+
+def _journal_fields(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+    return record
+
+
 def recover_set(items):
     marker = journal(items)
-    if not os.path.lexists(marker):
+    if _entry(marker) is None:
         return
+    pending = tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')
     check(marker)
-    record = json.loads(marker.read_text(encoding='utf-8'))
+    if not marker.is_file():
+        raise ValueError(pending)
+    try:
+        record = json.loads(marker.read_text(encoding='utf-8'), object_pairs_hook=_journal_fields)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(pending) from exc
+    if not isinstance(record, dict) or set(record) != {'token', 'present'}:
+        raise ValueError(pending)
     token, present = record['token'], record['present']
-    if (not re.fullmatch('[a-f0-9]{16}', token) or len(present) != len(items)
+    if (not isinstance(token, str) or not re.fullmatch('[a-f0-9]{16}', token)
+            or not isinstance(present, list) or len(present) != len(items)
             or not all(type(v) is bool for v in present)):
-        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        raise ValueError(pending)
+
+    # Validate the entire set before moving even the first destination.
+    moves = []
     for (p, kind), existed in zip(items, present):
         old = previous(p, token)
-        if existed and not os.path.lexists(old):
-            if not os.path.lexists(p):
-                raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
-            continue
-        if existed:
-            check(old)
-            if old.is_dir() != (kind == 'folder'):
-                raise ValueError(tr('Revisá las ubicaciones y su orden.'))
-        if os.path.lexists(p):
-            check(p)
-            p.rename(p.with_name(p.name + '.interrumpida-' + uuid.uuid4().hex[:10]))
-        if existed:
-            old.rename(p)
+        current = _entry(p) is not None
+        saved = _entry(old) is not None
+        if (kind not in ('folder', 'file') or not p.parent.is_dir()
+                or (saved and not existed) or (existed and not saved and not current)):
+            raise ValueError(pending)
+        for path, found in ((p, current), (old, saved)):
+            if found:
+                check(path)
+                if not (path.is_dir() if kind == 'folder' else path.is_file()):
+                    raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+        if existed and not saved:
+            continue  # Not yet moved, or already recovered on a previous attempt.
+        if current:
+            interrupted = p.with_name(p.name + '.interrumpida-' + uuid.uuid4().hex[:10])
+            if _entry(interrupted) is not None:
+                raise ValueError(pending)
+            moves.append((p, interrupted))
+        if saved:
+            moves.append((old, p))
+    for source, dest in moves:
+        source.rename(dest)
     marker.unlink()
+
+
+def _publish_journal(marker, token, present):
+    tmp = marker.with_suffix('.' + token)
+    created = None
+    try:
+        with tmp.open('x', encoding='utf-8') as stream:
+            created = os.fstat(stream.fileno())
+            json.dump(dict(token=token, present=present), stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if _entry(marker) is not None:
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        tmp.rename(marker)
+    except Exception:
+        if created is not None:
+            current = _entry(tmp)
+            if current is not None and os.path.samestat(created, current):
+                tmp.unlink(missing_ok=True)
+        raise
 
 
 def restore_set(items, archive, files, before, guard):
@@ -208,15 +263,10 @@ def restore_set(items, archive, files, before, guard):
             raise ValueError(tr('Falló la verificación.'))
         if guard:
             guard()
-        present = [p.exists() for p, _ in items]
-        if any(previous(p, token).exists() for p, _ in items):
+        present = [_entry(p) is not None for p, _ in items]
+        if any(_entry(previous(p, token)) is not None for p, _ in items):
             raise FileExistsError()
-        tmp = marker.with_suffix('.' + token)
-        with tmp.open('x', encoding='utf-8') as stream:
-            json.dump(dict(token=token, present=present), stream)
-            stream.flush()
-            os.fsync(stream.fileno())
-        tmp.rename(marker)
+        _publish_journal(marker, token, present)
         try:
             for (p, _), (stage, _), exists in zip(items, stages, present):
                 if guard:

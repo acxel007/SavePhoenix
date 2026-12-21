@@ -1,3 +1,4 @@
+import errno
 import tempfile
 import unittest
 import subprocess
@@ -8,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import Partidas as app
-from ubicaciones import journal, previous
+from ubicaciones import journal, previous, recover_set, roots
 
 
 class Locations(unittest.TestCase):
@@ -39,6 +40,101 @@ class Locations(unittest.TestCase):
         for f in (self.slot, self.save / 'game.bin'):
             self.assertEqual(text, f.read_text())
         self.assertEqual('unrelated', self.extra.read_text())
+
+    def test_invalid_later_previous_does_not_start_recovery(self):
+        items = roots(self.g)
+        token = '1' * 16
+        marker = journal(items)
+        original = self.first.read_bytes()
+        for path, _ in items:
+            path.rename(previous(path, token))
+        self.save.mkdir()
+        self.write('A')
+        old_slot = previous(self.slot, token)
+        preserved = self.home/'preserved'
+        old_slot.rename(preserved)
+        old_slot.mkdir()
+        record = json.dumps(dict(token=token, present=[True, True]))
+        marker.write_text(record)
+        with self.assertRaises(ValueError):
+            recover_set(items)
+        self.check('A')
+        self.assertEqual(marker.read_text(), record)
+        self.assertEqual((previous(self.save, token)/'game.bin').read_text(), 'B')
+        self.assertFalse(list(self.home.glob('*.interrumpida-*')))
+        old_slot.rmdir()
+        preserved.rename(old_slot)
+        recover_set(items)
+        self.check('B')
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.first.read_bytes(), original)
+        self.assertEqual(next(self.home.glob('game.interrumpida-*')).joinpath('game.bin').read_text(), 'A')
+        self.assertEqual(next(self.home.glob('slot.sav.interrumpida-*')).read_text(), 'A')
+
+    def test_bad_journal_or_destination_keeps_pending_set(self):
+        items = roots(self.g)
+        marker = journal(items)
+        token = '2' * 16
+        self.save.rename(previous(self.save, token))
+        self.save.mkdir()
+        (self.save/'game.bin').write_text('A')
+        valid = json.dumps(dict(token=token, present=[True, True]))
+        for raw in ['{"token":', '[]', '{}', valid.replace('"'+token+'"','1'),
+                    valid.replace('true','1'), valid.replace('true, true','true'),
+                    valid.replace('true, true','false, true'), '{"token":"'+token+'",'+valid[1:]]:
+            with self.subTest(raw=raw):
+                marker.write_text(raw)
+                with self.assertRaises(ValueError):
+                    recover_set(items)
+                self.assertEqual(marker.read_text(), raw)
+                self.assertEqual((self.save/'game.bin').read_text(), 'A')
+        marker.write_text(valid)
+        preserved = self.home/'preserved'
+        self.slot.rename(preserved)
+        self.slot.mkdir()
+        with self.assertRaises(ValueError):
+            recover_set(items)
+        self.assertEqual((self.save/'game.bin').read_text(), 'A')
+        self.assertEqual(marker.read_text(), valid)
+        self.slot.rmdir()
+        preserved.rename(self.slot)
+        recover_set(items)
+        self.check('B')
+
+    def test_unpublished_journal_and_stages_cleaned_after_failure(self):
+        def partial(record, stream):
+            stream.write('{"token":')
+            raise OSError(errno.ENOSPC, 'full')
+        original = self.first.read_bytes()
+        for target, failure in [('ubicaciones.shutil.copyfileobj', OSError(errno.ENOSPC, 'full')),
+                                ('ubicaciones.json.dump', partial),
+                                ('ubicaciones.Path.rename', PermissionError('busy'))]:
+            with self.subTest(target=target), patch(target, side_effect=failure):
+                with self.assertRaises(OSError):
+                    app.restore(self.g, self.first)
+                self.check('B')
+                self.assertFalse(list(self.home.glob('.savephoenix-*')))
+                self.assertEqual(self.first.read_bytes(), original)
+        app.restore(self.g, self.first)
+        self.check('A')
+
+    def test_failed_publication_keeps_unrelated_files(self):
+        from ubicaciones import _publish_journal
+        marker = journal(roots(self.g))
+        token = '3' * 16
+        tmp = marker.with_suffix('.' + token)
+        tmp.write_bytes(b'unrelated')
+        with self.assertRaises(FileExistsError):
+            _publish_journal(marker, token, [True, True])
+        self.assertEqual(tmp.read_bytes(), b'unrelated')
+        tmp.unlink()
+        pending = json.dumps(dict(token='4' * 16, present=[True, True]))
+        marker.write_text(pending)
+        with self.assertRaises(ValueError):
+            _publish_journal(marker, token, [True, True])
+        self.assertEqual(marker.read_text(), pending)
+        self.assertFalse(tmp.exists())
+        self.check('B')
 
     def test_slots_and_trial(self):
         self.assertEqual('Legion', app.info(self.first)['device'])
