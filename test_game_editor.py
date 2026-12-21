@@ -53,6 +53,24 @@ class GameEditor(unittest.TestCase):
                           lambda n,g:self.saved.append(g),None,None)
         if errors:raise errors[0]
 
+    def test_advanced_search_preserves_manual_fields(self):
+        def edit(win,control,widgets):
+            title,_,exe=[w for w in widgets if type(w) is ttk.Entry][:3]
+            title.insert(0,'Manual')
+            exe.insert(0,'manual.exe')
+            with patch.object(arcade.fd,'askdirectory',return_value=self.old['save']):
+                control('+ Carpeta').invoke()
+            box=next(w for w in widgets if isinstance(w,tk.Listbox))
+            before=box.get(0,'end')
+            with (patch.object(arcade,'suggestions',return_value={'Other':(str(self.home/'other'),'other.exe')}) as scan,
+                  patch.object(win,'wait_window',side_effect=lambda pane:control(next(actions)).invoke())):
+                actions=iter(['Explorar carpetas locales y Steam (avanzado)','Usar sugerencia'])
+                control('Buscar partidas conocidas').invoke()
+                scan.assert_called_once()
+            self.assertEqual((title.get(),exe.get(),box.get(0,'end')),('Manual','manual.exe',before))
+        self.run_editor({},edit)
+        self.assertFalse(self.saved)
+
     def test_empty_source_and_disconnected(self):
         def edit(win,control,widgets):
             next(w for w in widgets if type(w) is ttk.Entry).insert(0,'Demo')

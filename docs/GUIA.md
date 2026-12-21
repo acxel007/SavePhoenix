@@ -56,15 +56,15 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 | Historial local | Dejalo vacío para usar la caché local. Si lo personalizás, elegí una carpeta exclusiva, disponible sin conexión. |
 | Cuándo crear una copia | **Automático al cerrar** observa el ejecutable. **Al pulsar Respaldar ahora** espera tu indicación. **Desactivado** pausa el respaldo y la sincronización del perfil. |
 
-**Sugerir juegos** busca al pedirlo en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar selección** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
+**Buscar partidas conocidas → Explorar carpetas locales y Steam (avanzado)** conserva la búsqueda local de la versión anterior. Solo al pulsarla busca en Juegos guardados, Documentos/My Games y la biblioteca principal de Steam. Comprobá cada resultado. Si falta el juego, elegí las rutas manualmente. **Quitar selección** retira una ruta de la lista. Una carpeta se restaura completa, incluidos sus subdirectorios. Nunca elijas todo Documentos, AppData ni la instalación completa.
 
 ### Buscar partidas conocidas · prototipo de Windows
 
-1. Cerrá el juego. En **Agregar → Agregar juego**, pulsá **Buscar partidas conocidas**. Solo al pedirlo se consultan los manifiestos de las bibliotecas locales de Steam para los juegos del catálogo.
-2. Elegí un juego y revisá la carpeta. La lista exige una única instalación completa por AppID y una carpeta existente. Si cancelás, volvés al editor sin agregar nada.
-3. Al guardar, SavePhoenix vuelve a comprobar la instalación y la ruta sugeridas. Para respaldar al cerrar, elegí el archivo `.exe` del juego.
+1. Cerrá el juego. En **Agregar → Agregar juego** podés usar **+ Carpeta** o **+ Archivos** directamente. **Buscar partidas conocidas** abre las opciones sin consultar Steam. Cancelar conserva tus campos.
+2. Recomendado para cualquier tienda: **Elegir por nombre sin Steam**. Seleccioná un título y pulsá **Buscar carpeta**. Solo se comprueba su carpeta estándar de Windows. Una coincidencia puede ser de una instalación anterior. No necesitás Steam ni un número de juego.
+3. Si querés consultar las bibliotecas locales de Steam, elegí **Buscar juegos instalados en Steam (opcional)**. Solo se sugieren títulos del catálogo con una única instalación completa por AppID y una carpeta de partidas existente.
 
-Para un juego de otra tienda o sin Steam, pulsá **Elegir por nombre sin Steam**. Seleccioná un título de la lista y pulsá **Buscar carpeta**. Solo se comprueba si existe su carpeta estándar de Windows. Una coincidencia puede ser de una instalación anterior. No necesitás escribir ningún número.
+Al guardar, se vuelve a verificar la ruta sugerida y, solo en la búsqueda por instalación, la instalación de Steam. Para respaldar al cerrar, elegí el archivo `.exe` real del juego.
 
 En ambos casos, seleccioná el resultado y leé la ruta y la fuente oficial en el panel desplazable. Pulsá **Revisar carpeta** y confirmá solo si es tu partida. La respuesta predeterminada es **No**. El doble clic no confirma. El nombre y las ubicaciones que ya elegiste se conservan. Si querés solo los archivos de progreso de Hades II, cancelá y usá **+ Archivos** para evitar ajustes y registros.
 

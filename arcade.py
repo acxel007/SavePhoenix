@@ -427,14 +427,14 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             return
         popup=tk.Toplevel(win)
         popup.transient(win)
-        popup.title(tr('Sugerir juegos'))
+        popup.title(tr('Explorar carpetas locales y Steam (avanzado)'))
         names=ttk.Combobox(popup,values=sorted(results),state='readonly',width=45)
         names.pack(padx=16,pady=15)
         names.current(0)
         def select():
             path,image=results[names.get()]
-            name.set(names.get())
-            if image:exe.set(image)
+            if not name.get().strip():name.set(names.get())
+            if image and not exe.get().strip():exe.set(image)
             if path and not items:items.append(dict(path=str(Path(path)),kind='folder'))
             redraw()
             popup.destroy()
@@ -502,7 +502,35 @@ def editor(parent, original, profile, connection, accept, background, search_gua
             if win.winfo_exists():win.grab_set()
         return result[0] if result else None
     def known():
-        row=search()
+        pane=tk.Toplevel(win)
+        pane.title(tr('Buscar partidas conocidas'))
+        pane.transient(win)
+        panel=ttk.Frame(pane,padding=16)
+        panel.pack(fill='both',expand=True)
+        ttk.Label(panel,wraplength=430,text=tr('Recomendamos elegir por nombre. También podés cancelar y usar + Carpeta o + Archivos.')).pack(pady=(0,8))
+        mode=[]
+        def choose(value):
+            mode.append(value)
+            pane.destroy()
+        first=ttk.Button(panel,text=tr('Elegir por nombre sin Steam'),style='Action.TButton',
+                         command=lambda:choose('manual'))
+        first.pack(fill='x',pady=3)
+        ttk.Button(panel,text=tr('Buscar juegos instalados en Steam (opcional)'),
+                   command=lambda:choose('steam')).pack(fill='x',pady=3)
+        ttk.Button(panel,text=tr('Explorar carpetas locales y Steam (avanzado)'),
+                   command=lambda:choose('legacy')).pack(fill='x',pady=3)
+        ttk.Button(panel,text=tr('Cancelar'),command=pane.destroy).pack(pady=(10,0))
+        pane.bind('<Escape>',lambda event:pane.destroy())
+        pane.grab_set()
+        first.focus_set()
+        try:win.wait_window(pane)
+        finally:
+            if win.winfo_exists():win.grab_set()
+        if not mode:return
+        if mode[0]=='legacy':
+            suggest()
+            return
+        row=search() if mode[0]=='steam' else 'manual'
         advanced=row=='manual'
         if advanced:
             title=search(by_name=True)
@@ -518,7 +546,6 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     if not original and not linking:
         known_button=ttk.Button(header,text=tr('Buscar partidas conocidas'),command=known)
         known_button.pack(side='right',padx=5)
-        ttk.Button(bar,text=tr('Sugerir juegos'),command=suggest).pack(side='right')
     ttk.Label(block,text=tr('2. Dónde guarda SavePhoenix las copias'),foreground=AQUA,
               font=HEAVY).grid(row=12,columnspan=3,sticky='w',pady=(12,4))
     target=tk.StringVar(win,value='drive' if 'account' in profile else 'mirror' if profile.get('mirror') else 'pc')

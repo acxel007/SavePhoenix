@@ -2093,12 +2093,6 @@
     "fr": "Envoi non vérifié",
     "de": "Upload nicht bestätigt"
   },
-  "Sugerir juegos": {
-    "en": "Suggest games",
-    "pt": "Sugerir jogos",
-    "fr": "Suggérer des jeux",
-    "de": "Spiele vorschlagen"
-  },
   "Terminar prueba": {
     "en": "End trial",
     "pt": "Encerrar teste",
@@ -2572,5 +2566,23 @@
     "pt": "SavePhoenix {version} | Diagnóstico / Diagnostics",
     "fr": "SavePhoenix {version} | Diagnostic",
     "de": "SavePhoenix {version} | Diagnose"
+  },
+  "Explorar carpetas locales y Steam (avanzado)": {
+    "en": "Browse local folders and Steam (advanced)",
+    "pt": "Explorar pastas locais e Steam (avançado)",
+    "fr": "Explorer les dossiers locaux et Steam (avancé)",
+    "de": "Lokale Ordner und Steam durchsuchen (erweitert)"
+  },
+  "Buscar juegos instalados en Steam (opcional)": {
+    "en": "Find installed Steam games (optional)",
+    "pt": "Buscar jogos instalados na Steam (opcional)",
+    "fr": "Rechercher les jeux Steam installés (facultatif)",
+    "de": "Installierte Steam-Spiele suchen (optional)"
+  },
+  "Recomendamos elegir por nombre. También podés cancelar y usar + Carpeta o + Archivos.": {
+    "en": "We recommend choosing by title. You can also cancel and use + Folder or + Files.",
+    "pt": "Recomendamos escolher por nome. Você também pode cancelar e usar + Pasta ou + Arquivos.",
+    "fr": "Nous recommandons le choix par titre. Vous pouvez aussi annuler et utiliser + Dossier ou + Fichiers.",
+    "de": "Wir empfehlen die Auswahl nach Titel. Du kannst auch abbrechen und + Ordner oder + Dateien verwenden."
   }
 }

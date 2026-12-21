@@ -56,7 +56,9 @@ Um marcador local guarda apenas o estado da sessão. Não identifica a causa de 
 
 ## Buscar partidas conhecidas no Windows
 
-Em **Adicionar → Adicionar jogo**, escolha **Buscar partidas conhecidas** com o jogo fechado. A busca inicial consulta instalações completas da Steam. Para outras lojas, use **Escolher por nome sem Steam**, selecione um título e clique em **Buscar pasta**. Não precisa digitar um número. A busca verifica só a pasta padrão do título escolhido. Ela pode existir mesmo após a desinstalação.
+Em **Adicionar → Adicionar jogo**, escolha **Buscar partidas conhecidas** com o jogo fechado. O menu abre sem consultar a Steam. Para qualquer loja, recomendamos **Escolher por nome sem Steam**, selecione um título e clique em **Buscar pasta**. Não precisa digitar um número. A busca verifica só a pasta padrão do título escolhido. Ela pode existir mesmo após a desinstalação.
+
+Para consultar as instalações do catálogo, escolha **Buscar jogos instalados na Steam (opcional)**. **Explorar pastas locais e Steam (avançado)** mantém a busca anterior em pastas locais e na biblioteca principal da Steam. Para indicar o local diretamente, use **+ Pasta** ou **+ Arquivos** no editor.
 
 Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades II, cancele e use **+ Arquivos**.
 

@@ -18,7 +18,7 @@ Entpacke das Paket in einen neuen Ordner und folge der Startanleitung in ABRIR.t
 
 Für **Automatisch beim Beenden** brauchst du die tatsächliche .exe des Spiels. Aktiviere die Hintergrundüberwachung, wenn du über Steam oder eine Verknüpfung startest. Lass SavePhoenix geöffnet. Wann eine Sicherung entsteht und ob sie synchronisiert wird, legst du getrennt fest.
 
-**Bekannte Spielstände suchen** schlägt erkannte Steam-Spiele vor. Mit **Ohne Steam nach Titel wählen** prüfst du den Standardordner eines einzelnen Titels, ohne die Installation zu prüfen. Kontrolliere Quelle und Pfad vor der Übernahme. Bei Hades II kann der Ordner auch Einstellungen und Protokolle enthalten. Mit **+ Dateien** kannst du gezielt Spielstände auswählen.
+**Bekannte Spielstände suchen** öffnet ein Menü, ohne Steam abzufragen. Wir empfehlen die Auswahl nach Titel. Mit **Ohne Steam nach Titel wählen** prüfst du den Standardordner eines einzelnen Titels, ohne die Installation zu prüfen. Kontrolliere Quelle und Pfad vor der Übernahme. Bei Hades II kann der Ordner auch Einstellungen und Protokolle enthalten. Wähle im Editor direkt **+ Ordner** oder **+ Dateien** für eine manuelle Auswahl. **Installierte Steam-Spiele suchen (optional)** prüft die Installation der Katalogtitel. **Lokale Ordner und Steam durchsuchen (erweitert)** bietet die bisherige Suche in lokalen Ordnern und der Steam-Hauptbibliothek.
 
 ## Anwendungen und Dokumente
 

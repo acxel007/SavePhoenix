@@ -50,17 +50,17 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 
 - **Executable.** Select the actual game EXE. Steam’s Properties → Installed Files → Browse can help locate it. Do not select a store client, updater or shortcut.
 - **Saves.** Choose dedicated folders or individual files. Use the same logical IDs and types on both machines. Keep individual filenames identical. Local paths may differ. A folder restore replaces its entire contents. Avoid broad folders such as Documents, AppData or a game installation.
-- **Suggestions.** On request the app checks Saved Games, Documents/My Games and the default Steam library. Verify the result or enter paths yourself.
+- **Find known saves → Browse local folders and Steam (advanced)** keeps the previous local search. Only this advanced option checks all three sources together — Saved Games, Documents/My Games and the default Steam library. Verify the result or enter paths yourself.
 - **Local history.** Leave blank for the default cache or select a dedicated local folder that stays available offline.
 - **When to back up.** Automatic on exit observes the game. When I click Back up now waits for a backup request. Disabled pauses backup and sync for that profile.
 
 ### Find known saves · Windows prototype
 
-1. Close the game. In **Add → Add game**, select **Find known saves**. This checks the local Steam library manifests for catalog games on demand.
-2. Choose a game and review the folder. Each result requires exactly one complete installation for that AppID and an existing save folder. Cancel to return to the editor without adding anything.
-3. Saving rechecks the suggested installation and path. For backup on exit, select the game's `.exe` yourself.
+1. Close the game. Under **Add → Add game**, use **+ Folder** or **+ Files** directly if you know the path. **Find known saves** opens the options without checking Steam. Cancel to leave your entries unchanged.
+2. We recommend **Choose by title without Steam** for any store. Select one title and press **Find folder**. Only its standard Windows folder is checked. A match may come from an old installation. You do not need Steam or a game ID.
+3. To check local Steam manifests, select **Find installed Steam games (optional)**. Each suggestion requires a catalog title, a single complete installation for its AppID and an existing save folder.
 
-For a game from another store or without Steam, choose **Choose by title without Steam**. Select one title and press **Find folder**. This only checks whether its standard Windows folder exists. A match can come from an old installation. No number is required.
+Saving rechecks the suggested path. Only the installed-game search rechecks the Steam installation. For backup on exit, choose the game's actual `.exe` file.
 
 In either mode, select the result and read the full path and official source in the scrollable panel. Click **Review folder** and confirm only if it is your save. **No** is the default. Double-clicking never confirms. Your existing name and locations are preserved. For Hades II progress alone, cancel and use **+ Files** to avoid including settings and logs.
 

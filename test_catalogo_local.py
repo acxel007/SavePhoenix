@@ -199,8 +199,18 @@ class CatalogTests(unittest.TestCase):
                 if not pane.winfo_exists():return  # Synchronous revalidation already finished.
                 pane.update()
                 mode=steps.pop(0)
-                if mode=='offline':
-                    button(pane,'Elegir por nombre sin Steam').invoke()
+                if mode in ('by_title','installed','dismiss','close'):
+                    self.assertFalse(any(isinstance(w,tk.Listbox) for w in descendants(pane)))
+                    self.assertLessEqual(pane.winfo_reqheight(),pane.winfo_screenheight()-65)
+                    self.assertLessEqual(pane.winfo_reqwidth(),pane.winfo_screenwidth()-32)
+                    for key in ('Elegir por nombre sin Steam','Buscar juegos instalados en Steam (opcional)',
+                                'Explorar carpetas locales y Steam (avanzado)','Cancelar'):
+                        b=button(pane,key)
+                        self.assertTrue(b.winfo_ismapped())
+                        self.assertGreaterEqual(b.winfo_width(),b.winfo_reqwidth())
+                    if mode=='close':pane.destroy()
+                    else:button(pane,{'by_title':'Elegir por nombre sin Steam','dismiss':'Cancelar',
+                                      'installed':'Buscar juegos instalados en Steam (opcional)'}[mode]).invoke()
                     return
                 if mode=='none':
                     self.assertFalse(any(isinstance(w,tk.Listbox) for w in descendants(pane)))
@@ -261,17 +271,23 @@ class CatalogTests(unittest.TestCase):
             title.insert(0,'Demo')
             button(win,'+ Carpeta').invoke()
             locations=widget(win,tk.Listbox)
-            for actions in (['cancel'],['offline','manual','none'],['steam','manual','folder']):
+            for actions in (['dismiss'],['close'],['installed','cancel'],['by_title','manual','none'],
+                            ['installed','steam','manual','folder']):
                 steps.extend(actions)
-                if actions[0]=='offline':
-                    hades.rmdir()
-                    with patch.object(steam_local,'installed',side_effect=FileNotFoundError):
+                if actions[0]=='installed':
+                    button(win,'Buscar partidas conocidas').invoke()
+                else:
+                    with (patch.object(steam_local,'installed',side_effect=AssertionError) as scan,
+                          patch.object(steam_local,'idle',side_effect=AssertionError) as idle,
+                          patch.object(arcade,'suggestions',side_effect=AssertionError) as legacy):
+                        hades.rmdir()
                         button(win,'Buscar partidas conocidas').invoke()
+                        hades.mkdir()
+                        scan.assert_not_called()
+                        idle.assert_not_called()
+                        legacy.assert_not_called()
                     self.assertEqual(locations.size(),1)
                     confirm.assert_not_called()
-                    hades.mkdir()
-                else:
-                    button(win,'Buscar partidas conocidas').invoke()
                 if errors:raise errors[0]
                 self.assertFalse(steps)
                 self.assertEqual(title.get(),'Demo')
@@ -279,7 +295,18 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(locations.size(),2)
             self.assertEqual(confirm.call_args.kwargs['default'],'no')
             accept.assert_not_called()
-            with patch.object(steam_local,'installed',side_effect=AssertionError):
+            with (patch.object(steam_local,'installed',side_effect=AssertionError) as scan,
+                  patch.object(steam_local,'libraries',side_effect=AssertionError) as libraries):
+                # Repeat directly by title, including successful revalidation without Steam.
+                locations.selection_set(1)
+                button(win,'Quitar selección').invoke()
+                self.assertEqual(locations.size(),1)
+                steps.extend(['by_title','manual','folder'])
+                button(win,'Buscar partidas conocidas').invoke()
+                if errors:raise errors[0]
+                self.assertFalse(steps)
+                self.assertEqual(locations.size(),2)
+                self.assertEqual(title.get(),'Demo')
                 hades.rmdir()
                 button(win,'Guardar configuración').invoke()
                 error.assert_called_once()
@@ -287,6 +314,8 @@ class CatalogTests(unittest.TestCase):
                 hades.mkdir()
                 button(win,'Guardar configuración').invoke()
                 accept.assert_called_once()
+                scan.assert_not_called()
+                libraries.assert_not_called()
                 self.assertEqual(accept.call_args.args[1]['locations'][1]['path'],str(hades))
         def background(task,done):
             done(task())
@@ -303,7 +332,15 @@ class CatalogTests(unittest.TestCase):
                 accept=Mock()
                 arcade.editor(root,'',{},None,accept,background,lambda:None)
 
+    def test_tk_offline_add_english(self):
+        with patch('idiomas.current','en'):
+            self.offline_add()
+
     def test_tk_offline_add(self):
+        self.offline_add()
+
+    def offline_add(self):
+        from idiomas import tr
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
         self.addCleanup(gc.collect)
@@ -320,14 +357,18 @@ class CatalogTests(unittest.TestCase):
                 yield w
                 yield from tree(w)
         def click(text):
-            next(w for w in tree(root.grab_current() or root) if isinstance(w,ttk.Button) and w.cget('text')==text).invoke()
-        def choose(title,action):
+            next(w for w in tree(root.grab_current() or root) if isinstance(w,ttk.Button) and w.cget('text')==tr(text)).invoke()
+        def choose(title,action,attempt=0):
             pane=root.grab_current()
             try:
+                if attempt<100 and (not pane or not any(isinstance(w,ttk.Button)
+                        and w['text']==tr(action) and w.winfo_ismapped() for w in tree(pane))):
+                    root.after(20,lambda:choose(title,action,attempt+1))
+                    return
                 names=next(w for w in tree(pane) if isinstance(w,tk.Listbox))
                 names.selection_set(names.get(0,'end').index(title))
                 names.event_generate('<<ListboxSelect>>')
-                pane.update_idletasks()
+                pane.update()
                 if title=='Cyberpunk 2077' and action=='Revisar carpeta':
                     self.assertIn(str(cyber),next(w for w in tree(pane) if isinstance(w,tk.Text)).get('1.0','end'))
                 click(action)
@@ -338,21 +379,32 @@ class CatalogTests(unittest.TestCase):
             def edit():
                 win=root.grab_current()
                 try:
-                    self.assertTrue(any(isinstance(w,ttk.Label) and 'historial local automáticamente' in w.cget('text') for w in tree(win)))
+                    self.assertTrue(any(isinstance(w,ttk.Label) and tr('SavePhoenix crea el historial local automáticamente. No hace falta indicar una ruta.') in w.cget('text') for w in tree(win)))
                     if known:
                         box=next(w for w in tree(win) if isinstance(w,tk.Listbox))
                         self.assertFalse(scan.called)
                         root.after(40,lambda:click('Cancelar'))
                         click('Buscar partidas conocidas')
                         self.assertIs(root.grab_current(),win)
-                        root.after(40,lambda:click('Elegir por nombre sin Steam'))
-                        root.after(120,lambda:choose('Cyberpunk 2077','Buscar carpeta'))
-                        root.after(650,lambda:choose('Cyberpunk 2077','Revisar carpeta'))
-                        click('Buscar partidas conocidas')
+                        scan.assert_not_called()
+                        with (patch.object(steam_local,'installed',side_effect=AssertionError) as installed,
+                              patch.object(steam_local,'libraries',side_effect=AssertionError) as libraries,
+                              patch.object(steam_local,'idle',side_effect=AssertionError) as idle):
+                            root.after(40,lambda:click('Elegir por nombre sin Steam'))
+                            root.after(120,lambda:choose('Cyberpunk 2077','Buscar carpeta'))
+                            root.after(260,lambda:choose('Cyberpunk 2077','Revisar carpeta'))
+                            click('Buscar partidas conocidas')
+                            installed.assert_not_called()
+                            libraries.assert_not_called()
+                            idle.assert_not_called()
                         self.assertEqual(consent.call_args.kwargs['default'],'no')
                         self.assertEqual(box.size(),0)
+                        scan.assert_called_once()
+                        self.assertTrue(scan.call_args.kwargs['advanced'])
+                        self.assertEqual(scan.call_args.kwargs['appid'],'1091500')
                         started=time.monotonic()
                         root.after(100,lambda:ticks.append(time.monotonic()-started))
+                        root.after(40,lambda:click('Buscar juegos instalados en Steam (opcional)'))
                         root.after(500,lambda:choose('Factorio','Revisar carpeta'))
                         click('Buscar partidas conocidas')
                         self.assertLess(ticks[0],.25)
@@ -395,7 +447,9 @@ class CatalogTests(unittest.TestCase):
             Partidas.main()
             root.update()
             add(True)
-            add(False)
+            with patch.object(steam_local,'installed',side_effect=AssertionError) as steam:
+                add(False)
+                steam.assert_not_called()
             self.assertEqual(db.load_games()['Factorio']['save'],str(self.save))
             self.assertEqual(db.load_games()['Manual']['save'],str(manual))
             self.assertEqual(self.slot.read_bytes(),b'example')
@@ -404,7 +458,7 @@ class CatalogTests(unittest.TestCase):
                 click('Respaldar ahora')
                 self.assertFalse(list(self.home.rglob('*.zip')))
                 click('Respaldar ahora')
-                self.assertIn('Cerrá el juego',confirm.call_args.args[1])
+                self.assertIn(tr('Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.'),confirm.call_args.args[1])
             self.assertFalse({'mirror','external','account'} & db.load_games()['Manual'].keys())
             self.assertEqual(len(list(Path(db.load_games()['Manual']['cloud']).glob('PG-*.zip'))),1)
             connect.assert_not_called()

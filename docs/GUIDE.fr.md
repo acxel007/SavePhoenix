@@ -18,7 +18,7 @@ Extrayez le portable dans un nouveau dossier et suivez les instructions du fichi
 
 Pour une copie à la fermeture, indiquez l’exécutable réel du jeu, activez le mode automatique et laissez SavePhoenix ouvert. Le choix de synchroniser les copies est indépendant du moment où elles sont créées.
 
-**Rechercher des parties connues** propose les jeux Steam reconnus. Avec **Choisir par titre sans Steam**, choisissez un seul titre et vérifiez la source et le chemin avant de les accepter. Le dossier de Hades II peut inclure des réglages et des journaux. Utilisez **+ Fichiers** pour limiter la sélection. En cas de doute, indiquez vous-même les emplacements.
+**Rechercher des parties connues** ouvre un menu sans consulter Steam. Nous recommandons la recherche par titre. Avec **Choisir par titre sans Steam**, choisissez un seul titre et vérifiez la source et le chemin avant de les accepter. Le dossier de Hades II peut inclure des réglages et des journaux. Utilisez **+ Fichiers** pour limiter la sélection. Pour vérifier les installations du catalogue, utilisez **Rechercher les jeux Steam installés (facultatif)**. **Explorer les dossiers locaux et Steam (avancé)** conserve la recherche précédente dans les dossiers locaux et la bibliothèque Steam principale. Vous pouvez aussi utiliser directement **+ Dossier** ou **+ Fichiers** dans l’éditeur.
 
 ## Documents et applications
 
