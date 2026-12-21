@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 02 · Windows x64
+# SavePhoenix · Beta privada - Conservacion 01 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip` and open `SavePhoenix.exe`.
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip` and open `SavePhoenix.exe`.
+
+**Protecting saves.** Before import or restore, SavePhoenix rejects corrupt or duplicate PG indexes and ambiguous paths. The 16 MiB limit applies only to `index.json`. After an interrupted multi-location restore, recovery checks the journal, destinations and previous copies before moving files. If a check fails, keep the game closed, preserve the files and journal, and regain access to all locations before retrying.
 
 **Seven languages** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
@@ -10,7 +12,7 @@ Use **Find known saves → Choose by title without Steam** for Stardew Valley, F
 
 **Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
 
-**Internacional 02** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
+**Conservacion 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 

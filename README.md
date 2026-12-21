@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 02 · Windows x64
+# SavePhoenix · Beta privada - Conservacion 01 · Windows x64
 
-**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+
+**Conservación de partidas.** Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración con varias ubicaciones, se comprueban el registro, los destinos y las copias previas antes de mover archivos durante la recuperación. Si falla esa comprobación, mantené el juego cerrado, conservá los archivos y el registro y restablecé el acceso a todas las ubicaciones antes de reintentar.
 
 **Siete idiomas** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
@@ -10,9 +12,9 @@ En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir e
 
 **Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
-**Internacional 02** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
+**Conservacion 01** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
 
-[**Prueba rápida · Internacional 02**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
+[**Prueba rápida · Conservacion 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md) · [简体中文](docs/GUIDE.zh-CN.md) · [日本語](docs/GUIDE.ja.md)
 

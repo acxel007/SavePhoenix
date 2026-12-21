@@ -1,4 +1,4 @@
-SavePhoenix | Beta privada - Internacional 02 para Windows x64
+SavePhoenix | Beta privada - Conservacion 01 para Windows x64
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías en docs/GUIA.md, docs/GUIDE.en.md, docs/GUIDE.fr.md y docs/GUIDE.de.md.
@@ -8,7 +8,7 @@ Extraé todo el ZIP. Abrí SavePhoenix.exe. Probá primero en modo local con una
 carpeta de partidas ficticias y otra de copias. No necesitás instalar Python
 para usar el paquete portable. Leé README.md antes de restaurar partidas reales.
 
-PRUEBA DE INTERNACIONAL 02
+PRUEBA DE CONSERVACION 01
 
 Prueba de 10–15 min en PC y Legion Go por USB, pendiente en Windows real.
 Seguí docs/PRUEBA-RAPIDA.md con datos ficticios. Las métricas son voluntarias.
@@ -56,3 +56,5 @@ https://developers.google.com/identity/protocols/oauth2
 
 Para ejecutar directamente desde el código fuente en vez del paquete portable,
 usá Python 3.11+ con Tk y PrepararGoogle.cmd antes de vincular una cuenta.
+
+Si se interrumpe una restauración, mantené el juego cerrado y conservá los archivos y el registro de recuperación. Verificá el acceso a todas las ubicaciones antes de reintentar.

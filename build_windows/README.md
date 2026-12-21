@@ -1,8 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 02 · Compilar el portable de Windows x64
+# SavePhoenix · Beta privada - Conservacion 01 · Compilar el portable de Windows x64
 
-El paquete estándar `SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Internacional02-Google-Test-Windows-x64.zip`. Esta variante es exclusiva del mantenedor autorizado y no se distribuye. Verificá que el ZIP estándar mida menos de 20 MiB (20 971 520 bytes).
+El paquete estándar `SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Conservacion01-Google-Test-Windows-x64.zip`. Esta variante es exclusiva del mantenedor autorizado y no se distribuye. Verificá que el ZIP estándar mida menos de 20 MiB (20 971 520 bytes).
 
-Para repetir el armado usá el runtime, las licencias y el lanzador verificados de Internacional 01 y un directorio de salida nuevo. No copies la carpeta de un portable usado. Conservá `Licencias/` y los avisos del runtime. Verificá el SHA-256 del nuevo ZIP y la presencia de las guías en `Guías/`. La prueba de recursos no ejecuta el binario en Windows.
+Para repetir el armado usá el runtime, las licencias y el lanzador verificados de Internacional 02 (`c6d8f69`) y un directorio de salida nuevo. No copies la carpeta de un portable usado. Conservá `Licencias/` y los avisos del runtime. Verificá el SHA-256 del nuevo ZIP y la presencia de las guías en `Guías/`. La prueba de recursos no ejecuta el binario en Windows.
 
 El lanzador nativo se compila en Go, sin dependencias externas. Incluye un runtime relocatable de CPython con Tcl/Tk y los paquetes opcionales de OAuth.
 

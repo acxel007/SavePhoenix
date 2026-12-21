@@ -1,10 +1,14 @@
-# SavePhoenix · Beta privada - Internacional 02 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Conservacion 01 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Internacional 02 · base `8740768`**. Pasaron 184 pruebas en Linux con Tk y datos ficticios. En cada resolución (1024×576 y 1280×800) pasaron 33 comprobaciones focalizadas con fuentes CJK. Falta ejecutar el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md) en Windows físico.
+**Conservacion 01 · base `d784a2f`**. Pasaron 196 pruebas en Linux con Tk y datos ficticios. Se probaron índices PG inválidos, falta de espacio simulada y recuperación con varias ubicaciones. Si la segunda copia previa era inválida, la primera ubicación quedó intacta. Tras un bloqueo simulado al mover archivos, el registro permitió reintentar. Falta el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md) en Windows físico, Legion Go, USB, Steam y Drive reales.
 
-**Internacional 02 · application baseline `8740768`**. All 184 tests passed on Linux with Tk and fixtures. The 33 focused checks passed at each resolution with CJK fonts. Windows, Legion Go, physical USB drives, Steam and live Drive still require testing.
+**Conservacion 01 · application baseline `d784a2f`**. All 196 tests passed on Linux with Tk and fixtures, including invalid PG indexes, simulated disk exhaustion and multi-location recovery. An invalid second prior copy left the first location untouched. A simulated move failure preserved the journal for retry. Physical Windows, Legion Go, USB, Steam and live Drive checks are pending.
+
+**Histórico · Internacional 02 · base `8740768`**. Pasaron 184 pruebas en Linux con Tk y datos ficticios. En cada resolución (1024×576 y 1280×800) pasaron 33 comprobaciones focalizadas con fuentes CJK.
+
+**Historical · Internacional 02 · application baseline `8740768`**. All 184 tests passed on Linux with Tk and fixtures. The 33 focused checks passed at each resolution with CJK fonts.
 
 **Histórico · Internacional 01 · base `2ba6d5e`**. Dos corridas de 176 pruebas pasaron en Linux con Tk a 1024×576, datos ficticios y servicios simulados.
 
@@ -56,7 +60,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Internacional 02 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Conservacion 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 

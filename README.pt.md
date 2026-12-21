@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 02 · Windows x64
+# SavePhoenix · Beta privada - Conservacion 01 · Windows x64
 
-**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip` e abra `SavePhoenix.exe`.
+**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip` e abra `SavePhoenix.exe`.
+
+**Proteção das partidas.** Antes de importar ou restaurar, o SavePhoenix rejeita índices PG corrompidos ou duplicados e caminhos ambíguos. O limite de 16 MiB vale apenas para `index.json`. Se uma restauração em vários locais for interrompida, a recuperação verifica o registro, os destinos e as cópias anteriores antes de mover arquivos. Se a verificação falhar, mantenha o jogo fechado, preserve os arquivos e o registro e recupere o acesso a todos os locais antes de tentar novamente.
 
 **Sete idiomas** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
@@ -64,4 +66,4 @@ Para consultar as instalações do catálogo, escolha **Buscar jogos instalados 
 
 Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades II, cancele e use **+ Arquivos**.
 
-Além de Stardew Valley e Factorio, Internacional 02 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas ou jogos fora do catálogo, selecione manualmente o local correto.
+Além de Stardew Valley e Factorio, Conservacion 01 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas ou jogos fora do catálogo, selecione manualmente o local correto.

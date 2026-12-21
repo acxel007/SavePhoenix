@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Internacional 02 · Prueba rápida
+# SavePhoenix · Beta privada - Conservacion 01 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Internacional02-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Internacional 02**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Internacional02-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Conservacion 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Conservacion01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las preferencias guardadas; para probar como usuario nuevo, usá otro perfil de Windows. Empezá con archivos inventados fuera de carpetas sincronizadas. Los ZIP de respaldo no están cifrados.
 
@@ -94,6 +94,10 @@ Probá **Configuración → Google Drive → Cambiar carpeta** junto al avatar, 
 ## Registro privado
 
 Anotá versión del paquete, rótulo de ventana, Windows, equipo, paso, resultado esperado, resultado observado y si pasó, falló o quedó pendiente. Omití correos, rutas personales, tokens y archivos de configuración. Las pruebas simuladas en Linux no certifican Windows, Drive real, Steam, Legion Go ni unidades físicas.
+
+## Conservación de partidas
+
+Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración con varias ubicaciones, se comprueban el registro, los destinos y las copias previas antes de mover archivos durante la recuperación. Si falla esa comprobación, mantené el juego cerrado, conservá los archivos y el registro y restablecé el acceso a todas las ubicaciones antes de reintentar.
 
 ## Si conservás un portable anterior
 

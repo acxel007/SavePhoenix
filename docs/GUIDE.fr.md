@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 02 · Guide de prise en main
+# SavePhoenix · Beta privada - Conservacion 01 · Guide de prise en main
 
 [Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Deutsch](GUIDE.de.md) · [简体中文](GUIDE.zh-CN.md) · [日本語](GUIDE.ja.md)
+
+**Protection des sauvegardes.** Avant toute importation ou restauration, SavePhoenix refuse les index PG endommagés ou en double et les chemins ambigus. La limite de 16 Mio concerne uniquement `index.json`. Après une interruption de la restauration à plusieurs emplacements, la récupération vérifie le journal, les destinations et les copies précédentes avant de déplacer des fichiers. En cas d’échec, gardez le jeu fermé, conservez les fichiers et le journal et rétablissez l’accès à tous les emplacements avant de réessayer.
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 

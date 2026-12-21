@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Internacional 02 · Kurzanleitung
+# SavePhoenix · Beta privada - Conservacion 01 · Kurzanleitung
 
 [Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Français](GUIDE.fr.md) · [简体中文](GUIDE.zh-CN.md) · [日本語](GUIDE.ja.md)
+
+**Spielstände schützen.** Beim Importieren und Wiederherstellen lehnt SavePhoenix beschädigte oder doppelte PG-Indizes und mehrdeutige Pfade ab. Die Grenze von 16 MiB gilt nur für `index.json`. Nach einer unterbrochenen Wiederherstellung an mehreren Speicherorten prüft SavePhoenix das Protokoll, alle Ziele und die vorherigen Kopien, bevor es Dateien verschiebt. Schlägt die Prüfung fehl, lassen Sie das Spiel geschlossen, behalten Sie die Dateien und das Protokoll und stellen Sie vor einem erneuten Versuch den Zugriff auf alle Speicherorte wieder her.
 
 Diese private Beta unterstützt sieben Sprachen. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Tests auf Windows-PC und Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus. Google-Test ist ausschließlich für autorisierte Tests durch die Projektleitung bestimmt. Gib diese Variante nicht weiter.
 
