@@ -53,6 +53,18 @@ class Preparation(unittest.TestCase):
     def test_expired_not_confused_with_offline(self):
         self.expiration('es', 'offline')
 
+    def test_expired_steam_poll(self):
+        self.expiration('en','steam')
+
+    def test_expired_welcome(self):
+        self.expiration('es','wizard')
+
+    def test_steam_offline_keeps_session(self):
+        self.expiration('en','steam_offline')
+
+    def test_welcome_403_keeps_session(self):
+        self.expiration('es','wizard_quota')
+
     def expiration(self, language, phase):
         import gc
         from unittest.mock import MagicMock
@@ -72,7 +84,10 @@ class Preparation(unittest.TestCase):
         self.addCleanup(db.close)
         parent,child=self.prepare()
         db.remember_account('A')
-        db.save_root('A',parent['id'],'SavePhoenix')
+        wizard=phase.startswith('wizard')
+        steam=phase.startswith('steam')
+        if not wizard:db.save_root('A',parent['id'],'SavePhoenix')
+        if steam:db.steam_setting('A',parent['id'],enabled=True)
         db.library_seen('A',mark=True)
         save=self.home/'game'
         save.mkdir()
@@ -130,6 +145,42 @@ class Preparation(unittest.TestCase):
               patch.object(messagebox,'askokcancel',return_value=True),
               patch.object(messagebox,'showerror') as error):
             app.main()
+            if steam or wizard:
+                failure={'steam':expired,'steam_offline':Offline(),'wizard_quota':HTTPError(
+                    response=MagicMock(status_code=403))}.get(phase,HTTPError(response=MagicMock(status_code=401)))
+                snapshot=db.load_games()
+                with patch('steam_local.idle',return_value=True),patch.object(self.drive,'get',side_effect=failure) as attempts:
+                    if wizard:
+                        wait(lambda:shown('Google Drive conectado.'))
+                        def choose():
+                            pane=root.grab_current()
+                            if pane is None:
+                                after(30,choose)
+                                return
+                            pane.after(550,lambda:click('Cancelar'))
+                            click('Elegir una carpeta existente')
+                        after(350,choose)
+                        click('Conectar con Google')
+                    wait(lambda:attempts.called and root.grab_current() is None)
+                    elapsed=[]
+                    after(350,lambda:elapsed.append(True))
+                    wait(lambda:elapsed)
+                    attempts.assert_called_once()
+                self.assertEqual(browser.call_count,int(wizard))
+                self.assertEqual(db.last_account(),'A')
+                self.assertEqual(db.root_for('A'),None if wizard else dict(id=parent['id'],name='SavePhoenix'))
+                self.assertEqual(db.load_games(),snapshot)
+                self.assertEqual(slot.read_text(),'second')
+                self.assertEqual((Path(g['cloud'])/first).read_bytes(),next(iter(self.drive.payloads.values())))
+                self.assertEqual(shown(authorize),phase in ('steam','wizard'))
+                if phase in ('steam','wizard'):
+                    self.assertFalse(shown('Google Drive conectado.'))
+                    self.assertFalse(shown('Copias sincronizadas con Google Drive.'))
+                    click(sync)
+                    token.refresh.assert_called_once()
+                else:
+                    self.assertTrue(shown('Google Drive conectado.'))
+                return
             if phase=='folder':
                 with patch.object(self.drive,'get',side_effect=expired):
                     wait(lambda:shown(authorize))

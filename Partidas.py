@@ -983,6 +983,7 @@ def _window(cfg,marker):
         account_state='authorize'
         retry_drive.pack_forget()
         show_account()
+        show_monitor()
         notice=tr('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.')
         status.config(text=notice)
         return notice
@@ -1068,6 +1069,10 @@ def _window(cfg,marker):
             def done(value):
                 nonlocal busy
                 busy=False
+                if isinstance(value,Exception) and session is connection and nube.login_failure(value)=='authorization':
+                    require_authorization()
+                    if not cancelled.is_set():close()
+                    return
                 if cancelled.is_set():return
                 cancel.config(state='normal')
                 if isinstance(value,drive_folders.ChooseRoot):
@@ -1152,7 +1157,7 @@ def _window(cfg,marker):
         finally:
             zip_job=False
             if parent is not root and parent.winfo_exists():parent.grab_set()
-        if not selected and not current:
+        if not selected and not current and session is connection:
             status.config(text=tr('Google Drive conectado. Elegí el destino en Configuración → Google Drive → Cambiar carpeta.'))
         if selected and selected[0]!='default':
             show_account()
@@ -1532,7 +1537,11 @@ def _window(cfg,marker):
         def finish(result):
             nonlocal login_job,steam_next
             try:
-                if not result or isinstance(result,Exception) or not valid():return
+                if isinstance(result,Exception):
+                    if session is connection and nube.login_failure(result)=='authorization':
+                        require_authorization()
+                    return
+                if not result or not valid():return
                 expires,items,item=result
                 steam_cache[scope]=(expires,items)
                 if not item or root.grab_current() is not None:return
@@ -2553,7 +2562,9 @@ def _window(cfg,marker):
             if g.get('pending_upload'):
                 notes.append(tr('Copia local verificada · sincronización pendiente'))
             elif g.get('id') and g.get('synced_id')==g.get('id'):
-                if 'account' in g:notes.append(tr('Copias sincronizadas con Google Drive.'))
+                if 'account' in g:
+                    if connection and connection[1]['permissionId']==g['account']:
+                        notes.append(tr('Copias sincronizadas con Google Drive.'))
                 elif g.get('mirror'):notes.append(tr('Carpeta actualizada. Confirmá la subida en tu proveedor.'))
             if g.get('account') and account_state=='authorize':
                 notes.append(tr('Volvé a autorizar Google Drive.'))
