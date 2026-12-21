@@ -1,7 +1,8 @@
-SavePhoenix | Beta privada - Conservacion 01 | Windows 10/11 x64
+SavePhoenix | Beta privada - Conservacion 02 | Windows 10/11 x64
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
+Kit ES/EN · Guías/docs/voluntarios/
 
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
 2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.

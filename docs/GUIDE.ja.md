@@ -1,4 +1,4 @@
-# SavePhoenix 日本語ガイド · Beta privada - Conservacion 01
+# SavePhoenix 日本語ガイド · Beta privada - Conservacion 02
 
 7 言語に対応した非公開テスト版のガイドです。GitHub の「Code」からダウンロードできる ZIP はソースコードです。
 

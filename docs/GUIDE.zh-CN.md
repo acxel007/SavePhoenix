@@ -1,6 +1,6 @@
-# SavePhoenix 简体中文快速指南 · Beta privada - Conservacion 01
+# SavePhoenix 简体中文快速指南 · Beta privada - Conservacion 02
 
-**Beta privada - Conservacion 01 · 内测开发分支**。本版本支持七种语言。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
+**Beta privada - Conservacion 02 · 内测开发分支**。本版本支持七种语言。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
 
 **存档保护**　导入或恢复前，如果 PG 索引损坏、重复或路径有歧义，SavePhoenix 会停止操作。16 MiB 的大小限制仅适用于 `index.json`。如果向多个位置恢复存档时发生中断，修复过程中会先检查恢复日志、所有目标位置和恢复前的副本，再移动文件。如果检查失败，请保持游戏关闭，保留文件和恢复日志，确保所有位置都能访问后再重试。
 

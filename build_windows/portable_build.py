@@ -90,6 +90,9 @@ def stage_resources(stage, desktop=None):
         'google-account-menu.png', 'portable-zip.png', 'main.zh-CN.png', 'library.zh-CN.png', 'main.ja.png', 'library.ja.png',
     ):
         shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
+    (docs / 'docs' / 'voluntarios').mkdir()
+    for name in ('TESTERS-PRIVADOS.md', 'TESTERS-PRIVADOS.en.md'):
+        shutil.copy2(SOURCE / 'docs' / 'voluntarios' / name, docs / 'docs' / 'voluntarios' / name)
     (docs / 'build_windows').mkdir()
     shutil.copy2(HERE / 'README.md', docs / 'build_windows' / 'README.md')
     for name in ("LEEME.txt", "README.md", "README.en.md", "README.pt.md"):

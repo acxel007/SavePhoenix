@@ -1,6 +1,10 @@
-# SavePhoenix · Beta privada - Conservacion 01 · Prueba rápida
+# SavePhoenix · Beta privada - Conservacion 02 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Conservacion01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Conservacion 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Conservacion01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Conservacion 02**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Conservacion02-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+
+Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un cierre confirmado. El informe local distingue errores del monitor y del respaldo automático. Si falla el guardado del perfil, el reintento reutiliza el ZIP verificado si la partida sigue igual. También se corrigió un cierre intermitente al volver a abrir la Biblioteca de Drive.
+
+[Kit para voluntarios](voluntarios/TESTERS-PRIVADOS.md) · [English test kit](voluntarios/TESTERS-PRIVADOS.en.md)
 
 Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las preferencias guardadas; para probar como usuario nuevo, usá otro perfil de Windows. Empezá con archivos inventados fuera de carpetas sincronizadas. Los ZIP de respaldo no están cifrados.
 

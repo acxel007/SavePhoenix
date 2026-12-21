@@ -1,14 +1,17 @@
-SavePhoenix | Beta privada - Conservacion 01 para Windows x64
+SavePhoenix | Beta privada - Conservacion 02 para Windows x64
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías en docs/GUIA.md, docs/GUIDE.en.md, docs/GUIDE.fr.md y docs/GUIDE.de.md.
 Português en README.pt.md. 简体中文 en docs/GUIDE.zh-CN.md. 日本語 en docs/GUIDE.ja.md.
 
+Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un cierre confirmado. El informe local distingue errores del monitor y del respaldo automático. Si falla el guardado del perfil, el reintento reutiliza el ZIP verificado si la partida sigue igual. También se corrigió un cierre intermitente al volver a abrir la Biblioteca de Drive.
+Kit de prueba en español e inglés en docs/voluntarios/.
+
 Extraé todo el ZIP. Abrí SavePhoenix.exe. Probá primero en modo local con una
 carpeta de partidas ficticias y otra de copias. No necesitás instalar Python
 para usar el paquete portable. Leé README.md antes de restaurar partidas reales.
 
-PRUEBA DE CONSERVACION 01
+PRUEBA DE CONSERVACION 02
 
 Prueba de 10–15 min en PC y Legion Go por USB, pendiente en Windows real.
 Seguí docs/PRUEBA-RAPIDA.md con datos ficticios. Las métricas son voluntarias.

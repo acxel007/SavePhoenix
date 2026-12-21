@@ -1,10 +1,14 @@
-# SavePhoenix · Beta privada - Conservacion 01 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Conservacion 02 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Conservacion 01 · base `d784a2f`**. Pasaron 196 pruebas en Linux con Tk y datos ficticios. Se probaron índices PG inválidos, falta de espacio simulada y recuperación con varias ubicaciones. Si la segunda copia previa era inválida, la primera ubicación quedó intacta. Tras un bloqueo simulado al mover archivos, el registro permitió reintentar. Falta el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md) en Windows físico, Legion Go, USB, Steam y Drive reales.
+**Conservacion 02 · código `47b4e00`**. Pasaron 198 pruebas en Linux con Tk y datos ficticios. Se simularon errores del monitor y de persistencia del respaldo. Se comprobó el reintento sin duplicados y la liberación de las casillas de Biblioteca en el hilo de Tk. Quedan pendientes las [pruebas físicas con voluntarios](voluntarios/TESTERS-PRIVADOS.md).
 
-**Conservacion 01 · application baseline `d784a2f`**. All 196 tests passed on Linux with Tk and fixtures, including invalid PG indexes, simulated disk exhaustion and multi-location recovery. An invalid second prior copy left the first location untouched. A simulated move failure preserved the journal for retry. Physical Windows, Legion Go, USB, Steam and live Drive checks are pending.
+**Conservacion 02 · application baseline `47b4e00`**. All 198 tests passed on Linux with Tk and fixtures. Tests simulated monitor and backup persistence failures, verified retries without duplicates and checked that Library checkbox variables were released on the Tk thread. [Volunteer hardware checks](voluntarios/TESTERS-PRIVADOS.en.md) are pending.
+
+**Histórico · Conservacion 01 · base `d784a2f`**. Pasaron 196 pruebas en Linux con Tk y datos ficticios. Se probaron índices PG inválidos, falta de espacio simulada y recuperación con varias ubicaciones. Si la segunda copia previa era inválida, la primera ubicación quedó intacta. Tras un bloqueo simulado al mover archivos, el registro permitió reintentar. Falta el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md) en Windows físico, Legion Go, USB, Steam y Drive reales.
+
+**Historical · Conservacion 01 · application baseline `d784a2f`**. All 196 tests passed on Linux with Tk and fixtures, including invalid PG indexes, simulated disk exhaustion and multi-location recovery. An invalid second prior copy left the first location untouched. A simulated move failure preserved the journal for retry. Physical Windows, Legion Go, USB, Steam and live Drive checks are pending.
 
 **Histórico · Internacional 02 · base `8740768`**. Pasaron 184 pruebas en Linux con Tk y datos ficticios. En cada resolución (1024×576 y 1280×800) pasaron 33 comprobaciones focalizadas con fuentes CJK.
 
@@ -60,7 +64,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Conservacion 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Conservacion 02 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 
