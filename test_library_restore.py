@@ -88,6 +88,11 @@ class LibraryRestore(unittest.TestCase):
                                ('退出登录','切换 Google 账号','创建 Google 账号'),
                                'Drive 备份库','恢复所选游戏','全选已就绪的游戏')
 
+    def test_japanese_account_and_library(self):
+        self.localized_library('ja','Google ドライブに接続しました。','現在のユーザー',
+                               ('ログアウト','Google アカウントを切り替え','Google アカウントを作成'),
+                               'ドライブのライブラリ','選択したゲームを復元','準備完了のゲームをすべて選択')
+
     def localized_library(self,lang,status,user,actions,library,restore,select):
         import gc
         from test_main_window import descendants

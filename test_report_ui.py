@@ -30,7 +30,7 @@ class ReportPrivacy(unittest.TestCase):
         self.addCleanup(root.destroy)
         root.geometry('200x100')
         root.update()
-        for lang in ('es', 'en', 'pt', 'fr', 'de', 'zh-CN'):
+        for lang in ('es', 'en', 'pt', 'fr', 'de', 'zh-CN', 'ja'):
             with self.subTest(lang=lang), patch.object(idiomas, 'current', lang), tempfile.TemporaryDirectory() as tmp:
                 self.exercise(root, Path(tmp))
 
@@ -127,7 +127,7 @@ class ReportPrivacy(unittest.TestCase):
             self.skipTest(str(exc))
         self.addCleanup(root.destroy)
         root.update()
-        for lang in ('es','en','pt','fr','de','zh-CN'):
+        for lang in ('es','en','pt','fr','de','zh-CN','ja'):
             with self.subTest(lang=lang), patch.object(idiomas,'current',lang), tempfile.TemporaryDirectory() as tmp:
                 self.session_cases(root,Path(tmp))
 

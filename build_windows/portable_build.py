@@ -85,9 +85,9 @@ def stage_resources(stage, desktop=None):
     docs.mkdir()
     (docs / 'docs').mkdir()
     for item in (
-        'GUIA.md', 'GUIDE.en.md', 'GUIDE.fr.md', 'GUIDE.de.md', 'GUIDE.zh-CN.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
+        'GUIA.md', 'GUIDE.en.md', 'GUIDE.fr.md', 'GUIDE.de.md', 'GUIDE.zh-CN.md', 'GUIDE.ja.md', 'PRUEBA-RAPIDA.md', 'PRUEBAS.md', 'REFERENCIAS.md', 'UBICACIONES.md',
         'arcade.png', 'configurar-juego.png', 'drive-library.png', 'drive-ready.png',
-        'google-account-menu.png', 'portable-zip.png', 'main.zh-CN.png', 'library.zh-CN.png',
+        'google-account-menu.png', 'portable-zip.png', 'main.zh-CN.png', 'library.zh-CN.png', 'main.ja.png', 'library.ja.png',
     ):
         shutil.copy2(SOURCE / 'docs' / item, docs / 'docs' / item)
     (docs / 'build_windows').mkdir()

@@ -319,7 +319,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(accept.call_args.args[1]['locations'][1]['path'],str(hades))
         def background(task,done):
             done(task())
-        for lang in ('es','en','pt','fr','de','zh-CN'):
+        for lang in ('es','en','pt','fr','de','zh-CN','ja'):
             steps=[]
             errors.clear()
             with (self.subTest(lang=lang),patch.object(idiomas,'current',lang),

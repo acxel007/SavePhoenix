@@ -38,14 +38,14 @@ class PortableBuild(unittest.TestCase):
         self.assertTrue(catalog)
         # Spanish keys carry the source text. All four translations ship together.
         for key, translations in catalog.items():
-            self.assertEqual(set(translations), {'en', 'pt', 'fr', 'de', 'zh-CN'}, key)
+            self.assertEqual(set(translations), {'en', 'pt', 'fr', 'de', 'zh-CN', 'ja'}, key)
         self.assertEqual((app/'version_savephoenix.py').read_bytes(),
                          (build.SOURCE/'version_savephoenix.py').read_bytes())
         self.assertEqual(metricas.VERSION, VERSION)
         self.assertIn(VERSION, diagnostico.report_text(VERSION))
         guides = tree/'Guías'
         for name in ('README.md','README.en.md','README.pt.md','LEEME.txt','build_windows/README.md',
-                     'docs/GUIA.md','docs/GUIDE.en.md','docs/GUIDE.fr.md','docs/GUIDE.de.md', 'docs/GUIDE.zh-CN.md','docs/PRUEBA-RAPIDA.md','docs/PRUEBAS.md'):
+                     'docs/GUIA.md','docs/GUIDE.en.md','docs/GUIDE.fr.md','docs/GUIDE.de.md', 'docs/GUIDE.zh-CN.md', 'docs/GUIDE.ja.md','docs/PRUEBA-RAPIDA.md','docs/PRUEBAS.md'):
             text = (guides/name).read_text(encoding='utf-8')
             self.assertIn(VERSION, text.splitlines()[0])
             if 'README' in name or 'RAPIDA' in name:
