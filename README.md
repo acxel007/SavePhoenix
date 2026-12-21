@@ -2,7 +2,7 @@
 
 **Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
 
-**Cinco idiomas** · Español · English · Português (Brasil) · Français · Deutsch
+**Seis idiomas** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文
 
 En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir entre Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II y Fallout 4. Revisá la ruta sugerida para las partidas. Para otros juegos usá **+ Carpeta** o **+ Archivos**. Si Drive pide autorización, comprobá el ZIP local, volvé a conectar la misma cuenta y revisá la carpeta antes de sincronizar.
 
@@ -12,7 +12,7 @@ En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir e
 
 [**Prueba rápida · Internacional 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
-**Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md)
+**Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md) · [简体中文](docs/GUIDE.zh-CN.md)
 
 Respalda partidas de PC, conserva versiones anteriores y permite mover el progreso entre una computadora y una Legion Go.
 

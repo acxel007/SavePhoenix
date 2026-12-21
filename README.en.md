@@ -2,7 +2,7 @@
 
 **This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip` and open `SavePhoenix.exe`.
 
-**Five languages** · Español · English · Português (Brasil) · Français · Deutsch
+**Six languages** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文
 
 Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II and Fallout 4. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
 
@@ -14,7 +14,7 @@ Use **Find known saves → Choose by title without Steam** for Stardew Valley, F
 
 Use **F11** for full screen and **Esc** to return to the medium window. In Game settings choose automatic, manual or disabled. Use a private local cache and a separate synced folder. Before playing on the other PC, wait for New version ready, then apply it while the game is closed.
 
-[Español](README.md) · **English** · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md)
+[Español](README.md) · **English** · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md) · [简体中文](docs/GUIDE.zh-CN.md)
 
 Back up PC game saves, including manually installed games. SavePhoenix works with save files; it does not change game licensing. This development candidate is not a public release.
 

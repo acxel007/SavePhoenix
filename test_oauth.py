@@ -68,8 +68,9 @@ class OAuthTests(unittest.TestCase):
             nube._browser_login(flow,timeout=0.01)
 
     def test_return_languages(self):
-        for lang,word in [('es','confirmar la conexión'),('en','confirm the connection'),('pt','confirmar a conexão'),('fr','confirmer la connexion'),('de','Verbindung zu bestätigen')]:
+        for lang,word in [('es','confirmar la conexión'),('en','confirm the connection'),('pt','confirmar a conexão'),('fr','confirmer la connexion'),('de','Verbindung zu bestätigen'),('zh-CN','确认连接')]:
             with patch('idiomas.current',lang):
+                self.assertIn(f'<html lang="{lang}">',nube._return_page(False,'demo').decode())
                 self.assertIn(word,nube._return_page(False,'demo').decode())
                 self.assertNotIn(word,nube._return_page(True,'demo').decode())
 

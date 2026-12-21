@@ -139,6 +139,10 @@ class ManualData(unittest.TestCase):
         with patch.object(idiomas,'current','de'):
             self.manual_workflow()
 
+    def test_chinese_manual_workflow(self):
+        with patch.object(idiomas,'current','zh-CN'):
+            self.manual_workflow()
+
     def manual_workflow(self):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))

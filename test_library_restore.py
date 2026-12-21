@@ -83,6 +83,11 @@ class LibraryRestore(unittest.TestCase):
                                ('Abmelden','Google-Konto wechseln','Google-Konto erstellen'),
                                'Drive-Bibliothek','Auswahl wiederherstellen','Alle bereiten Spiele auswählen')
 
+    def test_chinese_account_and_library(self):
+        self.localized_library('zh-CN','已连接 Google Drive。','当前用户',
+                               ('退出登录','切换 Google 账号','创建 Google 账号'),
+                               'Drive 备份库','恢复所选游戏','全选已就绪的游戏')
+
     def localized_library(self,lang,status,user,actions,library,restore,select):
         import gc
         from test_main_window import descendants

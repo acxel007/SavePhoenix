@@ -2,7 +2,7 @@
 
 **Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip` e abra `SavePhoenix.exe`.
 
-**Cinco idiomas** · Español · English · Português (Brasil) · Français · Deutsch
+**Seis idiomas** · Español · English · Português (Brasil) · Français · Deutsch · 简体中文
 
 A validação física desta beta no Windows, no Legion Go e com USB e Drive reais ainda está pendente. Use dados fictícios. Para jogos fora do catálogo, use **+ Pasta** ou **+ Arquivos**.
 
@@ -14,7 +14,7 @@ A validação física desta beta no Windows, no Legion Go e com USB e Drive reai
 
 **F11** alterna a tela cheia. **Esc** volta à janela média. Em Configurar jogo, escolha o modo automático, manual ou desativado. Mantenha o histórico local separado da pasta sincronizada. Antes de jogar no outro dispositivo, aguarde Nova versão pronta e aplique com o jogo fechado.
 
-[Español](README.md) · [English](README.en.md) · **Português (Brasil)** · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md)
+[Español](README.md) · [English](README.en.md) · **Português (Brasil)** · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md) · [简体中文](docs/GUIDE.zh-CN.md)
 
 Esta versão é uma candidata de desenvolvimento, não um lançamento público. Faça cópias de jogos de PC, inclusive os instalados manualmente, sem alterar a licença do jogo.
 

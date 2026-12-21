@@ -232,6 +232,12 @@ def shell(root):
     book=ttk.Notebook(right)
     book.pack(fill='both',expand=True)
     log,settings=[ttk.Frame(book,padding=12) for i in range(2)]
+    if compact:
+        # Allow taller system fonts (including CJK) without clipping restore actions.
+        style = ttk.Style(root)
+        style.configure('TButton', padding=(8, 2))
+        style.configure('TNotebook.Tab', padding=(16, 3))
+        log.configure(padding=(12, 4))
     book.add(log,text=tr('Historial'))
     book.add(settings,text=tr('Automatización'))
     intro=welcome(right)

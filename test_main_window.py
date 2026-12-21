@@ -92,12 +92,15 @@ class MainWindow(unittest.TestCase):
                     self.assertGreaterEqual(history.winfo_height(),40)
                     visible(status)
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
-            for code,label,closed in [('fr','Sauvegarder','jeu est fermé'),('de','Jetzt sichern','Spiel beendet')]:
+            for code,label,closed in [('fr','Sauvegarder','jeu est fermé'),('de','Jetzt sichern','Spiel beendet'),('zh-CN','立即备份','游戏已退出')]:
                 language.current(list(idiomas.names).index(code))
                 language.event_generate('<<ComboboxSelected>>')
                 settle()
                 self.assertEqual(idiomas.detect(),code)
                 self.assertEqual(controls['Respaldar ahora']['text'],label)
+                if code=='zh-CN':
+                    visible(controls['Restaurar versión seleccionada'])
+                    self.assertGreaterEqual(history.winfo_height(),40)
                 slot=save/'level.txt'
                 slot.write_text('niveau 2')
                 with patch('tkinter.messagebox.askyesno',side_effect=[False,True]) as confirm:

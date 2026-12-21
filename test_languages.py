@@ -35,11 +35,29 @@ class Languages(unittest.TestCase):
         def fields(s):
             return sorted((k,fmt,conv) for _,k,fmt,conv in string.Formatter().parse(s) if k is not None)
         for key, values in idiomas.catalog.items():
-            self.assertEqual(set(values), {'en','pt','fr','de'})
+            self.assertEqual(set(values), {'en','pt','fr','de','zh-CN'})
             for text in values.values():
                 self.assertTrue(text.strip())
                 self.assertEqual(fields(key),fields(text))
                 self.assertEqual(key.count('\n'),text.count('\n'))
+
+    def test_chinese_locale_and_report(self):
+        import diagnostico
+        with patch.object(idiomas,'os') as system, patch('idiomas.locale.getlocale') as locale:
+            system.name='posix'
+            for value in ('zh_CN','zh-CN','zh_Hans_CN','zh_SG'):
+                locale.return_value=(value,'UTF-8')
+                self.assertEqual(idiomas.detect(),'zh-CN')
+            locale.return_value=('zh_TW','UTF-8')
+            self.assertEqual(idiomas.detect(),'es')
+            system.name='nt'
+            with patch('ctypes.windll',create=True) as api:
+                api.kernel32.GetUserDefaultUILanguage.return_value=0x0804
+                self.assertEqual(idiomas.detect(),'zh-CN')
+        idiomas.select('zh-CN')
+        self.assertEqual(idiomas.detect(),'zh-CN')
+        self.assertIn('用户留言：',diagnostico.report_text('Demo','测试'))
+        self.assertIn('本地诊断',diagnostico.report_text('Demo','测试'))
 
     def test_french_locale_and_fallback(self):
         with patch.object(idiomas, 'os') as system, patch('idiomas.locale.getlocale') as locale:

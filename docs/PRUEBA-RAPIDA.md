@@ -36,7 +36,7 @@ Con la escala que usás normalmente, probá **Ventana media → Pantalla complet
 
 ## Idiomas y búsqueda opcional
 
-Cambiá el idioma en la parte superior. Probá Español, English, Português (Brasil), Français y Deutsch. Al reiniciar debe mantenerse la última elección.
+Cambiá el idioma en la parte superior. Probá Español, English, Português (Brasil), Français, Deutsch y 简体中文. Al reiniciar debe mantenerse la última elección.
 
 En **Agregar → Agregar juego → Buscar partidas conocidas**, se abre un menú sin consultar Steam. Cancelá y verificá que tus campos sigan intactos. Volvé a abrirlo. Con **Elegir por nombre sin Steam** elegí uno de los seis títulos (Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II y Fallout 4) y pulsá **Buscar carpeta**. Revisá ruta y fuente. Cancelá sin guardar. Una carpeta antigua no prueba que el juego siga instalado. Si no hay coincidencias, usá **+ Carpeta** o **+ Archivos**.
 
