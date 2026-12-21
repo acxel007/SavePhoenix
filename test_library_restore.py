@@ -6,6 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 import unittest
+import weakref
 from unittest.mock import patch
 
 import Partidas as app
@@ -175,15 +176,27 @@ class LibraryRestore(unittest.TestCase):
         def boxes():
             return [w for w in widgets(root.grab_current()) if isinstance(w,ttk.Checkbutton)]
 
+        variables=[]
+        boolean=tk.BooleanVar
+        def track_variable(master=None,*args,**kwargs):
+            var=boolean(master,*args,**kwargs)
+            if isinstance(master,tk.Toplevel):
+                variables.append(weakref.ref(var))
+            return var
+
         def finish():
             wait(lambda:any(isinstance(w,ttk.Label) and str(w.cget('text')).startswith('Revisá el resultado')
                             for w in widgets(root)))
             pane=root.grab_current()
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+            # Closed dialogs must release Tk variables before another worker can collect them.
+            self.assertTrue(variables)
+            self.assertFalse(any(ref() is not None for ref in variables))
+            variables.clear()
 
         def slot(name):return Path(self.games[name]['save'])/'slot'
         action='Restaurar seleccionados'
-        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+        with (patch.object(tk,'BooleanVar',track_variable),patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch('nube.connect',return_value=self.conn),
               patch.object(messagebox,'askyesno',return_value=True) as confirm,
@@ -200,6 +213,11 @@ class LibraryRestore(unittest.TestCase):
             self.assertTrue(all(not w.instate(['selected']) for w in boxes()))
             self.assertTrue(boxes()[3].instate(['disabled']))
             boxes()[0].invoke()
+            with patch.object(messagebox,'askyesno',return_value=False) as decline:
+                button(action).invoke()
+                decline.assert_called_once()
+                self.assertTrue(boxes()[0].instate(['selected']))
+                self.assertFalse(slot('A').exists())
             button(action).invoke()
             finish()
             self.assertEqual(slot('A').read_text(),'A')

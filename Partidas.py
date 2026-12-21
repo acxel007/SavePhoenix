@@ -1820,9 +1820,11 @@ def _window(cfg,marker):
         def select_all():
             for var,*_ in ready_rows:var.set(True)
         def restore_selected(done):
-            chosen=[row for row in ready_rows if row[0].get()]
+            # A failed batch may retain its frames until GC runs on a worker.
+            # Keep Tk variable ownership in ready_rows, cleared by leave() on the UI thread.
+            chosen=[(item,value,label) for var,item,value,label in ready_rows if var.get()]
             if not chosen:return 'cancel'
-            summary='\n'.join(f'{v[0]} · {v[1]}' for _,_,v,_ in chosen)
+            summary='\n'.join(f'{v[0]} · {v[1]}' for _,v,_ in chosen)
             if not msg.askyesno('SavePhoenix',tr('¿Aplicar estas versiones con los juegos cerrados?')+'\n'+summary,parent=pane):return 'cancel'
             lock()
             note.config(text=tr('Verificando respaldos…'))
@@ -1831,13 +1833,13 @@ def _window(cfg,marker):
         def advance(pending,done,failed=False,stop=False):
             nonlocal busy
             if stop:
-                for _,_,_,label in pending:label.config(text=tr('Omitido')+' · '+unavailable)
+                for _,_,label in pending:label.config(text=tr('Omitido')+' · '+unavailable)
             if stop or not pending:
                 done('error' if failed or stop else 'ok')
                 busy=False
                 note.config(text=tr('Revisá el resultado de cada juego. Cerrá y volvé a abrir para actualizar.'))
                 return
-            _,item,expected,label=pending.pop(0)
+            item,expected,label=pending.pop(0)
             name,version,_=expected
             from copy import deepcopy
             snapshot=deepcopy(games)
