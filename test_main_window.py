@@ -21,6 +21,102 @@ def descendants(widget):
 
 
 class MainWindow(unittest.TestCase):
+    def test_monitor_diagnostic_episodes(self):
+        import diagnostico
+        import errno
+        try:
+            root=tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        ticks=[]
+        after=root.after
+        def schedule(ms,fn,*args):
+            if getattr(fn,'__name__','')=='watch_tick':
+                ticks.append(fn)
+                return
+            return after(ms,fn,*args)
+
+        with (tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,LOCALAPPDATA=tmp,HOME=tmp),
+              patch.object(Path,'home',return_value=Path(tmp)),patch.object(idiomas,'current','es'),
+              patch.object(idiomas,'settings',Path(tmp)/'language'),patch.object(tk,'Tk',return_value=root),
+              patch.object(root,'mainloop'),patch.object(root,'after',side_effect=schedule),
+              patch('nube.credentials_path',return_value=Path(tmp)/'absent'),
+              patch.object(Partidas,'monitor_supported',return_value=True),
+              patch('vigilancia.snapshot') as snapshot,patch.dict(diagnostico._counts,clear=True),
+              patch.object(Partidas,'backup_on_close',wraps=Partidas.backup_on_close) as backup):
+            save,cache,exe=(Path(tmp)/n for n in ('save','history','private.exe'))
+            save.mkdir()
+            cache.mkdir()
+            exe.touch()
+            (save/'level').write_text('1')
+            key=str(exe)
+            ProfileDB().save_games({'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
+                mode='manual',observe=True,pending_backup=True)})
+            snapshot.return_value={key:False}
+            Partidas.main()
+            root.update_idletasks()
+            def labels():
+                return [w.cget('text') for w in descendants(root) if isinstance(w,ttk.Label)]
+            def report():
+                return diagnostico.report_text('Test')
+            def tick():
+                ticks.pop()()
+                root.update_idletasks()
+            with patch.object(Partidas,'time') as clock:
+                clock.monotonic.return_value=time.monotonic()+10
+                snapshot.side_effect=RuntimeError('PrivateGame '+key)
+                tick()
+                tick()
+                backup.assert_not_called()
+                self.assertIn('Error del monitor. Se reintentará.',labels())
+                self.assertIn('Aún no pude confirmar el estado del juego.',labels())
+                self.assertIn('error_monitor: 1',report())
+                snapshot.side_effect=None
+                snapshot.return_value={key:None}
+                tick()
+                backup.assert_not_called()
+                snapshot.return_value={key:False}
+                backup.side_effect=OSError(errno.ENOSPC,'PrivateGame',key)
+                tick()
+                tick()
+                self.assertEqual(backup.call_count,1)
+                self.assertTrue(any(t.startswith('Respaldo pendiente para') for t in labels()))
+                self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+                clock.monotonic.return_value+=31
+                tick()
+                self.assertEqual(backup.call_count,2)
+                self.assertIn('error_respaldo_automatico: 1',report())
+                self.assertFalse(list(cache.glob('PG-*.zip')))
+                backup.side_effect=None
+                clock.monotonic.return_value+=31
+                tick()
+                self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+                snapshot.side_effect=RuntimeError(key)
+                tick()
+                self.assertIn('error_monitor: 2',report())
+                snapshot.side_effect=None
+                backup.side_effect=OSError(errno.ENOSPC,'PrivateGame',key)
+                with patch('vigilancia.time') as timer:
+                    timer.monotonic.return_value=100
+                    snapshot.return_value={key:True}
+                    tick()
+                    snapshot.return_value={key:False}
+                    tick()
+                    timer.monotonic.return_value+=6
+                    snapshot.side_effect=RuntimeError(key)
+                    tick()
+                    snapshot.side_effect=None
+                    timer.monotonic.return_value+=2
+                    tick()
+                    self.assertEqual(backup.call_count,3)
+                    timer.monotonic.return_value+=8
+                    tick()
+                self.assertIn('error_respaldo_automatico: 2',report())
+                for private in ('PrivateGame',tmp,'private.exe','Traceback'):
+                    self.assertNotIn(private,report())
+
     def test_backup_footer_and_window_modes(self):
         try:
             root=tk.Tk()

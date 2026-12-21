@@ -15,7 +15,7 @@ CODES = frozenset({
     'conflicto', 'sin_conexion', 'subida_pendiente', 'respaldo_pendiente',
     'error_base_datos', 'error_lectura', 'error_restauracion', 'error_sincronizacion',
     'cambios_locales', 'ejecutable_no_detectado', 'credenciales_no_disponibles',
-    'error_inesperado',
+    'error_inesperado', 'error_monitor', 'error_respaldo_automatico',
 })
 MAX_PHOTOS = 3
 MAX_PHOTO_BYTES = 5 * 1024 * 1024

@@ -918,6 +918,8 @@ def _window(cfg,marker):
     watcher=None
     monitor_states={}
     retry_backup={}
+    monitor_failed=False
+    failed_backups=set()
     retry_upload={}
     retry_external={}
     monitor_timer=None
@@ -2691,8 +2693,17 @@ def _window(cfg,marker):
 
     def monitor_frame_tick():
         nonlocal upload_job,connection,deferred_refresh
+        if failed_backups:failed_backups.intersection_update(games)
         exes=set(observed())
-        states=vigilancia.snapshot(exes) if exes else {}
+        try:
+            states=vigilancia.snapshot(exes) if exes else {}
+        except Exception:
+            # A missed sample breaks the confirmed quiet interval.
+            monitor_states.clear()
+            monitor_states.update(dict.fromkeys(exes))
+            watcher.update(monitor_states)
+            show_monitor()
+            raise
         monitor_states.clear()
         monitor_states.update(states)
         closed=set(watcher.update(states))
@@ -2751,11 +2762,16 @@ def _window(cfg,marker):
                     g.pop('pending_backup',None)
                     retry_upload.pop(name,None)
                     save_settings()
-                    status.config(text=tr('Respaldo automático listo: {name}').format(name=name))
-                    if pick.get()==name:refresh()
                 except (OSError,ValueError,RuntimeError,zipfile.BadZipFile):
+                    if name not in failed_backups:
+                        diagnostico.record('error_respaldo_automatico')
+                        failed_backups.add(name)
                     retry_backup[name]=now+30
                     status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
+                else:
+                    failed_backups.discard(name)
+                    status.config(text=tr('Respaldo automático listo: {name}').format(name=name))
+                    if pick.get()==name:refresh()
         for name,g in games.items():
             if login_job or upload_job is not None or root.grab_current() is not None:break
             if (g.get('external',{}).get('pending') and g.get('mode')!='off' and not g.get('trial')
@@ -2778,10 +2794,17 @@ def _window(cfg,marker):
         prepare_pending()
         check_steam(now)
     def watch_tick():
-        nonlocal monitor_timer
+        nonlocal monitor_timer,monitor_failed
         try: monitor_frame_tick()
         except Exception:
+            if not monitor_failed:diagnostico.record('error_monitor')
+            monitor_failed=True
             status.config(text=tr('Error del monitor. Se reintentará.'))
+        else:
+            if monitor_failed and all(v is not None for v in monitor_states.values()):
+                monitor_failed=False
+                if status.cget('text')==tr('Error del monitor. Se reintentará.'):
+                    status.config(text='')
         finally: monitor_timer=root.after(3500,watch_tick)
     def close():
         if zip_job:
