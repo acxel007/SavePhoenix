@@ -1,5 +1,6 @@
-SavePhoenix | Beta privada - Feedback 01 | Windows 10/11 x64
+SavePhoenix | Beta privada - Internacional 01 | Windows 10/11 x64
 
+Español · English · Português (Brasil) · Français · Deutsch
 Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
 
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
@@ -25,3 +26,9 @@ installation is required. Use test saves first. See Guías/README.en.md.
 PT: Extraia todo o ZIP e depois abra SavePhoenix.exe. Não é necessário
 instalar Python nem usar privilégios de administrador. Use partidas de
 teste primeiro. Veja Guías/README.pt.md.
+
+FR : Extrayez tout le ZIP et ouvrez SavePhoenix.exe. Utilisez des données
+fictives. Consultez Guías/docs/GUIDE.fr.md.
+
+DE: Entpacke das gesamte ZIP und öffne SavePhoenix.exe. Verwende Testdaten.
+Die Anleitung findest du unter Guías/docs/GUIDE.de.md.

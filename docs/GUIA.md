@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Feedback 01 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Internacional 01 · Guía para pasar de la PC a la Legion Go
 
 [English](GUIDE.en.md) · [Inicio](../README.md) · [Pruebas realizadas](PRUEBAS.md)
 
@@ -6,7 +6,7 @@
 
 **Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
-**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive normalmente vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva.
+**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Si el permiso vence o se revoca, se pausan los reintentos de esa sesión hasta que elijas **Conectar con Google**. Sin red, recuperá la conexión. Ante un error 403, comprobá permisos y cuota.
 
 ## Perfiles locales
 
@@ -23,7 +23,7 @@
 
 Extraé **todo** el ZIP portable de Windows x64 en una ubicación permanente de cada equipo. Abrí **SavePhoenix.exe**. Mantené juntas las carpetas `app`, `runtime` y el ejecutable. No necesitás instalar Python. El ZIP de código de GitHub sirve para desarrollar y compilar.
 
-Seleccioná el idioma arriba a la derecha. **Ventana media** vuelve a la vista de escritorio. **F11** alterna pantalla completa y **Esc** sale de ella. **Minimizar** deja activo el monitor. Para que arranque minimizado al iniciar sesión, usá **Alternar inicio con Windows**. Volvé a pulsarlo para desactivarlo. Desactivalo antes de mover la aplicación.
+Elegí arriba a la derecha entre español, inglés, portugués de Brasil, francés y alemán. **Ventana media** vuelve a la vista de escritorio. **F11** alterna pantalla completa y **Esc** sale de ella. **Minimizar** deja activo el monitor. Para que arranque minimizado al iniciar sesión, usá **Alternar inicio con Windows**. Volvé a pulsarlo para desactivarlo. Desactivalo antes de mover la aplicación.
 
 Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por primera vez se importan los perfiles de `%USERPROFILE%\.partidas-pg.json` a SQLite sin cambiar el JSON original. Conservá una copia privada de ese archivo y de tus partidas. La configuración es local en cada equipo. No sincronices ese archivo ni la carpeta del programa.
 
@@ -38,7 +38,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 
 Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
 
-### Configurar juego en la versión de desarrollo
+### Configurar juego en Internacional 01
 
 ![Editor con el ejecutable indicado, el aviso de partida faltante y Solo en esta PC seleccionado](configurar-juego.png)
 
@@ -77,7 +77,7 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
 
-Estas cuatro incorporaciones desde Cyberpunk 2077 están en desarrollo y no se incluyen en el ZIP Feedback 01 ya entregado. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
+Internacional 01 incluye los seis títulos. El portable anterior Feedback 01 incluía solo Stardew Valley y Factorio. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
 
 Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **Solo en esta PC** sin JSON. Ver una sugerencia no respalda ni restaura.
 
@@ -148,7 +148,7 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 ### Si ya sincronizaste en esta misma PC con una versión anterior
 
-La versión de desarrollo ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
+Internacional 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
 Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
@@ -270,7 +270,7 @@ En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si acti
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
 
-En **Beta privada - Feedback 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Internacional 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 

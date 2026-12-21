@@ -1,12 +1,16 @@
-# SavePhoenix · Beta privada - Feedback 01 · Windows x64
+# SavePhoenix · Beta privada - Internacional 01 · Windows x64
 
-**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Feedback01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+
+**Cinco idiomas** · Español · English · Português (Brasil) · Français · Deutsch
+
+En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir entre Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II y Fallout 4. Revisá la ruta sugerida para las partidas. Para otros juegos usá **+ Carpeta** o **+ Archivos**. Si Drive pide autorización, comprobá el ZIP local, volvé a conectar la misma cuenta y revisá la carpeta antes de sincronizar.
 
 **Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
 
-**Feedback 01** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
+**Internacional 01** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
 
-[**Prueba rápida · Feedback 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
+[**Prueba rápida · Internacional 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md)
 
@@ -68,4 +72,4 @@ Las copias no se cifran ni se borran automáticamente. No borres ZIP sueltos del
 
 ## Código y verificaciones
 
-En la versión de código fuente, `Iniciar.cmd` abre la interfaz con Python 3.11 o posterior; `Revisar.cmd` corre las pruebas. Incluyen dos equipos simulados, conflictos, restauración interrumpida, transferencias interrumpidas e idiomas (español, inglés y portugués). La primera prueba en Windows real debe usar datos ficticios. No se necesita iniciar sesión en Google para el modo local.
+En la versión de código fuente, `Iniciar.cmd` abre la interfaz con Python 3.11 o posterior; `Revisar.cmd` corre las pruebas. Incluyen dos equipos simulados, conflictos, restauración interrumpida, transferencias interrumpidas e idiomas (español, inglés, portugués, francés y alemán). La primera prueba en Windows real debe usar datos ficticios. No se necesita iniciar sesión en Google para el modo local.

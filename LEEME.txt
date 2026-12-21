@@ -1,18 +1,26 @@
-SavePhoenix | Beta privada - Feedback 01 para Windows x64
+SavePhoenix | Beta privada - Internacional 01 para Windows x64
 
-Guía ilustrada: docs/GUIA.md · English: docs/GUIDE.en.md
+Español · English · Português (Brasil) · Français · Deutsch
+Guías en docs/GUIA.md, docs/GUIDE.en.md, docs/GUIDE.fr.md y docs/GUIDE.de.md.
+Português en README.pt.md.
 
 Extraé todo el ZIP. Abrí SavePhoenix.exe. Probá primero en modo local con una
 carpeta de partidas ficticias y otra de copias. No necesitás instalar Python
 para usar el paquete portable. Leé README.md antes de restaurar partidas reales.
 
-PRUEBA DE FEEDBACK 01
+PRUEBA DE INTERNACIONAL 01
 
 Seguí docs/PRUEBA-RAPIDA.md con datos ficticios. Las métricas son voluntarias.
 Revisá el texto y autorizá fotos y métricas por separado. No hay buzón
 configurado ni envío automático. Guardá el informe fuera de partidas y
 respaldos, en una carpeta sin sincronización. Si la unidad externa configurada
 no se puede verificar, reconectala y revisá el destino antes de reintentar.
+
+En Agregar juego, usá Buscar partidas conocidas → Elegir por nombre sin Steam
+para uno de los seis títulos del catálogo. Revisá la ruta antes de confirmar.
+También podés elegir + Carpeta o + Archivos para cualquier juego.
+En Historial, usá Exportar respaldo para copiar una versión a USB. Esperá la
+confirmación antes de expulsarla. El ZIP no está cifrado.
 
 GOOGLE DRIVE DIRECTO (OPCIONAL)
 
@@ -23,12 +31,14 @@ GOOGLE DRIVE DIRECTO (OPCIONAL)
    del mantenedor. No la distribuyas. Un cliente personal importado tiene
    prioridad. Si cambiás de cliente, autorizá de nuevo y verificá el destino.
 3. Pulsá Conectar con Google y autorizá una vez por dispositivo. La app
-   intenta volver a conectar en segundo plano. Si Google vence o revoca el
-   acceso, volvé a autorizar. Los tokens se guardan en las credenciales de
+   intenta volver a conectar en segundo plano. En External/Testing con drive.file,
+   el token de actualización vence a los 7 días. Si el acceso vence o se
+   revoca, comprobá la copia local, volvé a autorizar la misma cuenta y
+   verificá la carpeta antes de sincronizar. Los tokens se guardan en las credenciales de
    Windows; no los compartás.
 4. Abrí Configuración → Google Drive y elegí una carpeta visible a la app o creá
    una. Seleccioná el mismo destino en ambas máquinas. Usá Google Drive directo
-   en cada perfil y el mismo nombre de juego en ambos equipos.
+   en el perfil. En el otro equipo, vinculá el juego desde Biblioteca de Drive.
 5. Para migrar un destino viejo, terminá las transferencias del perfil viejo,
    conservá sus ZIP y luego editá el perfil para aceptar la carpeta nueva.
    Revisá el historial en ambos equipos antes de confiarle tus partidas.

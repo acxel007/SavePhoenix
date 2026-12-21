@@ -1,8 +1,10 @@
-# SavePhoenix · Beta privada - Feedback 01 · Kurzanleitung
+# SavePhoenix · Beta privada - Internacional 01 · Kurzanleitung
 
 [Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Français](GUIDE.fr.md)
 
-Deutsch ist für die nächste private Testversion vorgesehen. Das bereits verteilte Feedback-01-Paket enthält diese Übersetzung noch nicht. Tests auf einem Windows-PC und einem Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus.
+Diese private Beta unterstützt fünf Sprachen. Español · English · Português (Brasil) · Français · Deutsch. Tests auf Windows-PC und Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus. Google-Test ist ausschließlich für autorisierte Tests durch die Projektleitung bestimmt. Gib diese Variante nicht weiter.
+
+Der Katalog umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
 
 Entpacke das Paket in einen neuen Ordner und folge der Startanleitung in ABRIR.txt. Wähle im Sprachmenü **Deutsch**. SavePhoenix merkt sich die Auswahl. Für den ersten Test brauchst du kein Google-Konto.
 
@@ -24,7 +26,7 @@ Wähle unter **Hinzufügen** die Kategorie **Anwendung** oder **Dateien/Dokument
 
 ## USB und ZIP
 
-- **Verlauf → Sicherung exportieren** kopiert die gewählte Version auf ein Laufwerk. Das ZIP ist unverschlüsselt. Richte auf dem Zielgerät ein manuelles lokales Profil mit leerem Verlauf, denselben Speicherort-IDs und den dortigen Pfaden ein. Wähle **PG-Sicherung importieren (.zip)**. Prüfe danach den Verlauf und stelle die gewünschte Version ausdrücklich wieder her.
+- **Verlauf → Sicherung exportieren** kopiert die gewählte Version auf ein Laufwerk. Das ZIP ist unverschlüsselt. Richte auf dem Zielgerät ein gleichnamiges manuelles lokales Profil mit leerem Verlauf, denselben Speicherort-IDs und den dortigen Pfaden ein. Wähle **PG-Sicherung importieren (.zip)**. Prüfe danach den Verlauf und stelle die gewünschte Version ausdrücklich wieder her.
 - Für ältere Spielstände ohne SavePhoenix-Archiv nutze **Spielstand importieren**. Das Spiel darf nur einen Speicherort haben. Prüfe Quelle und Ziel. Die lokale Kopie bleibt separat. Mit **Import wiederherstellen** kannst du sie bei beendetem Spiel übernehmen.
 - Für eine automatische Kopie aktiviere **Automatik → Externe Sicherung beim Beenden**. Bei ausstehender Sicherung schließe das ursprünglich gewählte Laufwerk an. Derselbe Laufwerksbuchstabe reicht nicht. Warte vor dem Entfernen auf die Bestätigung.
 
@@ -37,7 +39,7 @@ Die Standardversion enthält keine Google-Zugangsdaten. Fehlt die Einrichtung, f
 3. Verwende auf dem zweiten Gerät dasselbe Konto und denselben Drive-Ordner. Wähle in der **Drive-Bibliothek** bei Bedarf **Spiel verknüpfen**. Gib die lokale Startdatei und die dortigen Speicherorte an. Prüfe die IDs.
 4. Markiere nur bereite Spiele, beende sie und prüfe die Zusammenfassung vor **Auswahl wiederherstellen**. Bei Konflikten beide Versionen behalten und zuerst vergleichen. Öffne das Spiel anschließend und prüfe den Fortschritt.
 
-Bei Google OAuth im Modus External/Testing mit der Berechtigung drive.file läuft das Aktualisierungstoken nach sieben Tagen ab. Autorisiere dasselbe Konto erneut. Die lokale Sicherung bleibt erhalten. Prüfe sie im Verlauf.
+Bei Google OAuth im Modus External/Testing mit der Berechtigung drive.file läuft das Aktualisierungstoken nach sieben Tagen ab. Autorisiere dasselbe Konto erneut. Bei abgelaufenem oder widerrufenem Zugriff pausieren die Verbindungsversuche dieser Sitzung. Wähle **Mit Google verbinden** und prüfe vor der Synchronisierung den Ordner. Die lokale Sicherung bleibt erhalten. Prüfe sie im Verlauf.
 
 ## Datenschutz und Hilfe
 

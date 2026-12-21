@@ -1,17 +1,19 @@
-# SavePhoenix · Beta privada - Feedback 01 · Prueba rápida
+# SavePhoenix · Beta privada - Internacional 01 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Feedback01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Feedback 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Feedback01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Internacional 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Internacional01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las preferencias guardadas; para probar como usuario nuevo, usá otro perfil de Windows. Empezá con archivos inventados fuera de carpetas sincronizadas. Los ZIP de respaldo no están cifrados.
 
-## Recorrido de 10–15 minutos · PC → USB → Legion Go
+## Recorrido de 10–15 minutos · PC ↔ Legion Go por USB
 
 Prueba pendiente en Windows físico. El tiempo es orientativo con ambos equipos preparados. Usá perfiles de prueba nuevos, una USB con espacio y solo datos descartables. Podés hacer los dos primeros pasos en una sola PC.
 
 1. **PC · 4 min.** Seguí el [mínimo local](#mínimo-sin-google-usb-ni-juegos-instalados) para crear dos versiones de Demo. Verificá que cancelar conserve «Nivel 2» y restaurar devuelva «Nivel 1».
 2. **USB · 2 min.** En Historial, seleccioná la copia de «Nivel 2» por fecha. Usá **Exportar respaldo** en una carpeta vacía de la USB. Esperá la confirmación y expulsá la unidad de forma segura. El archivo debe llamarse `PG-…zip` y el texto de la PC debe seguir en «Nivel 1».
-3. **Legion Go · 4 min.** Creá un perfil de juego local manual «Demo» con una carpeta de prueba distinta que contenga `nivel.txt` con «Inicio». Dejá el historial vacío y cerrá el editor. Usá **Importar respaldo PG (.zip)** desde la USB. Verificá que siga «Inicio». En Historial seleccioná la versión importada, revisá el destino y confirmá la restauración con el juego cerrado. Comprobá «Nivel 2» y conservá el original USB.
-4. **Informe · 2–5 min.** Seguí la sección [Métricas e informes](#métricas-e-informes) con datos ficticios. Anotá el resultado. La prueba de Drive y la copia externa automática se hacen por separado.
+3. **Legion Go · 4 min.** Creá un perfil de juego local manual «Demo» con una carpeta de prueba distinta que contenga `nivel.txt` con «Inicio». Usá **Cambiar ID** para que la carpeta tenga el mismo ID que en la PC (`DemoNivel` si conservaste el predeterminado). Dejá el historial vacío y cerrá el editor. Usá **Importar respaldo PG (.zip)** desde la USB. Verificá que siga «Inicio». En Historial seleccioná la versión importada, revisá el destino y confirmá la restauración con el juego cerrado. Comprobá «Nivel 2» y conservá el original USB.
+4. **Vuelta opcional · 5 min.** En la Legion Go guardá «Nivel 3», cerrá el editor, respaldá y exportá esa versión a otra carpeta de la USB. En la PC usá un segundo usuario de Windows ya preparado, con un perfil manual nuevo «Demo», el mismo ID y el historial vacío. Importá, revisá y restaurá como en el paso 3. Verificá «Nivel 3» y que las copias del primer usuario sigan intactas. Si no tenés ese entorno, dejá la vuelta pendiente. Nunca vacíes un historial para importar.
+
+Anotá los resultados. Los ensayos de Drive, copia externa automática e [informes](#métricas-e-informes) se hacen por separado.
 
 ## Mínimo sin Google, USB ni juegos instalados
 
@@ -31,6 +33,12 @@ Con la escala que usás normalmente, probá **Ventana media → Pantalla complet
 1. Creá otra carpeta, `ProyectoDemo`, con un texto de prueba. En **Agregar → Aplicación**, elegí un nombre nuevo, respondé **Sí** y seleccioná esa carpeta. Revisá origen e historial y confirmá. Repetí los pasos 3 y 4 del mínimo. **Esperado** — se recupera el proyecto sin ejecutar el programa.
 2. En **Agregar → Archivos/documentos** respondé **No** para elegir un único documento de prueba fuera de las otras carpetas. Respaldá dos versiones con el editor cerrado. Restaurá la primera. **Esperado** — el archivo previo queda al lado y los demás documentos no cambian. No hay sincronización ni automatización para estos perfiles.
 3. En `ProyectoDemo` creá un archivo llamado `token.txt` que solo diga «ficticio». Intentá respaldar ese perfil. **Esperado** — aviso y ninguna versión nueva. El filtro depende de nombres y ubicaciones. Nunca uses secretos reales para comprobarlo.
+
+## Idiomas y búsqueda opcional
+
+Cambiá el idioma en la parte superior. Probá Español, English, Português (Brasil), Français y Deutsch. Al reiniciar debe mantenerse la última elección.
+
+En **Agregar → Agregar juego → Buscar partidas conocidas**, la búsqueda inicial consulta Steam. Con **Elegir por nombre sin Steam** elegí uno de los seis títulos (Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II y Fallout 4) y pulsá **Buscar carpeta**. Revisá ruta y fuente. Cancelá sin guardar. Una carpeta antigua no prueba que el juego siga instalado. Si no hay coincidencias, usá **+ Carpeta** o **+ Archivos**.
 
 ## Juego fuera de Steam
 
@@ -63,7 +71,7 @@ En **Configuración → Métricas locales** podés activar la medición solo par
 
 ## Drive · PC → Legion Go → PC
 
-**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive normalmente vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva.
+**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Ante una autorización vencida o revocada, debe pedir **Conectar con Google**, detener los reintentos de esa sesión y mantener la subida pendiente. Una cuenta distinta no debe recibirla. Al volver a la original, comprobá que no haya duplicados ni restauración automática. Un corte de red o un error 403 no implica que el permiso haya vencido.
 
 En el perfil del juego, elegí **Sincronizar copias → En esta PC + Google Drive**. Podés seguir usando **Respaldar ahora** con el juego cerrado. **Carpeta sincronizada (avanzado)** es una carpeta local que sincroniza otro programa, como OneDrive o Drive para escritorio; no hace falta para Drive directo.
 

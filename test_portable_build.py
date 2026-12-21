@@ -23,7 +23,7 @@ class PortableBuild(unittest.TestCase):
     def test_standard_resources_and_guides(self):
         build.stage_resources(self.stage)
         archive = build.write_portable(self.stage, self.root)
-        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Feedback01-Windows-x64.zip')
+        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip')
         self.assertEqual((self.root/'SHA256SUMS.txt').read_text().strip(),
                          f'{build.hash_file(archive)}  {archive.name}')
         with ZipFile(archive) as z:
@@ -34,7 +34,13 @@ class PortableBuild(unittest.TestCase):
         self.assertEqual({p.name for p in app.iterdir()}, set(build.APP)|{'boot_savephoenix.py'})
         modules = {p.name for p in build.SOURCE.glob('*.py') if not p.name.startswith('test_')}
         self.assertEqual(modules - {'Demo.py','prueba.py'}, set(build.APP)-{'mensajes.json'})
-        self.assertTrue(json.loads((app/'mensajes.json').read_text(encoding='utf-8')))
+        catalog = json.loads((app/'mensajes.json').read_text(encoding='utf-8'))
+        self.assertTrue(catalog)
+        # Spanish keys carry the source text. All four translations ship together.
+        for key, translations in catalog.items():
+            self.assertEqual(set(translations), {'en', 'pt', 'fr', 'de'}, key)
+        self.assertEqual((app/'version_savephoenix.py').read_bytes(),
+                         (build.SOURCE/'version_savephoenix.py').read_bytes())
         self.assertEqual(metricas.VERSION, VERSION)
         self.assertIn(VERSION, diagnostico.report_text(VERSION))
         guides = tree/'Guías'
@@ -47,6 +53,9 @@ class PortableBuild(unittest.TestCase):
         intro = (tree/'ABRIR.txt').read_text(encoding='utf-8')
         self.assertIn(VERSION, intro)
         self.assertNotIn('PRUEBA AUTORIZADA', intro)
+        for source in (build.SOURCE/'docs').iterdir():
+            if source.suffix in ('.md', '.png'):
+                self.assertEqual((guides/'docs'/source.name).read_bytes(), source.read_bytes(), source.name)
         for page in guides.rglob('*.md'):
             for link in re.findall(r'\]\(([^)]+)\)',page.read_text(encoding='utf-8')):
                 path = link.split('#')[0]
@@ -56,7 +65,7 @@ class PortableBuild(unittest.TestCase):
 
     def test_private_variant_requires_explicit_selection(self):
         self.assertEqual(build.portable_name(True),
-                         'SavePhoenix-BetaPrivada-Feedback01-Google-Test-Windows-x64.zip')
+                         'SavePhoenix-BetaPrivada-Internacional01-Google-Test-Windows-x64.zip')
         build.stage_resources(self.stage, desktop=b'fixture')
         self.assertIn('PRUEBA AUTORIZADA', (self.stage/'ABRIR.txt').read_text(encoding='utf-8'))
         with self.assertRaises(ValueError):

@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Feedback 01 · Compilar el portable de Windows x64
+# SavePhoenix · Beta privada - Internacional 01 · Compilar el portable de Windows x64
 
-El paquete estándar `SavePhoenix-BetaPrivada-Feedback01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Feedback01-Google-Test-Windows-x64.zip`. Esta variante es para pruebas autorizadas y no se distribuye.
+El paquete estándar `SavePhoenix-BetaPrivada-Internacional01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Internacional01-Google-Test-Windows-x64.zip`. Esta variante es para pruebas autorizadas y no se distribuye.
+
+Para repetir el armado usá los mismos archivos verificados de Feedback 01 y un directorio de salida nuevo. No copies la carpeta de un portable usado. Conservá `Licencias/` y los avisos del runtime. Verificá el SHA-256 del nuevo ZIP y la presencia de las guías en `Guías/`. La prueba de recursos no ejecuta el binario en Windows.
 
 El lanzador nativo se compila en Go, sin dependencias externas. Incluye un runtime relocatable de CPython con Tcl/Tk y los paquetes opcionales de OAuth.
 

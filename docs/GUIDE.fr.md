@@ -1,8 +1,10 @@
-# SavePhoenix · Beta privada - Feedback 01 · Guide de prise en main
+# SavePhoenix · Beta privada - Internacional 01 · Guide de prise en main
 
-[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md)
+[Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Deutsch](GUIDE.de.md)
 
-Le français est prévu pour la prochaine compilation privée. Le fichier Feedback 01 déjà distribué ne le contient pas. Les essais sur Windows, Legion Go, clé USB physique et compte Google réel restent à faire pour cette version.
+Cette bêta privée propose cinq langues. Español · English · Português (Brasil) · Français · Deutsch. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
+
+Le catalogue comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
 
 Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
 
@@ -24,7 +26,7 @@ Dans **Ajouter**, choisissez **Application** ou **Fichiers et documents**. Séle
 
 ## USB et archives
 
-Dans **Historique**, utilisez **Exporter la sauvegarde** pour copier une version sur une clé. Les ZIP ne sont pas chiffrés. Sur l’autre PC, configurez le même jeu avec les mêmes identifiants d’emplacement et les chemins locaux. Utilisez **Importer une sauvegarde PG (.zip)** puis choisissez explicitement la version à restaurer.
+Dans **Historique**, utilisez **Exporter la sauvegarde** pour copier une version sur une clé. Les ZIP ne sont pas chiffrés. Sur l’autre PC, créez un profil local manuel du même nom avec un historique vide. Utilisez les mêmes identifiants d’emplacement et les chemins locaux. Utilisez **Importer une sauvegarde PG (.zip)** puis choisissez explicitement la version à restaurer.
 
 Pour une ancienne partie sans archive SavePhoenix, **Importer une partie existante** accepte un seul emplacement configuré. Vérifiez la source et la destination. La copie reste à part jusqu’à votre intervention. **Restaurer une partie importée** permet de choisir la copie, jeu fermé.
 
@@ -39,7 +41,7 @@ La version standard est fournie sans identifiants Google. Si la configuration ma
 3. Sur l’autre appareil, utilisez le même compte et le même dossier. Dans **Bibliothèque Drive**, associez le jeu à son exécutable et à ses dossiers sur cet appareil. Vérifiez les identifiants des emplacements.
 4. Cochez uniquement les jeux prêts, fermez-les et vérifiez le résumé avant de confirmer **Restaurer la sélection**. En cas de conflit, conservez les deux versions et comparez-les avant de choisir. Rouvrez le jeu pour vérifier la progression.
 
-Avec Google OAuth en mode External/Testing et l’accès drive.file, le jeton d’actualisation expire après sept jours. Autorisez de nouveau le même compte. La copie locale est conservée. Vérifiez sa présence dans l’historique.
+Avec Google OAuth en mode External/Testing et l’accès drive.file, le jeton d’actualisation expire après sept jours. Autorisez de nouveau le même compte. En cas d’expiration ou de révocation, les tentatives de cette session sont suspendues. Choisissez **Se connecter avec Google** et vérifiez le dossier avant de synchroniser. La copie locale est conservée. Vérifiez sa présence dans l’historique.
 
 ## Confidentialité et assistance
 
