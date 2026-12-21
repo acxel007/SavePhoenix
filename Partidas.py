@@ -174,6 +174,9 @@ def _unique_fields(pairs):
         raise ValueError(tr('Historial inválido.'))
     return obj
 
+def _index_text(value):
+    return isinstance(value,str) and not re.search(r'[\ud800-\udfff]',value)
+
 def _validate_index(index):
     from nube import VERSION
     invalid = tr('El índice del respaldo está dañado o no es válido.')
@@ -186,25 +189,45 @@ def _validate_index(index):
             or any(not isinstance(n,str) or not VERSION.fullmatch(n) for n in parents)
             or (parent is not None and (not isinstance(parent,str) or not VERSION.fullmatch(parent)))
             or not isinstance(locations,list) or not locations
-            or any(not isinstance(item,str) or not item for item in locations)
-            or any(not isinstance(index[k],str) for k in ('created','device','game_key') if k in index)):
+            or any(not _index_text(item) or not item for item in locations)
+            or any(not _index_text(index[k]) for k in ('created','device','game_key') if k in index)):
         raise ValueError(invalid)
     # Historical local IDs are opaque strings. Portable transfers check the full ID separately.
     if 'game_key' in index and not index['game_key']:
         raise ValueError(invalid)
     if not index['files']:
         raise ValueError(tr('Respaldo vacío'))
-    seen = set()
+    # Each directory maps a case-insensitive component to its original
+    # spelling and children. A file has no children. Never rebuild prefixes.
+    tree = {}
     for name,checksum in index['files'].items():
         if not isinstance(checksum,str) or not re.fullmatch('[a-f0-9]{64}',checksum):
             raise ValueError(invalid)
-        folded = name.lower()
-        if (folded in seen or re.search(r'[\x00-\x1f<>:"\\|?*\ud800-\udfff]',name)
-                or any(not part or part.endswith((' ','.'))
-                       or _RESERVED.fullmatch(part.partition('.')[0].rstrip(' ').upper())
-                       for part in name.split('/'))):
+        if re.search(r'[\x00-\x1f<>:"\\|?*\ud800-\udfff]',name):
             raise ValueError(tr('Ruta no válida'))
-        seen.add(folded)
+        directory = tree
+        parts = name.split('/')
+        for i,part in enumerate(parts):
+            if (not part or part.endswith((' ','.'))
+                    or _RESERVED.fullmatch(part.partition('.')[0].rstrip(' ').upper())):
+                raise ValueError(tr('Ruta no válida'))
+            key = part.lower()
+            last = i == len(parts)-1
+            if key in directory:
+                spelling,children = directory[key]
+                if last or children is None or spelling != part:
+                    raise ValueError(tr('Ruta no válida'))
+            else:
+                children = None if last else {}
+                directory[key] = (part,children)
+            directory = children
+
+def _history_stamp(timestamp):
+    try:
+        return datetime.datetime.fromtimestamp(timestamp).strftime('%d/%m/%Y   %H:%M:%S')
+    except (ValueError,OverflowError,OSError):
+        # Rounding the last microseconds of year 9999 can produce year 10000.
+        return '—'
 
 def _read_index(archive):
     import zlib
@@ -983,7 +1006,7 @@ def _window(cfg,marker):
                     except ValueError: return file_stat(p).st_mtime
             rows.extend(sorted(copies,key=date,reverse=True))
             for p in rows:
-                stamp=datetime.datetime.fromtimestamp(date(p)).strftime('%d/%m/%Y   %H:%M:%S')
+                stamp=_history_stamp(date(p))
                 tag=tr('   • Rama') if len(heads)>1 and p.name in heads else ''
                 if p.name==g.get('id'): tag+=tr('   • Base local')
                 try: device=str(metadata(p).get('device','—'))[:20]

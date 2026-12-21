@@ -29,6 +29,60 @@ class PortableZipTests(unittest.TestCase):
             if level == b'two':
                 self.selected = self.cache/self.g['id']
 
+    def _fixture(self, names, **metadata):
+        source = self.usb/self.selected.name
+        index = dict(parent=None, game_key=self.target['game_key'],
+                     files=dict.fromkeys(names,app.digest(b'x')))
+        index.update(metadata)
+        with zipfile.ZipFile(source,'w') as archive:
+            archive.writestr('index.json',json.dumps(index))
+            for name in names:
+                archive.writestr('data/'+name,b'x')
+        return source
+
+    def test_conflicting_components_rejected_before_import_or_restore(self):
+        previous = self.save.with_name(self.save.name+'.previa-12345678')
+        previous.mkdir()
+        old = previous/'slot.sav'
+        old.write_bytes(b'old')
+        copies = {p:p.read_bytes() for p in self.cache.iterdir()}
+        for pair in [('a','a/b'),('A','a/q'),('a/x','A/y'),('a/B/c','a/b/d'),
+                     ('base/file','base/FILE/nested/slot')]:
+            for names in (pair,pair[::-1]):
+                with self.subTest(names=names):
+                    source = self._fixture(names)
+                    original = source.read_bytes()
+                    with self.assertRaises(ValueError):
+                        app.portable_zip(self.target,source,self.history,lambda:None,importing=True)
+                    self.assertFalse(list(self.history.iterdir()))
+                    with patch('tempfile.mkdtemp',side_effect=AssertionError('staged')), self.assertRaises(ValueError):
+                        app.restore(self.g,source)
+                    self.assertEqual(source.read_bytes(),original)
+                    self.assertEqual(old.read_bytes(),b'old')
+                    self.assertEqual(self.slot.read_bytes(),b'three')
+                    self.assertEqual(copies,{p:p.read_bytes() for p in self.cache.iterdir()})
+
+    def test_metadata_unicode_and_shared_directories(self):
+        for key in ('device','created','game_key','layout'):
+            with self.subTest(key=key):
+                source = self._fixture(['slot'],**{key:['\udfff'] if key=='layout' else '\ud800'})
+                with self.assertRaises(ValueError): app.info(source)
+        names = ['Datos/日本語/a','Datos/日本語/b','Datos/otra/a','Datos2']
+        source = self._fixture(names,device='PC ñ 🎮')
+        self.assertEqual(app.info(source)['device'],'PC ñ 🎮')
+        dest = app.portable_zip(self.target,source,self.history,lambda:None,importing=True)
+        app.restore(self.target,dest)
+        for name in names:
+            self.assertEqual((self.other/name).read_bytes(),b'x')
+
+    def test_history_extreme_date_is_displayable(self):
+        from datetime import datetime
+        source = self._fixture(['slot'],created='9999-12-31T23:59:59.999999+00:00')
+        stamp = datetime.fromisoformat(app.info(source)['created']).timestamp()
+        self.assertEqual(app._history_stamp(stamp),'—')
+        historical = datetime(2000,2,29,12,34,56)
+        self.assertEqual(app._history_stamp(historical.timestamp()),'29/02/2000   12:34:56')
+
     def test_index_limit_before_decode_and_publish(self):
         index = app.info(self.selected)
         source = self.usb/self.selected.name
