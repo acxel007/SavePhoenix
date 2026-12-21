@@ -79,7 +79,19 @@ class PortableZipTests(unittest.TestCase):
         from datetime import datetime
         source = self._fixture(['slot'],created='9999-12-31T23:59:59.999999+00:00')
         stamp = datetime.fromisoformat(app.info(source)['created']).timestamp()
-        self.assertEqual(app._history_stamp(stamp),'—')
+        # Rounding to year 10000 UTC can still yield a valid local date west of UTC.
+        try:
+            local = datetime.fromtimestamp(stamp)
+        except (ValueError,OverflowError,OSError):
+            expected = '—'
+        else:
+            expected = f'{local:%d/%m/%Y   %H:%M:%S}'
+        self.assertEqual(app._history_stamp(stamp),expected)
+        for error in (ValueError,OverflowError,OSError):
+            with self.subTest(error=error), patch.object(app,'datetime') as clock:
+                clock.datetime.fromtimestamp.side_effect = error
+                self.assertEqual(app._history_stamp(stamp),'—')
+                clock.datetime.fromtimestamp.assert_called_once_with(stamp)
         historical = datetime(2000,2,29,12,34,56)
         self.assertEqual(app._history_stamp(historical.timestamp()),'29/02/2000   12:34:56')
 
