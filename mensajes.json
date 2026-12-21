@@ -3446,5 +3446,21 @@
     "de": "Wir empfehlen die Auswahl nach Titel. Du kannst auch abbrechen und + Ordner oder + Dateien verwenden.",
     "zh-CN": "建议按名称选择。也可以取消后直接点击“+ 文件夹”或“+ 文件”。",
     "ja": "タイトルで選ぶ方法がおすすめです。キャンセルして「+ フォルダー」や「+ ファイル」も使えます。"
+  },
+  "El índice del respaldo supera el límite de seguridad.": {
+    "en": "The backup index exceeds the safety limit.",
+    "pt": "O índice do backup excede o limite de segurança.",
+    "fr": "L’index de la sauvegarde dépasse la limite de sécurité.",
+    "de": "Der Sicherungsindex überschreitet die Sicherheitsgrenze.",
+    "zh-CN": "备份索引超过安全上限。",
+    "ja": "バックアップのインデックスが安全上の上限を超えています。"
+  },
+  "El índice del respaldo está dañado o no es válido.": {
+    "en": "The backup index is damaged or invalid.",
+    "pt": "O índice do backup está corrompido ou é inválido.",
+    "fr": "L’index de la sauvegarde est endommagé ou invalide.",
+    "de": "Der Sicherungsindex ist beschädigt oder ungültig.",
+    "zh-CN": "备份索引已损坏或无效。",
+    "ja": "バックアップのインデックスが破損しているか無効です。"
   }
 }

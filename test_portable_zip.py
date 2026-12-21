@@ -29,6 +29,127 @@ class PortableZipTests(unittest.TestCase):
             if level == b'two':
                 self.selected = self.cache/self.g['id']
 
+    def test_index_limit_before_decode_and_publish(self):
+        index = app.info(self.selected)
+        source = self.usb/self.selected.name
+        raw = json.dumps(index).encode() + b' ' * 4096
+        with zipfile.ZipFile(source,'w',zipfile.ZIP_DEFLATED) as z:
+            z.writestr('index.json',raw)
+            z.writestr('data/slot.sav',b'two')
+        with patch.object(app,'MAX_INDEX_BYTES',1024), \
+                patch.object(zipfile.ZipFile,'open',side_effect=AssertionError('inflated')):
+            with self.assertRaises(ValueError): app.info(source)
+            with zipfile.ZipFile(source) as z, self.assertRaises(ValueError):
+                app.verified_index(self.target,z)
+        with patch.object(app,'MAX_INDEX_BYTES',len(raw)):
+            self.assertEqual(app.info(source),index)
+        previous = self.g.copy()
+        self.slot.write_bytes(b'x' * 8192)
+        with patch.object(app,'MAX_INDEX_BYTES',64), self.assertRaises(ValueError):
+            app.backup(self.g)
+        self.assertEqual(self.g,previous)
+        self.assertEqual(len(list(self.cache.iterdir())),3)
+        with patch.object(app,'MAX_INDEX_BYTES',1024):
+            self.assertTrue(app.backup(self.g))
+            app.restore(self.g,self.cache/self.g['id'])
+        self.assertEqual(self.slot.read_bytes(),b'x' * 8192)
+
+    def test_reject_bad_metadata_before_staging(self):
+        import warnings
+        index = app.info(self.selected)
+        index['parent'] = None
+        raw = json.dumps(index)
+        cases = [('[1]',False),('{"files":{},'+raw[1:],False),(raw,True)]
+        for field,value in [('parent',False),('parents','bad'),('device',[]),
+                            ('created',{}),('game_key',1),('game_key',''),('layout',[None]),
+                            ('files',[]),('files',{'slot.sav':'bad'})]:
+            cases.append((json.dumps(dict(index,**{field:value})),False))
+        for path in ('bad?.sav','CON .txt','COM¹.bin','name\x00x','a/../x','dir\\file','C:slot'):
+            cases.append((json.dumps(dict(index,files={path:app.digest(b'two')})),False))
+        cases.append((json.dumps(dict(index,files=dict.fromkeys(
+            ['Slot.sav','slot.sav'],app.digest(b'two')))),False))
+        path = self.history/self.selected.name
+        for data,duplicate in cases:
+            with self.subTest(data=data,duplicate=duplicate):
+                with zipfile.ZipFile(path,'w') as z:
+                    z.writestr('index.json',data)
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('ignore',UserWarning)
+                        if duplicate:z.writestr('index.json',data)
+                    manifest = json.loads(data)
+                    files = manifest.get('files') if isinstance(manifest,dict) else None
+                    for name in files or ['slot.sav']:
+                        z.writestr('data/'+name,b'two')
+                original = path.read_bytes()
+                with self.assertRaises(ValueError): app.info(path)
+                with self.assertRaises(ValueError): app.graph(self.target)
+                with patch('tempfile.mkdtemp',side_effect=AssertionError('staged')), self.assertRaises(ValueError):
+                    app.restore(self.g,path)
+                self.assertEqual(path.read_bytes(),original)
+                self.assertEqual(self.slot.read_bytes(),b'three')
+
+    def test_index_crc_and_staging_failure_preserve_progress(self):
+        import errno
+        index = app.info(self.selected)
+        source = self.usb/self.selected.name
+        with zipfile.ZipFile(source,'w') as z:
+            z.writestr('index.json',json.dumps(index))
+            z.writestr('data/slot.sav',b'two')
+        source.write_bytes(source.read_bytes().replace(b'slot.sav',b'slot.SAV',1))
+        original = source.read_bytes()
+        with self.assertRaises(ValueError):
+            app.portable_zip(self.target,source,self.history,lambda:None,importing=True)
+        self.assertEqual(source.read_bytes(),original)
+        self.assertFalse(list(self.history.iterdir()))
+        prior = self.save.with_name(self.save.name+'.previa-12345678')
+        prior.mkdir()
+        (prior/'slot').write_bytes(b'previous')
+        state = self.g.copy()
+        copies = {p:p.read_bytes() for p in self.cache.iterdir()}
+        def full(src,dst):
+            dst.write(src.read(1))
+            raise OSError(errno.ENOSPC,'full')
+        with patch('shutil.copyfileobj',side_effect=full), self.assertRaises(OSError):
+            app.restore(self.g,self.selected)
+        self.assertEqual(self.g,state)
+        self.assertEqual(self.slot.read_bytes(),b'three')
+        self.assertEqual((prior/'slot').read_bytes(),b'previous')
+        self.assertEqual(copies,{p:p.read_bytes() for p in self.cache.iterdir()})
+        self.assertFalse(list(self.save.parent.glob('.savephoenix-stage-*')))
+
+    def test_file_location_must_use_canonical_slot_before_import(self):
+        target = dict(self.target, save=str(self.other/'slot.sav'))
+        target['locations'] = [dict(path=target['save'],kind='file',label='demo')]
+        source = self.usb/self.selected.name
+        for name in ('00/slot','1/slot','0/other'):
+            manifest = dict(files={name:app.digest(b'two')},layout=app.layout(target),
+                            game_key=target['game_key'],parent=None)
+            with zipfile.ZipFile(source,'w') as z:
+                z.writestr('index.json',json.dumps(manifest))
+                z.writestr('data/'+name,b'two')
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                app.portable_zip(target,source,self.history,lambda:None,importing=True)
+            self.assertFalse(list(self.history.iterdir()))
+            self.assertFalse(list(self.other.iterdir()))
+
+    def test_legacy_single_parent_and_bounded_read(self):
+        index = app.info(self.selected)
+        legacy = {key:index[key] for key in ('files','parent','created')}
+        raw = json.dumps(legacy).encode()
+        with zipfile.ZipFile(self.selected,'w',zipfile.ZIP_DEFLATED) as z:
+            z.writestr('index.json',raw)
+            z.writestr('data/slot.sav',b'two')
+        with patch.object(app,'MAX_INDEX_BYTES',1024), zipfile.ZipFile(self.selected) as z:
+            with patch.object(z,'open') as opened:
+                stream = opened.return_value.__enter__.return_value
+                stream.read.return_value = raw + b' ' * (1025-len(raw))
+                with self.assertRaises(ValueError): app.verified_index(self.g,z)
+                stream.read.assert_called_once_with(1025)
+        self.assertEqual(app.graph(self.g)[0],[self.g['id']])
+        old = app.restore(self.g,self.selected)
+        self.assertEqual(self.slot.read_bytes(),b'two')
+        self.assertEqual((old/'slot.sav').read_bytes(),b'three')
+
     def test_history_stays_responsive_and_unlocks_after_cancel_and_error(self):
         import threading
         import time

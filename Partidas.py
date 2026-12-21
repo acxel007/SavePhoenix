@@ -130,7 +130,10 @@ def write_snapshot(g,b,sources,files,parent,merge,guard):
             index.update(device=g.get('device') or 'PC',layout=layout(g))
             if g.get('game_key'): index['game_key']=g['game_key']
             if merge is not None: index['parents']=merge
-            z.writestr('index.json',json.dumps(index))
+            data=json.dumps(index).encode()
+            _index_size(len(data))
+            _validate_index(index)
+            z.writestr('index.json',data)
             for name,source in sources.items():
                 if guard: guard()
                 z.write(source,'data/'+name)
@@ -156,8 +159,82 @@ def backup_on_close(g,guard):
     if external and g['id']!=external.get('last') and g['id'] not in external['pending']:
         external['pending'].append(g['id'])
 
+# At ~160 bytes per path and SHA-256 this allows about 100,000 entries.
+# Bound the decoded manifest, never the size or compression ratio of save data.
+MAX_INDEX_BYTES = 16 * 1024 * 1024
+_RESERVED = re.compile(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]')
+
+def _index_size(size):
+    if size > MAX_INDEX_BYTES:
+        raise ValueError(tr('El índice del respaldo supera el límite de seguridad.'))
+
+def _unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError(tr('Historial inválido.'))
+    return obj
+
+def _validate_index(index):
+    from nube import VERSION
+    invalid = tr('El índice del respaldo está dañado o no es válido.')
+    if not isinstance(index,dict) or not isinstance(index.get('files'),dict):
+        raise ValueError(invalid)
+    parent = index.get('parent')
+    parents = index.get('parents',[])
+    locations = index.get('layout',['/'])
+    if (not isinstance(parents,list) or ('parents' not in index and 'parent' not in index)
+            or any(not isinstance(n,str) or not VERSION.fullmatch(n) for n in parents)
+            or (parent is not None and (not isinstance(parent,str) or not VERSION.fullmatch(parent)))
+            or not isinstance(locations,list) or not locations
+            or any(not isinstance(item,str) or not item for item in locations)
+            or any(not isinstance(index[k],str) for k in ('created','device','game_key') if k in index)):
+        raise ValueError(invalid)
+    # Historical local IDs are opaque strings. Portable transfers check the full ID separately.
+    if 'game_key' in index and not index['game_key']:
+        raise ValueError(invalid)
+    if not index['files']:
+        raise ValueError(tr('Respaldo vacío'))
+    seen = set()
+    for name,checksum in index['files'].items():
+        if not isinstance(checksum,str) or not re.fullmatch('[a-f0-9]{64}',checksum):
+            raise ValueError(invalid)
+        folded = name.lower()
+        if (folded in seen or re.search(r'[\x00-\x1f<>:"\\|?*\ud800-\udfff]',name)
+                or any(not part or part.endswith((' ','.'))
+                       or _RESERVED.fullmatch(part.partition('.')[0].rstrip(' ').upper())
+                       for part in name.split('/'))):
+            raise ValueError(tr('Ruta no válida'))
+        seen.add(folded)
+
+def _read_index(archive):
+    import zlib
+    invalid = tr('El índice del respaldo está dañado o no es válido.')
+    entries = [e for e in archive.infolist() if e.filename == 'index.json']
+    if len(entries) != 1 or entries[0].orig_filename != 'index.json':
+        raise ValueError(invalid)
+    entry = entries[0]
+    _index_size(entry.file_size)
+    # PG writers use stored or deflated metadata. Other ZIP codecs can inflate
+    # an entire block internally even when the caller requests a bounded read.
+    if entry.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):
+        raise ValueError(invalid)
+    try:
+        with archive.open(entry) as stream:
+            raw = stream.read(MAX_INDEX_BYTES + 1)
+        if len(raw) != entry.file_size:
+            raise ValueError(invalid)
+        index = json.loads(raw.decode('utf-8'),object_pairs_hook=_unique_fields)
+    except (ValueError,EOFError,zipfile.BadZipFile,zlib.error,RuntimeError) as exc:
+        raise ValueError(invalid) from exc
+    _validate_index(index)
+    expected = {'index.json', *('data/'+n for n in index['files'])}
+    if len(archive.infolist()) != len(expected) or set(archive.namelist()) != expected:
+        raise ValueError(tr('Falló la verificación.'))
+    return index
+
 def info(p):
-    with zipfile.ZipFile(p) as z: return json.loads(z.read('index.json'))
+    with zipfile.ZipFile(p) as z:
+        return _read_index(z)
 
 def graph(g):
     # Los ZIP antiguos registran un solo padre.
@@ -165,8 +242,6 @@ def graph(g):
     for p in history(g):
         data=info(p)
         parents=data.get('parents') if 'parents' in data else ([data['parent']] if data['parent'] else [])
-        if not isinstance(parents,list) or any(not isinstance(n,str) for n in parents):
-            raise ValueError(tr('Historial inválido.'))
         nodes[p.name]=set(parents)
     used=set().union(*nodes.values())
     if used-nodes.keys():
@@ -251,14 +326,9 @@ def persist(cfg,games):
     tmp.replace(cfg)
 
 def verified_index(g,archive):
-    index=json.loads(archive.read('index.json'))
+    index=_read_index(archive)
     check_layout(g,index)
     files=index['files']
-    if not isinstance(files,dict):raise ValueError(tr('Historial inválido.'))
-    if not files: raise ValueError(tr('Respaldo vacío'))
-    names=archive.namelist()
-    if len(set(names))!=len(names) or set(names)!={'index.json',*('data/'+n for n in files)}:
-        raise ValueError(tr('Falló la verificación.'))
     if manual_data(g):
         if index.get('game_key')!=g['game_key'] or index.get('layout')!=layout(g):
             raise ValueError(tr('Historial inválido.'))
@@ -266,11 +336,12 @@ def verified_index(g,archive):
             raise ValueError(tr('Historial inválido.'))
         for key in files:
             for part in key.split('/'):check_private_name(part)
-    for n in files:
-        if (any(x in ('','.','..') or x.endswith((' ','.')) or x.split('.')[0].upper() in
-                ['CON','AUX','PRN','NUL']+['COM'+str(i) for i in range(10)]+['LPT'+str(i) for i in range(10)]
-                for x in n.split('/')) or any(c in n for c in ':\\')):
-            raise ValueError(tr('Ruta no válida'))
+    if layout(g)!=['/']:
+        kinds={str(i):kind for i,(_,kind) in enumerate(roots(g))}
+        for name in files:
+            number,sep,rel=name.partition('/')
+            if not sep or number not in kinds or (kinds[number]=='file' and rel!='slot'):
+                raise ValueError(tr('Ruta no válida'))
     return index
 
 def validate_external_folder(folder,profiles):
@@ -323,6 +394,7 @@ def portable_zip(g, source, destination, guard, *, importing=False, profiles=())
         created=datetime.datetime.strptime(stamp,'%Y%m%d-%H%M%S').replace(tzinfo=datetime.timezone.utc)
         manifest=dict(files=files,game_key=key,layout=layout(g),parent=None,created=created.isoformat())
         data=json.dumps(manifest,sort_keys=True).encode()
+        _index_size(len(data))
         name='PG-'+stamp+'-'+digest(data)[:10]+'.zip'
         staged=Path(scratch)/name
         with zipfile.ZipFile(staged,'x') as out:
