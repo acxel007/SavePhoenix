@@ -1461,23 +1461,30 @@ def _window(cfg,marker):
             raise ValueError(tr('No se pudo abrir el navegador.'))
         status.config(text=tr('Cuando termines, elegí «Conectar con Google».'))
     def configure_client():
-        nonlocal connection,account_state
-        if upload_job or login_job:
+        nonlocal connection,account_state,login_job
+        if zip_job or upload_job is not None or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-        selection=fd.askopenfilename(title=tr('Importar cliente OAuth de Google'),filetypes=[('JSON','*.json')])
-        if not selection:return
-        if nube.user_credentials_path().is_file() and not msg.askyesno(
-                'SavePhoenix',tr('¿Reemplazar el cliente OAuth guardado en este equipo?')):
-            return
-        client=nube.import_client(selection)
-        if connection and getattr(connection[0], '_savephoenix_service', None)==nube.client_service(client):
-            return
-        if connection:
-            connection[0].close()
-            connection=None
-        account_state='authorize'
-        show_account()
-        status.config(text=tr('Cliente OAuth importado. Ahora podés vincular Google Drive.'))
+        guard_idle()
+        # Both native dialogs can process startup and monitor callbacks.
+        login_job=True
+        try:
+            selection=fd.askopenfilename(title=tr('Importar cliente OAuth de Google'),filetypes=[('JSON','*.json')])
+            if not selection:return
+            if nube.user_credentials_path().is_file() and not msg.askyesno(
+                    'SavePhoenix',tr('¿Reemplazar el cliente OAuth guardado en este equipo?')):
+                return
+            guard_idle()
+            client=nube.import_client(selection)
+            if connection and getattr(connection[0], '_savephoenix_service', None)==nube.client_service(client):
+                return
+            if connection:
+                connection[0].close()
+                connection=None
+            account_state='authorize'
+            show_account()
+            status.config(text=tr('Cliente OAuth importado. Ahora podés vincular Google Drive.'))
+        finally:
+            login_job=False
     def choose_executable(g):
         selected=fd.askopenfilename(title=tr('Ejecutable directo del juego'),filetypes=[(tr('Juego'),'*.exe')])
         if not selected:return False

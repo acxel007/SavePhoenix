@@ -1,4 +1,12 @@
 {
+  "El cliente OAuth anterior no es válido. No se sustituyó. Revisalo antes de reintentar.": {
+    "en": "The previous OAuth client is invalid. It was not replaced. Review it before retrying.",
+    "pt": "O cliente OAuth anterior é inválido e não foi substituído. Verifique-o antes de tentar novamente.",
+    "fr": "Le client OAuth précédent est invalide. Il n’a pas été remplacé. Vérifiez-le avant de réessayer.",
+    "de": "Der bisherige OAuth-Client ist ungültig und wurde nicht ersetzt. Bitte vor dem nächsten Versuch prüfen.",
+    "ja": "既存の OAuth クライアントが無効なため、置き換えませんでした。設定を確認してからもう一度お試しください。",
+    "zh-CN": "原有的 OAuth 客户端无效，未被替换。请检查后重试。"
+  },
   "Continuar sin activar": {
     "en": "Continue without enabling",
     "pt": "Continuar sem ativar",

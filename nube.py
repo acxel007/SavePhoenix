@@ -111,7 +111,10 @@ def import_client(source):
     blob, _ = _read_client(Path(source))
     target = user_credentials_path()
     directory = diagnostico.diagnostic_directory(target.parent).lstat()
-    previous = _previous_client(target)
+    try:
+        previous = _previous_client(target)
+    except ValueError:
+        raise ValueError(tr('El cliente OAuth anterior no es válido. No se sustituyó. Revisalo antes de reintentar.')) from None
     if previous and previous[2] == blob:
         return target
     temp = None

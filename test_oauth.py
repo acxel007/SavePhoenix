@@ -196,7 +196,9 @@ class OAuthTests(unittest.TestCase):
         target.parent.mkdir()
         with patch.object(nube,'user_credentials_path',return_value=target):
             target.write_bytes(b'unrelated')
-            with self.assertRaises(ValueError):nube.import_client(self.client)
+            import idiomas
+            with patch.object(idiomas,'current','es'), self.assertRaisesRegex(ValueError,'cliente OAuth anterior'):
+                nube.import_client(self.client)
             self.assertEqual(target.read_bytes(),b'unrelated')
             prior=self.client.read_bytes()+b' '
             target.write_bytes(prior)
@@ -263,7 +265,38 @@ class OAuthTests(unittest.TestCase):
             error.assert_called_once()
             self.assertFalse(target.exists())
             self.client.write_bytes(raw)
-            choose()
+            # Simulate startup retry callbacks in both nested native dialog loops.
+            target.parent.mkdir(exist_ok=True)
+            previous=raw+b' '
+            target.write_bytes(previous)
+            attempts=[]
+            def nested(value):
+                def callback(*args,**kwargs):
+                    attempts.append(value)
+                    root.after_idle(button(root,'Reintentar conexión').invoke)
+                    root.update()
+                    if isinstance(value,Exception):raise value
+                    return value
+                return callback
+            with patch('threading.Thread') as worker:
+                select.side_effect=nested('')
+                choose()
+                worker.assert_not_called()
+                select.side_effect=nested(str(self.client))
+                for answer in (False,OSError('fixture')):
+                    ask.side_effect=nested(answer)
+                    choose()
+                    worker.assert_not_called()
+                    self.assertEqual(target.read_bytes(),previous)
+                self.assertEqual(len(attempts),5)
+                self.assertEqual(error.call_count,2)
+                ask.side_effect=nested(True)
+                choose()
+                worker.assert_not_called()
+                self.assertEqual(len(attempts),7)
+            select.side_effect=ask.side_effect=None
+            ask.reset_mock()
+            error.reset_mock()
             self.assertEqual(target.read_bytes(),raw)
             before=target.stat()
             choose()
@@ -271,7 +304,7 @@ class OAuthTests(unittest.TestCase):
             select.return_value=''
             choose()
             self.assertTrue(nube.os.path.samestat(before,target.stat()))
-            error.assert_called_once()
+            error.assert_not_called()
             connect.assert_not_called()
 
     def test_startup_shows_current_user_only_after_verified_refresh(self):
