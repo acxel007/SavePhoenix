@@ -1,4 +1,8 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Preparacion 02 · Guía para pasar de la PC a la Legion Go
+
+La bienvenida muestra cómo respaldar sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
+
+Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATED. Esta comprobación no modifica copias existentes ni añade límites de tamaño a las partidas.
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
@@ -46,7 +50,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 
 Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
 
-### Configurar juego en Preparacion 01
+### Configurar juego en Preparacion 02
 
 ![Editor con el ejecutable indicado, el aviso de partida faltante y Solo en esta PC seleccionado](configurar-juego.png)
 
@@ -85,7 +89,7 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
 
-Preparacion 01 incluye los seis títulos. El portable histórico Feedback 01 incluía solo Stardew Valley y Factorio. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
+Preparacion 02 incluye los seis títulos. El portable histórico Feedback 01 incluía solo Stardew Valley y Factorio. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
 
 Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **Solo en esta PC** sin JSON. Ver una sugerencia no respalda ni restaura.
 
@@ -156,7 +160,7 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 ### Si ya sincronizaste en esta misma PC con una versión anterior
 
-Preparacion 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
+Preparacion 02 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
 Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
@@ -278,7 +282,7 @@ En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si acti
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
 
-En **Beta privada - Preparacion 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Preparacion 02**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 

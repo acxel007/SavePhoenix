@@ -1,6 +1,10 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Windows x64
+# SavePhoenix · Beta privada - Preparacion 02 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip` and open `SavePhoenix.exe`.
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Preparacion02-Windows-x64.zip` and open `SavePhoenix.exe`.
+
+The welcome screen shows how to back up without an executable. Local history is created automatically. If it already contains backups, PG import warns you before opening the file picker. To recover one of those backups, choose **Restore selected version**. Never clear history to import.
+
+PG backup ZIPs accept only unencrypted STORED or DEFLATED entries. This check leaves existing backups unchanged and adds no size limit for saves.
 
 If a process check is interrupted, the monitor waits for a confirmed close again. Local reports distinguish monitor and automatic backup errors. A failed profile write is retried using the verified ZIP if saves are unchanged. This build also fixes an intermittent crash when reopening the Drive Library.
 
@@ -18,7 +22,7 @@ Use **Find known saves → Choose by title without Steam** for Stardew Valley, F
 
 **Authorized maintainer only.** If a client is missing, choose **Settings → Google Drive → Import Google OAuth client** and select the original Desktop JSON without renaming it. Keep it out of packages for others. Updating under the same Windows user preserves profiles and the previously imported local client. If you change clients, authorize the same account again and verify the destination. In External/Testing, the Drive refresh token expires after 7 days.
 
-**Preparacion 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
+**Preparacion 02** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 

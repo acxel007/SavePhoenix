@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Private test for 3–5 volunteers
+# SavePhoenix · Beta privada - Preparacion 02 · Private test for 3–5 volunteers
 
 [Español](TESTERS-PRIVADOS.md) · [Quick test in Spanish](../PRUEBA-RAPIDA.md) · [Full English guide](../GUIDE.en.md)
 
@@ -6,7 +6,7 @@
 
 ## Before you start
 
-- Use the standard portable package you received privately. Extract everything into a new folder, open `SavePhoenix.exe` and record the version in the title, for example `Beta privada - Preparacion 01`. GitHub’s **Code** ZIP contains source code. If Windows blocks the program, stop and note the block. Leave security protections enabled.
+- Use the standard portable package you received privately. Extract everything into a new folder, open `SavePhoenix.exe` and record the version in the title, for example `Beta privada - Preparacion 02`. GitHub’s **Code** ZIP contains source code. If Windows blocks the program, stop and note the block. Leave security protections enabled.
 - Use a test Windows user and a new game profile. Another copy of the portable app shares the same Windows user’s settings. If Demo already exists or you see real data, stop and switch to a fresh test user.
 - Leave Google disconnected. Google-Test is for the authorized maintainer only and must never be distributed. This test provides no public Drive access. Nobody should ask you for Google JSON files, passwords, tokens, absolute paths, account details or real saves.
 - Metrics are voluntary. You can decline and use a clock. If enabled before adding the game, metrics summarize attempts, outcomes and duration ranges for this session. Exiting discards the summary. Minimizing keeps the session open. You can turn off and clear metrics in Settings. Delete exported files separately.
@@ -20,6 +20,8 @@ Time each task roughly from the first action to the visible result. If something
 3. **Back up · 2 min.** Click **Back up now** and confirm the game is closed. Change the text to `Nivel 2`, close the editor and back up again. History should show two versions. Identify the second by date.
 4. **Cancel and restore · 3 min.** Select the first version and click **Restore selected version**. Cancel and verify that `Nivel 2` remains. Close the editor. Repeat, check the destination is your test folder and confirm. Expect `Nivel 1` in the file, `Nivel 2` in the sibling folder ending in `.previa-…` and both versions in History.
 5. **Repeat · 2 min.** Exit SavePhoenix completely and reopen it. With the editor closed, restore the second version. Verify `Nivel 2` and record both results.
+
+In the profile with two versions, click **Import PG backup (.zip)**. Expect an empty-history warning before file selection. Close the warning and check that both versions remain.
 
 ## Optional checks
 

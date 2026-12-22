@@ -1,6 +1,10 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Windows x64
+# SavePhoenix · Beta privada - Preparacion 02 · Windows x64
 
-**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Preparacion02-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+
+La bienvenida muestra cómo respaldar sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
+
+Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATED. Esta comprobación no modifica copias existentes ni añade límites de tamaño a las partidas.
 
 Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un cierre confirmado. El informe local distingue errores del monitor y del respaldo automático. Si falla el guardado del perfil, el reintento reutiliza el ZIP verificado si la partida sigue igual. También se corrigió un cierre intermitente al volver a abrir la Biblioteca de Drive.
 
@@ -18,9 +22,9 @@ En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir e
 
 **Solo para el mantenedor autorizado.** Si falta el cliente, elegí **Configuración → Google Drive → Importar cliente OAuth de Google** y seleccioná el JSON original de escritorio sin renombrarlo. No lo incluyas en paquetes para terceros. Al actualizar en el mismo usuario de Windows se conservan los perfiles y el cliente local ya importado. Si cambiás de cliente, volvé a autorizar la misma cuenta y verificá el destino. En External/Testing, el token de actualización de Drive vence a los 7 días.
 
-**Preparacion 01** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
+**Preparacion 02** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
 
-[**Prueba rápida · Preparacion 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
+[**Prueba rápida · Preparacion 02**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md) · [简体中文](docs/GUIDE.zh-CN.md) · [日本語](docs/GUIDE.ja.md)
 

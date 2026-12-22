@@ -1,10 +1,14 @@
-# SavePhoenix 简体中文快速指南 · Beta privada - Preparacion 01
+# SavePhoenix 简体中文快速指南 · Beta privada - Preparacion 02
+
+欢迎页介绍了如何在不指定游戏程序的情况下手动备份。应用会自动创建本地备份历史。若已有备份，导入 PG 时会在选择文件前提示。要恢复已有备份，请点击**恢复所选版本**。切勿为了导入而清空历史记录。
+
+PG 备份 ZIP 仅支持未加密的 STORED 或 DEFLATED 条目。此检查不会修改已有备份，也不会增加存档大小限制。
 
 **测试志愿者**请使用本地或 USB 备份，无需连接 Google。请勿索取或分享 OAuth JSON 文件、令牌或凭据。
 
 **仅限获授权的维护者**。如缺少客户端，请选择 **设置 → Google Drive → 导入 Google OAuth 客户端**，直接选择桌面客户端的原始 JSON 文件，无需重命名。不得将该文件放入分发给他人的软件包。在同一 Windows 用户下更新会保留配置和已导入的客户端。更换客户端后，请重新授权同一 Google 账号并核对目标文件夹。
 
-**Beta privada - Preparacion 01 · 内测开发分支**。本版本支持七种语言。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
+**Beta privada - Preparacion 02 · 内测开发分支**。本版本支持七种语言。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
 
 **存档保护**　导入或恢复前，如果 PG 索引损坏、重复或路径有歧义，SavePhoenix 会停止操作。16 MiB 的大小限制仅适用于 `index.json`。如果向多个位置恢复存档时发生中断，修复过程中会先检查恢复日志、所有目标位置和恢复前的副本，再移动文件。如果检查失败，请保持游戏关闭，保留文件和恢复日志，确保所有位置都能访问后再重试。
 

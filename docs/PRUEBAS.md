@@ -1,10 +1,14 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Preparacion 02 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Preparacion 01 · base `c766185`**. Pasaron 210 pruebas en Linux con Tk. Se probaron el autodiagnóstico y la importación OAuth con datos ficticios, incluidos reintentos durante diálogos simulados. Faltan Windows físico, diálogos nativos y autorización real.
+**Preparacion 02 · base `6358443`**. Pasaron 213 pruebas en Linux con Tk y datos ficticios. Se verificaron la bienvenida en siete idiomas, el rechazo antes del selector con historial ocupado y la validación de entradas PG. Quedan pendientes el portable en Windows físico, PowerShell, USB y Drive real.
 
-**Preparacion 01 · baseline `c766185`**. All 210 tests passed on Linux with Tk. Tests covered self-test reporting and OAuth imports with fixtures, including retries during simulated dialogs. Physical Windows devices, native dialogs and live authorization remain unverified.
+**Preparacion 02 · baseline `6358443`**. All 213 tests passed on Linux with Tk and synthetic data. Checks covered the welcome screen in seven languages, rejection before file selection with nonempty history and PG entry validation. The portable on physical Windows devices, PowerShell, USB and live Drive still need testing.
+
+**Histórico · Preparacion 01 · base `c766185`**. Pasaron 210 pruebas en Linux con Tk. Se probaron el autodiagnóstico y la importación OAuth con datos ficticios, incluidos reintentos durante diálogos simulados. Faltan Windows físico, diálogos nativos y autorización real.
+
+**Historical · Preparacion 01 · baseline `c766185`**. All 210 tests passed on Linux with Tk. Tests covered self-test reporting and OAuth imports with fixtures, including retries during simulated dialogs. Physical Windows devices, native dialogs and live authorization remain unverified.
 
 **Histórico · Conservacion 02 · código `47b4e00`**. Pasaron 198 pruebas en Linux con Tk y datos ficticios. Se simularon errores del monitor y de persistencia del respaldo. Se comprobó el reintento sin duplicados y la liberación de las casillas de Biblioteca en el hilo de Tk. Quedan pendientes las [pruebas físicas con voluntarios](voluntarios/TESTERS-PRIVADOS.md).
 
@@ -68,7 +72,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Preparacion 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Preparacion 02 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 

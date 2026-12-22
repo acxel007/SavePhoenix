@@ -1,4 +1,4 @@
-SavePhoenix | Beta privada - Preparacion 01 | Windows 10/11 x64
+SavePhoenix | Beta privada - Preparacion 02 | Windows 10/11 x64
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
@@ -10,6 +10,7 @@ Kit ES/EN · Guías/docs/voluntarios/
 3. En Agregar juego, elegí + Carpeta o + Archivos con datos ficticios.
    Buscar partidas conocidas → Elegir por nombre sin Steam no consulta Steam.
    Usá Solo en esta PC y Respaldar ahora con el juego cerrado.
+   El historial local se crea solo. No necesitás un .exe para esta prueba.
    No uses esta beta como único respaldo de partidas que te importen.
 4. Solo si querés automatizar, elegí el .exe real del juego y activá el
    respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.

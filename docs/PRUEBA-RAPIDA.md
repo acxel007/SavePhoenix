@@ -1,6 +1,10 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Prueba rápida
+# SavePhoenix · Beta privada - Preparacion 02 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Preparacion 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Preparacion01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Preparacion02-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Preparacion 02**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Preparacion02-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+
+La bienvenida muestra cómo respaldar sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
+
+Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATED. Esta comprobación no modifica copias existentes ni añade límites de tamaño a las partidas.
 
 Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un cierre confirmado. El informe local distingue errores del monitor y del respaldo automático. Si falla el guardado del perfil, el reintento reutiliza el ZIP verificado si la partida sigue igual. También se corrigió un cierre intermitente al volver a abrir la Biblioteca de Drive.
 
@@ -12,7 +16,7 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 ## Autodiagnóstico del portable de desarrollo
 
-Usá solo el portable **Preparacion 01** para esta comprobación. El ZIP anterior de Conservacion 02 puede mostrar un informe sin fecha. Descartá ese resultado y cualquier PASS de otra versión o ejecución. Falta validar el procedimiento en Windows físico.
+Usá solo el portable **Preparacion 02** para esta comprobación. Descartá cualquier PASS de otra ejecución o versión, incluido el de Preparacion 01. La hora UTC debe quedar entre el inicio y el fin de esta prueba. Falta validar el procedimiento en Windows físico.
 
 Extraé el paquete completo en una carpeta nueva. Abrí PowerShell allí y ejecutá una sola prueba a la vez. El proceso espera al lanzador y comprueba el resultado de esa ejecución. El ejemplo usa la versión de esta rama.
 
@@ -26,7 +30,7 @@ $archivo = Join-Path $env:LOCALAPPDATA 'SavePhoenix\self-test.txt'
 if ($p.ExitCode -ne 0) { throw "Prueba no aprobada. Salida $($p.ExitCode). Descartá cualquier PASS anterior." }
 $lineas = @(Get-Content -LiteralPath $archivo -Encoding UTF8 -ErrorAction Stop)
 if ($lineas.Count -ne 4 -or $lineas[0] -cne 'SavePhoenix self-test v1' -or
-    $lineas[1] -cne 'Version: Beta privada - Preparacion 01' -or
+    $lineas[1] -cne 'Version: Beta privada - Preparacion 02' -or
     $lineas[2] -cnotmatch '^UTC: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)$' -or
     $lineas[3] -cne 'Status: PASS') { throw 'Informe ausente, incompatible o sin aprobación.' }
 $hora = [DateTimeOffset]::Parse($lineas[2].Substring(5), [Globalization.CultureInfo]::InvariantCulture)
@@ -41,7 +45,7 @@ Solo aprobá si el bloque termina sin errores, con salida 0 y **PASS** de la ver
 
 Prueba pendiente en Windows físico. El tiempo es orientativo con ambos equipos preparados. Usá perfiles de prueba nuevos, una USB con espacio y solo datos descartables. Podés hacer los dos primeros pasos en una sola PC.
 
-1. **PC · 4 min.** Seguí el [mínimo local](#mínimo-sin-google-usb-ni-juegos-instalados) para crear dos versiones de Demo. Verificá que cancelar conserve «Nivel 2» y restaurar devuelva «Nivel 1».
+1. **PC · 4 min.** Seguí el [mínimo local](#mínimo-sin-google-usb-ni-juegos-instalados) para crear dos versiones de Demo. Verificá que cancelar conserve «Nivel 2» y restaurar devuelva «Nivel 1». Pulsá **Importar respaldo PG (.zip)** en el perfil que ya tiene dos versiones. Debe aparecer el aviso de historial ocupado sin abrir el selector. Cerrá el aviso y verificá que ambas versiones sigan ahí.
 2. **USB · 2 min.** En Historial, seleccioná la copia de «Nivel 2» por fecha. Usá **Exportar respaldo** en una carpeta vacía de la USB. Esperá la confirmación y expulsá la unidad de forma segura. El archivo debe llamarse `PG-…zip` y el texto de la PC debe seguir en «Nivel 1».
 3. **Legion Go · 4 min.** Creá un perfil de juego local manual «Demo» con una carpeta de prueba distinta que contenga `nivel.txt` con «Inicio». Usá **Cambiar ID** para que la carpeta tenga el mismo ID que en la PC (`DemoNivel` si conservaste el predeterminado). Dejá el historial vacío y cerrá el editor. Usá **Importar respaldo PG (.zip)** desde la USB. Verificá que siga «Inicio». En Historial seleccioná la versión importada, revisá el destino y confirmá la restauración con el juego cerrado. Comprobá «Nivel 2» y conservá el original USB.
 4. **Vuelta opcional · 5 min.** En la Legion Go guardá «Nivel 3», cerrá el editor, respaldá y exportá esa versión a otra carpeta de la USB. En la PC usá un segundo usuario de Windows ya preparado, con un perfil manual nuevo «Demo», el mismo ID y el historial vacío. Importá, revisá y restaurá como en el paso 3. Verificá «Nivel 3» y que las copias del primer usuario sigan intactas. Si no tenés ese entorno, dejá la vuelta pendiente. Nunca vacíes un historial para importar.

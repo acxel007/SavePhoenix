@@ -1,4 +1,8 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Kurzanleitung
+# SavePhoenix · Beta privada - Preparacion 02 · Kurzanleitung
+
+Der Startbildschirm erklärt die Sicherung ohne ausführbare Datei. Der lokale Verlauf wird automatisch angelegt. Enthält er bereits Sicherungen, erscheint vor der Dateiauswahl beim PG-Import ein Hinweis. Nutze **Gewählte Version wiederherstellen** für vorhandene Sicherungen. Leere den Verlauf nie für einen Import.
+
+PG-Sicherungen im ZIP-Format erlauben nur unverschlüsselte Einträge vom Typ STORED oder DEFLATED. Die Prüfung lässt vorhandene Sicherungen unverändert und führt keine neue Größenbegrenzung für Spielstände ein.
 
 **Freiwillige** — Sichere lokal oder auf USB, ohne Google zu verbinden. Fordere keine OAuth-JSON-Dateien, Tokens oder Zugangsdaten an und gib sie nicht weiter.
 

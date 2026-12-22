@@ -1,4 +1,8 @@
-# SavePhoenix · Beta privada - Preparacion 01 · Guide de prise en main
+# SavePhoenix · Beta privada - Preparacion 02 · Guide de prise en main
+
+L’écran d’accueil explique comment sauvegarder sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
+
+Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffrées de type STORED ou DEFLATED. Ce contrôle préserve les sauvegardes existantes et n’ajoute aucune limite de taille aux parties.
 
 **Bénévoles** — Utilisez les sauvegardes locales ou USB sans connecter Google. Ne demandez et ne partagez jamais de fichier JSON OAuth, de jeton ou d’identifiants.
 
