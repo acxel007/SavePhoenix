@@ -229,7 +229,20 @@ def _history_stamp(timestamp):
         # Rounding the last microseconds of year 9999 can produce year 10000.
         return '—'
 
+def _check_pg_members(archive):
+    # PG uses stored or deflated entries. Other codecs can expand an entire
+    # block even when ZipExtFile.read requests a bounded amount of data.
+    for member in archive.infolist():
+        allowed=0x0808  # UTF-8 names and data descriptors (also valid with ZIP64).
+        if member.compress_type==zipfile.ZIP_DEFLATED:
+            allowed|=0x0006  # Deflate compression options.
+        elif member.compress_type!=zipfile.ZIP_STORED:
+            raise ValueError(tr('Historial inválido.'))
+        if member.flag_bits & ~allowed:
+            raise ValueError(tr('Historial inválido.'))
+
 def _read_index(archive):
+    _check_pg_members(archive)
     import zlib
     invalid = tr('El índice del respaldo está dañado o no es válido.')
     entries = [e for e in archive.infolist() if e.filename == 'index.json']
@@ -237,10 +250,6 @@ def _read_index(archive):
         raise ValueError(invalid)
     entry = entries[0]
     _index_size(entry.file_size)
-    # PG writers use stored or deflated metadata. Other ZIP codecs can inflate
-    # an entire block internally even when the caller requests a bounded read.
-    if entry.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):
-        raise ValueError(invalid)
     try:
         with archive.open(entry) as stream:
             raw = stream.read(MAX_INDEX_BYTES + 1)
@@ -648,6 +657,7 @@ def restore(g,p,manual=False,require_closed=None,clean=False):
     old=s.with_name(s.name+'.previa-'+uuid.uuid4().hex[:8])
     try:
         with zipfile.ZipFile(p) as z:
+            _check_pg_members(z)  # The file may have changed since verification.
             for n,h in files.items():
                 dest=stage/n
                 if stage not in dest.resolve().parents: raise ValueError(n)

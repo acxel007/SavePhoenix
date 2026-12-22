@@ -54,6 +54,25 @@ class LibraryRestore(unittest.TestCase):
     def preview(self,name):
         return app.library_candidate(self.games,self.items[name],self.conn,lambda:None)
 
+    def test_library_rejects_unsupported_codec_even_with_matching_drive_checksum(self):
+        import zipfile
+        g=self.games['A']
+        _,version,_=self.preview('A')
+        path=Path(g['cloud'])/version
+        with zipfile.ZipFile(path) as z:
+            metadata=z.read('index.json')
+        with zipfile.ZipFile(path,'w') as z:
+            z.writestr('index.json',metadata)
+            z.writestr('data/slot',b'A',compress_type=zipfile.ZIP_BZIP2)
+        drive=self.conn[0]
+        tag,=[k for k,row in drive.entries.items() if row['name']==version]
+        raw=path.read_bytes()
+        drive.archive(tag,version,raw,g['key'],g['drive_folder'])
+        with patch.object(zipfile.ZipFile,'open',side_effect=AssertionError('opened a member')):
+            with self.assertRaises(ValueError):self.preview('A')
+        self.assertEqual(path.read_bytes(),raw)
+        self.assertFalse(list(Path(g['save']).iterdir()))
+
     def test_identity_overlap_conflicts_and_repetition(self):
         self.assertIsNone(self.preview('D'))
         g=self.games['A']

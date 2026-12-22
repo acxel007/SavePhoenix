@@ -198,6 +198,58 @@ class PortableZipTests(unittest.TestCase):
             self.assertFalse(list(self.history.iterdir()))
             self.assertFalse(list(self.other.iterdir()))
 
+    def test_unsupported_data_rejected_before_open_or_publication(self):
+        original={p:p.read_bytes() for p in self.cache.iterdir()}
+        prior=self.save.with_name(self.save.name+'.previa-12345678')
+        prior.mkdir()
+        (prior/'slot.sav').write_bytes(b'prior')
+        manifest=app.info(self.selected)
+        for codec in (zipfile.ZIP_BZIP2,zipfile.ZIP_LZMA):
+            with self.subTest(codec=codec):
+                source=self.usb/self.selected.name
+                with zipfile.ZipFile(source,'w') as z:
+                    z.writestr('index.json',json.dumps(manifest))
+                    z.writestr('data/slot.sav',b'two',compress_type=codec)
+                raw=source.read_bytes()
+                self.selected.write_bytes(raw)
+                try:
+                    with patch.object(zipfile.ZipFile,'open',side_effect=AssertionError('opened a member')):
+                        with self.assertRaises(ValueError):app.info(source)
+                        with self.assertRaises(ValueError):app.restore(self.g,self.selected)
+                        with self.assertRaises(ValueError):app.portable_zip(self.g,self.selected,self.history,lambda:None)
+                        with self.assertRaises(ValueError):
+                            app.portable_zip(self.target,source,self.history,lambda:None,importing=True)
+                    self.assertEqual(self.selected.read_bytes(),raw)
+                    self.assertEqual(source.read_bytes(),raw)
+                    self.assertFalse(list(self.history.iterdir()))
+                    self.assertFalse(list(self.other.iterdir()))
+                    self.assertEqual(self.slot.read_bytes(),b'three')
+                    self.assertEqual((prior/'slot.sav').read_bytes(),b'prior')
+                    self.assertEqual({p:p.read_bytes() for p in self.cache.iterdir()},original|{self.selected:raw})
+                finally:
+                    self.selected.write_bytes(original[self.selected])
+
+    def test_pg_member_flags_and_large_declared_size(self):
+        for codec in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):
+            source=self.usb/self.selected.name
+            with zipfile.ZipFile(source,'w',codec) as z:
+                z.writestr('index.json',json.dumps(app.info(self.selected)))
+                z.writestr('data/slot.sav',b'two')
+            with zipfile.ZipFile(source) as z:
+                member=z.getinfo('data/slot.sav')
+                member.file_size=1<<34  # Metadata only. Never read this simulated payload.
+                member.flag_bits=0x808 | (6 if codec==zipfile.ZIP_DEFLATED else 0)
+                self.assertEqual(app.verified_index(self.g,z)['files'],{'slot.sav':app.digest(b'two')})
+                for entry in z.infolist():
+                    for flag in (1,0x20,0x40,0x2000,0x8000):
+                        with self.subTest(codec=codec,entry=entry.filename,flag=flag), \
+                             patch.object(entry,'flag_bits',flag),patch.object(z,'open') as opened:
+                            with self.assertRaises(ValueError):app.verified_index(self.g,z)
+                            opened.assert_not_called()
+            imported=app.portable_zip(self.target,source,self.history,lambda:None,importing=True)
+            self.assertEqual(app.info(imported)['files'],{'slot.sav':app.digest(b'two')})
+            imported.unlink()
+
     def test_legacy_single_parent_and_bounded_read(self):
         index = app.info(self.selected)
         legacy = {key:index[key] for key in ('files','parent','created')}
