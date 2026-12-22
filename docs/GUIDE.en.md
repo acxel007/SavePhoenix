@@ -243,7 +243,7 @@ Manual restore keeps your choice until you back up changed progress or re-enable
 
 After interruption, access the profile again with the game closed. Keep all `.previa-`, `.interrumpida-` and `.savephoenix-` recovery files. Keep an independent backup. ZIPs are neither encrypted nor automatically removed. Removing individual versions can break history.
 
-Select **Report a problem** for the [public issue form](https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml). Use dummy names and reproduction steps. Do not attach saves, profiles, private paths, emails, client files or tokens. For a local diagnostic run `.\SavePhoenix.exe --self-test` in PowerShell and read `%LOCALAPPDATA%\SavePhoenix\self-test.txt`. No Google account is connected by this check.
+Select **Report a problem** for the [public issue form](https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml). Use dummy names and reproduction steps. Do not attach saves, profiles, private paths, emails, client files or tokens. For the updated development build, use the [PowerShell check](PRUEBA-RAPIDA.md#autodiagnóstico-del-portable-de-desarrollo). Require exit code 0, the expected version, a UTC timestamp within this run and PASS. Disregard older reports, especially after a write failure. This check does not connect to Google.
 
 ## Private diagnostics
 

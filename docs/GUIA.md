@@ -262,7 +262,7 @@ Una restauración manual detiene la sustitución automática al iniciar desde Sa
 
 Pulsá **Reportar fallo** o [abrí el formulario](https://github.com/acxel007/SavePhoenix/issues/new?template=fallo.yml). Usá nombres ficticios y contá qué esperabas y qué ocurrió. El formulario es público. No adjuntes partidas, perfiles, correos, capturas con rutas personales, archivos de credenciales ni tokens.
 
-Para el diagnóstico básico, ejecutá `.\SavePhoenix.exe --self-test` desde PowerShell en la carpeta extraída. Revisá `%LOCALAPPDATA%\SavePhoenix\self-test.txt`. Esta comprobación no inicia sesión en Google.
+Seguí el [autodiagnóstico con PowerShell](PRUEBA-RAPIDA.md#autodiagnóstico-del-portable-de-desarrollo). Verificá salida, versión, hora UTC y PASS. Esta comprobación no inicia sesión en Google.
 
 ## Informe de diagnóstico privado
 

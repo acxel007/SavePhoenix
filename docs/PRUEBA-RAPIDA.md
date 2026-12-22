@@ -10,6 +10,33 @@ Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las 
 
 En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un núcleo según la cantidad de perfiles y unos 33 MiB de memoria residente. Con el juego activo o su estado incierto no hubo operaciones de ZIP, respaldo, copia, sincronización ni red. Falta medir en Windows y Legion Go. [Resultados de laboratorio](PRUEBAS.md). Las capturas de las guías pueden mostrar ediciones anteriores.
 
+## Autodiagnóstico del portable de desarrollo
+
+Este procedimiento requiere el arranque actualizado de esta rama. El ZIP de Conservacion 02 ya entregado puede mostrar un informe antiguo sin fecha. Aunque tenga el mismo título, ese informe no sirve para aprobar la prueba. Falta validar los pasos en Windows físico.
+
+Extraé el paquete completo en una carpeta nueva. Abrí PowerShell allí y ejecutá una sola prueba a la vez. El proceso espera al lanzador y comprueba el resultado de esa ejecución. El ejemplo usa la versión de esta rama.
+
+```powershell
+& {
+$ErrorActionPreference = "Stop"
+$inicio = [DateTimeOffset]::UtcNow
+$p = Start-Process -FilePath '.\SavePhoenix.exe' -ArgumentList '--self-test' -PassThru -Wait -ErrorAction Stop
+$fin = [DateTimeOffset]::UtcNow
+$archivo = Join-Path $env:LOCALAPPDATA 'SavePhoenix\self-test.txt'
+if ($p.ExitCode -ne 0) { throw "Prueba no aprobada. Salida $($p.ExitCode). Descartá cualquier PASS anterior." }
+$lineas = @(Get-Content -LiteralPath $archivo -Encoding UTF8 -ErrorAction Stop)
+if ($lineas.Count -ne 4 -or $lineas[0] -cne 'SavePhoenix self-test v1' -or
+    $lineas[1] -cne 'Version: Beta privada - Conservacion 02' -or
+    $lineas[2] -cnotmatch '^UTC: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)$' -or
+    $lineas[3] -cne 'Status: PASS') { throw 'Informe ausente, incompatible o sin aprobación.' }
+$hora = [DateTimeOffset]::Parse($lineas[2].Substring(5), [Globalization.CultureInfo]::InvariantCulture)
+if ($hora -lt $inicio -or $hora -gt $fin) { throw 'El informe no corresponde a esta ejecución.' }
+$lineas
+}
+```
+
+Solo aprobá si el bloque termina sin errores, con salida 0 y **PASS** de la versión y hora UTC esperadas. **STARTED** indica que no hay resultado final. **FAIL** identifica la etapa que falló (`STARTUP`, `MONITOR`, `SQLITE`, `BACKUP` o `TK`). Ante un aviso de escritura o si el lanzador no arranca, ignorá el informe anterior. Anotá solo la versión, el código de salida y la categoría de un informe nuevo. La prueba usa un perfil y una partida ficticios temporales, sin iniciar sesión en Google.
+
 ## Recorrido de 10–15 minutos · PC ↔ Legion Go por USB
 
 Prueba pendiente en Windows físico. El tiempo es orientativo con ambos equipos preparados. Usá perfiles de prueba nuevos, una USB con espacio y solo datos descartables. Podés hacer los dos primeros pasos en una sola PC.

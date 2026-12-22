@@ -112,7 +112,7 @@ python Demo.py
 python build_windows/smoke_windows.py
 ```
 
-La última prueba requiere una sesión de escritorio interactiva y ejecutables python.exe y pythonw.exe distintos. Usa el código del repositorio. Para comprobar la distribución extraída, ejecutá además `.\SavePhoenix.exe --self-test`.
+La última prueba requiere una sesión de escritorio interactiva y ejecutables python.exe y pythonw.exe distintos. Usa el código del repositorio. Para comprobar la distribución extraída, seguí el [autodiagnóstico con espera y verificación de fecha](PRUEBA-RAPIDA.md#autodiagnóstico-del-portable-de-desarrollo).
 
 ## Pendiente de validación manual
 
