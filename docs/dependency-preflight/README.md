@@ -12,9 +12,9 @@
 - **Go 1.26.12** · [Candidato sin distribuir / unshipped candidate](https://github.com/acxel007/SavePhoenix/blob/42a0229f10129c88528c9ea7a25bac0593b6a051/docs/BUILD-AUDIT.md) · EXE SHA-256 `2ad199f009b601dd897166471be564c209202273d5ac6e57f6f577de7d46dca0`. Fuente idéntica / matching source SHA-256 `c7b308f5668423f0c55f075eaebf996ce303570a1bb42b67ce9b6010d9b5dd01`.
 - **CPython 3.13.18** · [build 20261215](../../build_windows/README.md) · [archive SHA-256](../../build_windows/portable_build.py) `8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932`. [python.org](https://www.python.org/downloads/release/python-31318/) · HTTP 403 (proxy).
 
-**ES** · El lanzador usa `os.Executable`, `os.Stat`, `os/exec` y `syscall` para tareas locales. Importar un paquete corregido no demuestra que la función afectada sea alcanzable. Tras la prueba física, revisar avisos vigentes por plataforma y función, probar el candidato aislado con `--self-test`, arranque normal y minimizado, respaldo y restauración ficticios antes de cualquier sustitución. Pendientes los avisos de CPython y la revisión separada de bibliotecas nativas incluidas.
+**ES** · El lanzador usa `os.Executable`, `os.Stat`, `os/exec` y `syscall` para tareas locales. Importar un paquete corregido no demuestra que la función afectada sea alcanzable. Tras la prueba física, revisar avisos vigentes por plataforma y función, probar el candidato aislado con `--self-test`, arranque normal y minimizado, respaldo y restauración ficticios antes de cualquier sustitución. Queda por comprobar el contenido exacto del runtime y sus bibliotecas nativas.
 
-**EN** · The launcher uses those OS calls for local tasks. Importing a patched package does not establish reachability. After field testing, check current advisories by platform and function. Test the isolated candidate with `--self-test`, normal and minimized startup, dummy backup and restore before any replacement. CPython advisories and separate bundled native library checks remain outstanding.
+**EN** · The launcher uses those OS calls for local tasks. Importing a patched package does not establish reachability. After field testing, check current advisories by platform and function. Test the isolated candidate with `--self-test`, normal and minimized startup, dummy backup and restore before any replacement. The exact runtime contents and bundled native libraries still require verification.
 
 ## PyPI · 21/21
 
@@ -46,9 +46,19 @@
 | [tzdata](https://pypi.org/pypi/tzdata/2026.6/json) | 2026.6 | 2026-10-28 | ✓ | 0 |
 | [urllib3](https://pypi.org/pypi/urllib3/2.8.1/json) | 2.8.1 | 2026-12-15 | ✓ | 0 |
 
-**ES** · El proxy rechazó OSV (403) para el lote completo y el aviso individual. [GHSA-8qhf-47q9-4g2j](https://github.com/advisories/GHSA-8qhf-47q9-4g2j) devolvió 404. La nota histórica atribuye la corrección a urllib3 2.8.1. Fecha, alcance y versión corregida de ese aviso quedan sin corroborar aquí. Un cero en PyPI no descarta vulnerabilidades.
+## Verificación de Dot en navegador público / Dot’s public browser checks
 
-**EN** · The proxy denied OSV batch and individual advisory queries (403). The GitHub advisory returned 404. The historical note credits urllib3 2.8.1 with the fix. Its advisory date, scope and fixed version remain independently unverified here. A zero on PyPI cannot rule out vulnerabilities.
+**ES** · Dot verificó en [python.org](https://www.python.org/downloads/release/python-31318/) que CPython 3.13.18 se publicó el 25 de octubre de 2026. La rama 3.13 recibe solo correcciones de seguridad hasta octubre de 2028. La publicación incluye CVE-2026-115557 (CA eMudhra), CVE-2026-77214 y CVE-2026-102633 (Expat 2.9.0) y CVE-2024-3220 (mimetypes en Windows). Estas notas describen la versión de origen. El proxy local devolvió 403.
+
+**EN** · Dot verified the upstream CPython 3.13.18 release of 25 October 2026. The 3.13 branch receives security fixes only through October 2028. The fixes listed above apply to the upstream release. They do not establish the contents of the Windows build. The local proxy returned 403.
+
+**ES** · Dot comprobó el [aviso de urllib3](https://github.com/urllib3/urllib3/security/advisories/GHSA-8qhf-47q9-4g2j) del 15 de diciembre de 2026. Afecta a versiones desde 2.6.0 hasta antes de 2.8.1. La versión fijada, [2.8.1](https://github.com/urllib3/urllib3/releases/tag/2.8.1), corrige el problema y también incluye parches para CVE-2026-141412, CVE-2026-141414 y CVE-2026-141415.
+
+**EN** · Dot verified urllib3’s advisory dated 15 December 2026. It affects versions ≥2.6.0 and <2.8.1. The pinned release 2.8.1 fixes the issue and includes the three additional CVE patches listed above.
+
+**ES** · La URL general de GitHub devolvió 404 en la consulta inicial. OSV sigue pendiente para el lote y el aviso individual (403 del proxy). Un cero en PyPI no descarta vulnerabilidades.
+
+**EN** · The generic GitHub URL initially returned 404. Both OSV checks remain pending (proxy 403). A zero on PyPI cannot rule out vulnerabilities.
 
 ## Repetición desde la raíz / Repeat from repository root
 
@@ -76,5 +86,6 @@ for query, result in zip(queries, json.load(web.urlopen(request, timeout=30))["r
 ```sh
 curl -fsSL https://www.python.org/downloads/release/python-31318/
 curl -fsSL https://api.osv.dev/v1/vulns/GHSA-8qhf-47q9-4g2j
-curl -fsSL https://github.com/advisories/GHSA-8qhf-47q9-4g2j
+curl -fsSL https://github.com/urllib3/urllib3/security/advisories/GHSA-8qhf-47q9-4g2j
+curl -fsSL https://github.com/urllib3/urllib3/releases/tag/2.8.1
 ```
