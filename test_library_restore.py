@@ -141,7 +141,8 @@ class LibraryRestore(unittest.TestCase):
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch.object(messagebox,'showerror') as error,
               patch.object(app,'monitor_supported',return_value=False)):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             wait(lambda:any(isinstance(w,ttk.Label) and status in w['text']
                             for w in descendants(root)))
             avatar=button(user)
@@ -221,7 +222,8 @@ class LibraryRestore(unittest.TestCase):
               patch.object(messagebox,'askyesno',return_value=True) as confirm,
               patch.object(messagebox,'showerror') as error,
               patch.object(app,'monitor_supported',return_value=False)):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             tick=threading.Event()
             wait(lambda:root.grab_current() is not None)
             self.assertTrue(confirm.called)
@@ -366,7 +368,8 @@ class LibraryRestore(unittest.TestCase):
               patch.object(messagebox,'showerror') as error,
               patch.object(app,'monitor_supported',return_value=False),
               patch.object(app,'restore') as restore,patch('nube.sync') as sync):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             wait(lambda:login.called and label('Google Drive conectado.'))
             for changed in (True,False):
                 button('Biblioteca de Drive').invoke()

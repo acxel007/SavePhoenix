@@ -148,7 +148,8 @@ class SteamAlerts(unittest.TestCase):
               patch.object(messagebox,'askyesnocancel',side_effect=[False,None,True]) as alert,
               patch.object(messagebox,'showerror') as error,
               patch.object(Partidas,'restore') as restore,patch('nube.sync') as sync):
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             wait(lambda:button('Biblioteca de Drive') and self.db.last_account()=='A')
             done=[]
             schedule(1200,lambda:done.append(True))

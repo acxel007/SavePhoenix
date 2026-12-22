@@ -174,7 +174,8 @@ class RestoreWindow(unittest.TestCase):
             db=perfil_db.ProfileDB()
             db.save_games({'Demo':self.g})
             db.close()
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             self.root.update()
             self.buttons={w.cget('text'):w for w in descendants(self.root) if isinstance(w,ttk.Button)}
             self.listing=next(w for w in descendants(self.root) if isinstance(w,tk.Listbox))

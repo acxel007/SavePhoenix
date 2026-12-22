@@ -165,7 +165,8 @@ class Interruption(unittest.TestCase):
              patch('nube.credentials_path',return_value=self.home/'absent'),patch('Partidas.monitor_supported',return_value=False):
             root.after(400,restore)
             root.after(1350,finish)
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
         self.assertEqual(seen,[True,True])
         self.assertEqual(self.path.read_bytes(),diagnostico.RunMarker.prefix+b'3')
 

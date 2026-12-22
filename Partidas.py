@@ -890,6 +890,14 @@ def _window(cfg,marker):
 
     root.title('SavePhoenix  •  '+app_version)
     db=ProfileDB(legacy_path=cfg)
+    import first_use
+    ask,guide=first_use.pending(db)
+    if ask:
+        arcade.theme(root)
+        if not first_use.terms(root,db):
+            db.close()
+            root.destroy()
+            return
     games=db.load_games()
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
@@ -1096,6 +1104,15 @@ def _window(cfg,marker):
         return notice
     def privacy(parent):
         metricas.dialog(parent,metrics,games.values(),offer.pack_forget)
+    touring=False
+    def tutorial():
+        nonlocal touring
+        touring=True
+        try:
+            first_use.tour(root,db,ui,add_btn,backup_btn,restore_btn)
+        finally:
+            touring=False
+        (backup_btn if games else quick_add).focus_set()
     def settings():
         if login_job or upload_job is not None:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -1119,12 +1136,17 @@ def _window(cfg,marker):
                    state='normal' if owner else 'disabled').pack(fill='x')
         ttk.Button(panel,text=tr('Importar cliente OAuth de Google'),
                    command=lambda:select('client')).pack(fill='x',pady=(6,0))
+        ttk.Button(panel,text=tr('Tutorial'),command=lambda:select('tour')).pack(fill='x',pady=(6,0))
         ttk.Button(panel,text=tr('Métricas locales'),command=lambda:privacy(pane)).pack(fill='x',pady=(8,0))
         ttk.Button(panel,text=tr('Cerrar'),command=pane.destroy).pack(fill='x',pady=(6,0))
         pane.bind('<Escape>',lambda event:pane.destroy())
         pane.grab_set()
         root.wait_window(pane)
-        if change==['client']:
+        if change==['tour']:
+            if active or login_job or upload_job is not None or zip_job:
+                raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            tutorial()
+        elif change==['client']:
             configure_client()
         elif change and connection and connection[1]['permissionId']==owner:
             choose_cloud_root()
@@ -1409,7 +1431,7 @@ def _window(cfg,marker):
             show_account()
     def login(interactive=True):
         nonlocal login_job,account_state
-        if zip_job:
+        if zip_job or touring:
             if not interactive:root.after(500,lambda:login(False))
             return
         try:
@@ -2545,6 +2567,7 @@ def _window(cfg,marker):
         return bar
     def button(t,f,bar=frame,style='TButton',pack=True,*,standalone=False):
         def invoke():
+            if touring:return
             if bar is ui.profile.panel:ui.profile.panel.place_forget()
             run(f,standalone=standalone)
         w=ttk.Button(bar,text=tr(t),style=style,command=invoke)
@@ -2559,7 +2582,9 @@ def _window(cfg,marker):
     button('Cambiar de cuenta de Google',login,ui.profile.panel,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
-    button('Agregar',add,ui.side,'Action.TButton')
+    add_btn=button('Agregar',add,ui.side,'Action.TButton')
+    quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
+    quick_add.place(relx=.5,rely=.19,anchor='center')
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
     link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
@@ -2574,7 +2599,7 @@ def _window(cfg,marker):
     monitor_note.config(foreground=arcade.GOLD,wraplength=620)
     apply_btn=button('Aplicar versión nueva',measured('restore',lambda done:apply()),ui.banner,'Ready.TButton',False)
     bar=line()
-    button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton')
+    backup_btn=button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton')
     game_only.append(button('Sincronizar y actualizar historial',measured('sync',lambda done:sync()),bar))
     game_start=len(controls)
     settings_bar=line(ui.settings)
@@ -2630,7 +2655,7 @@ def _window(cfg,marker):
     scroll.pack(side='right',fill='y')
     versions.config(yscrollcommand=scroll.set)
     versions.pack(fill='both',expand=True)
-    button('Restaurar versión seleccionada',measured('restore',recover),actions)
+    restore_btn=button('Restaurar versión seleccionada',measured('restore',recover),actions)
     resolve_btn=button('Continuar desde esta rama',choose,actions)
     resolve_btn.config(state='disabled')
     offer=ttk.Frame(ui.foot)
@@ -2836,7 +2861,9 @@ def _window(cfg,marker):
         check_steam(now)
     def watch_tick():
         nonlocal monitor_timer,monitor_failed
-        try: monitor_frame_tick()
+        try:
+            if touring:return
+            monitor_frame_tick()
         except Exception:
             if not monitor_failed:diagnostico.record('error_monitor')
             monitor_failed=True
@@ -2862,7 +2889,10 @@ def _window(cfg,marker):
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
     pick.bind('<<ComboboxSelected>>',lambda e:run(lambda:status.config(text=tr('Perfil seleccionado.'))))
-    if games:pick.current(0);run(lambda:None)
+    if games:pick.current(0)
+    if guide:tutorial()
+    if games:run(lambda:None)
+    (backup_btn if games else quick_add).focus_set()
     show_account()
     for name,g in games.items():
         if g.get('pending_backup'): retry_backup[name]=time.monotonic()+7

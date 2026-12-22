@@ -328,12 +328,15 @@ def _catalog_choices(parent, rows, finish, *, by_name=False, matched=False):
     names.focus_set()
 
 
-def editor(parent, original, profile, connection, accept, background, search_guard):
-    win=tk.Toplevel(parent)
-    win.transient(parent)
-    win.configure(bg=BG)
-    win.title(tr('Configurar juego'))
-    win.resizable(True,True)
+def editor(parent, original, profile, connection, accept, background, search_guard, *, preview=False):
+    if preview:
+        win=tk.Frame(parent,bg=BG)
+    else:
+        win=tk.Toplevel(parent)
+        win.transient(parent)
+        win.configure(bg=BG)
+        win.title(tr('Configurar juego'))
+        win.resizable(True,True)
     footer=ttk.Frame(win,padding=(16,6))
     footer.pack(side='bottom',fill='x')
     scroll=ttk.Scrollbar(win)
@@ -626,6 +629,20 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     toggle.grid(row=17,columnspan=3,sticky='w')
     trace=local.trace_add('write',lambda *_:display_target(False))
     display_target(False)
+    if preview:
+        # Same fields and layout, without saving, browsing or invoking commands.
+        def freeze(parent):
+            for child in parent.winfo_children():
+                if 'command' in child.keys():child.configure(command='')
+                if type(child) in (ttk.Entry,tk.Listbox):child.configure(state='disabled')
+                freeze(child)
+        freeze(block)
+        # Keep Tk variables alive after the editor factory returns.
+        win.preview_values=(mode, target, destination, advanced, exe_label)
+        source_note.grid_remove()
+        toggle.grid_remove()
+        local.trace_remove('write',trace)
+        return win,view,block,bar.winfo_children()[0],options,mode_choice,footer
     def commit():
         try:
             n=name.get().strip()

@@ -4,6 +4,14 @@ La bienvenida muestra cómo respaldar sin ejecutable. El historial local se crea
 
 Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATED. Esta comprobación no modifica copias existentes ni añade límites de tamaño a las partidas.
 
+## Primer inicio en la rama de desarrollo
+
+El portable Preparacion 02 ya entregado conserva su pantalla anterior. En esta rama, elegí el idioma y leé las condiciones y el aviso de privacidad completos de la prueba privada (beta-1). Son borradores pendientes de revisión legal y de aprobación antes de cualquier distribución pública. **Salir sin aceptar** o cerrar la ventana deja la aceptación sin registrar y sale antes de iniciar la detección o conectar Google. Para participar, marcá la casilla y pulsá **Aceptar y continuar**. Las métricas siguen apagadas y son opcionales.
+
+El tutorial destaca cinco controles sin ejecutar acciones de respaldo o recuperación. Usá **Atrás**, **Siguiente**, **Terminar** u **Omitir**. Tab cambia el foco y Esc omite el recorrido. Podés repetirlo desde **Configuración → Tutorial**. Se conserva localmente la revisión aceptada y si terminaste u omitiste el tutorial. Una revisión nueva vuelve a pedir aceptación, incluso en un equipo con perfiles previos.
+
+Al volver, usá **Agregar juego** si empezás de cero o **Respaldar ahora** con el perfil elegido y el juego cerrado. Si usás el inicio minimizado, completá primero la revisión pendiente. Google sigue siendo opcional.
+
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
 **Conservación de partidas.** Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración con varias ubicaciones, se comprueban el registro, los destinos y las copias previas antes de mover archivos durante la recuperación. Si falla esa comprobación, mantené el juego cerrado, conservá los archivos y el registro y restablecé el acceso a todas las ubicaciones antes de reintentar.

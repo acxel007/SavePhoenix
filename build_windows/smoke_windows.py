@@ -125,7 +125,8 @@ def main():
                  patch.object(Partidas,'local_files',wraps=Partidas.local_files) as local, \
                  patch.object(intercambio,'exchange',wraps=intercambio.exchange) as network:
                 heavy=[history,backup,files,local,network]
-                Partidas.main()
+                with patch('first_use.pending', return_value=(False, False)):
+                    Partidas.main()
         finally:
             for child in children:
                 child.wait(timeout=20)

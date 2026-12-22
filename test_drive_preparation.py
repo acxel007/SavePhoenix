@@ -144,7 +144,8 @@ class Preparation(unittest.TestCase):
               patch('nube._browser_login',return_value=token) as browser,
               patch.object(messagebox,'askokcancel',return_value=True),
               patch.object(messagebox,'showerror') as error):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             if steam or wizard:
                 failure={'steam':expired,'steam_offline':Offline(),'wizard_quota':HTTPError(
                     response=MagicMock(status_code=403))}.get(phase,HTTPError(response=MagicMock(status_code=401)))
@@ -386,7 +387,9 @@ class Preparation(unittest.TestCase):
                 button('+ Carpeta').invoke()
                 if drive:button('Sincronizar copias').invoke()
                 button('Guardar configuración').invoke()
-            root.after(30,lambda:button('Agregar juego').invoke())
+            # Target the category dialog, not the empty library's shortcut.
+            root.after(30,lambda:next(w for w in tree(root.grab_current())
+                                      if isinstance(w,ttk.Button) and w['text']=='Agregar juego').invoke())
             root.after(120,editor)
             button('Agregar').invoke()
         calls=[]
@@ -402,7 +405,8 @@ class Preparation(unittest.TestCase):
               patch.object(filedialog,'askdirectory',side_effect=list(map(str,paths))),
               patch.object(messagebox,'showerror') as error,
               patch.object(self.drive,'post',side_effect=delayed)):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             root.update()
             root.after(50,lambda:later('Crear o usar SavePhoenix'))
             root.after(70,lambda:later('Confirmar creación'))
@@ -525,7 +529,8 @@ class Preparation(unittest.TestCase):
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch('nube.connect',return_value=self.conn) as connect,
               patch.object(messagebox,'showerror') as error):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             root.geometry('895x600')
             root.update()
             cfg=button('Configuración')
@@ -586,7 +591,8 @@ class Preparation(unittest.TestCase):
               patch.object(app,'monitor_supported',return_value=False),
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch('nube.connect',return_value=self.conn) as connect):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             root.after(1300,check)
             end=time.monotonic()+1.5
             while time.monotonic()<end:

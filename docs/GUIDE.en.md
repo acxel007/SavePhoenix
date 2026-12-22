@@ -4,6 +4,14 @@ The welcome screen shows how to back up without an executable. Local history is 
 
 PG backup ZIPs accept only unencrypted STORED or DEFLATED entries. This check leaves existing backups unchanged and adds no size limit for saves.
 
+## First launch on the development branch
+
+The delivered Preparacion 02 portable keeps its original start screen. On this branch, choose a language and read the full private test terms and privacy notice (beta-1). These drafts still need legal review and approval before any public distribution. **Exit without accepting** or close the window to leave without recording acceptance, before monitoring or Google connection starts. To participate, tick the box and choose **Accept and continue**. Metrics remain off and optional.
+
+The tour highlights five controls without running a backup or restore. Use **Back**, **Next**, **Finish** or **Skip**. Tab moves focus and Esc skips the tour. Replay it from **Settings → Tour**. The accepted revision and whether you finished or skipped are stored locally. A new revision prompts again, including on PCs with existing profiles.
+
+On return, choose **Add game** to get started or **Back up now** with the intended profile selected and game closed. Complete any pending review before starting minimized. Google remains optional.
+
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
 **Protecting saves.** Before import or restore, SavePhoenix rejects corrupt or duplicate PG indexes and ambiguous paths. The 16 MiB limit applies only to `index.json`. After an interrupted multi-location restore, recovery checks the journal, destinations and previous copies before moving files. If a check fails, keep the game closed, preserve the files and journal, and regain access to all locations before retrying.

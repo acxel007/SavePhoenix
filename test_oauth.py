@@ -240,7 +240,8 @@ class OAuthTests(unittest.TestCase):
               patch.object(nube,'connect') as connect,
               patch.object(messagebox,'showerror') as error,patch.object(messagebox,'askyesno',return_value=True) as ask,
               patch.object(filedialog,'askopenfilename',return_value=str(self.client)) as select):
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             root.update()
             def button(parent,label):
                 return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w['text']==label)
@@ -331,7 +332,8 @@ class OAuthTests(unittest.TestCase):
                 window=tk.Tk.return_value
                 window.after.side_effect=lambda delay,callback: callback() if delay in (700,300) else None
                 ttk.Label.reset_mock()
-                Partidas.main()
+                with patch('first_use.pending', return_value=(False, False)):
+                    Partidas.main()
                 texts=[c.kwargs.get('text') for c in ttk.Label.return_value.config.call_args_list]
                 expected=('No se encontró la sesión guardada. Elegí «Conectar con Google».'
                           if remembered else 'Modo local')
@@ -386,7 +388,8 @@ class OAuthTests(unittest.TestCase):
             db.save_games({'Demo':dict(account='A',key='a'*64,save=str(save),cloud=str(cache),
                                       mode='manual',pending_upload=True)})
             self.vault.get_password.return_value='dummy-refresh'
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             timers[700]()
             buttons['Cerrar sesión']()
             confirm.assert_not_called()
@@ -409,7 +412,8 @@ class OAuthTests(unittest.TestCase):
             self.assertFalse(ProfileDB().allows_drive())
             timers.clear()
             workers.clear()
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             self.assertNotIn(700,timers)
             timers[500]()
             self.assertFalse(workers)

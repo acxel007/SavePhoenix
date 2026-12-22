@@ -57,7 +57,8 @@ class MainWindow(unittest.TestCase):
             ProfileDB().save_games({'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
                 mode='manual',observe=True,pending_backup=True)})
             snapshot.return_value={key:False}
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             root.update_idletasks()
             def labels():
                 return [w.cget('text') for w in descendants(root) if isinstance(w,ttk.Label)]
@@ -190,7 +191,8 @@ class MainWindow(unittest.TestCase):
               patch('tkinter.messagebox.askokcancel',return_value=True),
               patch('tkinter.messagebox.showerror') as error):
             ProfileDB().save_games({'Demo':dict(save=str(save),cloud=str(cache),mode='manual',on_exit=False)})
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             settle()
             controls={w.cget('text'):w for w in descendants(root) if isinstance(w,ttk.Button)}
             language=next(w for w in descendants(root) if isinstance(w,ttk.Combobox)

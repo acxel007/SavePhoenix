@@ -25,7 +25,7 @@ class Languages(unittest.TestCase):
 
     def test_catalog(self):
         used = set()
-        for name in ['Partidas.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py', 'drive_folders.py', 'report_ui.py', 'metricas.py', 'diagnostico.py']:
+        for name in ['Partidas.py', 'first_use.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py', 'drive_folders.py', 'report_ui.py', 'metricas.py', 'diagnostico.py']:
             tree = ast.parse(Path(__file__).with_name(name).read_text(encoding='utf-8'))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('tr','label','option','button'):
@@ -165,7 +165,8 @@ class Languages(unittest.TestCase):
              patch.object(messagebox,'showerror',side_effect=AssertionError), \
              patch.object(messagebox,'askyesno',return_value=True) as confirm:
             with patch('arcade.shell'):
-                Partidas.main()
+                with patch('first_use.pending', return_value=(False, False)):
+                    Partidas.main()
             def add_game(parent,name,g,conn,accept,*args):
                 accept(pick.get(),dict(save=str(save),cloud=str(copies)))
             with patch('arcade.editor',side_effect=add_game), patch('arcade.add_kind',return_value='game'):

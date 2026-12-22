@@ -465,7 +465,8 @@ class CatalogTests(unittest.TestCase):
               patch('tkinter.filedialog.askdirectory',return_value=str(manual)),
               patch('tkinter.messagebox.askyesno',side_effect=[False,True]) as consent,
               patch('tkinter.messagebox.showerror') as error):
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             root.update()
             add(True)
             with patch.object(steam_local,'installed',side_effect=AssertionError) as steam:

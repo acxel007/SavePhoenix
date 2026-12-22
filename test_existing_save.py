@@ -144,7 +144,8 @@ class ExistingSave(unittest.TestCase):
             db=perfil_db.ProfileDB()
             db.save_games({'Demo':self.g})
             db.close()
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             root.update()
             buttons={w.cget('text'):w for w in tree(root) if isinstance(w,ttk.Button)}
             stage=buttons['Importar partida existente']

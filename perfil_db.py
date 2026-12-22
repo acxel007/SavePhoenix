@@ -152,6 +152,17 @@ class ProfileDB:
             conn.execute('INSERT INTO drive_roots VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET '
                          'folder_id=excluded.folder_id,name=excluded.name', args)
 
+    def intro_state(self):
+        with self._connect() as conn:
+            row = conn.execute('SELECT value FROM meta WHERE key=?',
+                               ('intro/' + self.device,)).fetchone()
+        return row[0] if row else ''
+
+    def save_intro(self, state):
+        with self._connect() as conn:
+            conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
+                         ('intro/' + self.device, state))
+
     def _avatar_key(self, account_id):
         return 'avatar/' + json.dumps([self.device, account_id])
 

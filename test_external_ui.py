@@ -61,7 +61,8 @@ class ExternalLaunchUI(unittest.TestCase):
                     patch('nube.credentials_path',return_value=home/'absent.json'), \
                     patch('nube.sync') as cloud:
                 with patch('arcade.shell'):
-                    Partidas.main()
+                    with patch('first_use.pending', return_value=(False, False)):
+                        Partidas.main()
                 buttons['Elegir ejecutable del juego']()
                 buttons['Respaldar al cerrar, incluso desde Steam u otro acceso']()
                 prefs=ProfileDB(legacy_path=cfg).load_games()['Demo']

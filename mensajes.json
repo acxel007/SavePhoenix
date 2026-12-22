@@ -3478,5 +3478,165 @@
     "de": "Zum Importieren muss der Verlauf leer sein. Wähle für eine vorhandene Sicherung im Verlauf die gewünschte Version und klicke auf Gewählte Version wiederherstellen.",
     "zh-CN": "只有备份历史为空时才能导入。如需恢复现有备份，请在历史记录中选择备份，然后点击“恢复所选版本”。",
     "ja": "履歴が空の場合のみ取り込めます。既存のバックアップを復元するには、履歴から選んで「選択したバージョンを復元」を押してください。"
+  },
+  "No se pudo guardar la preferencia local.": {
+    "en": "Could not save this preference locally.",
+    "pt": "Não foi possível salvar a preferência local.",
+    "fr": "Impossible d’enregistrer la préférence locale.",
+    "de": "Lokale Einstellung konnte nicht gespeichert werden.",
+    "ja": "ローカル設定を保存できませんでした。",
+    "zh-CN": "无法在本机保存偏好设置。"
+  },
+  "Beta privada · Borrador para pruebas": {
+    "en": "Private beta · Draft for testing",
+    "pt": "Beta privada · Rascunho para testes",
+    "fr": "Bêta privée · Projet pour les tests",
+    "de": "Private Beta · Entwurf für Tests",
+    "ja": "非公開ベータ・テスト用草案",
+    "zh-CN": "封闭测试 · 测试草案"
+  },
+  "Acepto las condiciones y el aviso de privacidad de esta beta.": {
+    "en": "I agree to the terms and privacy notice for this beta.",
+    "pt": "Aceito as condições e o aviso de privacidade desta beta.",
+    "fr": "J’accepte les conditions et la notice de confidentialité de cette bêta.",
+    "de": "Ich akzeptiere die Bedingungen und Datenschutzhinweise dieser Beta.",
+    "ja": "このベータ版の利用条件とプライバシーに関する説明に同意します。",
+    "zh-CN": "我同意本测试版的使用条款和隐私声明。"
+  },
+  "Salir sin aceptar": {
+    "en": "Exit without accepting",
+    "pt": "Sair sem aceitar",
+    "fr": "Quitter sans accepter",
+    "de": "Ohne Zustimmung beenden",
+    "ja": "同意せずに終了",
+    "zh-CN": "不同意并退出"
+  },
+  "Aceptar y continuar": {
+    "en": "Accept and continue",
+    "pt": "Aceitar e continuar",
+    "fr": "Accepter et continuer",
+    "de": "Zustimmen und weiter",
+    "ja": "同意して続ける",
+    "zh-CN": "接受并继续"
+  },
+  "Condiciones de prueba": {
+    "en": "Testing terms",
+    "pt": "Condições de teste",
+    "fr": "Conditions du test",
+    "de": "Testbedingungen",
+    "ja": "テスト利用条件",
+    "zh-CN": "测试条款"
+  },
+  "Uso privado y voluntario. No redistribuyas la beta. Usá datos ficticios que puedas copiar. Puede haber errores y pérdida de datos. Conservá otra copia y cerrá el juego antes de restaurar. Restaurar reemplaza los datos elegidos. Podés dejar de probar cuando quieras.": {
+    "en": "Testing is private and voluntary. Do not redistribute this beta. Use fictional data you have permission to copy. Errors and data loss are possible. Keep a separate copy and close the game before restoring. Restoration replaces selected data. You can stop testing at any time.",
+    "pt": "O teste é privado e voluntário. Não redistribua a beta. Use dados fictícios que possa copiar. Podem ocorrer erros e perda de dados. Guarde outra cópia e feche o jogo antes de restaurar. A restauração substitui os dados escolhidos. Você pode parar a qualquer momento.",
+    "fr": "Test privé et volontaire. Ne redistribuez pas la bêta. Utilisez des données fictives que vous avez le droit de copier. Des erreurs et des pertes de données sont possibles. Gardez une copie à part et fermez le jeu avant toute restauration. Celle-ci remplace les données choisies. Vous pouvez arrêter à tout moment.",
+    "de": "Der Test ist privat und freiwillig. Gib die Beta nicht weiter. Verwende fiktive Daten, die du kopieren darfst. Fehler und Datenverlust sind möglich. Bewahre eine separate Kopie auf und schließe das Spiel vor der Wiederherstellung. Sie ersetzt die ausgewählten Daten. Du kannst den Test jederzeit beenden.",
+    "ja": "非公開の任意テストです。ベータ版を再配布しないでください。コピーが許可された架空のデータを使用してください。エラーやデータ消失の可能性があります。別のコピーを保管し、復元前にゲームを終了してください。復元すると選択したデータが置き換わります。テストはいつでも終了できます。",
+    "zh-CN": "本测试为自愿参加的封闭测试。请勿转发测试版。请使用有权复制的虚构数据。测试可能出现错误或导致数据丢失。请另存一份副本，并在恢复前关闭游戏。恢复将替换所选数据。你可以随时退出测试。"
+  },
+  "Privacidad": {
+    "en": "Privacy",
+    "pt": "Privacidade",
+    "fr": "Confidentialité",
+    "de": "Datenschutz",
+    "ja": "プライバシー",
+    "zh-CN": "隐私"
+  },
+  "En esta PC se guardan perfiles, rutas, preferencias, aceptación y estado del tutorial. Las copias ZIP no están cifradas. El monitor opcional consulta procesos. Los avisos de interrupción son locales.": {
+    "en": "This PC stores profiles, paths, preferences, acceptance and tour status. ZIP backups are unencrypted. Optional monitoring checks running processes. Interruption notices stay local.",
+    "pt": "Este PC armazena perfis, caminhos, preferências, aceite e estado do tutorial. Os ZIPs não são criptografados. O monitor opcional verifica processos. Os avisos de interrupção ficam neste PC.",
+    "fr": "Ce PC conserve les profils, chemins, préférences, l’acceptation et l’état du tutoriel. Les ZIP ne sont pas chiffrés. La surveillance facultative consulte les processus. Les avis d’interruption restent locaux.",
+    "de": "Dieser PC speichert Profile, Pfade, Einstellungen, Zustimmung und Tutorialstatus. ZIP-Dateien sind unverschlüsselt. Die optionale Überwachung prüft laufende Prozesse. Hinweise zu Unterbrechungen bleiben lokal.",
+    "ja": "この PC にプロファイル、パス、設定、同意とチュートリアルの状態を保存します。ZIP は暗号化されません。任意の監視機能は実行中のプロセスを確認します。中断の通知は端末内に残ります。",
+    "zh-CN": "本机会保存配置、路径、偏好设置、同意记录和教程状态。ZIP 备份未加密。可选的监控功能会检查运行中的进程。中断提示仅保存在本机。"
+  },
+  "Google es opcional. Si ya lo vinculaste, puede reconectarse y sincronizar copias según tu configuración. Las métricas están apagadas. Los informes se exportan localmente. Revisá texto, fotos y metadatos antes de compartirlos. Estos borradores no autorizan la distribución pública.": {
+    "en": "Google is optional. If already linked, it may reconnect and sync backups according to your settings. Metrics are off. Reports are exported locally. Review text, photos and metadata before sharing. These drafts do not authorize public distribution.",
+    "pt": "O Google é opcional. Uma conta já vinculada pode se reconectar e sincronizar cópias conforme suas configurações. As métricas estão desativadas. Os relatórios são exportados localmente. Confira texto, fotos e metadados antes de compartilhar. Estes rascunhos não autorizam distribuição pública.",
+    "fr": "Google est facultatif. Un compte déjà associé peut se reconnecter et synchroniser les sauvegardes selon vos réglages. Les mesures sont désactivées. Les rapports sont exportés localement. Vérifiez texte, photos et métadonnées avant tout partage. Ces projets de texte n’autorisent pas la diffusion publique.",
+    "de": "Google ist optional. Ein verknüpftes Konto kann sich erneut verbinden und Sicherungen gemäß deinen Einstellungen synchronisieren. Messungen sind aus. Berichte werden lokal exportiert. Prüfe Text, Fotos und Metadaten vor dem Teilen. Diese Entwürfe erlauben keine öffentliche Verteilung.",
+    "ja": "Google 連携は任意です。連携済みの場合は設定に応じて再接続し、バックアップを同期することがあります。計測はオフです。レポートはローカルに書き出されます。共有前に文章、写真、メタデータを確認してください。この草案は一般配布を許可するものではありません。",
+    "zh-CN": "Google 为可选功能。已关联的账号可能按设置重新连接并同步备份。指标统计默认关闭。报告导出到本机。分享前请检查文字、照片和元数据。本草案不授权公开分发。"
+  },
+  "Elegí un nombre. Podés empezar sin Steam ni Google. Este recorrido no cambia tus partidas.": {
+    "en": "Choose a name. You can start without Steam or Google. This tour leaves your saves untouched.",
+    "pt": "Escolha um nome. Comece sem Steam ou Google. O tutorial não altera suas partidas.",
+    "fr": "Choisissez un nom. Steam et Google sont facultatifs. Ce tutoriel laisse vos sauvegardes intactes.",
+    "de": "Wähle einen Namen. Steam und Google sind optional. Das Tutorial verändert keine Spielstände.",
+    "ja": "名前を決めます。Steam も Google も不要です。チュートリアルでセーブデータは変更されません。",
+    "zh-CN": "先取个名字。无需 Steam 或 Google。教程不会更改存档。"
+  },
+  "Elegí la carpeta de progreso o archivos concretos. Evitá la carpeta de instalación.": {
+    "en": "Choose the save folder or specific files. Avoid the game installation folder.",
+    "pt": "Escolha a pasta de progresso ou arquivos específicos. Evite a pasta de instalação.",
+    "fr": "Choisissez le dossier de sauvegarde ou certains fichiers. Évitez le dossier d’installation.",
+    "de": "Wähle den Spielstandordner oder einzelne Dateien. Meide den Installationsordner.",
+    "ja": "セーブデータのフォルダーか個別のファイルを選びます。インストール先は避けてください。",
+    "zh-CN": "选择存档文件夹或指定文件。请避开游戏安装目录。"
+  },
+  "La copia local es la opción inicial. En «Cuándo» elegí el botón o el cierre automático con el .exe.": {
+    "en": "Backups start out local. Choose when to back up, by button or automatically on exit with the .exe.",
+    "pt": "A cópia começa local. Escolha quando criar a cópia, pelo botão ou ao fechar o jogo com o .exe configurado.",
+    "fr": "La copie est locale par défaut. Choisissez le déclenchement par bouton ou à la fermeture du jeu avec le .exe configuré.",
+    "de": "Standardmäßig sicherst du lokal. Wähle den Zeitpunkt per Taste oder automatisch beim Beenden mit hinterlegter .exe.",
+    "ja": "初期設定はローカル保存です。ボタン操作か、.exe を指定して終了時に自動バックアップするかを選びます。",
+    "zh-CN": "默认备份到本机。可选择按按钮备份，也可指定 .exe 后在游戏退出时自动备份。"
+  },
+  "Guardá la configuración y cerrá el juego. Este botón crea primero una copia local.": {
+    "en": "Save the settings and close the game. This button makes a local backup first.",
+    "pt": "Salve a configuração e feche o jogo. Este botão cria primeiro uma cópia local.",
+    "fr": "Enregistrez les réglages et fermez le jeu. Ce bouton crée d’abord une copie locale.",
+    "de": "Speichere die Einstellungen und schließe das Spiel. Diese Taste erstellt zuerst eine lokale Sicherung.",
+    "ja": "設定を保存し、ゲームを終了します。このボタンでまずローカルにバックアップします。",
+    "zh-CN": "保存设置并关闭游戏。此按钮会先在本机创建备份。"
+  },
+  "Seleccioná una versión y revisá el destino antes de confirmar. Repetí el recorrido en Configuración.": {
+    "en": "Select a version and check the destination before confirming. Replay the tour in Settings.",
+    "pt": "Selecione uma versão e confira o destino antes de confirmar. Reveja o tutorial nas configurações.",
+    "fr": "Sélectionnez une version et vérifiez la destination avant de confirmer. Relancez le tutoriel dans les paramètres.",
+    "de": "Wähle eine Version und prüfe das Ziel vor dem Bestätigen. In den Einstellungen kannst du das Tutorial wiederholen.",
+    "ja": "バージョンを選び、復元先を確認してから確定します。設定から再度チュートリアルを開けます。",
+    "zh-CN": "选择版本，核对目标位置后再确认。可在设置中重新查看教程。"
+  },
+  "Terminar": {
+    "en": "Finish",
+    "pt": "Concluir",
+    "fr": "Terminer",
+    "de": "Fertig",
+    "ja": "完了",
+    "zh-CN": "完成"
+  },
+  "Siguiente": {
+    "en": "Next",
+    "pt": "Avançar",
+    "fr": "Suivant",
+    "de": "Weiter",
+    "ja": "次へ",
+    "zh-CN": "下一步"
+  },
+  "Omitir": {
+    "en": "Skip",
+    "pt": "Pular",
+    "fr": "Passer",
+    "de": "Überspringen",
+    "ja": "スキップ",
+    "zh-CN": "跳过"
+  },
+  "Atrás": {
+    "en": "Back",
+    "pt": "Voltar",
+    "fr": "Retour",
+    "de": "Zurück",
+    "ja": "戻る",
+    "zh-CN": "上一步"
+  },
+  "Tutorial": {
+    "en": "Tour",
+    "pt": "Tutorial",
+    "fr": "Tutoriel",
+    "de": "Tutorial",
+    "ja": "チュートリアル",
+    "zh-CN": "教程"
   }
 }

@@ -19,7 +19,7 @@ RUNTIME_SHA256 = "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef59
 # The build script can run directly without importing the UI or changing sys.path.
 portable_name = runpy.run_path(str(SOURCE / "version_savephoenix.py"))["portable_name"]
 LAUNCHER = "SavePhoenix.exe"
-APP = ("Partidas.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py", "steam_local.py", "catalogo_local.py",
+APP = ("Partidas.py", "first_use.py", "idiomas.py", "mensajes.json", "nube.py", "vigilancia.py", "steam_local.py", "catalogo_local.py",
        "ubicaciones.py", "intercambio.py", "arcade.py", "perfil_db.py", "drive_folders.py", "diagnostico.py", "metricas.py", "version_savephoenix.py", "report_ui.py")
 
 

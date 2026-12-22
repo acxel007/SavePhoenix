@@ -159,7 +159,8 @@ class MetricsTests(unittest.TestCase):
             db=ProfileDB()
             db.save_games({'private-game':dict(save=str(save),cloud=str(cache),mode='manual')})
             db.close()
-            Partidas.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                Partidas.main()
             self.assertIn(metricas.VERSION,root.title())
             root.update()
             language=next(w for w in descendants(root) if isinstance(w,ttk.Combobox)

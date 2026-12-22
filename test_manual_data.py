@@ -182,7 +182,8 @@ class ManualData(unittest.TestCase):
               patch.object(messagebox,'askyesnocancel') as choose,
               patch.object(messagebox,'askyesno',return_value=True) as confirm,
               patch.object(messagebox,'showerror') as error):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             root.update()
             db=ProfileDB()
             name.return_value='Cancelled'

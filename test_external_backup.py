@@ -125,7 +125,8 @@ class ExternalBackup(unittest.TestCase):
               patch.object(intercambio,'bind_external',return_value=self.binding),
               patch.object(intercambio,'exchange',return_value=None) as drive,
               patch.object(intercambio,'due',return_value=False) as due):
-            app.main()
+            with patch('first_use.pending', return_value=(False, False)):
+                app.main()
             root.update()
             buttons = {w.cget('text'):w for w in widgets(root) if isinstance(w,ttk.Button)}
             export = buttons['Exportar respaldo']

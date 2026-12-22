@@ -138,7 +138,8 @@ def measure(home, count):
 
         stack.enter_context(patch.object(tk, 'Tk', Window))
         start, cpu = time.monotonic(), time.process_time()
-        app.main()
+        with patch('first_use.pending', return_value=(False, False)):
+            app.main()
 
     require(not errors and not phases, str(errors))
     for row in rows:
