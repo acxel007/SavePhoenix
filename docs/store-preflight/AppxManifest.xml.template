@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design only. Deliberately invalid identity and versions. Not a build input. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities">
+  <Identity Name="{{PARTNER_CENTER_NAME}}"
+            Publisher="{{PARTNER_CENTER_PUBLISHER_DN}}"
+            Version="{{PACKAGE_VERSION_4_PARTS}}"
+            ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>SavePhoenix</DisplayName>
+    <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
+    <Description>{{APPROVED_DESCRIPTION}}</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="es" />
+    <Resource Language="en" />
+    <Resource Language="pt-BR" />
+    <Resource Language="fr" />
+    <Resource Language="de" />
+    <Resource Language="zh-CN" />
+    <Resource Language="ja" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0"
+                        MaxVersionTested="{{TESTED_WINDOWS_VERSION}}" />
+  </Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+  <Applications>
+    <Application Id="SavePhoenix" Executable="SavePhoenix.exe"
+                 uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
+      <uap:VisualElements DisplayName="SavePhoenix" Description="{{APPROVED_DESCRIPTION}}"
+                          BackgroundColor="#0C0C1A"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+</Package>
