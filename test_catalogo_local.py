@@ -38,12 +38,13 @@ class KnownFolders(unittest.TestCase):
 
     def test_current_local_profile_only(self):
         profile=r'C:\Users\Demo User'
-        for kind,sub in [('Roaming',r'AppData\Roaming'),('Documents','Documents'),('Saved Games','Saved Games')]:
+        for kind,sub in [('LocalAppData',r'AppData\Local'),('Roaming',r'AppData\Roaming'),('Documents','Documents'),('Saved Games','Saved Games')]:
             self.assertTrue(catalog._trusted_profile(profile,profile+'\\'+sub,kind))
             for base in (r'C:\Users\Public',r'\\server\share\Users\Demo',r'D:\Custom\Demo',r'C:\Users\Demo\..'):
                 self.assertFalse(catalog._trusted_profile(base,base+'\\'+sub,kind))
             for redirected in (profile+r'\OneDrive',r'D:\Users\Other',r'\\server\share'):
                 self.assertFalse(catalog._trusted_profile(profile,redirected+'\\'+sub,kind))
+        self.assertFalse(catalog._trusted_profile(r'D:\Users\Demo',r'D:\Users\Demo\AppData\Local','LocalAppData'))
         with (patch.object(catalog,'os',name='os') as system,
               patch.object(ctypes,'windll',create=True) as api,
               patch.object(catalog,'_known_folder') as known):
@@ -106,7 +107,11 @@ class CatalogTests(unittest.TestCase):
         expected={'1091500':'Saved Games/CD Projekt Red/Cyberpunk 2077',
                   '292030':'Documents/The Witcher 3/gamesaves',
                   '1145350':'Saved Games/Hades II',
-                  '377160':'Documents/My Games/Fallout4/Saves'}
+                  '377160':'Documents/My Games/Fallout4/Saves',
+                  '1086940':"LocalAppData/Larian Studios/Baldur's Gate 3/PlayerProfiles/Public/Savegames/Story",
+                  '72850':'Documents/My Games/Skyrim/Saves',
+                  '1145360':'Documents/Saved Games/Hades',
+                  '237930':'Documents/Saved Games/Transistor'}
         catalog._root.side_effect=lambda kind:self.home/kind
         for key,relative in expected.items():
             self.assertIsNone(catalog.locate(key))
@@ -120,17 +125,28 @@ class CatalogTests(unittest.TestCase):
                 f'"AppState" {{ "appid" "{key}" "StateFlags" "4" "installdir" "Demo" "buildid" "12" }}')
         self.assertEqual({k:p for k,_,p in catalog.candidates(lambda:None)},
                          {k:self.home/v for k,v in expected.items()})
-        self.assertIsNone(catalog.locate('1145360'))
+        self.assertIsNone(catalog.locate('489830'))  # Skyrim Special Edition
         original=Path.lstat
         def reparse(path):
-            if path==self.home/'Documents':
+            if path in (self.home/'Documents',self.home/'LocalAppData'/'Larian Studios'):
                 from types import SimpleNamespace
                 return SimpleNamespace(st_mode=stat.S_IFDIR,st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
             return original(path)
         with patch.object(Path,'lstat',reparse):
-            self.assertIsNone(catalog.locate('377160'))
-            self.assertIsNone(catalog.locate('292030'))
+            for key in ('377160','292030','1086940','72850','1145360','237930'):
+                self.assertIsNone(catalog.locate(key))
             self.assertIsNotNone(catalog.locate('1145350'))
+
+    def test_bg3_exception_is_exact(self):
+        bg=next(row for row in catalog.CATALOG if row['appid']=='1086940')
+        for change in (dict(appid='999'),dict(root='Documents'),dict(relative='A/B'),
+                       dict(appid='999',relative='A/B'),dict(relative=bg['relative'].replace('Public','Other')),
+                       dict(relative=bg['relative']+'/More'),dict(relative=bg['relative'].replace('Public','..')),
+                       dict(appid='999',root='Documents',relative="Game's/Saves")):
+            row=bg|change
+            with patch.object(catalog,'CATALOG',(row,)):
+                self.assertIsNone(catalog.locate(row['appid']))
+        catalog._root.assert_not_called()
 
     def test_invalid_template_never_probes(self):
         for value in ('','My Games','A/*','X/Y/Z/Q','../a','A/ B','A/B ','A/B:','A//B','A/%USER%','A/B?'):
@@ -172,7 +188,7 @@ class CatalogTests(unittest.TestCase):
         self.save.rename(self.home/'old')
         self.assertEqual(scan(),[])
 
-    def test_six_results_and_manual_picker(self):
+    def test_ten_results_and_manual_picker(self):
         import arcade
         import idiomas
         from test_main_window import descendants
@@ -223,17 +239,22 @@ class CatalogTests(unittest.TestCase):
                     self.assertIn(str(hades),detail.get('1.0','end'))
                     button(pane,'Revisar carpeta').invoke()
                     return
-                self.assertEqual(names.size(),6)
+                self.assertEqual(names.size(),10)
+                self.assertTrue(names.cget("yscrollcommand"))
                 self.assertFalse(names.curselection())
                 action=button(pane,'Buscar carpeta' if mode=='manual' else 'Revisar carpeta')
                 self.assertTrue(action.instate(['disabled']))
                 action.invoke()
-                for index in range(6):
+                for index in range(10):
+                    names.see(index)
                     names.selection_clear(0,'end')
                     names.selection_set(index)
                     names.event_generate('<<ListboxSelect>>')
                     pane.update()
                     entry=next(r for r in catalog.CATALOG if r['title']==names.get(index))
+                    self.assertIsNotNone(names.bbox(index))
+                    self.assertEqual(any(isinstance(w,ttk.Label) and idiomas.tr('+ Archivos') in w['text']
+                                         for w in descendants(pane)),entry['appid'] in ('1145350','1145360','237930'))
                     contents=detail.get('1.0','end')
                     self.assertIn(entry['source'],contents)
                     if mode!='manual':

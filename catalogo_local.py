@@ -4,6 +4,8 @@ from pathlib import Path, PureWindowsPath
 import re
 import stat
 
+_BG3 = ('1086940', 'LocalAppData', "Larian Studios/Baldur's Gate 3/PlayerProfiles/Public/Savegames/Story")
+
 CATALOG = (
     dict(appid='413150', title='Stardew Valley', root='Roaming',
          relative='StardewValley/Saves',
@@ -22,19 +24,31 @@ CATALOG = (
     dict(appid='377160', title='Fallout 4', root='Documents',
          relative='My Games/Fallout4/Saves',
          source='https://help.bethesda.net/app/answers/detail/a_id/33403/'),
+    dict(appid=_BG3[0], title="Baldur's Gate 3", root=_BG3[1], relative=_BG3[2],
+         source='https://larian.com/support/faqs/retrieving-requested-files_81'),
+    dict(appid='72850', title='The Elder Scrolls V: Skyrim (2011)', root='Documents',
+         relative='My Games/Skyrim/Saves',
+         source='https://help.bethesda.net/app/answers/detail/a_id/30598/'),
+    dict(appid='1145360', title='Hades', root='Documents', relative='Saved Games/Hades',
+         source='https://www.supergiantgames.com/faqs/hades/'),
+    dict(appid='237930', title='Transistor', root='Documents', relative='Saved Games/Transistor',
+         source='https://www.supergiantgames.com/faqs/transistor/'),
 )
 
 _FOLDERS = {
+    'LocalAppData': 'F1B32785-6FBA-4FCF-9D55-7B8E7F157091',
     'Profile': '5E6C858F-0E22-4760-9AFE-EA3317B67173',
     'Roaming': '3EB685DB-65F9-4CF6-A03A-E3EF65729F3D',
     'Documents': 'FDD39AD0-238F-46AF-ADB4-6C85480369C7',
     'Saved Games': '4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4',
 }
-_DEFAULTS = {'Roaming': 'AppData/Roaming', 'Documents': 'Documents', 'Saved Games': 'Saved Games'}
+_DEFAULTS = {'LocalAppData': 'AppData/Local', 'Roaming': 'AppData/Roaming', 'Documents': 'Documents', 'Saved Games': 'Saved Games'}
 
 
 def _trusted_profile(profile, folder, kind='Roaming'):
     base = PureWindowsPath(profile)
+    if kind == 'LocalAppData' and base.drive.upper() != 'C:':
+        return False
     return (kind in _DEFAULTS and base.is_absolute() and bool(re.fullmatch(r'[A-Za-z]:', base.drive))
             and len(base.parts) == 3 and base.parts[1].casefold() == 'users'
             and base.name.casefold() not in ('..', 'default', 'public', 'all users', 'default user')
@@ -83,7 +97,11 @@ def locate(appid):
         return None
     row = matches[0]
     parts = row['relative'].split('/')
-    if not 1 <= len(parts) <= 3 or not all(
+    # Only this fixed Public profile may use LocalAppData or the deeper template.
+    if appid == _BG3[0] or row['root'] == _BG3[1]:
+        if (appid, row['root'], row['relative']) != _BG3:
+            return None
+    elif not 1 <= len(parts) <= 3 or not all(
             re.fullmatch(r'[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*', p) for p in parts):
         return None
     if len(parts) == 1 and (row['root'], parts[0]) != ('Saved Games', 'Hades II'):

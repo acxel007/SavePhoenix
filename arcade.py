@@ -271,8 +271,14 @@ def suggestions():
 
 def _catalog_choices(parent, rows, finish, *, by_name=False, matched=False):
     """One explicit selection. The list never starts a search on its own."""
-    names=tk.Listbox(parent,height=6,width=48,exportselection=False,selectmode='browse')
-    names.pack(fill='x')
+    listing=ttk.Frame(parent)
+    listing.pack(fill='x')
+    names=tk.Listbox(listing,height=6,width=48,exportselection=False,selectmode='browse')
+    if len(rows)>6:
+        bar=ttk.Scrollbar(listing,command=names.yview)
+        bar.pack(side='right',fill='y')
+        names.configure(yscrollcommand=bar.set)
+    names.pack(fill='x',expand=True)
     for _,title,_ in rows:
         names.insert('end',title)
     details=ttk.Frame(parent)
@@ -302,8 +308,8 @@ def _catalog_choices(parent, rows, finish, *, by_name=False, matched=False):
             (key,_,path),source=choice
             if path is not None:text.insert('end',str(path)+'\n')
             text.insert('end',tr('Fuente oficial')+' · '+source)
-            if key=='1145350':
-                warning.config(text=tr('Hades II también puede incluir ajustes y registros. Para guardar solo el progreso, cancelá y usá «+ Archivos».'))
+            if key in ('1145350','1145360','237930'):
+                warning.config(text=tr('Esta carpeta también puede incluir ajustes y registros. Para guardar solo el progreso, cancelá y usá «+ Archivos».'))
         text.config(state='disabled')
 
     def choose():

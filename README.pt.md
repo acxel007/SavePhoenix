@@ -70,6 +70,6 @@ Em **Adicionar → Adicionar jogo**, escolha **Buscar partidas conhecidas** com 
 
 Para consultar as instalações do catálogo, escolha **Buscar jogos instalados na Steam (opcional)**. **Explorar pastas locais e Steam (avançado)** mantém a busca anterior em pastas locais e na biblioteca principal da Steam. Para indicar o local diretamente, use **+ Pasta** ou **+ Arquivos** no editor.
 
-Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades II, cancele e use **+ Arquivos**.
+Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades, Hades II ou Transistor, cancele e use **+ Arquivos**.
 
-Além de Stardew Valley e Factorio, Preparacion 02 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas ou jogos fora do catálogo, selecione manualmente o local correto.
+Além de Stardew Valley e Factorio, Preparacion 02 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). A versão em desenvolvimento acrescenta Baldur's Gate 3 (Public), Skyrim (2011), Hades e Transistor. Se o Hades usar outro local com /alternatesavemount ou pela Microsoft Store, selecione a pasta ativa manualmente.

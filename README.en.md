@@ -16,7 +16,7 @@ If a process check is interrupted, the monitor waits for a confirmed close again
 
 On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% of one core across profile counts, with about 33 MiB resident memory. No ZIP, backup, copy, sync or network operations occurred while the game was active or its state was unknown. Windows and Legion Go measurements are pending. Screenshots may show earlier versions.
 
-Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II and Fallout 4. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
+Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades and Transistor. The last four are available in development. Preparacion 02 includes the first six. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
 
 **Beta volunteers.** Use local or USB backups with Google disconnected. The standard package contains no OAuth client. Never request or share the JSON file, tokens or credentials.
 

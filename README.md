@@ -16,7 +16,7 @@ Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un c
 
 En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un núcleo según la cantidad de perfiles y unos 33 MiB de memoria residente. Con el juego activo o su estado incierto no hubo operaciones de ZIP, respaldo, copia, sincronización ni red. Falta medir en Windows y Legion Go. Las capturas pueden mostrar versiones anteriores.
 
-En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir entre Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II y Fallout 4. Revisá la ruta sugerida para las partidas. Para otros juegos usá **+ Carpeta** o **+ Archivos**. Si Drive pide autorización, comprobá el ZIP local, volvé a conectar la misma cuenta y revisá la carpeta antes de sincronizar.
+En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir entre Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades y Transistor. Los cuatro últimos están en desarrollo. Preparacion 02 incluye los seis primeros. Revisá la ruta sugerida para las partidas. Para otros juegos usá **+ Carpeta** o **+ Archivos**. Si Drive pide autorización, comprobá el ZIP local, volvé a conectar la misma cuenta y revisá la carpeta antes de sincronizar.
 
 **Voluntarios de la beta.** Usá copias locales o USB sin conectar Google. El paquete estándar no incluye cliente OAuth. No pidas ni compartas el JSON, tokens ni credenciales.
 

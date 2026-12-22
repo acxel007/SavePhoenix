@@ -78,7 +78,7 @@ Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá l
 
 Al guardar, se vuelve a verificar la ruta sugerida y, solo en la búsqueda por instalación, la instalación de Steam. Para respaldar al cerrar, elegí el archivo `.exe` real del juego.
 
-En ambos casos, seleccioná el resultado y leé la ruta y la fuente oficial en el panel desplazable. Pulsá **Revisar carpeta** y confirmá solo si es tu partida. La respuesta predeterminada es **No**. El doble clic no confirma. El nombre y las ubicaciones que ya elegiste se conservan. Si querés solo los archivos de progreso de Hades II, cancelá y usá **+ Archivos** para evitar ajustes y registros.
+En ambos casos, seleccioná el resultado y leé la ruta y la fuente oficial en el panel desplazable. Pulsá **Revisar carpeta** y confirmá solo si es tu partida. La respuesta predeterminada es **No**. El doble clic no confirma. El nombre y las ubicaciones que ya elegiste se conservan. Si querés solo los archivos de progreso de Hades, Hades II o Transistor, cancelá y usá **+ Archivos** para evitar ajustes y registros.
 
 Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 
@@ -88,8 +88,17 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [The Witcher 3: Wild Hunt](https://store.steampowered.com/app/292030/) · `292030` · [`%USERPROFILE%\Documents\The Witcher 3\gamesaves`](https://support.cdprojektred.com/en/witcher-3/pc/sp-technical/issue/2599/how-do-i-perform-a-clean-install-of-the-game-1)
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
+- [Baldur's Gate 3](https://store.steampowered.com/app/1086940/) · `1086940` · [`%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\PlayerProfiles\Public\Savegames\Story`](https://larian.com/support/faqs/retrieving-requested-files_81)
+- [The Elder Scrolls V: Skyrim (2011)](https://store.steampowered.com/app/72850/) · `72850` · [`%USERPROFILE%\Documents\My Games\Skyrim\Saves`](https://help.bethesda.net/app/answers/detail/a_id/30598/)
+- [Hades](https://store.steampowered.com/app/1145360/) · `1145360` · [`%USERPROFILE%\Documents\Saved Games\Hades`](https://www.supergiantgames.com/faqs/hades/)
+- [Transistor](https://store.steampowered.com/app/237930/) · `237930` · [`%USERPROFILE%\Documents\Saved Games\Transistor`](https://www.supergiantgames.com/faqs/transistor/)
 
-Preparacion 02 incluye los seis títulos. El portable histórico Feedback 01 incluía solo Stardew Valley y Factorio. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
+La rama de desarrollo incluye diez títulos. Preparacion 02 incluye los seis primeros y Feedback 01 solo Stardew Valley y Factorio. Windows debe identificar las [carpetas estándar](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) del perfil actual en una unidad local fija.
+
+- Baldur’s Gate 3 solo se sugiere para `Public` bajo `C:/Users/<usuario>/AppData/Local`. Elegí otros perfiles manualmente. No se enumeran.
+- Skyrim corresponde al original de 2011. Para Special Edition, elegí la carpeta manualmente.
+- Si usás `/alternatesavemount` en Hades o la versión de Microsoft Store guarda en otro lugar, elegí manualmente la carpeta activa. Puede quedar una carpeta antigua.
+- Para [Borderlands 3](https://support.borderlands.com/hc/es/articles/40344330367251-Transferir-archivos-de-guardado-de-Borderlands-3-entre-Epic-y-Steam-en-PC), seleccioná solamente la subcarpeta de tu cuenta en la plataforma correspondiente. Evitá incluir todo `SaveGames`. Red Dead Redemption 2 también requiere selección manual porque no hay una subcarpeta de progreso genérica verificada.
 
 Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **Solo en esta PC** sin JSON. Ver una sugerencia no respalda ni restaura.
 

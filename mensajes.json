@@ -3303,13 +3303,13 @@
     "zh-CN": "官方来源",
     "ja": "公式情報"
   },
-  "Hades II también puede incluir ajustes y registros. Para guardar solo el progreso, cancelá y usá «+ Archivos».": {
-    "en": "Hades II may also include settings and logs. To save only progress, cancel and use “+ Files”.",
-    "pt": "Hades II também pode incluir configurações e registros. Para salvar só o progresso, cancele e use “+ Arquivos”.",
-    "fr": "Hades II peut aussi inclure des réglages et des journaux. Pour ne garder que la progression, annulez et utilisez « + Fichiers ».",
-    "de": "Hades II kann auch Einstellungen und Protokolle enthalten. Um nur den Fortschritt zu sichern, brich ab und nutze „+ Dateien“.",
-    "zh-CN": "Hades II 的文件夹还可能包含设置和日志。如只想备份进度，请取消并使用“+ 文件”。",
-    "ja": "Hades II には設定やログも含まれる場合があります。進行状況だけを保存するには、キャンセルして「+ ファイル」を使ってください。"
+  "Esta carpeta también puede incluir ajustes y registros. Para guardar solo el progreso, cancelá y usá «+ Archivos».": {
+    "en": "This folder may also include settings and logs. To save only progress, cancel and use “+ Files”.",
+    "pt": "Esta pasta também pode incluir configurações e registros. Para salvar só o progresso, cancele e use “+ Arquivos”.",
+    "fr": "Ce dossier peut aussi inclure des réglages et des journaux. Pour ne garder que la progression, annulez et utilisez « + Fichiers ».",
+    "de": "Dieser Ordner kann auch Einstellungen und Protokolle enthalten. Um nur den Fortschritt zu sichern, brich ab und nutze „+ Dateien“.",
+    "zh-CN": "此文件夹还可能包含设置和日志。如只想备份进度，请取消并使用“+ 文件”。",
+    "ja": "このフォルダーには設定やログも含まれる場合があります。進行状況だけを保存するには、キャンセルして「+ ファイル」を使ってください。"
   },
   "Buscar carpeta": {
     "en": "Find folder",

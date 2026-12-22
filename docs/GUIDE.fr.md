@@ -14,7 +14,7 @@ Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffré
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 
-Le catalogue comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
+Le catalogue de Preparacion 02 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. La version en développement ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
 
 Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
 
@@ -28,7 +28,7 @@ Extrayez le portable dans un nouveau dossier et suivez les instructions du fichi
 
 Pour une copie à la fermeture, indiquez l’exécutable réel du jeu, activez le mode automatique et laissez SavePhoenix ouvert. Le choix de synchroniser les copies est indépendant du moment où elles sont créées.
 
-**Rechercher des parties connues** ouvre un menu sans consulter Steam. Nous recommandons la recherche par titre. Avec **Choisir par titre sans Steam**, choisissez un seul titre et vérifiez la source et le chemin avant de les accepter. Le dossier de Hades II peut inclure des réglages et des journaux. Utilisez **+ Fichiers** pour limiter la sélection. Pour vérifier les installations du catalogue, utilisez **Rechercher les jeux Steam installés (facultatif)**. **Explorer les dossiers locaux et Steam (avancé)** conserve la recherche précédente dans les dossiers locaux et la bibliothèque Steam principale. Vous pouvez aussi utiliser directement **+ Dossier** ou **+ Fichiers** dans l’éditeur.
+**Rechercher des parties connues** ouvre un menu sans consulter Steam. Nous recommandons la recherche par titre. Avec **Choisir par titre sans Steam**, choisissez un seul titre et vérifiez la source et le chemin avant de les accepter. Les dossiers de Hades, Hades II et Transistor peuvent inclure des réglages et des journaux. Utilisez **+ Fichiers** pour limiter la sélection. Pour vérifier les installations du catalogue, utilisez **Rechercher les jeux Steam installés (facultatif)**. **Explorer les dossiers locaux et Steam (avancé)** conserve la recherche précédente dans les dossiers locaux et la bibliothèque Steam principale. Vous pouvez aussi utiliser directement **+ Dossier** ou **+ Fichiers** dans l’éditeur.
 
 ## Documents et applications
 

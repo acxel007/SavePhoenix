@@ -74,7 +74,7 @@ Open **Game settings** or **Add game**. For Drive games, link the backup from th
 
 Saving rechecks the suggested path. Only the installed-game search rechecks the Steam installation. For backup on exit, choose the game's actual `.exe` file.
 
-In either mode, select the result and read the full path and official source in the scrollable panel. Click **Review folder** and confirm only if it is your save. **No** is the default. Double-clicking never confirms. Your existing name and locations are preserved. For Hades II progress alone, cancel and use **+ Files** to avoid including settings and logs.
+In either mode, select the result and read the full path and official source in the scrollable panel. Click **Review folder** and confirm only if it is your save. **No** is the default. Double-clicking never confirms. Your existing name and locations are preserved. For progress alone in Hades, Hades II or Transistor, cancel and use **+ Files** to avoid including settings and logs.
 
 The links point to Steam and each game's official instructions.
 
@@ -84,8 +84,17 @@ The links point to Steam and each game's official instructions.
 - [The Witcher 3: Wild Hunt](https://store.steampowered.com/app/292030/) · `292030` · [`%USERPROFILE%\Documents\The Witcher 3\gamesaves`](https://support.cdprojektred.com/en/witcher-3/pc/sp-technical/issue/2599/how-do-i-perform-a-clean-install-of-the-game-1)
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
+- [Baldur's Gate 3](https://store.steampowered.com/app/1086940/) · `1086940` · [`%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\PlayerProfiles\Public\Savegames\Story`](https://larian.com/support/faqs/retrieving-requested-files_81)
+- [The Elder Scrolls V: Skyrim (2011)](https://store.steampowered.com/app/72850/) · `72850` · [`%USERPROFILE%\Documents\My Games\Skyrim\Saves`](https://help.bethesda.net/app/answers/detail/a_id/30598/)
+- [Hades](https://store.steampowered.com/app/1145360/) · `1145360` · [`%USERPROFILE%\Documents\Saved Games\Hades`](https://www.supergiantgames.com/faqs/hades/)
+- [Transistor](https://store.steampowered.com/app/237930/) · `237930` · [`%USERPROFILE%\Documents\Saved Games\Transistor`](https://www.supergiantgames.com/faqs/transistor/)
 
-Preparacion 02 includes all six games. The older Feedback 01 portable included only Stardew Valley and Factorio. Windows must identify the current profile’s standard folders on a fixed local drive. Review the folder contents before adding it. Hades II can also store settings and logs there. For [Hades](https://www.supergiantgames.com/faqs/hades/), select the active folder manually because `/alternatesavemount` changes its location.
+The development branch includes ten games. Preparacion 02 includes the first six and Feedback 01 only Stardew Valley and Factorio. Windows must identify the current profile’s [standard folders](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) on a fixed local drive.
+
+- Baldur’s Gate 3 suggestions are limited to `Public` under `C:/Users/<user>/AppData/Local`. Select any other profile manually. Profiles are never enumerated.
+- Skyrim refers to the original 2011 edition. Choose the folder manually for Special Edition.
+- If you use `/alternatesavemount` in Hades or the Microsoft Store version saves elsewhere, manually select the active folder. An old folder may still exist.
+- For [Borderlands 3](https://support.borderlands.com/hc/es/articles/40344330367251-Transferir-archivos-de-guardado-de-Borderlands-3-entre-Epic-y-Steam-en-PC), select only the account subfolder for your platform. Avoid including the entire `SaveGames` folder. Red Dead Redemption 2 also requires manual selection because a common progress subfolder has not been verified.
 
 Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Choose **Only on this PC** for local use without Google credentials. Previewing a suggestion never backs up or restores data.
 

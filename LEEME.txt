@@ -24,7 +24,7 @@ respaldos, en una carpeta sin sincronización. Si la unidad externa configurada
 no se puede verificar, reconectala y revisá el destino antes de reintentar.
 
 En Agregar juego, usá Buscar partidas conocidas → Elegir por nombre sin Steam
-para uno de los seis títulos del catálogo. Revisá la ruta antes de confirmar.
+para un título del catálogo. Revisá la ruta antes de confirmar.
 También podés elegir + Carpeta o + Archivos para cualquier juego.
 En Historial, usá Exportar respaldo para copiar una versión a USB. Esperá la
 confirmación antes de expulsarla. El ZIP no está cifrado.
