@@ -3679,14 +3679,6 @@
     "ja": "Google に接続後、「ライブラリを USB に書き出す」でドライブに保存済みの全バージョンをフォルダーやディスクにコピーできます。",
     "zh-CN": "连接 Google 后，选择“将备份库导出到 USB”，即可将已保存在云端硬盘中的所有版本复制到文件夹或磁盘。"
   },
-  "¿Copiar todas las versiones de los {n} juegos de Drive, incluso los no configurados? ZIP sin cifrar. Elegí una carpeta privada fuera de las partidas.": {
-    "en": "Copy all versions of all {n} Drive games, including those not configured here? ZIPs are unencrypted. Choose a private folder outside your saves.",
-    "pt": "Copiar todas as versões dos {n} jogos do Drive, mesmo os não configurados? ZIPs sem criptografia. Escolha uma pasta privada fora dos jogos salvos.",
-    "fr": "Copier toutes les versions des {n} jeux de Drive, même ceux non configurés ici ? ZIP non chiffrés. Choisissez un dossier privé hors des sauvegardes.",
-    "de": "Alle Versionen der {n} Spiele in Drive kopieren, auch ohne lokale Einrichtung? ZIPs sind unverschlüsselt. Wähle einen privaten Ordner außerhalb der Spielstände.",
-    "ja": "未設定のゲームを含むドライブ上の全 {n} 本の全バージョンをコピーしますか？ZIP は暗号化されません。セーブ先以外の非公開フォルダーを選んでください。",
-    "zh-CN": "复制云端硬盘中全部 {n} 款游戏的所有版本（包括未在本机配置的游戏）？ZIP 未加密。请选择存档目录以外的私人文件夹。"
-  },
   "Exportación completa · {n} ZIP verificados": {
     "en": "Export complete · {n} ZIPs verified",
     "pt": "Exportação concluída · {n} ZIPs verificados",
@@ -3742,5 +3734,53 @@
     "de": "Verbinde das Laufwerk und wähle einen beschreibbaren Ordner außerhalb von Spielständen und Sicherungen.",
     "ja": "ディスクを接続し、セーブデータやバックアップの保存先以外で書き込み可能なフォルダーを選んでください。",
     "zh-CN": "请连接磁盘，并选择存档和备份目录以外可写入的文件夹。"
+  },
+  "Alias": {
+    "en": "Alias",
+    "pt": "Apelido",
+    "fr": "Alias",
+    "de": "Alias",
+    "ja": "別名",
+    "zh-CN": "别名"
+  },
+  "Usá un alias de hasta 24 letras o números, sin correo ni rutas.": {
+    "en": "Use up to 24 letters or digits. Avoid email addresses and paths.",
+    "pt": "Use até 24 letras ou números, sem e-mail nem caminhos.",
+    "fr": "Utilisez au plus 24 lettres ou chiffres, sans adresse ni chemin.",
+    "de": "Bis zu 24 Buchstaben oder Ziffern, keine E-Mail-Adresse oder Pfadangabe.",
+    "ja": "別名は24文字以内の英数字などで入力してください。メールアドレスやパスは使えません。",
+    "zh-CN": "别名最多 24 个字母或数字，请勿填写邮箱或路径。"
+  },
+  "Creá o elegí una subcarpeta en el USB o disco, no la raíz.": {
+    "en": "Create or choose a subfolder on the USB drive or disk, not its root.",
+    "pt": "Crie ou escolha uma subpasta no USB ou disco, não a raiz.",
+    "fr": "Créez ou choisissez un sous-dossier du disque ou de la clé USB, pas la racine.",
+    "de": "Erstelle oder wähle einen Unterordner auf dem Laufwerk statt des Stammverzeichnisses.",
+    "ja": "USB またはディスクの直下ではなく、サブフォルダーを作成または選択してください。",
+    "zh-CN": "请在 USB 或磁盘上新建或选择子文件夹，不能选择根目录。"
+  },
+  "Cerrá los juegos. ¿Copiar todas las versiones de los {n} juegos ya guardadas en Drive? Incluye juegos sin configurar, no el progreso en vivo. ZIP sin cifrar.": {
+    "en": "Close your games. Copy all versions of {n} games already in Drive? Includes unconfigured games, excludes live progress. ZIPs are unencrypted.",
+    "pt": "Feche os jogos. Copiar todas as versões dos {n} jogos já salvas no Drive? Inclui jogos não configurados, sem progresso em tempo real. ZIPs sem criptografia.",
+    "fr": "Fermez les jeux. Copier toutes les versions des {n} jeux déjà sur Drive ? Jeux non configurés inclus, progression en cours exclue. ZIP non chiffrés.",
+    "de": "Schließe die Spiele. Alle in Drive gespeicherten Versionen von {n} Spielen kopieren? Auch ohne lokale Einrichtung, ohne laufenden Fortschritt. ZIPs sind unverschlüsselt.",
+    "ja": "ゲームを終了してください。未設定のゲームを含む {n} 本のドライブ保存済みの全バージョンをコピーしますか？プレイ中の進行状況は含まれません。ZIP は暗号化されません。",
+    "zh-CN": "请关闭游戏。复制 {n} 款游戏已保存在云端硬盘中的所有版本吗？包括未配置的游戏，不含实时进度。ZIP 未加密。"
+  },
+  "Revisá las versiones omitidas en Drive antes de reintentar.": {
+    "en": "Review skipped versions in Drive before retrying.",
+    "pt": "Revise as versões ignoradas no Drive antes de tentar novamente.",
+    "fr": "Vérifiez les versions ignorées dans Drive avant de réessayer.",
+    "de": "Prüfe übersprungene Versionen in Drive vor einem neuen Versuch.",
+    "ja": "再試行の前に、スキップしたバージョンをドライブで確認してください。",
+    "zh-CN": "重试前请检查云端硬盘中跳过的版本。"
+  },
+  "Omisiones por privacidad: {private} · Datos inválidos o duplicados: {invalid}": {
+    "en": "Skipped for privacy: {private} · Invalid or duplicate entries: {invalid}",
+    "pt": "Ignorados por privacidade: {private} · Dados inválidos ou duplicados: {invalid}",
+    "fr": "Éléments exclus par confidentialité : {private} · Invalides ou en double : {invalid}",
+    "de": "Aus Datenschutzgründen übersprungen: {private} · Ungültig oder doppelt: {invalid}",
+    "ja": "プライバシー保護で除外：{private} 件 · 無効または重複：{invalid} 件",
+    "zh-CN": "因隐私保护跳过：{private} 项 · 无效或重复：{invalid} 项"
   }
 }

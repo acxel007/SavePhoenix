@@ -51,11 +51,49 @@ class LibraryRestore(unittest.TestCase):
             folders.sync(self.conn,g)
         drive.calls.clear()
 
-    def bulk(self,done,guard=lambda:None,owner='A',dest=None):
+    def bulk(self,done,guard=lambda:None,owner='A',dest=None,**options):
         usb=Path.home()/'usb'
         usb.mkdir(exist_ok=True)
         return app.export_library(self.conn,owner,'chosen',list(self.items.values()),dest or usb,
-                                  list(self.games.values()),guard,done)
+                                  list(self.games.values()),guard,done,**options)
+
+    def test_export_mixed_metadata(self):
+        drive=self.conn[0]
+        a=self.items['A']
+        def add(tag,stamp):
+            return drive.archive(tag,'PG-20260101-010203-'+stamp+'.zip',b'bad',a['game_id'],a['drive_folder'])
+        add('wrongtype','1'*10)['mimeType']='text/plain'
+        add('badchecksum','2'*10)['md5Checksum']='bad'
+        add('dup1','3'*10)
+        add('dup2','3'*10)
+        for row in drive.entries.values():
+            if row.get('parents')==[self.items['B']['drive_folder']]:row['md5Checksum']='bad'
+        self.items.pop('B')
+        counts={}
+        done=[]
+        self.assertFalse(self.bulk(done,counts=counts))
+        self.assertEqual(counts,dict(private=0,invalid=5))
+        self.assertEqual({x['game_key'] for x in done},{x['game_id'] for x in self.items.values()})
+        self.assertEqual(sum(params.get('alt')=='media' for _,_,params in drive.calls),4)
+        with self.assertRaises(ValueError):folders.library_versions(self.conn,a,lambda:None)
+
+    def test_export_privacy_and_alias(self):
+        for bad in ('CON','lpt1','..','a/b','a@b.com','a'*25,' '):
+            with self.assertRaises(ValueError):self.bulk([],alias=bad)
+        for part in ('credentials.json','credentials.desktop.json','token.txt','me@example.org','id_rsa'):
+            self.assertTrue(app.private_part(part))
+        for n,slot in [('A','slot@2.sav'),('B','token.json')]:
+            g=self.games[n]
+            (Path(g['save'])/slot).write_text('fixture')
+            app.backup(g)
+            folders.sync(self.conn,g)
+        done=[]
+        counts={}
+        self.assertFalse(self.bulk(done,alias='Demo 1',counts=counts))
+        self.assertEqual(counts,dict(private=1,invalid=0))
+        self.assertEqual(len(done),6)
+        base,=(Path.home()/'usb'/'SavePhoenix').iterdir()
+        self.assertTrue(base.name.startswith('Demo 1-'))
 
     def test_bulk_branches_roundtrip(self):
         import json,hashlib
@@ -251,6 +289,14 @@ class LibraryRestore(unittest.TestCase):
             self.assertTrue(export.winfo_viewable())
             usb=Path.home()/'usb'
             usb.mkdir()
+            with (patch('tkinter.filedialog.askdirectory',return_value=usb.anchor),
+                  patch.object(messagebox,'askyesno') as ask,patch.object(messagebox,'showwarning') as warn):
+                export.invoke()
+                warn.assert_called_once()
+                ask.assert_not_called()
+            alias=next(w for w in descendants(pane) if isinstance(w,ttk.Entry))
+            alias.delete(0,'end')
+            alias.insert(0,'Demo')
             tick=[]
             def slow(*args):
                 time.sleep(.25)
@@ -268,6 +314,7 @@ class LibraryRestore(unittest.TestCase):
                 wait(lambda:info.called or warning.called)
                 warning.assert_not_called()
                 self.assertEqual(tick,[True])
+                self.assertTrue(next((usb/"SavePhoenix").iterdir()).name.startswith("Demo-"))
                 self.assertEqual(len(list(usb.rglob('*.zip'))),5)
             button(library).invoke()
             wait(lambda:button(restore))

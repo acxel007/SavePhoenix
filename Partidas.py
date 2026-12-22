@@ -387,6 +387,20 @@ def validate_external_folder(folder,profiles):
             if any(os.path.samestat(info,ancestor) for ancestor in ancestors):
                 raise ValueError(tr('Separá las carpetas.'))
 
+class PrivateArchive(ValueError):
+    pass
+
+def private_part(part):
+    return (re.search(r'[^@\s]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}',part)
+            and not re.fullmatch(r'[^@]+@\d+\.sav',part,re.I)
+            or re.fullmatch(r'(?i)(credentials|client_secret|token|refresh_token|access_token|passwords?|id_rsa)([._-].*)?|\.env.*|.*\.(pem|pfx|key|p12|kdbx)',part))
+
+def export_alias(value):
+    value=value.strip()
+    if not re.fullmatch(r'[\w -]{1,24}',value) or _RESERVED.fullmatch(value.upper()):
+        raise ValueError(tr('Usá un alias de hasta 24 letras o números, sin correo ni rutas.'))
+    return value
+
 def verify_cloud_zip(stream,key,guard):
     with zipfile.ZipFile(stream) as archive:
         index=_read_index(archive)
@@ -401,8 +415,7 @@ def verify_cloud_zip(stream,key,guard):
                         or spec[int(number)].startswith('v2:file:') and rel!='slot'):
                     raise ValueError()
             for part in path.split('/'):
-                if '@' in part or re.fullmatch(r'(?i)(credentials|client_secret|token)([._-].*)?|\.env.*|.*\.(pem|pfx|key)',part):
-                    raise ValueError()
+                if private_part(part):raise PrivateArchive()
             checksum=hashlib.sha256()
             with archive.open('data/'+path) as data:
                 while chunk:=data.read(1024*1024):
@@ -411,12 +424,15 @@ def verify_cloud_zip(stream,key,guard):
             if checksum.hexdigest()!=expected:raise ValueError()
         return spec
 
-def export_library(session,owner,root_id,items,folder,profiles,guard,completed,progress=lambda event:None):
+def export_library(session,owner,root_id,items,folder,profiles,guard,completed,progress=lambda event:None,alias=None,counts=None):
     """Only read Drive. Publish each verified original independently of the final index."""
     import drive_folders as drive,intercambio,zlib,catalogo_local
     from contextlib import closing
     from ubicaciones import validate_feedback_path,validate_manual_path,_exclude_profile_paths
     guard()
+    alias=export_alias(tr('Mi perfil') if alias is None else alias)
+    if counts is None:counts={}
+    counts.update(invalid=0,private=0)
     validate_manual_path(folder,removable=True)
     selected=folder.stat()
     validate_feedback_path(folder/'index.json',profiles,removable=True)
@@ -468,33 +484,40 @@ def export_library(session,owner,root_id,items,folder,profiles,guard,completed,p
                     validate()
                     if os.path.samestat(original,temp.lstat()):temp.unlink()
     def inventory():
-        found=drive.discover(session,owner,root_id,guard,strict=True)
+        issues=[]
+        found=drive.discover(session,owner,root_id,guard,issues=issues)
         if not found or sorted(items,key=lambda i:i['game_id'])!=sorted(found,key=lambda i:i['game_id']):
             raise PermissionError()
-    inventory()
+        return sorted(issues)
+    initial=inventory()
+    counts['invalid']=len(initial)
     shared=folder/'SavePhoenix'
     if existing is not None:
         pinned[shared]=existing
         validate()
     else:
         mkdir(shared)
-    base=shared/(tr('Mi perfil')+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:10])
+    base=shared/(alias+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:10])
     mkdir(base)
     progress((base.name,0))
     def manifest(complete):
         data=json.dumps(dict(schema=1,complete=complete,archives=completed),indent=2).encode()
         publish(base/'index.json',lambda out:out.write(data),partial=not complete)
     try:
-        failed=False
+        failed=bool(initial)
         inventories=[]
         for i,item in enumerate(items,1):
             progress((base.name,i))
             guard()
             key=item['game_id']
-            try:versions=drive.library_versions(session,item,guard,with_ids=True)
+            skipped=[]
+            try:versions=drive.library_versions(session,item,guard,skipped=skipped)
             except ValueError:
                 failed=True
                 continue
+            inventories.append((item,versions,sorted(skipped)))
+            counts["invalid"]+=len(skipped)
+            if skipped:failed=True
             if not versions:
                 failed=True
                 continue
@@ -529,15 +552,20 @@ def export_library(session,owner,root_id,items,folder,profiles,guard,completed,p
                 try:
                     datetime.datetime.strptime(name[3:18],'%Y%m%d-%H%M%S')
                     publish(dest/'versions'/name,download)
+                except PrivateArchive:
+                    counts['private']+=1
+                    failed=True
+                    continue
                 except (ValueError,zipfile.BadZipFile,EOFError,zlib.error):
+                    counts['invalid']+=1
                     failed=True
                     continue
                 completed.append(entry)
-            inventories.append((item,versions))
             del pinned[dest/'versions'],pinned[dest]
-        for item,versions in inventories:
-            if versions!=drive.library_versions(session,item,guard,with_ids=True):failed=True
-        inventory()
+        for item,versions,prior in inventories:
+            skipped=[]
+            if versions!=drive.library_versions(session,item,guard,skipped=skipped) or prior!=sorted(skipped):failed=True
+        if inventory()!=initial:failed=True
         guard()
     except Exception:
         if completed:
@@ -592,8 +620,7 @@ def portable_zip(g, source, destination, guard, *, importing=False, profiles=())
         with zipfile.ZipFile(staged,'x') as out:
             out.writestr(zipfile.ZipInfo('index.json'),data)
             for path in sorted(files):
-                if any('@' in part or re.fullmatch(r'(?i)(credentials|client_secret|token)([._-].*)?|\.env.*|.*\.(pem|pfx|key)',part)
-                       for part in path.split('/')):
+                if any(private_part(part) for part in path.split('/')):
                     raise ValueError(tr('La copia contiene nombres potencialmente privados. Revisá la selección.'))
                 guard()
                 member=zipfile.ZipInfo('data/'+path)
@@ -2098,11 +2125,22 @@ def _window(cfg,marker):
             library_job(apply_one,finish)
         def reason(exc):
             return str(exc) if type(exc) is ValueError else tr('Falló la verificación.')
+        alias_field=ttk.Entry(header,width=17)
+        alias_field.insert(0,tr('Mi perfil'))
         def bulk(items,button):
             from copy import deepcopy
             if busy:return
-            path=fd.askdirectory(parent=pane,mustexist=True)
-            if not path or not msg.askyesno('SavePhoenix',tr('¿Copiar todas las versiones de los {n} juegos de Drive, incluso los no configurados? ZIP sin cifrar. Elegí una carpeta privada fuera de las partidas.').format(n=len(items))+'\n'+str(Path(path)/'SavePhoenix'/tr('Mi perfil'))+'-…',default='no',parent=pane):return
+            try:alias=export_alias(alias_field.get())
+            except ValueError as exc:
+                msg.showwarning('SavePhoenix',str(exc),parent=pane)
+                return
+            prompt=tr('Creá o elegí una subcarpeta en el USB o disco, no la raíz.')
+            path=fd.askdirectory(parent=pane,mustexist=True,title=prompt)
+            if path and (Path(path).parent==Path(path) or Path(path).drive.startswith('\\')):
+                msg.showwarning('SavePhoenix',prompt,parent=pane)
+                return
+            counts={}
+            if not path or not msg.askyesno('SavePhoenix',tr('Cerrá los juegos. ¿Copiar todas las versiones de los {n} juegos ya guardadas en Drive? Incluye juegos sin configurar, no el progreso en vivo. ZIP sin cifrar.').format(n=len(items))+'\n'+str(Path(path)/'SavePhoenix'/alias)+'-…',default='no',parent=pane):return
             profiles=deepcopy(list(games.values()))
             executables=tuple(observed())
             completed=[]
@@ -2132,7 +2170,7 @@ def _window(cfg,marker):
                         i=current,n=len(items),count=len(completed)))
                 root.after(150,refresh)
             def worker():
-                return export_library(session,owner,folder['id'],items,Path(path),profiles,guard,completed,events.put)
+                return export_library(session,owner,folder['id'],items,Path(path),profiles,guard,completed,events.put,alias,counts)
             def finish(result):
                 nonlocal busy
                 import errno
@@ -2149,11 +2187,13 @@ def _window(cfg,marker):
                     if session is not connection:detail=tr('Volvé a autorizar Google Drive.')
                     elif isinstance(result,InterruptedError):detail=tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.')
                     elif getattr(result,'errno',None)==errno.ENOSPC:detail=tr('No hay espacio suficiente para la copia.')
-                    elif result is False:detail=tr('Falló la verificación.')
+                    elif result is False:detail=tr('Revisá las versiones omitidas en Drive antes de reintentar.')
                     elif nube.login_failure(result)=='network' or getattr(result,'response',None) is not None:detail=unavailable
                     else:detail=tr('Conectá la unidad y elegí una carpeta con permiso de escritura fuera de las partidas y los respaldos.')
                     text+='\n'+detail
                 text=text.format(n=len(completed))
+                if any(counts.values()):
+                    text+='\n'+tr('Omisiones por privacidad: {private} · Datos inválidos o duplicados: {invalid}').format(**counts)
                 if location:text+='\n'+str(Path(path)/'SavePhoenix'/location)
                 (msg.showinfo if ok else msg.showwarning)('SavePhoenix',text,parent=root)
             lock()
@@ -2184,7 +2224,9 @@ def _window(cfg,marker):
                 return
             export=ttk.Button(header,text=tr('Exportar biblioteca a USB'),command=lambda:bulk([i for i,_ in found],export))
             export.pack(side='right')
-            controls_batch.append(export)
+            alias_field.pack(side='right',padx=6)
+            ttk.Label(header,text=tr('Alias')).pack(side='right')
+            controls_batch.extend((export,alias_field))
             note.config(text=tr('Solo podés marcar y restaurar juegos listos con una versión nueva verificada.'),wraplength=820)
             for i,(item,value) in enumerate(found):
                 var=tk.BooleanVar(pane,False)
