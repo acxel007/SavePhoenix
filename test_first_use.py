@@ -102,7 +102,7 @@ class Welcome(unittest.TestCase):
                               and tuple(w['values'])==tuple(idiomas.names.values()))
                 for item in language.master.winfo_children():
                     self.assertGreaterEqual(item.winfo_width(),item.winfo_reqwidth())
-            self.assertTrue(tour.winfo_children()[0]['text'].startswith(str(index)+' / 5'))
+            self.assertTrue(tour.winfo_children()[0]['text'].startswith(str(index)+' / 6'))
             self.assertGreaterEqual(tour.winfo_height(),tour.winfo_reqheight())
             self.assertLessEqual(tour.winfo_y()+tour.winfo_height(),root.winfo_height())
             for w in descendants(tour):
@@ -113,8 +113,8 @@ class Welcome(unittest.TestCase):
                 timing = next(w for w in descendants(preview) if isinstance(w,ttk.Combobox))
                 self.assertEqual(timing.get(),idiomas.tr('Al pulsar Respaldar ahora'))
                 self.assertFalse(any(w['command'] for w in descendants(preview) if isinstance(w,ttk.Button)))
-            if index in (4,5):
-                label = 'Respaldar ahora' if index==4 else 'Restaurar versión seleccionada'
+            if index in (4,5,6):
+                label = {4:'Respaldar ahora',5:'Restaurar versión seleccionada',6:'Biblioteca de Drive'}[index]
                 control = next(w for w in descendants(root) if isinstance(w,ttk.Button)
                                and w['text']==idiomas.tr(label))
                 self.assertTrue(control.winfo_ismapped())
@@ -143,7 +143,7 @@ class Welcome(unittest.TestCase):
                 idiomas.current=lang
                 ProfileDB().save_intro('previous')
                 self.launch([self.accept, self.step(1),self.step(2,'back'),self.step(1),
-                             self.step(2),self.step(3),self.step(4),self.step(5),self.direct])
+                             self.step(2),self.step(3),self.step(4),self.step(5),self.step(6),self.direct])
                 self.assertEqual(ProfileDB().intro_state(),first_use.REVISION+'/done')
                 self.assertFalse(ProfileDB().load_games())
         self.launch([self.direct])

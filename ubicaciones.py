@@ -338,14 +338,18 @@ def validate_manual_path(path, *, removable=False):
             raise ValueError(tr('Elegí un archivo o una carpeta específica en un disco local.'))
 
 
-def validate_feedback_path(path, profiles):
+def validate_feedback_path(path, profiles, *, removable=False):
     """Keep manual diagnostic exports out of monitored and replicated trees."""
     from collections.abc import ValuesView
     # An exhausted iterator must never look like an empty profile list on retry.
     if (not isinstance(profiles, (list, tuple, ValuesView))
             or str(path).startswith('//') or ':' in str(path)[len(path.anchor):]):
         raise PermissionError()
-    validate_manual_path(path)
+    validate_manual_path(path,removable=removable)
+    _exclude_profile_paths(path,profiles)
+
+
+def _exclude_profile_paths(path,profiles):
     destination = path.resolve()
     ancestors = [parent.stat() for parent in path.parents]
 

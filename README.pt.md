@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Windows x64
+# SavePhoenix · Beta privada - Exportacion 01 · Windows x64
 
-**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Bienvenida01-Windows-x64.zip` e abra `SavePhoenix.exe`.
+**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Exportacion01-Windows-x64.zip` e abra `SavePhoenix.exe`.
 
 Leia as minutas da beta privada (beta-2) antes de aceitar. Você pode relê-las nas configurações. Feche o tutorial antes de jogar, pois a detecção e a sincronização ficam pausadas. O backup manual dispensa o executável. O histórico local é criado automaticamente. Se já houver cópias, a importação PG avisa antes de abrir o seletor de arquivos. Para recuperar uma delas, use **Restaurar versão selecionada**. Nunca apague o histórico para importar.
 
@@ -72,4 +72,6 @@ Para consultar as instalações do catálogo, escolha **Buscar jogos instalados 
 
 Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades, Hades II ou Transistor, cancele e use **+ Arquivos**.
 
-Além de Stardew Valley e Factorio, Bienvenida 01 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). O catálogo de dez títulos também inclui Baldur's Gate 3 (Public), Skyrim (2011), Hades e Transistor. Se o Hades usar outro local com /alternatesavemount ou pela Microsoft Store, selecione a pasta ativa manualmente.
+Além de Stardew Valley e Factorio, Exportacion 01 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). O catálogo de dez títulos também inclui Baldur's Gate 3 (Public), Skyrim (2011), Hades e Transistor. Se o Hades usar outro local com /alternatesavemount ou pela Microsoft Store, selecione a pasta ativa manualmente.
+
+Com o Google conectado, abra a biblioteca do Drive e escolha **Exportar biblioteca para USB**. Selecione uma pasta privada e confirme. Todas as versões verificáveis já no Drive são copiadas, inclusive de jogos sem perfil local. Os ZIPs não são criptografados. Aguarde a conclusão antes de remover a unidade. Se faltar o índice ou `complete` for falso, a cópia está incompleta.

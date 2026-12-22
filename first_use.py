@@ -137,13 +137,14 @@ def terms(root, db):
     return accepted
 
 
-def tour(root, db, ui, add, backup, restore):
+def tour(root, db, ui, add, backup, restore, library):
     steps = [
         (tr('Agregar juego'), tr('La detección y la sincronización se pausan durante el tutorial. Cerralo antes de jugar. Podés empezar sin Steam ni Google.')),
         (tr('1. Dónde guarda el juego sus partidas'), tr('Elegí la carpeta de progreso o archivos concretos. Evitá la carpeta de instalación.')),
         (tr('2. Dónde guarda SavePhoenix las copias'), tr('La copia local es la opción inicial. En «Cuándo» elegí el botón o el cierre automático con el .exe.')),
         (tr('Respaldar ahora'), tr('Guardá la configuración y cerrá el juego. Este botón crea primero una copia local.')),
         (tr('Historial'), tr('Seleccioná una versión y revisá el destino antes de confirmar. Repetí el recorrido en Configuración.')),
+        (tr('Biblioteca de Drive'), tr('Con Google conectado, usá «Exportar biblioteca a USB» para copiar todas las versiones ya guardadas en Drive a una carpeta o disco.')),
     ]
     root.update_idletasks()
     empty = bool(ui.intro.winfo_manager())
@@ -179,7 +180,7 @@ def tour(root, db, ui, add, backup, restore):
         heading.configure(text=f'{index+1} / {len(steps)}    {title}')
         note.configure(text=text)
         back.configure(state='normal' if index else 'disabled')
-        forward.configure(text=tr('Terminar') if index == 4 else tr('Siguiente'))
+        forward.configure(text=tr('Terminar') if index == len(steps)-1 else tr('Siguiente'))
         if empty:
             if index >= 3:
                 ui.intro.pack_forget()
@@ -205,7 +206,7 @@ def tour(root, db, ui, add, backup, restore):
             if preview:
                 preview[0].destroy()
                 preview = None
-            target = {0:add, 3:backup, 4:restore}[index]
+            target = {0:add, 3:backup, 4:restore, 5:library}[index]
         top = index == 4
         card.place(relx=.5, rely=0 if top else 1, y=10 if top else -10,
                    anchor='n' if top else 's', width=700)

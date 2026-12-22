@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Prueba rápida
+# SavePhoenix · Beta privada - Exportacion 01 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Bienvenida01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Bienvenida 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Bienvenida01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Exportacion01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Exportacion 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Exportacion01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Podés respaldar manualmente sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
 
@@ -14,7 +14,7 @@ Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las 
 
 En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un núcleo según la cantidad de perfiles y unos 33 MiB de memoria residente. Con el juego activo o su estado incierto no hubo operaciones de ZIP, respaldo, copia, sincronización ni red. Falta medir en Windows y Legion Go. [Resultados de laboratorio](PRUEBAS.md). Las capturas de las guías pueden mostrar ediciones anteriores.
 
-## Antes de jugar · Bienvenida 01
+## Antes de jugar · Exportacion 01
 
 1. En un perfil de Windows de prueba, leé ambos borradores beta-2. Salí sin aceptar y comprobá que vuelven a aparecer. La importación de perfiles antiguos debe esperar a la aceptación.
 2. Solo si aceptás, marcá la casilla y confirmá. Cerrá el primer tutorial con la X. La app debe salir, sin iniciar la detección ni Google. Al abrir de nuevo vuelve el tutorial, sin repetir la aceptación.
@@ -23,7 +23,7 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 ## Autodiagnóstico del portable de desarrollo
 
-Usá solo el portable **Bienvenida 01** para esta comprobación. Descartá cualquier PASS de otra ejecución o versión, incluido el de Preparacion 02. La hora UTC debe quedar entre el inicio y el fin de esta prueba. Falta validar el procedimiento en Windows físico.
+Usá solo el portable **Exportacion 01** para esta comprobación. Descartá cualquier PASS de otra ejecución o versión, incluido el de Preparacion 02. La hora UTC debe quedar entre el inicio y el fin de esta prueba. Falta validar el procedimiento en Windows físico.
 
 Extraé el paquete completo en una carpeta nueva. Abrí PowerShell allí y ejecutá una sola prueba a la vez. El proceso espera al lanzador y comprueba el resultado de esa ejecución. El ejemplo usa la versión de esta rama.
 
@@ -37,7 +37,7 @@ $archivo = Join-Path $env:LOCALAPPDATA 'SavePhoenix\self-test.txt'
 if ($p.ExitCode -ne 0) { throw "Prueba no aprobada. Salida $($p.ExitCode). Descartá cualquier PASS anterior." }
 $lineas = @(Get-Content -LiteralPath $archivo -Encoding UTF8 -ErrorAction Stop)
 if ($lineas.Count -ne 4 -or $lineas[0] -cne 'SavePhoenix self-test v1' -or
-    $lineas[1] -cne 'Version: Beta privada - Bienvenida 01' -or
+    $lineas[1] -cne 'Version: Beta privada - Exportacion 01' -or
     $lineas[2] -cnotmatch '^UTC: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)$' -or
     $lineas[3] -cne 'Status: PASS') { throw 'Informe ausente, incompatible o sin aprobación.' }
 $hora = [DateTimeOffset]::Parse($lineas[2].Substring(5), [Globalization.CultureInfo]::InvariantCulture)
@@ -82,7 +82,7 @@ Con la escala que usás normalmente, probá **Ventana media → Pantalla complet
 
 Cambiá el idioma en la parte superior. Probá Español, English, Português (Brasil), Français, Deutsch, 简体中文 y 日本語. Al reiniciar debe mantenerse la última elección.
 
-En **Agregar → Agregar juego → Buscar partidas conocidas**, se abre un menú sin consultar Steam. Cancelá y verificá que tus campos sigan intactos. Volvé a abrirlo. Con **Elegir por nombre sin Steam** elegí uno de los diez títulos de Bienvenida 01 (Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades y Transistor) y pulsá **Buscar carpeta**. Revisá ruta y fuente. Cancelá sin guardar. Una carpeta antigua no prueba que el juego siga instalado. Si no hay coincidencias, usá **+ Carpeta** o **+ Archivos**.
+En **Agregar → Agregar juego → Buscar partidas conocidas**, se abre un menú sin consultar Steam. Cancelá y verificá que tus campos sigan intactos. Volvé a abrirlo. Con **Elegir por nombre sin Steam** elegí uno de los diez títulos de Exportacion 01 (Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades y Transistor) y pulsá **Buscar carpeta**. Revisá ruta y fuente. Cancelá sin guardar. Una carpeta antigua no prueba que el juego siga instalado. Si no hay coincidencias, usá **+ Carpeta** o **+ Archivos**.
 
 Solo si usás Steam, probá **Buscar juegos instalados en Steam (opcional)**. La opción avanzada revisa también carpetas locales. Podés agregar un juego sin usar ninguna búsqueda.
 
@@ -148,3 +148,7 @@ Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplic
 ## Si conservás un portable anterior
 
 Los paquetes anteriores conservan sus nombres y funciones originales. Para este recorrido, comprobá el nombre del ZIP y el título indicados al principio.
+
+### Biblioteca a USB · solo para el mantenedor con Drive autorizado
+
+Con juegos ficticios cerrados, seguí **Biblioteca de Drive → Exportar biblioteca a USB**. Elegí una carpeta privada del USB y confirmá el alcance. Esperá el recuento de ZIP. Verificá en **SavePhoenix → Mi perfil…** que `index.json` indique `complete: true` y que cada juego tenga sus versiones en `versions`. Repetí y cancelá durante la copia. El primer resultado debe seguir intacto. Si una prueba se interrumpe, no confíes en que estén todas las versiones. No compartas los ZIP ni el índice.

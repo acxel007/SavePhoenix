@@ -3662,5 +3662,85 @@
     "de": "Freiwillige Sitzungsmessungen gruppieren Vorgang, Ergebnis und ungefähre Dauer. Löschen ist in den Einstellungen möglich. Kein automatischer Versand an den Support. Messwerte und Originalfotos erfordern getrennte Freigaben. Fotos können den Standort verraten. Teilen ist freiwillig. GitHub-Meldungen sind öffentlich. Löschen der Messwerte oder Beenden entfernt keine Exporte.",
     "ja": "任意の計測はセッション中の操作、結果、おおよその所要時間を集計します。設定から削除できます。サポートへの自動送信はありません。計測結果と元の写真の添付には個別の同意が必要です。写真から位置が分かる場合があります。共有は任意で、GitHub の報告は公開されます。計測の削除やアプリ終了後も書き出したファイルは残ります。",
     "zh-CN": "自愿开启的指标仅按本次会话的操作、结果和大致耗时分组，可在设置中清除。不会自动发送给支持人员。附加指标和原始照片需分别同意。照片可能泄露位置。分享报告完全自愿，GitHub 问题公开可见。清除指标或退出应用不会删除已导出的文件。"
+  },
+  "Exportar biblioteca a USB": {
+    "en": "Export library to USB",
+    "pt": "Exportar biblioteca para USB",
+    "fr": "Exporter la bibliothèque sur USB",
+    "de": "Bibliothek auf USB exportieren",
+    "ja": "ライブラリを USB に書き出す",
+    "zh-CN": "将备份库导出到 USB"
+  },
+  "Con Google conectado, usá «Exportar biblioteca a USB» para copiar todas las versiones ya guardadas en Drive a una carpeta o disco.": {
+    "en": "When connected to Google, use “Export library to USB” to copy all versions already saved in Drive to a folder or disk.",
+    "pt": "Com o Google conectado, use “Exportar biblioteca para USB” para copiar todas as versões já salvas no Drive para uma pasta ou disco.",
+    "fr": "Une fois connecté à Google, choisissez « Exporter la bibliothèque sur USB » pour copier toutes les versions déjà sur Drive dans un dossier ou sur un disque.",
+    "de": "Mit Google verbunden? „Bibliothek auf USB exportieren“ kopiert alle bereits in Drive gespeicherten Versionen in einen Ordner oder auf ein Laufwerk.",
+    "ja": "Google に接続後、「ライブラリを USB に書き出す」でドライブに保存済みの全バージョンをフォルダーやディスクにコピーできます。",
+    "zh-CN": "连接 Google 后，选择“将备份库导出到 USB”，即可将已保存在云端硬盘中的所有版本复制到文件夹或磁盘。"
+  },
+  "¿Copiar todas las versiones de los {n} juegos de Drive, incluso los no configurados? ZIP sin cifrar. Elegí una carpeta privada fuera de las partidas.": {
+    "en": "Copy all versions of all {n} Drive games, including those not configured here? ZIPs are unencrypted. Choose a private folder outside your saves.",
+    "pt": "Copiar todas as versões dos {n} jogos do Drive, mesmo os não configurados? ZIPs sem criptografia. Escolha uma pasta privada fora dos jogos salvos.",
+    "fr": "Copier toutes les versions des {n} jeux de Drive, même ceux non configurés ici ? ZIP non chiffrés. Choisissez un dossier privé hors des sauvegardes.",
+    "de": "Alle Versionen der {n} Spiele in Drive kopieren, auch ohne lokale Einrichtung? ZIPs sind unverschlüsselt. Wähle einen privaten Ordner außerhalb der Spielstände.",
+    "ja": "未設定のゲームを含むドライブ上の全 {n} 本の全バージョンをコピーしますか？ZIP は暗号化されません。セーブ先以外の非公開フォルダーを選んでください。",
+    "zh-CN": "复制云端硬盘中全部 {n} 款游戏的所有版本（包括未在本机配置的游戏）？ZIP 未加密。请选择存档目录以外的私人文件夹。"
+  },
+  "Exportación completa · {n} ZIP verificados": {
+    "en": "Export complete · {n} ZIPs verified",
+    "pt": "Exportação concluída · {n} ZIPs verificados",
+    "fr": "Export terminé · {n} ZIP vérifiés",
+    "de": "Export abgeschlossen · {n} ZIP-Dateien geprüft",
+    "ja": "書き出し完了 · ZIP {n} 件を検証済み",
+    "zh-CN": "导出完成 · 已验证 {n} 个 ZIP"
+  },
+  "Exportación incompleta · {n} ZIP verificados. Revisá la unidad, el espacio y Drive.": {
+    "en": "Incomplete export · {n} ZIPs verified. Check the disk, free space and Drive.",
+    "pt": "Exportação incompleta · {n} ZIPs verificados. Confira o disco, o espaço e o Drive.",
+    "fr": "Export incomplet · {n} ZIP vérifiés. Vérifiez le disque, l’espace libre et Drive.",
+    "de": "Export unvollständig · {n} ZIP-Dateien geprüft. Prüfe Laufwerk, freien Platz und Drive.",
+    "ja": "書き出し未完了 · ZIP {n} 件を検証済み。外部ディスク、空き容量、Google ドライブを確認してください。",
+    "zh-CN": "导出未完成 · 已验证 {n} 个 ZIP。请检查磁盘、可用空间和云端硬盘。"
+  },
+  "Mi perfil": {
+    "en": "My profile",
+    "pt": "Meu perfil",
+    "fr": "Mon profil",
+    "de": "Mein Profil",
+    "ja": "マイプロフィール",
+    "zh-CN": "我的个人资料"
+  },
+  "Juego {i}/{n} · ZIP verificados: {count}": {
+    "en": "Game {i}/{n} · Verified ZIPs: {count}",
+    "pt": "Jogo {i}/{n} · ZIPs verificados: {count}",
+    "fr": "Jeu {i}/{n} · ZIP vérifiés : {count}",
+    "de": "Spiel {i}/{n} · Geprüfte ZIPs: {count}",
+    "ja": "ゲーム {i}/{n} · 検証済み ZIP：{count} 件",
+    "zh-CN": "游戏 {i}/{n} · 已验证 ZIP：{count} 个"
+  },
+  "Cancelando… Esperá antes de retirar la unidad.": {
+    "en": "Cancelling… Wait before unplugging the disk.",
+    "pt": "Cancelando… Aguarde antes de remover a unidade.",
+    "fr": "Annulation… Patientez avant de retirer le support.",
+    "de": "Abbruch läuft… Laufwerk noch nicht entfernen.",
+    "ja": "キャンセル中… まだディスクを取り外さないでください。",
+    "zh-CN": "正在取消… 请暂勿拔出设备。"
+  },
+  "Exportación cancelada · {n} ZIP verificados": {
+    "en": "Export cancelled · {n} ZIPs verified",
+    "pt": "Exportação cancelada · {n} ZIPs verificados",
+    "fr": "Export annulé · {n} ZIP vérifiés",
+    "de": "Export abgebrochen · {n} ZIP-Dateien geprüft",
+    "ja": "書き出しをキャンセルしました · ZIP {n} 件を検証済み",
+    "zh-CN": "已取消导出 · 已验证 {n} 个 ZIP"
+  },
+  "Conectá la unidad y elegí una carpeta con permiso de escritura fuera de las partidas y los respaldos.": {
+    "en": "Connect the disk and choose a writable folder outside saves and backups.",
+    "pt": "Conecte a unidade e escolha uma pasta com permissão de gravação fora dos jogos salvos e backups.",
+    "fr": "Branchez le disque et choisissez un dossier accessible en écriture hors des parties et des sauvegardes.",
+    "de": "Verbinde das Laufwerk und wähle einen beschreibbaren Ordner außerhalb von Spielständen und Sicherungen.",
+    "ja": "ディスクを接続し、セーブデータやバックアップの保存先以外で書き込み可能なフォルダーを選んでください。",
+    "zh-CN": "请连接磁盘，并选择存档和备份目录以外可写入的文件夹。"
   }
 }

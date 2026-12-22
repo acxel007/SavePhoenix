@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Kurzanleitung
+# SavePhoenix · Beta privada - Exportacion 01 · Kurzanleitung
 
 Lies vor der Zustimmung die Entwürfe der privaten Beta (beta-2). In den Einstellungen kannst du sie erneut lesen. Schließe das Tutorial vor dem Spielen, da Erkennung und Synchronisierung pausieren. Manuelles Sichern ist ohne .exe möglich. Der lokale Verlauf wird automatisch angelegt. Enthält er bereits Sicherungen, erscheint vor der Dateiauswahl beim PG-Import ein Hinweis. Nutze **Gewählte Version wiederherstellen** für vorhandene Sicherungen. Leere den Verlauf nie für einen Import.
 
@@ -14,7 +14,7 @@ PG-Sicherungen im ZIP-Format erlauben nur unverschlüsselte Einträge vom Typ ST
 
 Diese private Beta unterstützt sieben Sprachen. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Tests auf Windows-PC und Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus. Google-Test ist ausschließlich für autorisierte Tests durch die Projektleitung bestimmt. Gib diese Variante nicht weiter.
 
-Der Katalog von Bienvenida 01 umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. Als weitere Titel kommen Baldur's Gate 3 (Public), Skyrim (2011), Hades und Transistor hinzu. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
+Der Katalog von Exportacion 01 umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. Als weitere Titel kommen Baldur's Gate 3 (Public), Skyrim (2011), Hades und Transistor hinzu. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
 
 Entpacke das Paket in einen neuen Ordner und folge der Startanleitung in ABRIR.txt. Wähle im Sprachmenü **Deutsch**. SavePhoenix merkt sich die Auswahl. Für den ersten Test brauchst du kein Google-Konto.
 
@@ -62,3 +62,5 @@ Unter **Problem melden → Prüfen und exportieren** siehst du den Bericht vor d
 Wähle einen lokalen, nicht synchronisierten Ordner außerhalb von Spielständen, Importen und Sicherungszielen. Ist ein eingerichtetes externes Laufwerk nicht überprüfbar, schließe es an oder prüfe die Zieleinstellungen. SavePhoenix erkennt nicht jeden Synchronisierungsdienst. Es gibt keinen automatischen Versand und keine voreingestellte Empfängeradresse. Hänge die geprüfte Datei bei Bedarf selbst an. GitHub-Issues sind öffentlich.
 
 Unter Linux lag die mittlere CPU-Last bei simuliertem Spielbetrieb je nach Profilanzahl bei 0,29–0,72 % eines Kerns. Der residente Speicher betrug etwa 33 MiB. Bei laufendem Spiel oder unklarem Status gab es keine ZIP-, Sicherungs-, Kopier-, Synchronisierungs- oder Netzwerkvorgänge. Das sind keine Windows-Messwerte. Abbildungen können ältere Versionen zeigen.
+
+Mit Google verbunden? Öffne die Drive-Bibliothek und wähle **Bibliothek auf USB exportieren**. Bestätige einen privaten Ordner. Alle überprüfbaren Versionen in Drive werden kopiert, auch für Spiele ohne lokales Profil. Die ZIP-Dateien sind unverschlüsselt. Warte vor dem Abziehen auf das Ergebnis. Fehlt der Index oder ist `complete` falsch, ist der Export unvollständig.

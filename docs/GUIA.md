@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Exportacion 01 · Guía para pasar de la PC a la Legion Go
 
 Podés respaldar manualmente sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
 
@@ -6,9 +6,9 @@ Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATE
 
 ## Primer inicio en la rama de desarrollo
 
-El portable Preparacion 02 ya entregado conserva su pantalla anterior. En Bienvenida 01, elegí el idioma y leé las condiciones y el aviso de privacidad completos de la prueba privada (beta-2). Son borradores pendientes de revisión legal y de aprobación antes de cualquier distribución pública. **Salir sin aceptar** o cerrar la ventana deja la aceptación sin registrar y sale antes de iniciar la detección o conectar Google. Para participar, marcá la casilla y pulsá **Aceptar y continuar**. Las métricas siguen apagadas y son opcionales.
+El portable Preparacion 02 ya entregado conserva su pantalla anterior. En Exportacion 01, elegí el idioma y leé las condiciones y el aviso de privacidad completos de la prueba privada (beta-2). Son borradores pendientes de revisión legal y de aprobación antes de cualquier distribución pública. **Salir sin aceptar** o cerrar la ventana deja la aceptación sin registrar y sale antes de iniciar la detección o conectar Google. Para participar, marcá la casilla y pulsá **Aceptar y continuar**. Las métricas siguen apagadas y son opcionales.
 
-Revisá el mismo texto en **Configuración → Condiciones y privacidad beta**. La X durante el primer recorrido sale sin marcarlo como omitido. Cerrá el recorrido antes de jugar porque pausa la detección y la sincronización. El tutorial destaca cinco controles sin ejecutar acciones de respaldo o recuperación. Usá **Atrás**, **Siguiente**, **Terminar** u **Omitir**. Tab cambia el foco y Esc omite el recorrido. Podés repetirlo desde **Configuración → Tutorial**. Se conserva localmente la revisión aceptada y si terminaste u omitiste el tutorial. Una revisión nueva vuelve a pedir aceptación, incluso en un equipo con perfiles previos.
+Revisá el mismo texto en **Configuración → Condiciones y privacidad beta**. La X durante el primer recorrido sale sin marcarlo como omitido. Cerrá el recorrido antes de jugar porque pausa la detección y la sincronización. El tutorial destaca seis controles sin ejecutar acciones de respaldo o recuperación. Usá **Atrás**, **Siguiente**, **Terminar** u **Omitir**. Tab cambia el foco y Esc omite el recorrido. Podés repetirlo desde **Configuración → Tutorial**. Se conserva localmente la revisión aceptada y si terminaste u omitiste el tutorial. Una revisión nueva vuelve a pedir aceptación, incluso en un equipo con perfiles previos.
 
 Al volver, usá **Agregar juego** si empezás de cero o **Respaldar ahora** con el perfil elegido y el juego cerrado. Si usás el inicio minimizado, completá primero la revisión pendiente. Google sigue siendo opcional.
 
@@ -58,7 +58,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 
 Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
 
-### Configurar juego en Bienvenida 01
+### Configurar juego en Exportacion 01
 
 ![Editor con el ejecutable indicado, el aviso de partida faltante y Solo en esta PC seleccionado](configurar-juego.png)
 
@@ -101,7 +101,7 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Hades](https://store.steampowered.com/app/1145360/) · `1145360` · [`%USERPROFILE%\Documents\Saved Games\Hades`](https://www.supergiantgames.com/faqs/hades/)
 - [Transistor](https://store.steampowered.com/app/237930/) · `237930` · [`%USERPROFILE%\Documents\Saved Games\Transistor`](https://www.supergiantgames.com/faqs/transistor/)
 
-Bienvenida 01 incluye diez títulos. Preparacion 02 incluye los seis primeros y Feedback 01 solo Stardew Valley y Factorio. Windows debe identificar las [carpetas estándar](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) del perfil actual en una unidad local fija.
+Exportacion 01 incluye diez títulos. Preparacion 02 incluye los seis primeros y Feedback 01 solo Stardew Valley y Factorio. Windows debe identificar las [carpetas estándar](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) del perfil actual en una unidad local fija.
 
 - Baldur’s Gate 3 solo se sugiere para `Public` bajo `C:/Users/<usuario>/AppData/Local`. Elegí otros perfiles manualmente. No se enumeran.
 - Skyrim corresponde al original de 2011. Para Special Edition, elegí la carpeta manualmente.
@@ -177,7 +177,7 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 ### Si ya sincronizaste en esta misma PC con una versión anterior
 
-Bienvenida 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
+Exportacion 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
 Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
@@ -299,7 +299,7 @@ En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si acti
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
 
-En **Beta privada - Bienvenida 01**, el consentimiento de métricas y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Exportacion 01**, el consentimiento de métricas y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 
@@ -316,3 +316,12 @@ Al abrir SavePhoenix, un marcador local puede indicar que una sesión no termin�
 - Para añadir detalles por decisión propia, abrí **Reportar fallo** por separado.
 
 El marcador solo guarda el estado. Si no se puede leer o actualizar, la detección puede fallar. Un fallo de inicio puede dejar un código genérico y la versión en `startup-error-v1.txt`. La app no lee ni adjunta registros anteriores.
+
+## Copiar la biblioteca de Drive a USB
+
+1. Cerrá los juegos. Con la cuenta y la carpeta de Drive correctas, abrí **Biblioteca de Drive → Exportar biblioteca a USB**. No hace falta marcar juegos. Se incluyen todas las versiones verificables de los juegos listados, incluso ramas y juegos sin configurar aquí. El progreso que todavía no llegó a Drive queda fuera.
+2. Elegí una carpeta privada, por ejemplo una carpeta nueva dentro del USB. Evitá la raíz de la unidad, partidas, historiales y carpetas sincronizadas. Confirmá la cantidad de juegos y el destino. Los ZIP originales no están cifrados y pueden contener datos personales. No compartas la carpeta.
+3. Esperá el resultado antes de retirar la unidad. **Cancelar** puede esperar a que termine una lectura. Se conservan los ZIP verificados si se interrumpe. Si falta espacio, hay un archivo demasiado grande para FAT32 o la unidad se desconecta, revisá el resultado y repetí en un destino adecuado. Cada intento usa una carpeta nueva.
+4. Encontrarás `SavePhoenix/Mi perfil-fecha-hora-sufijo/Juego-ID/versions/PG-….zip`. Para recuperar una versión, usá la importación PG con un perfil local manual compatible, clave de juego y ubicaciones coincidentes e historial vacío. Revisá y confirmá la restauración por separado.
+
+La bitácora `index.json` junto a las carpetas de juegos indica el formato (`schema: 1`), si terminó (`complete`) y los archivos verificados (`archives`). Si falta o indica false, tratá la exportación como incompleta. Cada entrada incluye nombre de carpeta, clave PG, versión fechada, ruta relativa, SHA-256 y ranuras lógicas. La pista `hint` solo propone una raíz y ruta del catálogo para una carpeta única asociada a un título conocido. Nunca uses la bitácora como autorización para escribir. En otra PC, usá **Buscar partidas conocidas** y confirmá la ubicación local o elegila manualmente. Esta versión no importa la bitácora ni modifica los ZIP o los guardados activos.

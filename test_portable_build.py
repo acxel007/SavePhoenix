@@ -21,10 +21,10 @@ class PortableBuild(unittest.TestCase):
         self.stage.mkdir()
 
     def test_standard_resources_and_guides(self):
-        self.assertEqual(VERSION, 'Beta privada - Bienvenida 01')
+        self.assertEqual(VERSION, 'Beta privada - Exportacion 01')
         build.stage_resources(self.stage)
         archive = build.write_portable(self.stage, self.root)
-        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Bienvenida01-Windows-x64.zip')
+        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Exportacion01-Windows-x64.zip')
         self.assertEqual((self.root/'SHA256SUMS.txt').read_text().strip(),
                          f'{build.hash_file(archive)}  {archive.name}')
         with ZipFile(archive) as z:
@@ -78,7 +78,7 @@ class PortableBuild(unittest.TestCase):
 
     def test_private_variant_requires_explicit_selection(self):
         self.assertEqual(build.portable_name(True),
-                         'SavePhoenix-BetaPrivada-Bienvenida01-Google-Test-Windows-x64.zip')
+                         'SavePhoenix-BetaPrivada-Exportacion01-Google-Test-Windows-x64.zip')
         build.stage_resources(self.stage, desktop=b'fixture')
         self.assertIn('PRUEBA AUTORIZADA', (self.stage/'ABRIR.txt').read_text(encoding='utf-8'))
         with self.assertRaises(ValueError):

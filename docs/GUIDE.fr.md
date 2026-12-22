@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Guide de prise en main
+# SavePhoenix · Beta privada - Exportacion 01 · Guide de prise en main
 
 Lisez les projets de texte de la bêta privée (beta-2) avant de les accepter. Vous pouvez les relire dans les paramètres. Fermez le tutoriel avant de jouer, car la détection et la synchronisation sont en pause. La sauvegarde manuelle fonctionne sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
 
@@ -14,7 +14,7 @@ Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffré
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 
-Le catalogue de Bienvenida 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
+Le catalogue de Exportacion 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
 
 Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
 
@@ -64,3 +64,5 @@ Dans **Signaler un problème**, relisez le texte avant l’exportation. Les comm
 Choisissez un dossier local non synchronisé, hors des parties et des destinations de sauvegarde. Si un volume externe configuré ne peut pas être vérifié, reconnectez-le ou vérifiez sa configuration. SavePhoenix ne détecte pas tous les services de synchronisation. Aucun envoi automatique ni destinataire prédéfini. Joignez le fichier manuellement après vérification si vous souhaitez le partager. Les signalements GitHub sont publics.
 
 Sous Linux, avec un jeu simulé en cours, la consommation moyenne représentait 0,29 à 0,72 % d’un cœur selon le nombre de profils, pour environ 33 Mio de mémoire résidente. Aucune opération ZIP, sauvegarde, copie, synchronisation ou connexion réseau pendant le jeu ou lorsque son état était incertain. Ces mesures ne concernent pas Windows. Les captures peuvent montrer une ancienne version.
+
+Une fois connecté à Google, ouvrez la bibliothèque Drive et choisissez **Exporter la bibliothèque sur USB**. Confirmez un dossier privé. Toutes les versions vérifiables déjà sur Drive sont copiées, même sans profil local. Les ZIP ne sont pas chiffrés. Attendez le résultat avant de retirer le support. Sans index ou si `complete` vaut false, l’export est incomplet.

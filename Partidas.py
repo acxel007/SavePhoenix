@@ -387,6 +387,166 @@ def validate_external_folder(folder,profiles):
             if any(os.path.samestat(info,ancestor) for ancestor in ancestors):
                 raise ValueError(tr('Separá las carpetas.'))
 
+def verify_cloud_zip(stream,key,guard):
+    with zipfile.ZipFile(stream) as archive:
+        index=_read_index(archive)
+        spec=index.get('layout',['/'])
+        if index.get('game_key')!=key or (spec!=['/'] and
+                (len(set(spec))!=len(spec) or any(not re.fullmatch('v2:(file|folder):[a-f0-9]{64}',s) for s in spec))):
+            raise ValueError()
+        for path,expected in index['files'].items():
+            if spec!=['/']:
+                number,sep,rel=path.partition('/')
+                if (not sep or not re.fullmatch('0|[1-9][0-9]*',number) or int(number)>=len(spec)
+                        or spec[int(number)].startswith('v2:file:') and rel!='slot'):
+                    raise ValueError()
+            for part in path.split('/'):
+                if '@' in part or re.fullmatch(r'(?i)(credentials|client_secret|token)([._-].*)?|\.env.*|.*\.(pem|pfx|key)',part):
+                    raise ValueError()
+            checksum=hashlib.sha256()
+            with archive.open('data/'+path) as data:
+                while chunk:=data.read(1024*1024):
+                    guard()
+                    checksum.update(chunk)
+            if checksum.hexdigest()!=expected:raise ValueError()
+        return spec
+
+def export_library(session,owner,root_id,items,folder,profiles,guard,completed,progress=lambda event:None):
+    """Only read Drive. Publish each verified original independently of the final index."""
+    import drive_folders as drive,intercambio,zlib,catalogo_local
+    from contextlib import closing
+    from ubicaciones import validate_feedback_path,validate_manual_path,_exclude_profile_paths
+    guard()
+    validate_manual_path(folder,removable=True)
+    selected=folder.stat()
+    validate_feedback_path(folder/'index.json',profiles,removable=True)
+    shared=folder/'SavePhoenix'
+    existing=None
+    if os.path.lexists(shared):
+        existing=shared.lstat()
+        check(shared)
+        if getattr(shared.lstat(),'st_file_attributes',0)&1024:raise PermissionError()
+        _exclude_profile_paths(shared/'index.json',profiles)
+    if os.name=='nt':
+        folder=intercambio.external_folder(intercambio.bind_external(folder))
+    if not os.path.samestat(selected,folder.stat()):raise PermissionError()
+    pinned={p:p.lstat() for p in (*reversed(folder.parents),folder)}
+    def validate():
+        for path,stat in pinned.items():
+            check(path)
+            now=path.lstat()
+            if getattr(now,'st_file_attributes',0)&1024 or not os.path.samestat(stat,now):raise PermissionError()
+    def mkdir(path):
+        guard()
+        validate()
+        path.mkdir()
+        pinned[path]=path.lstat()
+        validate()
+    def publish(target,write,*,partial=False):
+        validate()
+        temp=target.with_name('.'+uuid.uuid4().hex+'.partial')
+        with temp.open('x+b') as stream:
+            original=os.fstat(stream.fileno())
+            def own():
+                validate()
+                stat=temp.lstat()
+                if stat.st_nlink!=1 or not os.path.samestat(original,stat):raise PermissionError()
+            try:
+                write(stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+                if not partial:guard()
+                stream.close()
+                own()
+                if os.name=='nt':
+                    os.rename(temp,target)  # Windows refuses an existing destination.
+                else:
+                    os.link(temp,target,follow_symlinks=False)
+            finally:
+                stream.close()
+                if os.path.lexists(temp):
+                    validate()
+                    if os.path.samestat(original,temp.lstat()):temp.unlink()
+    def inventory():
+        found=drive.discover(session,owner,root_id,guard,strict=True)
+        if not found or sorted(items,key=lambda i:i['game_id'])!=sorted(found,key=lambda i:i['game_id']):
+            raise PermissionError()
+    inventory()
+    shared=folder/'SavePhoenix'
+    if existing is not None:
+        pinned[shared]=existing
+        validate()
+    else:
+        mkdir(shared)
+    base=shared/(tr('Mi perfil')+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:10])
+    mkdir(base)
+    progress((base.name,0))
+    def manifest(complete):
+        data=json.dumps(dict(schema=1,complete=complete,archives=completed),indent=2).encode()
+        publish(base/'index.json',lambda out:out.write(data),partial=not complete)
+    try:
+        failed=False
+        inventories=[]
+        for i,item in enumerate(items,1):
+            progress((base.name,i))
+            guard()
+            key=item['game_id']
+            try:versions=drive.library_versions(session,item,guard,with_ids=True)
+            except ValueError:
+                failed=True
+                continue
+            if not versions:
+                failed=True
+                continue
+            title=item['name']
+            label=re.sub(r'[^\w -]','_',title[:42]) if '@' not in title else 'Game'
+            dest=base/(label+'-'+key[:16])
+            mkdir(dest)
+            mkdir(dest/'versions')
+            hints=[dict(root=r['root'],relative=r['relative']) for r in catalogo_local.CATALOG
+                   if r['appid']==item.get('steam_id')]
+            for name,(remote,expected) in versions.items():
+                guard()
+                entry=dict(game=dest.name,game_key=key,version=name,path=(dest/'versions'/name).relative_to(base).as_posix())
+                def download(out):
+                    with closing(session[0].get(drive.FILES+'/'+remote,params={'alt':'media'},
+                                               timeout=(20,30),stream=True)) as response:
+                        response.raise_for_status()
+                        for block in response.iter_content(chunk_size=1024*1024):
+                            guard()
+                            out.write(block)
+                    out.seek(0)
+                    md5=hashlib.md5()
+                    sha=hashlib.sha256()
+                    while block:=out.read(1024*1024):
+                        guard()
+                        md5.update(block)
+                        sha.update(block)
+                    if md5.hexdigest()!=expected:raise ValueError()
+                    slots=verify_cloud_zip(out,key,guard)
+                    entry.update(sha256=sha.hexdigest(),slots=slots,
+                                 hint=hints[0] if len(hints)==1 and slots==['/'] else None)
+                try:
+                    datetime.datetime.strptime(name[3:18],'%Y%m%d-%H%M%S')
+                    publish(dest/'versions'/name,download)
+                except (ValueError,zipfile.BadZipFile,EOFError,zlib.error):
+                    failed=True
+                    continue
+                completed.append(entry)
+            inventories.append((item,versions))
+            del pinned[dest/'versions'],pinned[dest]
+        for item,versions in inventories:
+            if versions!=drive.library_versions(session,item,guard,with_ids=True):failed=True
+        inventory()
+        guard()
+    except Exception:
+        if completed:
+            try:manifest(False)
+            except (OSError,ValueError):pass
+        raise
+    manifest(not failed)
+    return not failed
+
 def portable_zip(g, source, destination, guard, *, importing=False, profiles=()):
     """Rebuild one self-contained snapshot, then publish with the existing verified copy."""
     import intercambio, nube
@@ -1110,7 +1270,7 @@ def _window(cfg,marker):
         nonlocal touring
         touring=True
         try:
-            closed=first_use.tour(root,db,ui,add_btn if games else quick_add,backup_btn,restore_btn)
+            closed=first_use.tour(root,db,ui,add_btn if games else quick_add,backup_btn,restore_btn,library_btn)
         finally:
             touring=False
         if not closed:(backup_btn if games else quick_add).focus_set()
@@ -1763,7 +1923,9 @@ def _window(cfg,marker):
         pane.transient(root)
         panel=ttk.Frame(pane,padding=14)
         panel.pack(fill='both',expand=True)
-        ttk.Label(panel,text=folder['name'],font=arcade.HEAVY).pack(anchor='w')
+        header=ttk.Frame(panel)
+        header.pack(fill='x')
+        ttk.Label(header,text=folder['name'],width=32,font=arcade.HEAVY).pack(side='left')
         note=ttk.Label(panel,text=tr('Verificando respaldos…'))
         note.pack(anchor='w',pady=6)
         canvas=tk.Canvas(panel,width=890,height=310,bg=arcade.PANEL,highlightthickness=0)
@@ -1790,8 +1952,11 @@ def _window(cfg,marker):
         ready_rows=[]
         controls_batch=[]
         busy=True
+        cancel_export=threading.Event()
         def leave():
-            if busy:return
+            if busy:
+                cancel_export.set()
+                return
             ready_rows.clear()
             controls_batch.clear()
             pane.destroy()
@@ -1933,6 +2098,70 @@ def _window(cfg,marker):
             library_job(apply_one,finish)
         def reason(exc):
             return str(exc) if type(exc) is ValueError else tr('Falló la verificación.')
+        def bulk(items,button):
+            from copy import deepcopy
+            if busy:return
+            path=fd.askdirectory(parent=pane,mustexist=True)
+            if not path or not msg.askyesno('SavePhoenix',tr('¿Copiar todas las versiones de los {n} juegos de Drive, incluso los no configurados? ZIP sin cifrar. Elegí una carpeta privada fuera de las partidas.').format(n=len(items))+'\n'+str(Path(path)/'SavePhoenix'/tr('Mi perfil'))+'-…',default='no',parent=pane):return
+            profiles=deepcopy(list(games.values()))
+            executables=tuple(observed())
+            completed=[]
+            last=0
+            def guard():
+                nonlocal last
+                if active or cancel_export.is_set():raise InterruptedError()
+                if session is not connection or session[1]['permissionId']!=owner:raise PermissionError()
+                if time.monotonic()-last>1:
+                    identity()
+                    try:guard_processes(executables)
+                    except ValueError as exc:raise InterruptedError() from exc
+                    last=time.monotonic()
+            events=queue.SimpleQueue()
+            location=''
+            current=0
+            def refresh():
+                nonlocal location,current
+                while not events.empty():
+                    location,current=events.get_nowait()
+                if not busy:return
+                if cancel_export.is_set():
+                    button.config(state='disabled')
+                    note.config(text=tr('Cancelando… Esperá antes de retirar la unidad.'))
+                elif current:
+                    note.config(text=tr('Juego {i}/{n} · ZIP verificados: {count}').format(
+                        i=current,n=len(items),count=len(completed)))
+                root.after(150,refresh)
+            def worker():
+                return export_library(session,owner,folder['id'],items,Path(path),profiles,guard,completed,events.put)
+            def finish(result):
+                nonlocal busy
+                import errno
+                busy=False
+                refresh()
+                leave()
+                ok=result is True and session is connection
+                if ok:
+                    text=tr('Exportación completa · {n} ZIP verificados')
+                elif cancel_export.is_set():
+                    text=tr('Exportación cancelada · {n} ZIP verificados')
+                else:
+                    text=tr('Exportación incompleta · {n} ZIP verificados. Revisá la unidad, el espacio y Drive.')
+                    if session is not connection:detail=tr('Volvé a autorizar Google Drive.')
+                    elif isinstance(result,InterruptedError):detail=tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.')
+                    elif getattr(result,'errno',None)==errno.ENOSPC:detail=tr('No hay espacio suficiente para la copia.')
+                    elif result is False:detail=tr('Falló la verificación.')
+                    elif nube.login_failure(result)=='network' or getattr(result,'response',None) is not None:detail=unavailable
+                    else:detail=tr('Conectá la unidad y elegí una carpeta con permiso de escritura fuera de las partidas y los respaldos.')
+                    text+='\n'+detail
+                text=text.format(n=len(completed))
+                if location:text+='\n'+str(Path(path)/'SavePhoenix'/location)
+                (msg.showinfo if ok else msg.showwarning)('SavePhoenix',text,parent=root)
+            lock()
+            cancel_export.clear()
+            note.config(text=tr('Exportando…'))
+            button.config(text=tr('Cancelar'),state='normal',command=cancel_export.set)
+            refresh()
+            library_job(worker,finish)
         def preview_all():
             from copy import deepcopy
             snapshot=deepcopy(games)
@@ -1953,6 +2182,9 @@ def _window(cfg,marker):
             if isinstance(found,Exception) or not found:
                 note.config(text=unavailable if found else tr('No hay respaldos verificables en esta carpeta.'))
                 return
+            export=ttk.Button(header,text=tr('Exportar biblioteca a USB'),command=lambda:bulk([i for i,_ in found],export))
+            export.pack(side='right')
+            controls_batch.append(export)
             note.config(text=tr('Solo podés marcar y restaurar juegos listos con una versión nueva verificada.'),wraplength=820)
             for i,(item,value) in enumerate(found):
                 var=tk.BooleanVar(pane,False)
@@ -2602,7 +2834,7 @@ def _window(cfg,marker):
     link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
-    button('Biblioteca de Drive',library,ui.side,standalone=True)
+    library_btn=button('Biblioteca de Drive',library,ui.side,standalone=True)
     game_only.append(button('Alternar inicio con Windows',startup,ui.side))
     button('Reportar fallo',report,ui.side)
     button('Ventana media',ui.medium,ui.top)

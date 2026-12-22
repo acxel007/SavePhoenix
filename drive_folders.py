@@ -198,7 +198,7 @@ def _scope(account, root, game):
     return hashlib.sha256(f'{account}:{root}:{game}'.encode()).hexdigest()
 
 
-def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, steam_only=False):
+def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, steam_only=False, strict=False):
     """Read only folder and archive metadata. Never create a missing destination."""
     session = _session(connection)
     if connection[1]['permissionId'] != account:
@@ -225,13 +225,16 @@ def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, 
     for scope, row in candidates.items():
         if (not row or row.get('parents') != [root] or row.get('trashed') is not False
                 or not isinstance(row.get('capabilities'), dict) or not _writable(row)):
+            if strict:raise PermissionError()
             continue
         try:
             folder = _id(row.get('id'))
             name = _name(row['name'])
         except (KeyError, AttributeError, ValueError):
+            if strict:raise PermissionError()
             continue
         if not name.isprintable() or '/' in name or '\\' in name or re.match(r'^[A-Za-z]:', name):
+            if strict:raise PermissionError()
             continue
         steam_id = row['appProperties'].get('sp_steam')
         if steam_only and not steam_local.valid(steam_id):
@@ -239,7 +242,9 @@ def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, 
         query = (f"trashed = false and '{folder}' in parents and "
                  "mimeType = 'application/zip' and name contains 'PG-'")
         fields = 'id,name,mimeType,trashed,parents,appProperties,md5Checksum'
+        pending=False
         for archive in _pages(session, query, fields, guard, page_size=10):
+            pending=True
             if not isinstance(archive, dict):
                 continue
             props = archive.get('appProperties') or {}
@@ -256,7 +261,9 @@ def discover(connection, account, root_id, guard=lambda: None, *, game_id=None, 
                                   drive_root=root, account=account))
                 if steam_local.valid(steam_id):
                     games[-1]['steam_id'] = steam_id
+                pending=False
                 break
+        if strict and pending:raise PermissionError()
     return sorted(games, key=lambda game: (game['name'].casefold(), game['game_id']))
 
 
@@ -300,7 +307,7 @@ def sync(connection, profile, guard=lambda: None):
     return folder
 
 
-def library_versions(connection, item, guard):
+def library_versions(connection, item, guard, *, with_ids=False):
     """Read the exact remote inventory, never creating folders or syncing files."""
     if discover(connection, item['account'], item['drive_root'], guard,
                 game_id=item['game_id']) != [item]:
@@ -315,7 +322,8 @@ def library_versions(connection, item, guard):
                 or (row.get('appProperties') or {}).get('pg') != item['game_id']
                 or not nube.HASH.fullmatch(row.get('md5Checksum', ''))):
             raise ValueError(tr('Historial inválido.'))
-        versions[name] = row['md5Checksum'].lower()
+        checksum = row['md5Checksum'].lower()
+        versions[name] = (_id(row['id']), checksum) if with_ids else checksum
     return versions
 
 

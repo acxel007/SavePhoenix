@@ -51,6 +51,91 @@ class LibraryRestore(unittest.TestCase):
             folders.sync(self.conn,g)
         drive.calls.clear()
 
+    def bulk(self,done,guard=lambda:None,owner='A',dest=None):
+        usb=Path.home()/'usb'
+        usb.mkdir(exist_ok=True)
+        return app.export_library(self.conn,owner,'chosen',list(self.items.values()),dest or usb,
+                                  list(self.games.values()),guard,done)
+
+    def test_bulk_branches_roundtrip(self):
+        import json,hashlib
+        drive=self.conn[0]
+        g=self.games['A']
+        for n in (1,2):
+            (Path(g['save'])/'slot').write_text(str(n))
+            g.pop('base',None)
+            g.pop('id',None)
+            app.backup(g)
+            folders.sync(self.conn,g)
+        for name in 'AD':
+            drive.entries[self.items[name]['drive_folder']]['name']='Same'
+            self.items[name]['name']='Same'
+        drive.entries[self.items['D']['drive_folder']]['appProperties']['sp_steam']='427520'
+        self.items['D']['steam_id']='427520'
+        drive.calls.clear()
+        done=[]
+        self.assertTrue(self.bulk(done))
+        self.assertEqual(len(done),7)
+        self.assertEqual(len({row['game'] for row in done}),5)
+        self.assertTrue(all(call[0]=='get' for call in drive.calls))
+        base,=(Path.home()/'usb'/'SavePhoenix').iterdir()
+        for entry in done:
+            self.assertEqual(hashlib.sha256((base/entry['path']).read_bytes()).hexdigest(),entry['sha256'])
+            self.assertEqual(entry['hint'],dict(root='Roaming',relative='Factorio/saves')
+                             if entry['game_key']==self.items['D']['game_id'] else None)
+        self.assertEqual(json.loads((base/'index.json').read_text()),dict(schema=1,complete=True,archives=done))
+        self.assertCountEqual([p.read_bytes() for p in base.rglob('*.zip')],drive.payloads.values())
+        d=self.items['D']
+        original=next(base.glob('*'+d['game_id'][:16]+'/versions/*.zip'))
+        save,history=Path.home()/'local',Path.home()/'versions'
+        save.mkdir()
+        history.mkdir()
+        target=dict(save=str(save),cloud=str(history),game_key=d['game_id'],mode='manual')
+        imported=app.portable_zip(target,original,history,lambda:None,importing=True)
+        app.restore(target,imported)
+        self.assertEqual((save/'slot').read_text(),'D')
+
+    def test_bulk_partial_and_cancel(self):
+        import errno,hashlib
+        drive=self.conn[0]
+        tag=next(iter(drive.payloads))
+        drive.payloads[tag]=b'corrupt'
+        drive.entries[tag]['md5Checksum']=hashlib.md5(b'corrupt').hexdigest()
+        done=[]
+        self.assertFalse(self.bulk(done))
+        self.assertEqual(len(done),4)
+        for error in [InterruptedError(),OSError(errno.ENOSPC,'full'),OSError(errno.ENODEV,'gone')]:
+            done=[]
+            def guard():
+                if done:raise error
+            with self.assertRaises(type(error)):self.bulk(done,guard)
+            self.assertEqual(len(done),1)
+        usb=Path.home()/'usb'
+        self.assertEqual(len(list(usb.rglob('*.zip'))),7)
+        with patch('os.fsync',side_effect=OSError(errno.ENOSPC,'full')):
+            with self.assertRaises(OSError):self.bulk([])
+        self.assertFalse(list(usb.rglob('*.partial')))
+        import json
+        manifests=[json.loads(p.read_text()) for p in usb.rglob('index.json')]
+        self.assertEqual(len(manifests),4)
+        self.assertTrue(all(not m['complete'] for m in manifests))
+
+    def test_bulk_identity_paths_collision(self):
+        with self.assertRaises(ValueError):self.bulk([],owner='B')
+        usb=Path.home()/'usb'
+        with self.assertRaises((PermissionError,ValueError)):self.bulk([],dest=Path(self.games['A']['save']))
+        self.assertFalse(list(usb.iterdir()))
+        real=time.strftime
+        with patch('uuid.uuid4') as uid, patch('time.strftime',side_effect=lambda fmt,*a:'date' if not a else real(fmt,*a)):
+            uid.return_value.hex='a'*32
+            self.assertTrue(self.bulk([]))
+            with self.assertRaises(FileExistsError):self.bulk([])
+        self.assertEqual(len(list(usb.rglob('*.zip'))),5)
+        if os.name!='nt':
+            link=Path.home()/'alias'
+            link.symlink_to(usb)
+            with self.assertRaises(ValueError):self.bulk([],dest=link)
+
     def preview(self,name):
         return app.library_candidate(self.games,self.items[name],self.conn,lambda:None)
 
@@ -162,7 +247,41 @@ class LibraryRestore(unittest.TestCase):
             self.assertLessEqual(pane.winfo_reqheight(),root.winfo_screenheight()-50)
             button(select).invoke()
             self.assertTrue(any(w.instate(['selected']) for w in boxes))
-            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+            export=button(app.tr('Exportar biblioteca a USB'))
+            self.assertTrue(export.winfo_viewable())
+            usb=Path.home()/'usb'
+            usb.mkdir()
+            tick=[]
+            def slow(*args):
+                time.sleep(.25)
+                return real(*args)
+            real=app.export_library
+            with (patch('tkinter.filedialog.askdirectory',return_value=str(usb)),
+                  patch.object(messagebox,'askyesno',side_effect=[False,True]),
+                  patch.object(messagebox,'showinfo') as info,
+                  patch.object(messagebox,'showwarning') as warning,
+                  patch.object(app,'export_library',side_effect=slow)):
+                export.invoke()
+                self.assertFalse(list(usb.iterdir()))
+                root.after(50,lambda:tick.append(not info.called))
+                export.invoke()
+                wait(lambda:info.called or warning.called)
+                warning.assert_not_called()
+                self.assertEqual(tick,[True])
+                self.assertEqual(len(list(usb.rglob('*.zip'))),5)
+            button(library).invoke()
+            wait(lambda:button(restore))
+            with (patch('tkinter.filedialog.askdirectory',return_value=str(usb)),
+                  patch.object(messagebox,'askyesno',return_value=True),
+                  patch.object(messagebox,'showinfo') as info,
+                  patch.object(messagebox,'showwarning') as warning,
+                  patch.object(app,'export_library',side_effect=slow)):
+                button(app.tr('Exportar biblioteca a USB')).invoke()
+                button(app.tr('Cancelar')).invoke()
+                wait(lambda:warning.called)
+                info.assert_not_called()
+                self.assertIn(app.tr('Exportación cancelada · {n} ZIP verificados').format(n=0),warning.call_args.args[1])
+                self.assertEqual(len(list(usb.rglob('*.zip'))),5)
             error.assert_not_called()
 
     def test_selection_in_tk(self):

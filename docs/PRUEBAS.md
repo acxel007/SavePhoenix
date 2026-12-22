@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Exportacion 01 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
@@ -72,7 +72,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Bienvenida 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Exportacion 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 

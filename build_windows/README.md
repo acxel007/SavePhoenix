@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Bienvenida 01 · Compilar el portable de Windows x64
+# SavePhoenix · Beta privada - Exportacion 01 · Compilar el portable de Windows x64
 
-El paquete estándar `SavePhoenix-BetaPrivada-Bienvenida01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Bienvenida01-Google-Test-Windows-x64.zip`. Esta variante es exclusiva del mantenedor autorizado y no se distribuye. Verificá que el ZIP estándar mida menos de 20 MiB (20 971 520 bytes).
+El paquete estándar `SavePhoenix-BetaPrivada-Exportacion01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Exportacion01-Google-Test-Windows-x64.zip`. Esta variante es exclusiva del mantenedor autorizado y no se distribuye. Verificá que el ZIP estándar mida menos de 20 MiB (20 971 520 bytes).
 
 **Voluntarios de la beta.** Usá copias locales o USB sin conectar Google. El paquete estándar no incluye cliente OAuth. No pidas ni compartas el JSON, tokens ni credenciales.
 
