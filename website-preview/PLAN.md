@@ -4,7 +4,7 @@
 
 ## Español
 
-Abrí [index.html](index.html) o [en.html](en.html) con los tres recursos locales al lado. No requiere compilación, servidor ni cuenta. El fénix reproduce el dibujo propio de [arcade.py](../arcade.py) sobre un paisaje SVG nuevo. El selector usa enlaces y no recuerda preferencias. Las FAQ usan controles HTML nativos. El prototipo no tiene scripts, formularios, telemetría, cookies ni recursos remotos. El bloqueo de indexación no protege el acceso. Mantené la vista previa privada.
+Abrí [index.html](index.html) o [en.html](en.html) con los tres recursos locales al lado. No requiere compilación, servidor ni cuenta. El fénix reproduce el dibujo propio de [arcade.py](https://github.com/acxel007/SavePhoenix/blob/fcebac7ba3180695701e6c776d443a9a68625790/arcade.py) sobre un paisaje SVG nuevo. El selector usa enlaces y no recuerda preferencias. Las FAQ usan controles HTML nativos. El prototipo no tiene scripts, formularios, telemetría, cookies ni recursos remotos. El bloqueo de indexación no protege el acceso. Mantené la vista previa privada.
 
 ### Arquitectura propuesta
 
@@ -30,7 +30,7 @@ Abrí [index.html](index.html) o [en.html](en.html) con los tres recursos locale
 
 ## English
 
-Open [en.html](en.html) or [index.html](index.html) alongside the three local assets. No build, server or account is required. The app’s own [phoenix sprite](../arcade.py) appears over an original SVG landscape. Language links store no preference. FAQs use native HTML controls. No scripts, forms, analytics, cookies or remote assets. Indexing directives are not access controls. Keep the preview private.
+Open [en.html](en.html) or [index.html](index.html) alongside the three local assets. No build, server or account is required. The app’s own [phoenix sprite](https://github.com/acxel007/SavePhoenix/blob/fcebac7ba3180695701e6c776d443a9a68625790/arcade.py) appears over an original SVG landscape. Language links store no preference. FAQs use native HTML controls. No scripts, forms, analytics, cookies or remote assets. Indexing directives are not access controls. Keep the preview private.
 
 ### Proposed architecture
 
