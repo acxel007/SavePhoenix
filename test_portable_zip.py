@@ -323,10 +323,38 @@ class PortableZipTests(unittest.TestCase):
                     wait_idle()
                 self.assertEqual(count('error'),1)
                 self.assertEqual(list(self.history.iterdir()),[])
+                # A file arriving while the dialog is open must still block publication.
+                marker=self.history/'.pending'
+                def changed(*args, **kwargs):
+                    marker.write_bytes(b'keep')
+                    return True
+                confirm.side_effect=changed
+                import_zip.invoke()
+                wait_idle()
+                self.assertEqual(list(self.history.iterdir()),[marker])
+                self.assertEqual(marker.read_bytes(),b'keep')
+                self.assertEqual(count('error'),2)
+                confirm.side_effect=None
+                choose.reset_mock()
+                confirm.reset_mock()
+                import_zip.invoke()
+                choose.assert_not_called()
+                confirm.assert_not_called()
+                self.assertIn('historial vacío',error.call_args.args[1])
+                self.assertFalse(import_zip.instate(['disabled']))
+                marker.unlink()
                 exercise(import_zip)
+                snapshot={p.name:p.read_bytes() for p in self.history.iterdir()}
+                choose.reset_mock()
+                confirm.reset_mock()
+                import_zip.invoke()
+                choose.assert_not_called()
+                confirm.assert_not_called()
+                self.assertIn('Restaurar versión seleccionada',error.call_args.args[1])
+                self.assertEqual({p.name:p.read_bytes() for p in self.history.iterdir()},snapshot)
             self.assertEqual(versions.size(),1)
-            self.assertEqual([count(k) for k in ('cancel','error','ok')],[2,1,1])
-            self.assertEqual(error.call_count,2)
+            self.assertEqual([count(k) for k in ('cancel','error','ok')],[2,4,1])
+            self.assertEqual(error.call_count,5)
             self.assertEqual(self.slot.read_bytes(), b'three')
 
     def export(self, guard=lambda:None):

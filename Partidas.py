@@ -2423,10 +2423,25 @@ def _window(cfg,marker):
         try:
             for w,_ in states:w.config(state='disabled')
             if importing:
+                # Peek at one entry, including files hidden from the history list.
+                # portable_zip still checks the destination after confirmation.
+                destination=Path(profile['cloud'])
+                try:
+                    for part in (*reversed(destination.parents),destination):
+                        check(part)
+                    with os.scandir(destination) as entries:
+                        occupied=next(entries,None) is not None
+                except OSError:
+                    raise ValueError(tr('Historial inválido.')) from None
+                if occupied or profile.get('id'):
+                    reason=tr('Para importar necesitás un historial vacío. Para recuperar una copia de este historial, elegila y pulsá Restaurar versión seleccionada.')
+                    status.config(text=reason)
+                    msg.showerror('SavePhoenix',reason,parent=root)
+                    return 'error'
                 selected=fd.askopenfilename(parent=root,title=tr('Importar respaldo'),filetypes=[('SavePhoenix','PG-*.zip')])
                 if not selected:return 'cancel'
                 if not msg.askyesno('SavePhoenix',tr('¿Importar esta copia de confianza al historial local sin aplicarla?')):return 'cancel'
-                source,destination=Path(selected),Path(profile['cloud'])
+                source=Path(selected)
             elif not automatic:
                 folder=fd.askdirectory(parent=root,title=tr('Exportar respaldo'),mustexist=True)
                 if not folder:return
@@ -2615,7 +2630,7 @@ def _window(cfg,marker):
     fixed.append((notice,'Beta · ¿Medir pasos lentos? Métricas apagadas'))
     button('Ver opciones',lambda:privacy(root),offer,standalone=True)
     button('Ahora no',offer.pack_forget,offer,standalone=True)
-    status=label('Elegí una carpeta exclusiva de copias para cada juego.',bar=ui.foot)
+    status=label('Solo necesitás el .exe para automatizar el respaldo al cerrar el juego.',bar=ui.foot)
     status.config(wraplength=640)
     def empty_hint():
         if not games:

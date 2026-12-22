@@ -335,29 +335,29 @@
     "zh-CN": "+ 文件夹",
     "ja": "+ フォルダー"
   },
-  "01   Elegí el ejecutable real y las partidas.": {
-    "en": "01   Choose the game executable and saves.",
-    "pt": "01   Escolha o executável real e os dados salvos.",
-    "fr": "01   Choisissez l’exécutable du jeu et les parties.",
-    "de": "01   Wähle die Spiel-EXE und die Spielstände.",
-    "zh-CN": "01   选择游戏可执行文件和存档。",
-    "ja": "01   ゲーム本体の実行ファイルとセーブデータを選択"
+  "01   Poné un nombre y elegí + Carpeta para las partidas.": {
+    "en": "01   Enter a name. Use + Folder for your saves.",
+    "pt": "01   Dê um nome e use + Pasta para os dados salvos.",
+    "fr": "01   Saisissez un nom et ajoutez vos parties avec + Dossier.",
+    "de": "01   Name eingeben und mit + Ordner Spielstände wählen.",
+    "zh-CN": "01   输入名称，用“+ 文件夹”选择游戏存档目录。",
+    "ja": "01   名前を入力し、＋ フォルダーでセーブ先を選びます。"
   },
-  "02   Configurá el destino y el modo de respaldo.": {
-    "en": "02   Set a destination and backup mode.",
-    "pt": "02   Defina o destino e o modo de backup.",
-    "fr": "02   Réglez la destination et le mode de sauvegarde.",
-    "de": "02   Lege Sicherungsziel und Modus fest.",
-    "zh-CN": "02   设置备份位置和方式。",
-    "ja": "02   バックアップ先と方法を設定"
+  "02   Guardá la configuración. El historial local se crea solo.": {
+    "en": "02   Save settings. Local history is created automatically.",
+    "pt": "02   Salve a configuração. O histórico local é automático.",
+    "fr": "02   Enregistrez. L’historique local se crée automatiquement.",
+    "de": "02   Speichern. Der lokale Verlauf entsteht automatisch.",
+    "zh-CN": "02   保存设置。应用会自动创建本地备份历史。",
+    "ja": "02   設定を保存すると、ローカル履歴が自動で作成されます。"
   },
-  "03   Abrí el juego desde tu acceso habitual.": {
-    "en": "03   Launch the game as usual.",
-    "pt": "03   Abra o jogo como de costume.",
-    "fr": "03   Lancez le jeu avec votre raccourci habituel.",
-    "de": "03   Starte das Spiel wie gewohnt.",
-    "zh-CN": "03   像平常一样启动游戏。",
-    "ja": "03   いつもどおりにゲームを起動"
+  "03   Con el juego cerrado, pulsá Respaldar ahora.": {
+    "en": "03   Close the game and select Back up now.",
+    "pt": "03   Feche o jogo e clique em Fazer backup agora.",
+    "fr": "03   Fermez le jeu et cliquez sur Sauvegarder.",
+    "de": "03   Spiel schließen und Jetzt sichern wählen.",
+    "zh-CN": "03   退出游戏后，点击“立即备份”。",
+    "ja": "03   ゲームを終了し、「今すぐバックアップ」を選びます。"
   },
   "1. Dónde guarda el juego sus partidas": {
     "en": "1. Where the game saves your progress",
@@ -1335,13 +1335,13 @@
     "zh-CN": "请选择 OneDrive 或桌面版 Drive 的专用文件夹。ZIP 文件由对应服务同步。",
     "ja": "OneDrive またはパソコン版 Google ドライブの専用フォルダーを選んでください。ZIP は各サービスが同期します。"
   },
-  "Elegí una carpeta exclusiva de copias para cada juego.": {
-    "en": "Choose a dedicated backup folder for each game.",
-    "pt": "Escolha uma pasta de backup exclusiva para cada jogo.",
-    "fr": "Réservez un dossier de sauvegarde distinct à chaque jeu.",
-    "de": "Wähle für jedes Spiel einen eigenen Sicherungsordner.",
-    "zh-CN": "请为每个游戏单独选择一个备份文件夹。",
-    "ja": "ゲームごとに専用のバックアップ先を選んでください。"
+  "Solo necesitás el .exe para automatizar el respaldo al cerrar el juego.": {
+    "en": "The .exe is only required for automatic backups when the game closes.",
+    "pt": "O .exe só é necessário para o backup automático ao fechar o jogo.",
+    "fr": "Le fichier .exe est requis uniquement pour la sauvegarde automatique à la fermeture du jeu.",
+    "de": "Die .exe ist nur für automatische Sicherungen beim Beenden des Spiels nötig.",
+    "zh-CN": "仅在游戏退出时自动备份才需要指定 .exe 文件。",
+    "ja": "ゲーム終了時の自動バックアップにのみ .exe の指定が必要です。"
   },
   "Elegí «Sí» para abrir la biblioteca, «No» para descartar o «Cancelar» para aplazar hasta reiniciar.": {
     "en": "Yes opens the library. No dismisses this alert. Cancel postpones it until restart.",
@@ -1351,13 +1351,13 @@
     "zh-CN": "选“是”打开备份库，选“否”忽略此提醒，选“取消”推迟到下次启动。",
     "ja": "「はい」でライブラリを開き、「いいえ」でこの通知を破棄します。「キャンセル」で次回起動時まで保留します。"
   },
-  "Empezá con Agregar": {
-    "en": "Start with Add",
-    "pt": "Comece com Adicionar",
-    "fr": "Commencez par « Ajouter »",
-    "de": "Beginne mit „Hinzufügen“",
-    "zh-CN": "点击“添加”开始",
-    "ja": "「追加」から始めましょう"
+  "Agregar → Agregar juego": {
+    "en": "Add → Add game",
+    "pt": "Adicionar → Adicionar jogo",
+    "fr": "Ajouter → Ajouter un jeu",
+    "de": "Hinzufügen → Spiel hinzufügen",
+    "zh-CN": "添加 → 添加游戏",
+    "ja": "追加 → ゲームを追加"
   },
   "En esta PC + Google Drive": {
     "en": "On this PC + Google Drive",
@@ -3470,5 +3470,13 @@
     "de": "Der Sicherungsindex ist beschädigt oder ungültig.",
     "zh-CN": "备份索引已损坏或无效。",
     "ja": "バックアップのインデックスが破損しているか無効です。"
+  },
+  "Para importar necesitás un historial vacío. Para recuperar una copia de este historial, elegila y pulsá Restaurar versión seleccionada.": {
+    "en": "Import requires an empty history. To recover a backup from this history, select it and click Restore selected version.",
+    "pt": "A importação exige um histórico vazio. Para recuperar uma cópia deste histórico, selecione-a e clique em Restaurar versão selecionada.",
+    "fr": "L’importation exige un historique vide. Pour récupérer une sauvegarde de cet historique, sélectionnez-la et cliquez sur Restaurer la version choisie.",
+    "de": "Zum Importieren muss der Verlauf leer sein. Wähle für eine vorhandene Sicherung im Verlauf die gewünschte Version und klicke auf Gewählte Version wiederherstellen.",
+    "zh-CN": "只有备份历史为空时才能导入。如需恢复现有备份，请在历史记录中选择备份，然后点击“恢复所选版本”。",
+    "ja": "履歴が空の場合のみ取り込めます。既存のバックアップを復元するには、履歴から選んで「選択したバージョンを復元」を押してください。"
   }
 }

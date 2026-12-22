@@ -127,11 +127,11 @@ def welcome(parent):
             y=sky+int(t*(horizon-sky))
             panel.create_line(0,y,w,y,fill='#8658c4')
         panel.create_text(mid,sky-13,text='S A V E   P H O E N I X',font=('Consolas',-25,'bold'),fill='white')
-        panel.create_text(mid,(sky+horizon)//2,text=tr('Empezá con Agregar'),fill=AQUA,
+        panel.create_text(mid,(sky+horizon)//2,text=tr('Agregar → Agregar juego'),fill=AQUA,
                           font=('Consolas',-18,'bold'))
-        for i,caption in enumerate((tr('01   Elegí el ejecutable real y las partidas.'),
-                                    tr('02   Configurá el destino y el modo de respaldo.'),
-                                    tr('03   Abrí el juego desde tu acceso habitual.'))):
+        for i,caption in enumerate((tr('01   Poné un nombre y elegí + Carpeta para las partidas.'),
+                                    tr('02   Guardá la configuración. El historial local se crea solo.'),
+                                    tr('03   Con el juego cerrado, pulsá Respaldar ahora.'))):
             y=horizon+(i+1)*(h-horizon)//4
             panel.create_text(mid-207,y,text=caption[:2],font=('Consolas',-17,'bold'),fill=GOLD,anchor='w')
             panel.create_text(mid-168,y,text=caption[5:],font=('Segoe UI',-16),fill=TEXT,anchor='w')
