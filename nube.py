@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
+import diagnostico
 from contextlib import closing
 from urllib.parse import urlsplit
 
@@ -30,43 +32,109 @@ def credentials_path():
     return next((p for p in (home_config, beside_exe, beside_launcher, current, bundled) if p and p.is_file()), home_config)
 
 
+CLIENT_LIMIT = 64 * 1024
+_ENDPOINTS = {
+    'auth_uri': ('https://accounts.google.com/o/oauth2/auth', 'https://accounts.google.com/o/oauth2/v2/auth'),
+    'token_uri': ('https://oauth2.googleapis.com/token', 'https://accounts.google.com/o/oauth2/token',
+                  'https://www.googleapis.com/oauth2/v3/token', 'https://www.googleapis.com/oauth2/v4/token'),
+    'auth_provider_x509_cert_url': ('https://www.googleapis.com/oauth2/v1/certs',),
+}
+
+
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError()
+    return result
+
+
 def _installed_config(blob):
     try:
-        installed = json.loads(blob.decode('utf-8-sig'))['installed']
+        if len(blob) > CLIENT_LIMIT:
+            raise ValueError()
+        data = json.loads(blob.decode('utf-8-sig'), object_pairs_hook=_unique_fields)
+        if not isinstance(data, dict) or data.keys() != {'installed'}:
+            raise ValueError()
+        installed = data['installed']
+        if not isinstance(installed, dict) or installed.keys() - _ENDPOINTS.keys() - {
+                'client_id', 'client_secret', 'project_id', 'redirect_uris'}:
+            raise ValueError()
         client = installed['client_id']
         secret = installed['client_secret']
-        if not isinstance(client, str) or not client.endswith('.apps.googleusercontent.com'):
+        if not re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com', client):
             raise ValueError()
-        if not isinstance(secret, str) or not secret.strip():
+        if not re.fullmatch(r'[A-Za-z0-9_.~-]+', secret):
             raise ValueError()
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(tr('Elegí el JSON de un cliente OAuth de escritorio de Google Cloud.')) from exc
+        if 'project_id' in installed and not re.fullmatch(r'[A-Za-z0-9_.:-]+', installed['project_id']):
+            raise ValueError()
+        for key, allowed in _ENDPOINTS.items():
+            if key in installed and installed[key] not in allowed:
+                raise ValueError()
+        redirects = installed.get('redirect_uris', ['http://localhost'])
+        if not isinstance(redirects, list) or not redirects or any(
+                not re.fullmatch(r'http://(?:localhost|127\.0\.0\.1)/?|urn:ietf:wg:oauth:2\.0:oob', uri)
+                for uri in redirects):
+            raise ValueError()
+    except (KeyError, TypeError, ValueError, RecursionError):
+        raise ValueError(tr('Elegí el JSON de un cliente OAuth de escritorio de Google Cloud.')) from None
+    # Legacy export endpoints are metadata only. Never use them for requests.
     return {'installed': {
         'client_id': client, 'client_secret': secret,
-        'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
-        'token_uri': 'https://oauth2.googleapis.com/token',
+        'auth_uri': _ENDPOINTS['auth_uri'][0], 'token_uri': _ENDPOINTS['token_uri'][0],
         'redirect_uris': ['http://localhost'],
     }}
 
 
+def _read_client(path, expected=None):
+    with path.open('rb') as stream:
+        if expected is not None and not os.path.samestat(expected, os.fstat(stream.fileno())):
+            raise OSError()
+        blob = stream.read(CLIENT_LIMIT + 1)
+    return blob, _installed_config(blob)
+
+
+def client_service(path):
+    return 'PartidasPG-' + hashlib.sha256(_read_client(path)[0]).hexdigest()
+
+
+def _previous_client(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not diagnostico._plain(info, stat.S_ISREG) or info.st_nlink != 1:
+        raise OSError()
+    return info.st_dev, info.st_ino, _read_client(path, info)[0]
+
+
 def import_client(source):
-    source = Path(source)
-    if source.stat().st_size > 65536:
-        raise ValueError(tr('Elegí el JSON de un cliente OAuth de escritorio de Google Cloud.'))
-    blob = source.read_bytes()
-    _installed_config(blob)
+    blob, _ = _read_client(Path(source))
     target = user_credentials_path()
-    target.parent.mkdir(parents=True, exist_ok=True)
+    directory = diagnostico.diagnostic_directory(target.parent).lstat()
+    previous = _previous_client(target)
+    if previous and previous[2] == blob:
+        return target
+    temp = None
     try:
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, prefix='.oauth-') as file:
+            identity = os.fstat(file.fileno())
             temp = Path(file.name)
             file.write(blob)
             file.flush()
             os.fsync(file.fileno())
+        if (not os.path.samestat(directory, diagnostico.diagnostic_directory(target.parent).lstat())
+                or _previous_client(target) != previous
+                or _previous_client(temp) != (identity.st_dev, identity.st_ino, blob)):
+            raise OSError()
         temp.replace(target)
+        temp = None
     finally:
-        if 'temp' in locals():
-            temp.unlink(missing_ok=True)
+        if temp is not None:
+            try:
+                if os.path.samestat(identity, temp.lstat()):
+                    temp.unlink()
+            except OSError:
+                pass
     return target
 
 
@@ -106,7 +174,7 @@ def forget_account(account, session=None):
     """Remove only the active Desktop client's local account entry, never revoke remotely."""
     service = getattr(session, '_savephoenix_service', None)
     if not service:
-        service = 'PartidasPG-' + hashlib.sha256(credentials_path().read_bytes()).hexdigest()
+        service = client_service(credentials_path())
     vault = _oauth_components()[0]
     key = 'drive:' + account
     if vault.get_password(service, key) is not None:
@@ -235,10 +303,9 @@ def connect(interactive, expected_account=None, *, allow_legacy=True):
     if not client.is_file():
         if not interactive:
             return None
-        raise ValueError(tr('Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.'))
+        raise ValueError(tr('Sin cliente configurado, esta edición no permite usar Drive directo. Voluntarios de la beta, usen copias locales o USB. Solo el mantenedor autorizado configura OAuth. No compartas el JSON.'))
     keyring, Flow, Session, Request, Credentials = _oauth_components()
-    blob=client.read_bytes()
-    config=_installed_config(blob)
+    blob,config=_read_client(client)
     service = 'PartidasPG-' + hashlib.sha256(blob).hexdigest()
     if interactive:
         flow = Flow.from_client_config(config, [DRIVE_SCOPE],

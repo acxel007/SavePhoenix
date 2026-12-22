@@ -150,6 +150,130 @@ class OAuthTests(unittest.TestCase):
             with self.assertRaises(ValueError):nube.import_client(self.client)
             self.assertEqual(target.read_bytes(),before)
 
+    def test_desktop_export_boundary_and_fingerprint(self):
+        import hashlib
+        data=json.loads(self.client.read_bytes())
+        data['installed'].update(project_id='qa-123', auth_uri='https://accounts.google.com/o/oauth2/auth',
+            token_uri='https://oauth2.googleapis.com/token',
+            auth_provider_x509_cert_url='https://www.googleapis.com/oauth2/v1/certs',
+            redirect_uris=['urn:ietf:wg:oauth:2.0:oob','http://localhost'])
+        raw=json.dumps(data).encode('utf-8-sig').ljust(65536)
+        self.client.write_bytes(raw)
+        target=self.client.parent/'user'/'credentials.json'
+        with patch.object(nube,'user_credentials_path',return_value=target):
+            nube.import_client(self.client)
+            with patch.object(Path,'replace',side_effect=AssertionError):
+                nube.import_client(self.client)
+            self.assertEqual(nube.client_service(target),'PartidasPG-'+hashlib.sha256(raw).hexdigest())
+            self.client.write_bytes(raw+b' ')
+            with self.assertRaises(ValueError):nube.import_client(self.client)
+            self.assertEqual(target.read_bytes(),raw)
+            self.assertEqual(self.client.read_bytes(),raw+b' ')
+            self.assertFalse(self.vault.mock_calls)
+
+    def test_reject_mixed_or_ambiguous_before_writing(self):
+        import diagnostico
+        target=self.client.parent/'user'/'credentials.json'
+        data=json.loads(self.client.read_bytes())
+        raw=json.dumps(data)
+        bad=[raw.replace('{','{"installed":{},',1),raw.replace('"client_id"', '"client_id":"x","client_id"'),
+             '{"installed":',json.dumps(dict(data,web={})),json.dumps(dict(data,type='service_account'))]
+        for key in ('refresh_token','access_token','private_key','token_uri','redirect_uris','extra'):
+            bad.append(json.dumps(dict(installed=dict(data['installed'],**{key:'private-fixture'}))))
+        with patch.object(nube,'user_credentials_path',return_value=target):
+            for item in bad:
+                self.client.write_text(item)
+                with self.assertRaises(ValueError) as err:nube.import_client(self.client)
+                self.assertNotIn('private-fixture',str(err.exception))
+                self.assertFalse(target.parent.exists())
+                with self.assertRaises(ValueError):nube.connect(False,'A')
+            self.assertFalse(self.vault.mock_calls)
+            self.assertNotIn('private-fixture',diagnostico.report_text('QA'))
+
+    def test_protect_destination_and_failed_publication(self):
+        import errno, os
+        target=self.client.parent/'user'/'credentials.json'
+        target.parent.mkdir()
+        with patch.object(nube,'user_credentials_path',return_value=target):
+            target.write_bytes(b'unrelated')
+            with self.assertRaises(ValueError):nube.import_client(self.client)
+            self.assertEqual(target.read_bytes(),b'unrelated')
+            prior=self.client.read_bytes()+b' '
+            target.write_bytes(prior)
+            alias=self.client.parent/'alias'
+            os.link(target,alias)
+            with self.assertRaises(OSError):nube.import_client(self.client)
+            alias.unlink()
+            for owner,name in [(os,'fsync'),(Path,'replace')]:
+                with patch.object(owner,name,side_effect=OSError(errno.ENOSPC,'fixture')):
+                    with self.assertRaises(OSError):nube.import_client(self.client)
+                self.assertEqual(target.read_bytes(),prior)
+                self.assertEqual(list(target.parent.iterdir()),[target])
+
+    @unittest.skipIf(nube.os.name=='nt','requires symlink privilege')
+    def test_redirected_target_or_ancestor(self):
+        root=self.client.parent
+        link=root/'link'
+        link.symlink_to(root,target_is_directory=True)
+        alias=root/'alias'
+        alias.symlink_to(self.client)
+        for target in (link/'user'/'credentials.json',alias):
+            with patch.object(nube,'user_credentials_path',return_value=target):
+                with self.assertRaises(OSError):nube.import_client(self.client)
+        self.assertFalse((root/'user').exists())
+        self.assertTrue(alias.is_symlink())
+
+    def test_tk_import_without_game(self):
+        import tkinter as tk
+        from tkinter import ttk, filedialog, messagebox
+        import idiomas, Partidas
+        from test_main_window import descendants
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        home=self.client.parent
+        with (patch.dict(nube.os.environ,LOCALAPPDATA=str(home)),patch.object(Path,'home',return_value=home),
+              patch.object(idiomas,'current','es'),patch.object(tk,'Tk',return_value=root),
+              patch.object(root,'mainloop'),patch.object(nube,'credentials_path',side_effect=nube.user_credentials_path),
+              patch.object(nube,'connect') as connect,
+              patch.object(messagebox,'showerror') as error,patch.object(messagebox,'askyesno',return_value=True) as ask,
+              patch.object(filedialog,'askopenfilename',return_value=str(self.client)) as select):
+            Partidas.main()
+            root.update()
+            def button(parent,label):
+                return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w['text']==label)
+            def choose():
+                visible=[]
+                def click():
+                    pane=root.grab_current()
+                    try:
+                        control=button(pane,'Importar cliente OAuth de Google')
+                        visible.append(control.winfo_ismapped() and control.winfo_rooty()+control.winfo_height()
+                                       <=root.winfo_screenheight())
+                        control.invoke()
+                    finally:
+                        if pane and pane.winfo_exists():pane.destroy()
+                root.after(100,click)
+                button(root,'Configuración').invoke()
+                self.assertEqual(visible,[True])
+            target=nube.user_credentials_path()
+            raw=self.client.read_bytes()
+            self.client.write_text('{"web":{}}')
+            choose()
+            error.assert_called_once()
+            self.assertFalse(target.exists())
+            self.client.write_bytes(raw)
+            choose()
+            self.assertEqual(target.read_bytes(),raw)
+            before=target.stat()
+            choose()
+            ask.assert_called_once()
+            select.return_value=''
+            choose()
+            self.assertTrue(nube.os.path.samestat(before,target.stat()))
+            error.assert_called_once()
+            connect.assert_not_called()
+
     def test_startup_shows_current_user_only_after_verified_refresh(self):
         import os
         import tkinter as tk
@@ -314,6 +438,9 @@ class PortableDesktopTests(unittest.TestCase):
             self.assertEqual(nube.credentials_path(),resource)
             self.assertEqual(set(json.loads(resource.read_bytes())['installed']),{'client_id','client_secret'})
             self.assertFalse(nube.user_credentials_path().exists())
+            with self.assertRaises(ValueError):nube.import_client(source)
+            data['auth_uri']='https://accounts.google.com/o/oauth2/auth'
+            source.write_text(json.dumps({'installed':data}))
             nube.import_client(source)
             self.assertEqual(nube.credentials_path(),nube.user_credentials_path())
 

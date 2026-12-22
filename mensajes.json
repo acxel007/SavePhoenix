@@ -1415,13 +1415,13 @@
     "zh-CN": "此文件夹已关联其他账号。请选择其他文件夹。",
     "ja": "このフォルダーは別のアカウントに連携済みです。他のフォルダーを選んでください。"
   },
-  "Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.": {
-    "en": "Google is not configured. Ask the maintainer for the Google-enabled portable. Local backups still work. See LEEME.txt.",
-    "pt": "Google não configurado. Peça ao mantenedor a edição portátil com Google. Os backups locais continuam funcionando. Consulte LEEME.txt.",
-    "fr": "Google n’est pas configuré dans cette édition. Demandez au responsable la version portable avec Google. Les copies locales restent disponibles. Consultez LEEME.txt.",
-    "de": "Google ist nicht eingerichtet. Bitte das Projektteam um die portable Version mit Google-Unterstützung. Lokale Sicherungen funktionieren weiterhin. Siehe LEEME.txt.",
-    "zh-CN": "尚未配置 Google。请向维护者索取支持 Google 的便携版。本地备份仍可使用。详见 LEEME.txt。",
-    "ja": "Google が未設定です。Google 連携については管理者にお問い合わせください。ローカルバックアップは引き続き使えます。LEEME.txt を参照してください。"
+  "Sin cliente configurado, esta edición no permite usar Drive directo. Voluntarios de la beta, usen copias locales o USB. Solo el mantenedor autorizado configura OAuth. No compartas el JSON.": {
+    "en": "Direct Drive is unavailable in this edition without a configured client. Beta volunteers should use local or USB backups. Only the authorized maintainer sets up OAuth. Never share the JSON file.",
+    "pt": "Sem cliente configurado, esta edição não permite usar o Drive direto. Voluntários da beta devem usar cópias locais ou USB. Só o mantenedor autorizado configura o OAuth. Não compartilhe o JSON.",
+    "fr": "Sans client configuré, cette édition ne permet pas l’accès direct à Drive. Pour la bêta, utilisez les sauvegardes locales ou USB. Seul le responsable autorisé configure OAuth. Ne partagez pas le fichier JSON.",
+    "de": "Ohne eingerichteten Client ist der direkte Drive-Zugriff in dieser Ausgabe nicht verfügbar. Bitte in der Betaphase lokal oder auf USB sichern. Nur die autorisierte Projektleitung richtet OAuth ein. Die JSON-Datei nicht weitergeben.",
+    "zh-CN": "此版本未配置客户端，无法直接访问 Google Drive。请参与测试的志愿者使用本地或 USB 备份。仅限获授权的维护者配置 OAuth。请勿分享 JSON 文件。",
+    "ja": "このエディションではクライアントが未設定のため、Google ドライブに直接接続できません。ベータテストの参加者はローカルまたは USB にバックアップしてください。OAuth の設定は承認された保守担当者専用です。JSON ファイルは共有しないでください。"
   },
   "Este juego ya está vinculado en esta PC.": {
     "en": "This game is already linked on this PC.",

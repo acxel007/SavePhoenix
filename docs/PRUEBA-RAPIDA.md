@@ -106,6 +106,10 @@ En **Configuración → Métricas locales** podés activar la medición solo par
 
 ## Drive · PC → Legion Go → PC
 
+**Voluntarios.** Probá las copias locales o USB. No pidas, importes ni compartas archivos JSON de OAuth.
+
+**Solo para el mantenedor autorizado.** En el equipo privado de prueba, abrí **Configuración → Google Drive → Importar cliente OAuth de Google** y elegí la exportación original del cliente de **Escritorio** del proyecto autorizado (hasta 64 KiB). Verificá la procedencia antes de confirmar un reemplazo. La copia local en `%LOCALAPPDATA%\SavePhoenix\credentials.json` tiene prioridad sobre el cliente del portable. Si el archivo previo es inválido o está redirigido, revisalo localmente antes de reintentar. Conservá el original privado, fuera del ZIP, del repositorio y de los informes. Elegí **Conectar con Google** si hace falta autorizar. Cambiar los bytes del cliente cambia la clave de búsqueda de la sesión.
+
 **Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Ante una autorización vencida o revocada, debe pedir **Conectar con Google**, detener los reintentos de esa sesión y mantener la subida pendiente. Una cuenta distinta no debe recibirla. Al volver a la original, comprobá que no haya duplicados ni restauración automática. Un corte de red o un error 403 no implica que el permiso haya vencido.
 
 En el perfil del juego, elegí **Sincronizar copias → En esta PC + Google Drive**. Podés seguir usando **Respaldar ahora** con el juego cerrado. **Carpeta sincronizada (avanzado)** es una carpeta local que sincroniza otro programa, como OneDrive o Drive para escritorio; no hace falta para Drive directo.

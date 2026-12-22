@@ -1102,17 +1102,21 @@ def _window(cfg,marker):
                      tr('Sin carpeta elegida.') if owner else tr('Para elegir una carpeta, conectá Google desde la ventana principal.'))
         ttk.Label(panel,text=description,wraplength=420).pack(anchor='w',pady=10)
         change=[]
-        def select():
-            change.append(True)
+        def select(action):
+            change.append(action)
             pane.destroy()
-        ttk.Button(panel,text=tr('Cambiar carpeta'),command=select,
+        ttk.Button(panel,text=tr('Cambiar carpeta'),command=lambda:select('root'),
                    state='normal' if owner else 'disabled').pack(fill='x')
+        ttk.Button(panel,text=tr('Importar cliente OAuth de Google'),
+                   command=lambda:select('client')).pack(fill='x',pady=(6,0))
         ttk.Button(panel,text=tr('Métricas locales'),command=lambda:privacy(pane)).pack(fill='x',pady=(8,0))
         ttk.Button(panel,text=tr('Cerrar'),command=pane.destroy).pack(fill='x',pady=(6,0))
         pane.bind('<Escape>',lambda event:pane.destroy())
         pane.grab_set()
         root.wait_window(pane)
-        if change and connection and connection[1]['permissionId']==owner:
+        if change==['client']:
+            configure_client()
+        elif change and connection and connection[1]['permissionId']==owner:
             choose_cloud_root()
 
     def choose_cloud_root(*,for_game=False,listing=False):
@@ -1407,7 +1411,7 @@ def _window(cfg,marker):
             if not interactive:return
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if interactive and not nube.credentials_path().is_file():
-            raise ValueError(tr('Esta edición no tiene Google configurado. Pedí al mantenedor el portable con Google. Podés seguir usando copias locales. Consultá LEEME.txt.'))
+            raise ValueError(tr('Sin cliente configurado, esta edición no permite usar Drive directo. Voluntarios de la beta, usen copias locales o USB. Solo el mantenedor autorizado configura OAuth. No compartas el JSON.'))
         if not interactive and (connection or account_state=='authorize' or not db.allows_drive()):return
         expected=None if interactive else db.last_account()
         if interactive:
@@ -1465,7 +1469,9 @@ def _window(cfg,marker):
         if nube.user_credentials_path().is_file() and not msg.askyesno(
                 'SavePhoenix',tr('¿Reemplazar el cliente OAuth guardado en este equipo?')):
             return
-        nube.import_client(selection)
+        client=nube.import_client(selection)
+        if connection and getattr(connection[0], '_savephoenix_service', None)==nube.client_service(client):
+            return
         if connection:
             connection[0].close()
             connection=None
@@ -2527,7 +2533,6 @@ def _window(cfg,marker):
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     button('Biblioteca de Drive',library,ui.side,standalone=True)
-    button('Importar cliente OAuth de Google',configure_client,ui.settings)
     game_only.append(button('Alternar inicio con Windows',startup,ui.side))
     button('Reportar fallo',report,ui.side)
     button('Ventana media',ui.medium,ui.top)
