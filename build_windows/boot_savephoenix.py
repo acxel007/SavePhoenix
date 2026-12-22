@@ -70,13 +70,15 @@ def _publish(path, data, expected):
 
 def _startup():
     import ssl
-    import google_auth_oauthlib
-    import keyring
-    import requests
+    import nube
     import Partidas
     if sys.platform != "win32" or sys.maxsize <= 2**32:
         raise RuntimeError
-    keyring.get_keyring()
+    from keyring.backends.Windows import WinVaultKeyring
+    backend = nube._oauth_components()[0]
+    # WinVault checks its platform dependencies in priority, without opening the vault.
+    if not isinstance(backend, WinVaultKeyring) or not backend.priority > 0:
+        raise RuntimeError
 
 
 def _monitor():

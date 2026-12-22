@@ -5,7 +5,7 @@ import sqlite3
 import tempfile
 import tkinter
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from build_windows import boot_savephoenix as boot
 from version_savephoenix import VERSION
@@ -22,9 +22,44 @@ class SelfTest(unittest.TestCase):
             self.dialog = self.enterContext(patch.object(boot.ctypes.windll.user32, 'MessageBoxW'))
         else:
             self.dialog = self.enterContext(patch.object(boot.ctypes, 'windll', create=True)).user32.MessageBoxW
+        self.startup = boot._startup
         self.enterContext(patch.object(boot, '_startup'))
         self.enterContext(patch('vigilancia.snapshot', return_value={boot.sys.executable: True}))
         self.enterContext(patch('perfil_db.default_path', side_effect=AssertionError('real profile')))
+
+    def test_windows_backend_without_credential_access(self):
+        import nube
+        import sys
+        from types import SimpleNamespace
+
+        access = Mock()
+        class Vault:
+            priority = 5
+            get_password = set_password = delete_password = access
+
+        modules = {name: Mock() for name in (
+            'google_auth_oauthlib.flow', 'google.auth.transport.requests',
+            'google.oauth2.credentials', 'google_auth_oauthlib', 'requests', 'keyring')}
+        modules['keyring.backends.Windows'] = SimpleNamespace(WinVaultKeyring=Vault)
+        with (patch.dict(sys.modules, modules),
+              patch.object(boot, 'sys', SimpleNamespace(platform='win32', maxsize=2**63-1)),
+              patch.object(nube, 'os', SimpleNamespace(name='nt')),
+              patch.object(boot, '_startup', self.startup), patch.object(boot, '_tk'),
+              patch.object(boot, '_monitor'), patch.object(nube, 'connect') as connect):
+            self.assertEqual(boot.run_self_test(), 0)
+            self.assertIn('Status: PASS', self.path.read_text())
+            for failure in (patch.object(Vault, 'priority', 0),
+                            patch.object(Vault, '__init__', side_effect=RuntimeError('private')),
+                            patch.object(nube, '_oauth_components', return_value=(None,)),
+                            patch.object(nube, '_oauth_components', return_value=(Mock(priority=0),)),
+                            patch.dict(sys.modules, {'keyring.backends.Windows': None})):
+                with failure:
+                    self.assertEqual(boot.run_self_test(), 1)
+                    self.assertTrue(self.path.read_text().endswith('Status: FAIL STARTUP\n'))
+            access.assert_not_called()
+            connect.assert_not_called()
+            modules['keyring'].get_keyring.assert_not_called()
+            modules['google.auth.transport.requests'].AuthorizedSession.assert_not_called()
 
     def test_tk_and_temporary_backup(self):
         try:
