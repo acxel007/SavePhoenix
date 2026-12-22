@@ -1,14 +1,14 @@
-# SavePhoenix · Beta privada - Preparacion 02 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Bienvenida 01 · Guía para pasar de la PC a la Legion Go
 
-La bienvenida muestra cómo respaldar sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
+Podés respaldar manualmente sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
 
 Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATED. Esta comprobación no modifica copias existentes ni añade límites de tamaño a las partidas.
 
 ## Primer inicio en la rama de desarrollo
 
-El portable Preparacion 02 ya entregado conserva su pantalla anterior. En esta rama, elegí el idioma y leé las condiciones y el aviso de privacidad completos de la prueba privada (beta-1). Son borradores pendientes de revisión legal y de aprobación antes de cualquier distribución pública. **Salir sin aceptar** o cerrar la ventana deja la aceptación sin registrar y sale antes de iniciar la detección o conectar Google. Para participar, marcá la casilla y pulsá **Aceptar y continuar**. Las métricas siguen apagadas y son opcionales.
+El portable Preparacion 02 ya entregado conserva su pantalla anterior. En Bienvenida 01, elegí el idioma y leé las condiciones y el aviso de privacidad completos de la prueba privada (beta-2). Son borradores pendientes de revisión legal y de aprobación antes de cualquier distribución pública. **Salir sin aceptar** o cerrar la ventana deja la aceptación sin registrar y sale antes de iniciar la detección o conectar Google. Para participar, marcá la casilla y pulsá **Aceptar y continuar**. Las métricas siguen apagadas y son opcionales.
 
-El tutorial destaca cinco controles sin ejecutar acciones de respaldo o recuperación. Usá **Atrás**, **Siguiente**, **Terminar** u **Omitir**. Tab cambia el foco y Esc omite el recorrido. Podés repetirlo desde **Configuración → Tutorial**. Se conserva localmente la revisión aceptada y si terminaste u omitiste el tutorial. Una revisión nueva vuelve a pedir aceptación, incluso en un equipo con perfiles previos.
+Revisá el mismo texto en **Configuración → Condiciones y privacidad beta**. La X durante el primer recorrido sale sin marcarlo como omitido. Cerrá el recorrido antes de jugar porque pausa la detección y la sincronización. El tutorial destaca cinco controles sin ejecutar acciones de respaldo o recuperación. Usá **Atrás**, **Siguiente**, **Terminar** u **Omitir**. Tab cambia el foco y Esc omite el recorrido. Podés repetirlo desde **Configuración → Tutorial**. Se conserva localmente la revisión aceptada y si terminaste u omitiste el tutorial. Una revisión nueva vuelve a pedir aceptación, incluso en un equipo con perfiles previos.
 
 Al volver, usá **Agregar juego** si empezás de cero o **Respaldar ahora** con el perfil elegido y el juego cerrado. Si usás el inicio minimizado, completá primero la revisión pendiente. Google sigue siendo opcional.
 
@@ -58,7 +58,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 
 Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
 
-### Configurar juego en Preparacion 02
+### Configurar juego en Bienvenida 01
 
 ![Editor con el ejecutable indicado, el aviso de partida faltante y Solo en esta PC seleccionado](configurar-juego.png)
 
@@ -101,7 +101,7 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Hades](https://store.steampowered.com/app/1145360/) · `1145360` · [`%USERPROFILE%\Documents\Saved Games\Hades`](https://www.supergiantgames.com/faqs/hades/)
 - [Transistor](https://store.steampowered.com/app/237930/) · `237930` · [`%USERPROFILE%\Documents\Saved Games\Transistor`](https://www.supergiantgames.com/faqs/transistor/)
 
-La rama de desarrollo incluye diez títulos. Preparacion 02 incluye los seis primeros y Feedback 01 solo Stardew Valley y Factorio. Windows debe identificar las [carpetas estándar](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) del perfil actual en una unidad local fija.
+Bienvenida 01 incluye diez títulos. Preparacion 02 incluye los seis primeros y Feedback 01 solo Stardew Valley y Factorio. Windows debe identificar las [carpetas estándar](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) del perfil actual en una unidad local fija.
 
 - Baldur’s Gate 3 solo se sugiere para `Public` bajo `C:/Users/<usuario>/AppData/Local`. Elegí otros perfiles manualmente. No se enumeran.
 - Skyrim corresponde al original de 2011. Para Special Edition, elegí la carpeta manualmente.
@@ -177,7 +177,7 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 ### Si ya sincronizaste en esta misma PC con una versión anterior
 
-Preparacion 02 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
+Bienvenida 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
 Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
@@ -299,7 +299,7 @@ En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si acti
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
 
-En **Beta privada - Preparacion 02**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Bienvenida 01**, el consentimiento de métricas y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 

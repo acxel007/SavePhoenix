@@ -1,4 +1,4 @@
-SavePhoenix | Beta privada - Preparacion 02 | Windows 10/11 x64
+SavePhoenix | Beta privada - Bienvenida 01 | Windows 10/11 x64
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
@@ -7,6 +7,9 @@ Kit ES/EN · Guías/docs/voluntarios/
 1. Extraé TODO el ZIP a una carpeta tuya (por ejemplo, Documentos\SavePhoenix).
 2. Abrí SavePhoenix.exe. No se instala Python ni se pide acceso de administrador.
    Conservá app, runtime y el .exe juntos.
+   Leé los borradores beta-2 antes de aceptar. Podés volver a leerlos en
+   Configuración. Cerrá el tutorial antes de jugar. La detección y la
+   sincronización se pausan durante el recorrido.
 3. En Agregar juego, elegí + Carpeta o + Archivos con datos ficticios.
    Buscar partidas conocidas → Elegir por nombre sin Steam no consulta Steam.
    Usá Solo en esta PC y Respaldar ahora con el juego cerrado.

@@ -36,7 +36,7 @@ class ProfileDB:
     Root preferences live under the authenticated Drive permission ID, not email.
     """
 
-    def __init__(self, path=None, legacy_path=None, device=None):
+    def __init__(self, path=None, legacy_path=None, device=None, *, metadata_only=False):
         self.path = Path(path) if path is not None else default_path()
         self.legacy_path = Path(legacy_path) if legacy_path is not None else Path.home() / '.partidas-pg.json'
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -46,6 +46,19 @@ class ProfileDB:
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+            ''')
+            conn.execute('BEGIN IMMEDIATE')
+            if device is None:
+                conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', ('device_id', uuid.uuid4().hex))
+                device = conn.execute('SELECT value FROM meta WHERE key=?', ('device_id',)).fetchone()[0]
+            self.device = self._text(device, 'device')
+        if not metadata_only:
+            self.open_profiles()
+
+    def open_profiles(self):
+        """Initialize game data only after acknowledgment at interactive startup."""
+        with self._connect() as conn:
+            conn.executescript('''
                 CREATE TABLE IF NOT EXISTS settings (
                     device_id TEXT PRIMARY KEY,
                     last_account TEXT
@@ -66,10 +79,6 @@ class ProfileDB:
                 );
             ''')
             conn.execute('BEGIN IMMEDIATE')
-            if device is None:
-                conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', ('device_id', uuid.uuid4().hex))
-                device = conn.execute('SELECT value FROM meta WHERE key=?', ('device_id',)).fetchone()[0]
-            self.device = self._text(device, 'device')
             migrated = 'legacy_imported/' + self.device
             if not conn.execute('SELECT 1 FROM meta WHERE key=?', (migrated,)).fetchone():
                 if self.legacy_path.is_file():

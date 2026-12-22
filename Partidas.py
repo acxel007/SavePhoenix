@@ -889,7 +889,7 @@ def _window(cfg,marker):
         return invoke
 
     root.title('SavePhoenix  •  '+app_version)
-    db=ProfileDB(legacy_path=cfg)
+    db=ProfileDB(legacy_path=cfg,metadata_only=True)
     import first_use
     ask,guide=first_use.pending(db)
     if ask:
@@ -898,6 +898,7 @@ def _window(cfg,marker):
             db.close()
             root.destroy()
             return
+    db.open_profiles()
     games=db.load_games()
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
@@ -1109,10 +1110,11 @@ def _window(cfg,marker):
         nonlocal touring
         touring=True
         try:
-            first_use.tour(root,db,ui,add_btn,backup_btn,restore_btn)
+            closed=first_use.tour(root,db,ui,add_btn if games else quick_add,backup_btn,restore_btn)
         finally:
             touring=False
-        (backup_btn if games else quick_add).focus_set()
+        if not closed:(backup_btn if games else quick_add).focus_set()
+        return closed
     def settings():
         if login_job or upload_job is not None:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -1136,16 +1138,20 @@ def _window(cfg,marker):
                    state='normal' if owner else 'disabled').pack(fill='x')
         ttk.Button(panel,text=tr('Importar cliente OAuth de Google'),
                    command=lambda:select('client')).pack(fill='x',pady=(6,0))
+        ttk.Button(panel,text=tr('Condiciones y privacidad beta'),command=lambda:select('terms')).pack(fill='x',pady=(6,0))
         ttk.Button(panel,text=tr('Tutorial'),command=lambda:select('tour')).pack(fill='x',pady=(6,0))
         ttk.Button(panel,text=tr('Métricas locales'),command=lambda:privacy(pane)).pack(fill='x',pady=(8,0))
         ttk.Button(panel,text=tr('Cerrar'),command=pane.destroy).pack(fill='x',pady=(6,0))
         pane.bind('<Escape>',lambda event:pane.destroy())
         pane.grab_set()
         root.wait_window(pane)
-        if change==['tour']:
-            if active or login_job or upload_job is not None or zip_job:
+        if change==['terms']:
+            first_use.review(root)
+        elif change==['tour']:
+            guard_idle()
+            if login_job or upload_job is not None or zip_job:
                 raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-            tutorial()
+            if tutorial():close()
         elif change==['client']:
             configure_client()
         elif change and connection and connection[1]['permissionId']==owner:
@@ -1429,10 +1435,15 @@ def _window(cfg,marker):
         elif not connection and db.last_account():
             account_state='missing'
             show_account()
+    login_timer=None
+    def reconnect():
+        nonlocal login_timer
+        login_timer=None
+        login(False)
     def login(interactive=True):
-        nonlocal login_job,account_state
+        nonlocal login_job,account_state,login_timer
         if zip_job or touring:
-            if not interactive:root.after(500,lambda:login(False))
+            if not interactive and login_timer is None:login_timer=root.after(500,reconnect)
             return
         try:
             guard_idle()
@@ -2571,6 +2582,8 @@ def _window(cfg,marker):
             if bar is ui.profile.panel:ui.profile.panel.place_forget()
             run(f,standalone=standalone)
         w=ttk.Button(bar,text=tr(t),style=style,command=invoke)
+        if bar is ui.top:
+            w.configure(width=0,style='Toolbar.TButton')
         if pack:
             if bar in (frame,ui.side,ui.settings,ui.banner,ui.profile.panel):
                 w.pack(fill='x',pady=3)
@@ -2584,7 +2597,7 @@ def _window(cfg,marker):
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
     add_btn=button('Agregar',add,ui.side,'Action.TButton')
     quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
-    quick_add.place(relx=.5,rely=.19,anchor='center')
+    quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
     link_drive=button('Conectar con Google',login,ui.side)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
@@ -2885,12 +2898,16 @@ def _window(cfg,marker):
             if answer:
                 root.iconify()
                 return
+        if login_timer is not None:root.after_cancel(login_timer)
         if monitor_timer is not None:root.after_cancel(monitor_timer)
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
     pick.bind('<<ComboboxSelected>>',lambda e:run(lambda:status.config(text=tr('Perfil seleccionado.'))))
     if games:pick.current(0)
-    if guide:tutorial()
+    if guide and tutorial():
+        db.close()
+        root.destroy()
+        return
     if games:run(lambda:None)
     (backup_btn if games else quick_add).focus_set()
     show_account()
@@ -2898,7 +2915,7 @@ def _window(cfg,marker):
         if g.get('pending_backup'): retry_backup[name]=time.monotonic()+7
     if watcher:monitor_timer=root.after(500,watch_tick)
     if (not games or any(not manual_data(g) for g in games.values())) and db.allows_drive() and nube.credentials_path().is_file():
-        root.after(700,lambda:login(False))
+        login_timer=root.after(700,reconnect)
     if '--minimized' in sys.argv[1:]:root.iconify()
     if marker.pending:
         def offer_recovery():

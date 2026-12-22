@@ -1,8 +1,8 @@
-# SavePhoenix · Beta privada - Preparacion 02 · Windows x64
+# SavePhoenix · Beta privada - Bienvenida 01 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Preparacion02-Windows-x64.zip` and open `SavePhoenix.exe`.
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Bienvenida01-Windows-x64.zip` and open `SavePhoenix.exe`.
 
-The welcome screen shows how to back up without an executable. Local history is created automatically. If it already contains backups, PG import warns you before opening the file picker. To recover one of those backups, choose **Restore selected version**. Never clear history to import.
+Manual backup works without an executable. Local history is created automatically. If it already contains backups, PG import warns you before opening the file picker. To recover one of those backups, choose **Restore selected version**. Never clear history to import.
 
 PG backup ZIPs accept only unencrypted STORED or DEFLATED entries. This check leaves existing backups unchanged and adds no size limit for saves.
 
@@ -16,13 +16,13 @@ If a process check is interrupted, the monitor waits for a confirmed close again
 
 On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% of one core across profile counts, with about 33 MiB resident memory. No ZIP, backup, copy, sync or network operations occurred while the game was active or its state was unknown. Windows and Legion Go measurements are pending. Screenshots may show earlier versions.
 
-Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades and Transistor. The last four are available in development. Preparacion 02 includes the first six. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
+Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades and Transistor. The catalog includes ten titles. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
 
 **Beta volunteers.** Use local or USB backups with Google disconnected. The standard package contains no OAuth client. Never request or share the JSON file, tokens or credentials.
 
 **Authorized maintainer only.** If a client is missing, choose **Settings → Google Drive → Import Google OAuth client** and select the original Desktop JSON without renaming it. Keep it out of packages for others. Updating under the same Windows user preserves profiles and the previously imported local client. If you change clients, authorize the same account again and verify the destination. In External/Testing, the Drive refresh token expires after 7 days.
 
-**Preparacion 02** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
+**Bienvenida 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 

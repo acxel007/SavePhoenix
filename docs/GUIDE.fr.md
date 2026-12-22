@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Preparacion 02 · Guide de prise en main
+# SavePhoenix · Beta privada - Bienvenida 01 · Guide de prise en main
 
-L’écran d’accueil explique comment sauvegarder sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
+Lisez les projets de texte de la bêta privée (beta-2) avant de les accepter. Vous pouvez les relire dans les paramètres. Fermez le tutoriel avant de jouer, car la détection et la synchronisation sont en pause. La sauvegarde manuelle fonctionne sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
 
 Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffrées de type STORED ou DEFLATED. Ce contrôle préserve les sauvegardes existantes et n’ajoute aucune limite de taille aux parties.
 
@@ -14,7 +14,7 @@ Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffré
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 
-Le catalogue de Preparacion 02 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. La version en développement ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
+Le catalogue de Bienvenida 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
 
 Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
 

@@ -70,6 +70,7 @@ class SelfTest(unittest.TestCase):
             raise
         self.assertEqual(boot.run_self_test(), 0)
         text = self.path.read_text()
+        self.assertEqual(VERSION, 'Beta privada - Bienvenida 01')
         self.assertIn('Version: ' + VERSION, text)
         self.assertRegex(text, r'UTC: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z\nStatus: PASS\n$')
         self.dialog.assert_not_called()

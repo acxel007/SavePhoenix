@@ -8,7 +8,7 @@ import idiomas
 from idiomas import tr
 
 # Bump for changes to either document. No account, timestamps or metrics.
-REVISION = 'beta-1'
+REVISION = 'beta-2'
 
 
 def pending(db):
@@ -25,6 +25,56 @@ def remember(parent, db, state):
     except sqlite3.Error:
         messagebox.showerror('SavePhoenix', tr('No se pudo guardar la preferencia local.'), parent=parent)
         return False
+
+
+def documents(panel):
+    area = ttk.Frame(panel)
+    area.pack(fill='both', expand=True, pady=(12,0))
+    body = tk.Text(area, wrap='word', bg=arcade.PANEL, fg=arcade.TEXT, font=arcade.FONT,
+                   padx=14, pady=8, spacing3=5, relief='flat', takefocus=True, name='documents')
+    bar = ttk.Scrollbar(area, command=body.yview)
+    bar.pack(side='right', fill='y')
+    body.configure(yscrollcommand=bar.set)
+    body.pack(fill='both', expand=True)
+    body.tag_configure('heading', foreground=arcade.GOLD, font=arcade.HEAVY)
+    def render():
+        body.configure(state='normal')
+        body.delete('1.0','end')
+        body.insert('end', tr('Condiciones de prueba')+'\n', 'heading')
+        body.insert('end', tr('Uso privado y voluntario. No redistribuyas la beta. Usá datos ficticios que puedas copiar. Puede haber errores y pérdida de datos. Conservá otra copia y cerrá el juego antes de restaurar. Restaurar reemplaza los datos elegidos. Podés dejar de probar cuando quieras.')+'\n\n')
+        body.insert('end', tr('Solo para participantes invitados. Esta versión experimental permite respaldar y recuperar datos propios. No garantiza que un juego sea compatible ni que se recupere cada cambio. Comprobá la copia con datos descartables antes de confiar en ella. Al aceptar no activás métricas ni concedés acceso a Google.')+ '\n\n')
+        body.insert('end', tr('Privacidad')+'\n', 'heading')
+        body.insert('end', tr('En esta PC se guardan perfiles, rutas, preferencias, aceptación y estado del tutorial. Las copias ZIP no están cifradas. El monitor opcional consulta procesos. Los avisos de interrupción son locales.')+'\n')
+        body.insert('end', tr('El idioma se guarda localmente al elegirlo. La revisión aceptada y el estado del recorrido se conservan entre sesiones. El historial incluye archivos seleccionados y metadatos de versión. Una carpeta puede contener datos privados. Revisá el contenido y quién accede a tu PC, USB o carpeta sincronizada. Tu proveedor puede subir lo que guardes allí.')+ '\n\n')
+        body.insert('end', tr('Google Drive · drive.file')+ '\n\n', 'heading')
+        body.insert('end', tr('Si vinculás Drive, Google verifica tu cuenta y permite consultar, subir y descargar copias y metadatos de juegos dentro del acceso autorizado. Guardamos en esta PC los identificadores de cuenta y carpeta de destino. El token de renovación va al almacén de credenciales del sistema. Cerrá sesión en el avatar para desconectar este equipo. Podés revocar el acceso en tu cuenta de Google. Las copias existentes se conservan.')+ '\n\n')
+        body.insert('end', tr('Google es opcional. Si ya lo vinculaste, puede reconectarse y sincronizar copias según tu configuración. Las métricas están apagadas por defecto. Los informes se exportan localmente. Revisá texto, fotos y metadatos antes de compartirlos. Estos borradores no autorizan la distribución pública.'))
+        body.insert('end', '\n\n')
+        body.insert('end', tr('Si activás métricas, solo se agrupan operación, resultado y duración aproximada durante la sesión. Podés borrarlas en Configuración. Nada se envía automáticamente a soporte. Incluir métricas o fotos originales requiere permisos separados. Las fotos pueden revelar ubicación. Compartir un informe es voluntario. Un reporte en GitHub es público. Borrar las métricas o cerrar la app no elimina los archivos exportados.')+ '\n\n')
+        body.configure(state='disabled')
+        body.yview_moveto(0)
+
+    return body, render
+
+
+def review(root):
+    pane = tk.Toplevel(root)
+    pane.title(tr('Condiciones y privacidad beta')+' · '+REVISION)
+    pane.transient(root)
+    pane.geometry(f"790x{min(540,root.winfo_screenheight()-95)}")
+    panel = ttk.Frame(pane, padding=14)
+    panel.pack(fill='both', expand=True)
+    ttk.Label(panel, text=tr('Beta privada · Borrador para pruebas')+'   /   '+REVISION,
+              foreground=arcade.AQUA).pack(anchor='w')
+    dismiss = ttk.Button(panel, text=tr('Cerrar'), command=pane.destroy)
+    dismiss.pack(side='bottom')
+    body, render = documents(panel)
+    render()
+    body.bind('<Tab>', lambda e: (dismiss.focus_set(), 'break')[1])
+    pane.bind('<Escape>', lambda e:pane.destroy())
+    pane.grab_set()
+    body.focus_set()
+    root.wait_window(pane)
 
 
 def terms(root, db):
@@ -46,15 +96,7 @@ def terms(root, db):
     checked = tk.BooleanVar(panel)
     check = ttk.Checkbutton(panel, variable=checked, name='agree')
     check.pack(side='bottom', anchor='w', pady=(10,0))
-    area = ttk.Frame(panel)
-    area.pack(fill='both', expand=True, pady=(12,0))
-    body = tk.Text(area, wrap='word', bg=arcade.PANEL, fg=arcade.TEXT, font=arcade.FONT,
-                   padx=14, pady=8, spacing3=5, relief='flat', takefocus=True, name='documents')
-    bar = ttk.Scrollbar(area, command=body.yview)
-    bar.pack(side='right', fill='y')
-    body.configure(yscrollcommand=bar.set)
-    body.pack(fill='both', expand=True)
-    body.tag_configure('heading', foreground=arcade.GOLD, font=arcade.HEAVY)
+    body, render_documents = documents(panel)
     accepted = False
 
     def accept():
@@ -82,15 +124,7 @@ def terms(root, db):
         check.configure(text=tr('Acepto las condiciones y el aviso de privacidad de esta beta.'))
         leave.configure(text=tr('Salir sin aceptar'))
         confirm.configure(text=tr('Aceptar y continuar'), state='disabled')
-        body.configure(state='normal')
-        body.delete('1.0','end')
-        body.insert('end', tr('Condiciones de prueba')+'\n', 'heading')
-        body.insert('end', tr('Uso privado y voluntario. No redistribuyas la beta. Usá datos ficticios que puedas copiar. Puede haber errores y pérdida de datos. Conservá otra copia y cerrá el juego antes de restaurar. Restaurar reemplaza los datos elegidos. Podés dejar de probar cuando quieras.')+'\n\n')
-        body.insert('end', tr('Privacidad')+'\n', 'heading')
-        body.insert('end', tr('En esta PC se guardan perfiles, rutas, preferencias, aceptación y estado del tutorial. Las copias ZIP no están cifradas. El monitor opcional consulta procesos. Los avisos de interrupción son locales.')+'\n')
-        body.insert('end', tr('Google es opcional. Si ya lo vinculaste, puede reconectarse y sincronizar copias según tu configuración. Las métricas están apagadas. Los informes se exportan localmente. Revisá texto, fotos y metadatos antes de compartirlos. Estos borradores no autorizan la distribución pública.'))
-        body.configure(state='disabled')
-        body.yview_moveto(0)
+        render_documents()
 
     render()
     language.bind('<<ComboboxSelected>>', render)
@@ -105,7 +139,7 @@ def terms(root, db):
 
 def tour(root, db, ui, add, backup, restore):
     steps = [
-        (tr('Agregar → Agregar juego'), tr('Elegí un nombre. Podés empezar sin Steam ni Google. Este recorrido no cambia tus partidas.')),
+        (tr('Agregar juego'), tr('La detección y la sincronización se pausan durante el tutorial. Cerralo antes de jugar. Podés empezar sin Steam ni Google.')),
         (tr('1. Dónde guarda el juego sus partidas'), tr('Elegí la carpeta de progreso o archivos concretos. Evitá la carpeta de instalación.')),
         (tr('2. Dónde guarda SavePhoenix las copias'), tr('La copia local es la opción inicial. En «Cuándo» elegí el botón o el cierre automático con el .exe.')),
         (tr('Respaldar ahora'), tr('Guardá la configuración y cerrá el juego. Este botón crea primero una copia local.')),
@@ -208,7 +242,13 @@ def tour(root, db, ui, add, backup, restore):
         widget.bind('<ISO_Left_Tab>', lambda e:cycle(e,-1))
         widget.bind('<Escape>', lambda e:(finish('skip'),'break')[1])
         widget.bind('<Return>', lambda e:(e.widget.invoke(),'break')[1])
-    root.protocol('WM_DELETE_WINDOW', card.register(lambda:finish('skip')))
+    closed = False
+    def close_window():
+        nonlocal closed
+        closed = True
+        card.destroy()
+
+    root.protocol('WM_DELETE_WINDOW', card.register(close_window))
     try:
         move(0)
         card.grab_set()
@@ -225,3 +265,4 @@ def tour(root, db, ui, add, backup, restore):
             ui.book.pack_forget()
             ui.intro.pack(fill='both', expand=True)
         ui.book.select(previous)
+    return closed

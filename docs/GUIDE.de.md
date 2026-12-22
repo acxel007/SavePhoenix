@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Preparacion 02 · Kurzanleitung
+# SavePhoenix · Beta privada - Bienvenida 01 · Kurzanleitung
 
-Der Startbildschirm erklärt die Sicherung ohne ausführbare Datei. Der lokale Verlauf wird automatisch angelegt. Enthält er bereits Sicherungen, erscheint vor der Dateiauswahl beim PG-Import ein Hinweis. Nutze **Gewählte Version wiederherstellen** für vorhandene Sicherungen. Leere den Verlauf nie für einen Import.
+Lies vor der Zustimmung die Entwürfe der privaten Beta (beta-2). In den Einstellungen kannst du sie erneut lesen. Schließe das Tutorial vor dem Spielen, da Erkennung und Synchronisierung pausieren. Manuelles Sichern ist ohne .exe möglich. Der lokale Verlauf wird automatisch angelegt. Enthält er bereits Sicherungen, erscheint vor der Dateiauswahl beim PG-Import ein Hinweis. Nutze **Gewählte Version wiederherstellen** für vorhandene Sicherungen. Leere den Verlauf nie für einen Import.
 
 PG-Sicherungen im ZIP-Format erlauben nur unverschlüsselte Einträge vom Typ STORED oder DEFLATED. Die Prüfung lässt vorhandene Sicherungen unverändert und führt keine neue Größenbegrenzung für Spielstände ein.
 
@@ -14,7 +14,7 @@ PG-Sicherungen im ZIP-Format erlauben nur unverschlüsselte Einträge vom Typ ST
 
 Diese private Beta unterstützt sieben Sprachen. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Tests auf Windows-PC und Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus. Google-Test ist ausschließlich für autorisierte Tests durch die Projektleitung bestimmt. Gib diese Variante nicht weiter.
 
-Der Katalog von Preparacion 02 umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. In der Entwicklungsversion kommen Baldur's Gate 3 (Public), Skyrim (2011), Hades und Transistor hinzu. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
+Der Katalog von Bienvenida 01 umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. Als weitere Titel kommen Baldur's Gate 3 (Public), Skyrim (2011), Hades und Transistor hinzu. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
 
 Entpacke das Paket in einen neuen Ordner und folge der Startanleitung in ABRIR.txt. Wähle im Sprachmenü **Deutsch**. SavePhoenix merkt sich die Auswahl. Für den ersten Test brauchst du kein Google-Konto.
 

@@ -335,30 +335,6 @@
     "zh-CN": "+ 文件夹",
     "ja": "+ フォルダー"
   },
-  "01   Poné un nombre y elegí + Carpeta para las partidas.": {
-    "en": "01   Enter a name. Use + Folder for your saves.",
-    "pt": "01   Dê um nome e use + Pasta para os dados salvos.",
-    "fr": "01   Saisissez un nom et ajoutez vos parties avec + Dossier.",
-    "de": "01   Name eingeben und mit + Ordner Spielstände wählen.",
-    "zh-CN": "01   输入名称，用“+ 文件夹”选择游戏存档目录。",
-    "ja": "01   名前を入力し、＋ フォルダーでセーブ先を選びます。"
-  },
-  "02   Guardá la configuración. El historial local se crea solo.": {
-    "en": "02   Save settings. Local history is created automatically.",
-    "pt": "02   Salve a configuração. O histórico local é automático.",
-    "fr": "02   Enregistrez. L’historique local se crée automatiquement.",
-    "de": "02   Speichern. Der lokale Verlauf entsteht automatisch.",
-    "zh-CN": "02   保存设置。应用会自动创建本地备份历史。",
-    "ja": "02   設定を保存すると、ローカル履歴が自動で作成されます。"
-  },
-  "03   Con el juego cerrado, pulsá Respaldar ahora.": {
-    "en": "03   Close the game and select Back up now.",
-    "pt": "03   Feche o jogo e clique em Fazer backup agora.",
-    "fr": "03   Fermez le jeu et cliquez sur Sauvegarder.",
-    "de": "03   Spiel schließen und Jetzt sichern wählen.",
-    "zh-CN": "03   退出游戏后，点击“立即备份”。",
-    "ja": "03   ゲームを終了し、「今すぐバックアップ」を選びます。"
-  },
   "1. Dónde guarda el juego sus partidas": {
     "en": "1. Where the game saves your progress",
     "pt": "1. Onde o jogo salva seu progresso",
@@ -1350,14 +1326,6 @@
     "de": "Ja öffnet die Bibliothek. Nein verwirft den Hinweis. Abbrechen verschiebt ihn bis zum Neustart.",
     "zh-CN": "选“是”打开备份库，选“否”忽略此提醒，选“取消”推迟到下次启动。",
     "ja": "「はい」でライブラリを開き、「いいえ」でこの通知を破棄します。「キャンセル」で次回起動時まで保留します。"
-  },
-  "Agregar → Agregar juego": {
-    "en": "Add → Add game",
-    "pt": "Adicionar → Adicionar jogo",
-    "fr": "Ajouter → Ajouter un jeu",
-    "de": "Hinzufügen → Spiel hinzufügen",
-    "zh-CN": "添加 → 添加游戏",
-    "ja": "追加 → ゲームを追加"
   },
   "En esta PC + Google Drive": {
     "en": "On this PC + Google Drive",
@@ -3551,21 +3519,13 @@
     "ja": "この PC にプロファイル、パス、設定、同意とチュートリアルの状態を保存します。ZIP は暗号化されません。任意の監視機能は実行中のプロセスを確認します。中断の通知は端末内に残ります。",
     "zh-CN": "本机会保存配置、路径、偏好设置、同意记录和教程状态。ZIP 备份未加密。可选的监控功能会检查运行中的进程。中断提示仅保存在本机。"
   },
-  "Google es opcional. Si ya lo vinculaste, puede reconectarse y sincronizar copias según tu configuración. Las métricas están apagadas. Los informes se exportan localmente. Revisá texto, fotos y metadatos antes de compartirlos. Estos borradores no autorizan la distribución pública.": {
-    "en": "Google is optional. If already linked, it may reconnect and sync backups according to your settings. Metrics are off. Reports are exported locally. Review text, photos and metadata before sharing. These drafts do not authorize public distribution.",
-    "pt": "O Google é opcional. Uma conta já vinculada pode se reconectar e sincronizar cópias conforme suas configurações. As métricas estão desativadas. Os relatórios são exportados localmente. Confira texto, fotos e metadados antes de compartilhar. Estes rascunhos não autorizam distribuição pública.",
-    "fr": "Google est facultatif. Un compte déjà associé peut se reconnecter et synchroniser les sauvegardes selon vos réglages. Les mesures sont désactivées. Les rapports sont exportés localement. Vérifiez texte, photos et métadonnées avant tout partage. Ces projets de texte n’autorisent pas la diffusion publique.",
-    "de": "Google ist optional. Ein verknüpftes Konto kann sich erneut verbinden und Sicherungen gemäß deinen Einstellungen synchronisieren. Messungen sind aus. Berichte werden lokal exportiert. Prüfe Text, Fotos und Metadaten vor dem Teilen. Diese Entwürfe erlauben keine öffentliche Verteilung.",
-    "ja": "Google 連携は任意です。連携済みの場合は設定に応じて再接続し、バックアップを同期することがあります。計測はオフです。レポートはローカルに書き出されます。共有前に文章、写真、メタデータを確認してください。この草案は一般配布を許可するものではありません。",
+  "Google es opcional. Si ya lo vinculaste, puede reconectarse y sincronizar copias según tu configuración. Las métricas están apagadas por defecto. Los informes se exportan localmente. Revisá texto, fotos y metadatos antes de compartirlos. Estos borradores no autorizan la distribución pública.": {
+    "en": "Google is optional. If already linked, it may reconnect and sync backups according to your settings. Metrics are off by default. Reports are exported locally. Review text, photos and metadata before sharing. These drafts do not authorize public distribution.",
+    "pt": "O Google é opcional. Uma conta já vinculada pode se reconectar e sincronizar cópias conforme suas configurações. As métricas estão desativadas por padrão. Os relatórios são exportados localmente. Confira texto, fotos e metadados antes de compartilhar. Estes rascunhos não autorizam distribuição pública.",
+    "fr": "Google est facultatif. Un compte déjà associé peut se reconnecter et synchroniser les sauvegardes selon vos réglages. Les mesures sont désactivées par défaut. Les rapports sont exportés localement. Vérifiez texte, photos et métadonnées avant tout partage. Ces projets de texte n’autorisent pas la diffusion publique.",
+    "de": "Google ist optional. Ein verknüpftes Konto kann sich erneut verbinden und Sicherungen gemäß deinen Einstellungen synchronisieren. Messungen sind standardmäßig aus. Berichte werden lokal exportiert. Prüfe Text, Fotos und Metadaten vor dem Teilen. Diese Entwürfe erlauben keine öffentliche Verteilung.",
+    "ja": "Google 連携は任意です。連携済みの場合は設定に応じて再接続し、バックアップを同期することがあります。計測は初期設定でオフです。レポートはローカルに書き出されます。共有前に文章、写真、メタデータを確認してください。この草案は一般配布を許可するものではありません。",
     "zh-CN": "Google 为可选功能。已关联的账号可能按设置重新连接并同步备份。指标统计默认关闭。报告导出到本机。分享前请检查文字、照片和元数据。本草案不授权公开分发。"
-  },
-  "Elegí un nombre. Podés empezar sin Steam ni Google. Este recorrido no cambia tus partidas.": {
-    "en": "Choose a name. You can start without Steam or Google. This tour leaves your saves untouched.",
-    "pt": "Escolha um nome. Comece sem Steam ou Google. O tutorial não altera suas partidas.",
-    "fr": "Choisissez un nom. Steam et Google sont facultatifs. Ce tutoriel laisse vos sauvegardes intactes.",
-    "de": "Wähle einen Namen. Steam und Google sind optional. Das Tutorial verändert keine Spielstände.",
-    "ja": "名前を決めます。Steam も Google も不要です。チュートリアルでセーブデータは変更されません。",
-    "zh-CN": "先取个名字。无需 Steam 或 Google。教程不会更改存档。"
   },
   "Elegí la carpeta de progreso o archivos concretos. Evitá la carpeta de instalación.": {
     "en": "Choose the save folder or specific files. Avoid the game installation folder.",
@@ -3638,5 +3598,69 @@
     "de": "Tutorial",
     "ja": "チュートリアル",
     "zh-CN": "教程"
+  },
+  "Condiciones y privacidad beta": {
+    "en": "Beta terms and privacy",
+    "pt": "Termos e privacidade da beta",
+    "fr": "Conditions et confidentialité de la bêta",
+    "de": "Beta-Bedingungen und Datenschutz",
+    "ja": "ベータ版の条件とプライバシー",
+    "zh-CN": "测试条款与隐私"
+  },
+  "Elegí tus partidas. El historial local se crea automáticamente.": {
+    "en": "Choose your saves. Local history is created automatically.",
+    "pt": "Escolha seus dados de jogo. O histórico local é criado automaticamente.",
+    "fr": "Choisissez vos sauvegardes. L’historique local est créé automatiquement.",
+    "de": "Wähle deine Spielstände. Der lokale Verlauf wird automatisch erstellt.",
+    "ja": "セーブデータを選ぶと、ローカル履歴が自動で作成されます。",
+    "zh-CN": "选择存档后会自动创建本地历史记录。"
+  },
+  "La detección y la sincronización se pausan durante el tutorial. Cerralo antes de jugar. Podés empezar sin Steam ni Google.": {
+    "en": "Monitoring and sync pause during the tour. Close it before playing. Steam and Google are optional.",
+    "pt": "A detecção e a sincronização ficam pausadas durante o tutorial. Feche-o antes de jogar. Steam e Google são opcionais.",
+    "fr": "La détection et la synchronisation sont en pause pendant le tutoriel. Fermez-le avant de jouer. Steam et Google sont facultatifs.",
+    "de": "Erkennung und Synchronisierung pausieren im Tutorial. Schließe es vor dem Spielen. Steam und Google sind optional.",
+    "ja": "チュートリアル中はゲームの検出と同期が一時停止します。プレイする前に閉じてください。Steam と Google は不要です。",
+    "zh-CN": "教程期间暂停游戏检测和同步。请先关闭教程再玩游戏。无需 Steam 或 Google。"
+  },
+  "Solo para participantes invitados. Esta versión experimental permite respaldar y recuperar datos propios. No garantiza que un juego sea compatible ni que se recupere cada cambio. Comprobá la copia con datos descartables antes de confiar en ella. Al aceptar no activás métricas ni concedés acceso a Google.": {
+    "en": "Invited participants only. This experimental build backs up and restores your own data. Game compatibility and recovery of every change are not guaranteed. Test a copy with disposable data before relying on it. Acceptance does not enable metrics or grant Google access.",
+    "pt": "Somente para convidados. Esta versão experimental permite copiar e restaurar seus dados. Não há garantia de compatibilidade nem de recuperação de todas as alterações. Teste com dados descartáveis. Aceitar não ativa métricas nem concede acesso ao Google.",
+    "fr": "Réservé aux personnes invitées. Cette version expérimentale sauvegarde et restaure vos données sans garantie de compatibilité ni de récupération de chaque modification. Testez avec des données jetables. Accepter n’active pas les mesures et ne donne aucun accès à Google.",
+    "de": "Nur für eingeladene Personen. Die Testversion sichert eigene Daten und stellt sie wieder her. Kompatibilität und vollständige Wiederherstellung sind nicht garantiert. Prüfe die Kopie mit Testdaten. Die Zustimmung aktiviert weder Messungen noch Google-Zugriff.",
+    "ja": "招待された方のみ利用できます。ご自身のデータをバックアップ・復元する試験版で、ゲームの互換性や全変更の復元は保証されません。不要なテストデータで確認してください。同意しても計測や Google へのアクセスは有効になりません。",
+    "zh-CN": "仅限受邀者使用。此实验版用于备份和恢复自己的数据，不保证兼容所有游戏或恢复每次改动。请先用可丢弃的数据验证。接受条款不会开启指标统计或授予 Google 访问权限。"
+  },
+  "El idioma se guarda localmente al elegirlo. La revisión aceptada y el estado del recorrido se conservan entre sesiones. El historial incluye archivos seleccionados y metadatos de versión. Una carpeta puede contener datos privados. Revisá el contenido y quién accede a tu PC, USB o carpeta sincronizada. Tu proveedor puede subir lo que guardes allí.": {
+    "en": "Your language is saved locally when selected. The accepted revision and tour status persist across sessions. History contains selected files and version metadata. Folders can include private data. Review contents and access to your PC, USB drive or synced folder. Your provider may upload files saved there.",
+    "pt": "O idioma é salvo localmente ao ser escolhido. A revisão aceita e o estado do tutorial persistem entre sessões. O histórico inclui arquivos selecionados e metadados de versão. Pastas podem conter dados privados. Confira o conteúdo e quem acessa o PC, o USB ou a pasta sincronizada. O provedor pode enviar esses arquivos à nuvem.",
+    "fr": "La langue choisie est enregistrée localement. La révision acceptée et l’état du tutoriel persistent entre les sessions. L’historique contient les fichiers choisis et les métadonnées de version. Vérifiez les données privées et les accès au PC, au support USB et au dossier synchronisé. Votre fournisseur peut transférer ces fichiers en ligne.",
+    "de": "Die Sprachwahl wird lokal gespeichert. Zustimmungsversion und Tutorialstatus bleiben erhalten. Der Verlauf enthält ausgewählte Dateien und Versionsdaten. Ordner können private Daten enthalten. Prüfe Inhalt und Zugriff auf PC, USB und synchronisierte Ordner. Dein Anbieter kann dort gespeicherte Dateien hochladen.",
+    "ja": "選んだ言語、同意した版、チュートリアルの状態は端末に保存されます。履歴には選択したファイルとバージョン情報が含まれます。個人情報が含まれる場合があるため、内容と PC、USB、同期フォルダーのアクセス権を確認してください。同期サービスがファイルをアップロードすることがあります。",
+    "zh-CN": "选择语言时会在本机保存。已接受的版本和教程状态跨会话保留。历史记录包含所选文件和版本信息。文件夹可能含隐私数据，请检查内容和电脑、USB 及同步文件夹的访问权限。服务提供商可能上传其中的文件。"
+  },
+  "Google Drive · drive.file": {
+    "en": "Google Drive · drive.file",
+    "pt": "Google Drive · drive.file",
+    "fr": "Google Drive · drive.file",
+    "de": "Google Drive · drive.file",
+    "ja": "Google Drive · drive.file",
+    "zh-CN": "Google Drive · drive.file"
+  },
+  "Si vinculás Drive, Google verifica tu cuenta y permite consultar, subir y descargar copias y metadatos de juegos dentro del acceso autorizado. Guardamos en esta PC los identificadores de cuenta y carpeta de destino. El token de renovación va al almacén de credenciales del sistema. Cerrá sesión en el avatar para desconectar este equipo. Podés revocar el acceso en tu cuenta de Google. Las copias existentes se conservan.": {
+    "en": "If you link Drive, Google verifies your account and allows listing, uploading and downloading backups and game metadata within the authorized scope. Account and destination folder IDs stay on this PC. The system credential store holds the refresh token. Sign out from the avatar to disconnect this PC. You can revoke access in your Google account. Existing backups remain.",
+    "pt": "Ao vincular o Drive, o Google verifica a conta e permite listar, enviar e baixar cópias e metadados de jogos no escopo autorizado. Os IDs de conta e pasta de destino ficam no PC. O token de renovação fica no cofre de credenciais do sistema. Saia pelo avatar para desconectar este PC. Você pode revogar o acesso na conta Google. As cópias existentes permanecem.",
+    "fr": "Si vous associez Drive, Google vérifie votre compte et permet de lister, envoyer et télécharger les sauvegardes et métadonnées de jeux dans les limites autorisées. Les identifiants de compte et de dossier restent sur le PC. Le jeton de renouvellement est dans le coffre du système. Déconnectez ce PC via l’avatar. Vous pouvez révoquer l’accès dans votre compte Google. Les copies existantes sont conservées.",
+    "de": "Bei Drive-Verknüpfung prüft Google dein Konto und erlaubt das Auflisten, Hochladen und Herunterladen von Sicherungen und Spielmetadaten im genehmigten Umfang. Konto- und Zielordner-ID bleiben auf dem PC, das Aktualisierungstoken in der Anmeldeinformationsverwaltung. Melde diesen PC über den Avatar ab. Du kannst den Zugriff im Google-Konto widerrufen. Vorhandene Kopien bleiben erhalten.",
+    "ja": "Drive 連携時は Google がアカウントを確認し、許可範囲内でバックアップとゲーム情報の一覧取得、送受信を行えます。アカウントと保存先フォルダーの ID は PC に、更新トークンは OS の資格情報ストアに保存します。アバターからログアウトしてこの PC の接続を解除できます。Google アカウントでアクセス権を取り消せます。既存のコピーは残ります。",
+    "zh-CN": "关联 Drive 后，Google 验证账号并允许在授权范围内列出、上传和下载备份及游戏元数据。账号和目标文件夹的标识保存在本机，刷新令牌保存在系统凭据库。可从头像菜单退出此电脑的登录，也可在 Google 账号中撤销访问权限。已有备份会保留。"
+  },
+  "Si activás métricas, solo se agrupan operación, resultado y duración aproximada durante la sesión. Podés borrarlas en Configuración. Nada se envía automáticamente a soporte. Incluir métricas o fotos originales requiere permisos separados. Las fotos pueden revelar ubicación. Compartir un informe es voluntario. Un reporte en GitHub es público. Borrar las métricas o cerrar la app no elimina los archivos exportados.": {
+    "en": "Optional session metrics group actions by outcome and duration band. Clear them in Settings. Nothing goes to support automatically. Including metrics or original photos requires separate choices. Photos can reveal location. Sharing a report is voluntary. GitHub issues are public. Clearing metrics or closing the app leaves exported files intact.",
+    "pt": "Métricas opcionais agrupam operação, resultado e duração aproximada nesta sessão. Apague-as nas configurações. Nada é enviado ao suporte automaticamente. Métricas e fotos originais exigem autorizações separadas. Fotos podem revelar a localização. Compartilhar é opcional. Relatos no GitHub são públicos. Apagar métricas ou sair não exclui arquivos exportados.",
+    "fr": "Les mesures facultatives regroupent opération, résultat et durée approximative pour la session. Effacez-les dans les paramètres. Aucun envoi automatique au support. Mesures et photos originales exigent des accords séparés. Les photos peuvent révéler votre position. Le partage est volontaire. Les tickets GitHub sont publics. Effacer les mesures ou quitter ne supprime pas les exports.",
+    "de": "Freiwillige Sitzungsmessungen gruppieren Vorgang, Ergebnis und ungefähre Dauer. Löschen ist in den Einstellungen möglich. Kein automatischer Versand an den Support. Messwerte und Originalfotos erfordern getrennte Freigaben. Fotos können den Standort verraten. Teilen ist freiwillig. GitHub-Meldungen sind öffentlich. Löschen der Messwerte oder Beenden entfernt keine Exporte.",
+    "ja": "任意の計測はセッション中の操作、結果、おおよその所要時間を集計します。設定から削除できます。サポートへの自動送信はありません。計測結果と元の写真の添付には個別の同意が必要です。写真から位置が分かる場合があります。共有は任意で、GitHub の報告は公開されます。計測の削除やアプリ終了後も書き出したファイルは残ります。",
+    "zh-CN": "自愿开启的指标仅按本次会话的操作、结果和大致耗时分组，可在设置中清除。不会自动发送给支持人员。附加指标和原始照片需分别同意。照片可能泄露位置。分享报告完全自愿，GitHub 问题公开可见。清除指标或退出应用不会删除已导出的文件。"
   }
 }

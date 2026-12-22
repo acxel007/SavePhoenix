@@ -96,7 +96,7 @@ def welcome(parent):
         panel.delete('all')
         rand=random.Random(7)
         mid=w//2
-        sky=max(106,int(h*.48))
+        sky=max(36,int(h*.24))
         for y in range(0,sky,3):
             t=y/sky
             color='#%02x%02x%02x'%(int(23+89*t*t),int(19+29*t),int(58+78*t))
@@ -119,22 +119,15 @@ def welcome(parent):
                 t=abs(x-mid)/mid
                 height=sky*(.06+(.4-i*.09)*t+(.18-i*.025)*math.sin(x/57+i*2)**2)
                 panel.create_rectangle(x,sky-int(height//5)*5,x+6,sky+1,fill=color,outline='')
-        horizon=int(h*.63)
+        horizon=int(h*.31)
         panel.create_rectangle(0,sky,w,horizon,fill='#181332',outline='')
         for i in range(-14,15):
             panel.create_line(mid+20*i,sky,mid+w*i/6,horizon,fill='#633f98')
         for t in (0,.09,.22,.42,.68,1):
             y=sky+int(t*(horizon-sky))
             panel.create_line(0,y,w,y,fill='#8658c4')
-        panel.create_text(mid,sky-13,text='S A V E   P H O E N I X',font=('Consolas',-25,'bold'),fill='white')
-        panel.create_text(mid,(sky+horizon)//2,text=tr('Agregar → Agregar juego'),fill=AQUA,
-                          font=('Consolas',-18,'bold'))
-        for i,caption in enumerate((tr('01   Poné un nombre y elegí + Carpeta para las partidas.'),
-                                    tr('02   Guardá la configuración. El historial local se crea solo.'),
-                                    tr('03   Con el juego cerrado, pulsá Respaldar ahora.'))):
-            y=horizon+(i+1)*(h-horizon)//4
-            panel.create_text(mid-207,y,text=caption[:2],font=('Consolas',-17,'bold'),fill=GOLD,anchor='w')
-            panel.create_text(mid-168,y,text=caption[5:],font=('Segoe UI',-16),fill=TEXT,anchor='w')
+        panel.create_text(mid,h*.76,text=tr('Elegí tus partidas. El historial local se crea automáticamente.'),
+                          font=FONT,fill=TEXT,width=w-52,justify='center')
     panel.bind('<Configure>',draw)
     panel.redraw=draw
     return panel
@@ -214,6 +207,8 @@ def shell(root):
     def toggle(event=None):
         if root.attributes('-fullscreen'): medium()
         else: root.attributes('-fullscreen',True)
+    ttk.Style(root).configure('Toolbar.TButton',padding=(4,3) if compact else (8,7),
+                              font=('Segoe UI',-12,'bold') if compact else HEAVY)
     medium()
     root.bind('<F11>',toggle)
     root.bind('<Escape>',lambda e: medium() if root.attributes('-fullscreen') else None)
