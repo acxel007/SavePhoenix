@@ -1,4 +1,8 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Kurzanleitung
+# SavePhoenix · Beta privada - Preparacion 01 · Kurzanleitung
+
+**Freiwillige** — Sichere lokal oder auf USB, ohne Google zu verbinden. Fordere keine OAuth-JSON-Dateien, Tokens oder Zugangsdaten an und gib sie nicht weiter.
+
+**Nur für die autorisierte Projektleitung** — Fehlt der Client, wähle **Einstellungen → Google Drive → Google OAuth-Client importieren** und öffne die ursprüngliche JSON-Datei des Desktop-Clients, ohne sie umzubenennen. Sie gehört in kein Paket für Dritte. Beim Update unter demselben Windows-Konto bleiben Profile und der importierte Client erhalten. Autorisiere nach einem Clientwechsel dasselbe Google-Konto erneut und prüfe das Ziel.
 
 [Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Français](GUIDE.fr.md) · [简体中文](GUIDE.zh-CN.md) · [日本語](GUIDE.ja.md)
 

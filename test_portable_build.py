@@ -23,7 +23,7 @@ class PortableBuild(unittest.TestCase):
     def test_standard_resources_and_guides(self):
         build.stage_resources(self.stage)
         archive = build.write_portable(self.stage, self.root)
-        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip')
+        self.assertEqual(archive.name, 'SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip')
         self.assertEqual((self.root/'SHA256SUMS.txt').read_text().strip(),
                          f'{build.hash_file(archive)}  {archive.name}')
         with ZipFile(archive) as z:
@@ -50,6 +50,9 @@ class PortableBuild(unittest.TestCase):
             self.assertIn(VERSION, text.splitlines()[0])
             if 'README' in name or 'RAPIDA' in name:
                 self.assertIn(archive.name, text)
+        quick = (guides/'docs/PRUEBA-RAPIDA.md').read_text(encoding='utf-8')
+        self.assertIn(f"$lineas[1] -cne 'Version: {VERSION}'", quick)
+        self.assertIn('$hora -lt $inicio -or $hora -gt $fin', quick)
         kits = guides/'docs'/'voluntarios'
         self.assertEqual({p.name for p in kits.iterdir()}, {'TESTERS-PRIVADOS.md','TESTERS-PRIVADOS.en.md'})
         for suffix in ('', '.en'):
@@ -74,7 +77,7 @@ class PortableBuild(unittest.TestCase):
 
     def test_private_variant_requires_explicit_selection(self):
         self.assertEqual(build.portable_name(True),
-                         'SavePhoenix-BetaPrivada-Conservacion02-Google-Test-Windows-x64.zip')
+                         'SavePhoenix-BetaPrivada-Preparacion01-Google-Test-Windows-x64.zip')
         build.stage_resources(self.stage, desktop=b'fixture')
         self.assertIn('PRUEBA AUTORIZADA', (self.stage/'ABRIR.txt').read_text(encoding='utf-8'))
         with self.assertRaises(ValueError):

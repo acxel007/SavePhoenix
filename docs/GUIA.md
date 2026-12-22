@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Guía para pasar de la PC a la Legion Go
+# SavePhoenix · Beta privada - Preparacion 01 · Guía para pasar de la PC a la Legion Go
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
@@ -10,7 +10,9 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 [Prueba privada PC ↔ Legion Go y USB](PRUEBAS.md)
 
-**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
+**Voluntarios de la beta.** Usá copias locales o USB sin conectar Google. El paquete estándar no incluye cliente OAuth. No pidas ni compartas el JSON, tokens ni credenciales.
+
+**Solo para el mantenedor autorizado.** Si falta el cliente, elegí **Configuración → Google Drive → Importar cliente OAuth de Google** y seleccioná el JSON original de escritorio sin renombrarlo. No lo incluyas en paquetes para terceros. Al actualizar en el mismo usuario de Windows se conservan los perfiles y el cliente local ya importado. Si cambiás de cliente, volvé a autorizar la misma cuenta y verificá el destino.
 
 **Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Si el permiso vence o se revoca, se pausan los reintentos de esa sesión hasta que elijas **Conectar con Google**. Sin red, recuperá la conexión. Ante un error 403, comprobá permisos y cuota.
 
@@ -44,7 +46,7 @@ Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por pri
 
 Abrí **Agregar juego** o **Configurar juego**. Para juegos de Drive, vinculá la copia desde la biblioteca en el segundo equipo. Usá alias distintos, por ejemplo «PC» y «Legion Go». El alias aparece en el historial compartido, por lo que conviene evitar datos personales.
 
-### Configurar juego en Conservacion 02
+### Configurar juego en Preparacion 01
 
 ![Editor con el ejecutable indicado, el aviso de partida faltante y Solo en esta PC seleccionado](configurar-juego.png)
 
@@ -83,7 +85,7 @@ Los enlaces llevan a Steam y a las instrucciones oficiales de cada juego.
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
 
-Conservacion 02 incluye los seis títulos. El portable histórico Feedback 01 incluía solo Stardew Valley y Factorio. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
+Preparacion 01 incluye los seis títulos. El portable histórico Feedback 01 incluía solo Stardew Valley y Factorio. Windows debe identificar las carpetas estándar del perfil actual en una unidad local fija. Revisá qué se guarda en cada carpeta antes de agregarla. Hades II, por ejemplo, también puede guardar ajustes y registros allí. Para [Hades](https://www.supergiantgames.com/faqs/hades/), elegí manualmente la ubicación activa porque la opción `/alternatesavemount` cambia el destino.
 
 Confirmá la carpeta únicamente si corresponde a tu juego. Para cambiar de sugerencia, quitá la anterior. Revisá el perfil y pulsá **Guardar configuración**. Podés elegir **Solo en esta PC** sin JSON. Ver una sugerencia no respalda ni restaura.
 
@@ -118,7 +120,7 @@ Ejemplo de estructura — `SavePhoenix/Juego/PG-versión.zip`. Cada versión re�
 
 Cada juego nuevo creado con Drive directo tiene identidad propia. Para recuperar su historial en otra PC, usá **Biblioteca de Drive**. Recrear el título a mano no recupera la identidad que exige la importación ZIP.
 
-Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
+Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior de perfiles locales si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
 
 **Ubicaciones múltiples:** asigná a cada carpeta o archivo el mismo identificador lógico en ambos equipos (por ejemplo, «campaña» y «ajustes»). El orden y las rutas locales pueden diferir. Las copias viejas con varias ubicaciones identificadas solo por posición no se restauran en esta beta; conservá sus ZIP y verificá cualquier migración por separado. Una copia vieja de una ubicación sigue siendo compatible si coincide con el tipo de ubicación.
 
@@ -154,7 +156,7 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 ### Si ya sincronizaste en esta misma PC con una versión anterior
 
-Conservacion 02 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
+Preparacion 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
 Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
@@ -276,7 +278,7 @@ En **Revisar y exportar**, comprobá el comentario en `diagnostico.txt`. Si acti
 
 Para detectar pasos lentos, activá las métricas antes de agregar o configurar un juego. Cerrar las opciones descarta el aviso durante esta sesión. Si necesitás ayuda, usá **Reportar fallo** en la ventana principal incluso si rechazaste la invitación. El resumen nunca se adjunta automáticamente.
 
-En **Beta privada - Conservacion 02**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
+En **Beta privada - Preparacion 01**, el consentimiento y los contadores duran solo durante la sesión. Al volver a abrir SavePhoenix, el aviso reaparece con las métricas apagadas aunque las hubieras activado antes. Exportar guarda un archivo local y no envía el resumen a nadie. Podés ignorar el aviso, elegir **Ahora no** o entrar a **Ver opciones**. También podés abrir **Configuración → Métricas locales**. **Activar esta sesión** solo cuenta las acciones posteriores. Cerrar el diálogo sin activar te permite seguir usando todas las funciones.
 
 Se agrupan hasta 1000 acciones manuales en memoria. El resumen incluye la versión de la app y, por fila, una operación, un resultado, un rango de duración y la cantidad. Los códigos son `add` (agregar juego), `configure` (editarlo), `backup` (respaldar), `sync` (sincronizar o actualizar historial), `restore` (restaurar) e `import` (importar). Los resultados son `ok`, `error` y `cancel`. Una restauración en lote cuenta como una acción y cualquier fallo u omisión cuenta como error.
 

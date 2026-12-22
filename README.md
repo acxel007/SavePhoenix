@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Windows x64
+# SavePhoenix · Beta privada - Preparacion 01 · Windows x64
 
-**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip` y abrí `SavePhoenix.exe`.
+**Esta rama contiene código y guías.** El botón verde **Code → Download ZIP** descarga el código fuente. No hay instalador público en esta rama. Para probar la app, extraé `SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip` y abrí `SavePhoenix.exe`.
 
 Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un cierre confirmado. El informe local distingue errores del monitor y del respaldo automático. Si falla el guardado del perfil, el reintento reutiliza el ZIP verificado si la partida sigue igual. También se corrigió un cierre intermitente al volver a abrir la Biblioteca de Drive.
 
@@ -14,11 +14,13 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 En **Buscar partidas conocidas → Elegir por nombre sin Steam** podés elegir entre Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II y Fallout 4. Revisá la ruta sugerida para las partidas. Para otros juegos usá **+ Carpeta** o **+ Archivos**. Si Drive pide autorización, comprobá el ZIP local, volvé a conectar la misma cuenta y revisá la carpeta antes de sincronizar.
 
-**Las copias locales funcionan sin Google.** Solo para Drive, con la app cerrada, reutilizá en cada equipo tu configuración local anterior en `app/credentials.desktop.json`. El paquete estándar no incluye un cliente listo para invitados. Si te falta el archivo, seguí en modo local. No lo subas a GitHub ni compartas sesiones.
+**Voluntarios de la beta.** Usá copias locales o USB sin conectar Google. El paquete estándar no incluye cliente OAuth. No pidas ni compartas el JSON, tokens ni credenciales.
 
-**Conservacion 02** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
+**Solo para el mantenedor autorizado.** Si falta el cliente, elegí **Configuración → Google Drive → Importar cliente OAuth de Google** y seleccioná el JSON original de escritorio sin renombrarlo. No lo incluyas en paquetes para terceros. Al actualizar en el mismo usuario de Windows se conservan los perfiles y el cliente local ya importado. Si cambiás de cliente, volvé a autorizar la misma cuenta y verificá el destino. En External/Testing, el token de actualización de Drive vence a los 7 días.
 
-[**Prueba rápida · Conservacion 02**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
+**Preparacion 01** permite revisar informes locales y adjuntar fotos o métricas por separado. No hay buzón configurado ni envíos automáticos. Google-Test es exclusivo del mantenedor autorizado. Queda pendiente la prueba física en Windows.
+
+[**Prueba rápida · Preparacion 01**](docs/PRUEBA-RAPIDA.md) · [**Guía paso a paso para PC y Legion Go**](docs/GUIA.md) · [Prueba privada PC ↔ Legion Go y USB](docs/PRUEBAS.md)
 
 **Español** · [English](README.en.md) · [Português](README.pt.md) · [Français](docs/GUIDE.fr.md) · [Deutsch](docs/GUIDE.de.md) · [简体中文](docs/GUIDE.zh-CN.md) · [日本語](docs/GUIDE.ja.md)
 
@@ -64,7 +66,7 @@ Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en 
 3. Abrí **Configuración → Google Drive** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. Activá **Google Drive directo** en el equipo de origen. En el segundo, vinculá el respaldo desde **Biblioteca de Drive**.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
-Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
+Los perfiles y destinos se guardan en SQLite local, en `%LOCALAPPDATA%\SavePhoenix\settings.sqlite3`, por usuario de Windows y equipo; la preferencia de carpeta de Drive se separa por cuenta de Google. La primera apertura importa el JSON anterior de perfiles locales si existe y lo deja intacto. No sincronices esta base entre equipos ni la adjuntes en reportes.
 
 **Ubicaciones múltiples:** asigná a cada carpeta o archivo el mismo identificador lógico en ambos equipos (por ejemplo, «campaña» y «ajustes»). El orden y las rutas locales pueden diferir. Las copias viejas con varias ubicaciones identificadas solo por posición no se restauran en esta beta; conservá sus ZIP y verificá cualquier migración por separado. Una copia vieja de una ubicación sigue siendo compatible si coincide con el tipo de ubicación.
 

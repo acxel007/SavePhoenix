@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Move between a PC and Legion Go
+# SavePhoenix · Beta privada - Preparacion 01 · Move between a PC and Legion Go
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
@@ -10,7 +10,9 @@ On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% o
 
 [Private PC ↔ Legion Go and USB test](PRUEBAS.md)
 
-**Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
+**Beta volunteers.** Use local or USB backups with Google disconnected. The standard package contains no OAuth client. Never request or share the JSON file, tokens or credentials.
+
+**Authorized maintainer only.** If a client is missing, choose **Settings → Google Drive → Import Google OAuth client** and select the original Desktop JSON without renaming it. Keep it out of packages for others. Updating under the same Windows user preserves profiles and the previously imported local client. If you change clients, authorize the same account again and verify the destination.
 
 **Google is optional.** The standard ZIP ships without credentials. Google-Test is reserved for authorized maintainer testing. For an **External** OAuth project in **Testing**, the Drive refresh token expires after **7 days**. If prompted to authorize again, first verify the local ZIP in History. Reconnect the same account, check the folder and retry sync. Confirm that the local copy remains available. Expired or revoked access pauses retries for that session until you select **Connect with Google**. If offline, restore connectivity. For a 403, check permissions and quota.
 
@@ -43,7 +45,7 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 
 Open **Game settings** or **Add game**. For Drive games, link the backup from the library on the second PC. Use a different device alias on each PC. The alias is shared with the history. Avoid personal information.
 
-### Game settings in Conservacion 02
+### Game settings in Preparacion 01
 
 ![Spanish game editor showing a missing save location and Only on this PC selected](configurar-juego.png)
 
@@ -79,7 +81,7 @@ The links point to Steam and each game's official instructions.
 - [Hades II](https://store.steampowered.com/app/1145350/) · `1145350` · [`%USERPROFILE%\Saved Games\Hades II`](https://www.supergiantgames.com/faqs/hades-ii/)
 - [Fallout 4](https://store.steampowered.com/app/377160/) · `377160` · [`%USERPROFILE%\Documents\My Games\Fallout4\Saves`](https://help.bethesda.net/app/answers/detail/a_id/33403/)
 
-Conservacion 02 includes all six games. The older Feedback 01 portable included only Stardew Valley and Factorio. Windows must identify the current profile’s standard folders on a fixed local drive. Review the folder contents before adding it. Hades II can also store settings and logs there. For [Hades](https://www.supergiantgames.com/faqs/hades/), select the active folder manually because `/alternatesavemount` changes its location.
+Preparacion 01 includes all six games. The older Feedback 01 portable included only Stardew Valley and Factorio. Windows must identify the current profile’s standard folders on a fixed local drive. Review the folder contents before adding it. Hades II can also store settings and logs there. For [Hades](https://www.supergiantgames.com/faqs/hades/), select the active folder manually because `/alternatesavemount` changes its location.
 
 Confirm the folder only if it belongs to your game. Remove the previous suggestion to choose another. Review the profile and select **Save settings**. Choose **Only on this PC** for local use without Google credentials. Previewing a suggestion never backs up or restores data.
 
@@ -111,7 +113,7 @@ Example layout — `SavePhoenix/Game/PG-version.zip`. Each version contains all 
 
 Each new game created with direct Drive has a distinct identity. Use **Drive library** on the second PC. Recreating the title manually cannot recover the identity required for ZIP import.
 
-Local profiles now live in SQLite per Windows user/device; the older JSON file is imported once and retained. Drive root preferences are stored per Google account. Use the same location IDs and types on both devices; order can differ. Legacy position-only multi-location restores are blocked. A compatible old single-location backup is still supported. This candidate has not yet been validated on real Windows with a real Drive account.
+Local profiles now live in SQLite per Windows user/device; the older local profile JSON file is imported once and retained. Drive root preferences are stored per Google account. Use the same location IDs and types on both devices; order can differ. Legacy position-only multi-location restores are blocked. A compatible old single-location backup is still supported. This candidate has not yet been validated on real Windows with a real Drive account.
 
 Changing destinations preserves the old archives in place. Complete pending transfers first. To migrate a shared Beta 06 directory, keep all ZIPs there, use it as the synced folder with a separate local history, then sync and review the history.
 
@@ -145,7 +147,7 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 ### If you already synced on this PC with an older build
 
-Conservacion 02 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
+Preparacion 01 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
 
 Reopen the library. A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
 
@@ -257,7 +259,7 @@ In **Review and export**, check your comment in `diagnostico.txt`. When metrics 
 
 To spot slow steps, enable metrics before adding or configuring a game. Closing the options dismisses the invitation for this session. For help, use **Report a problem** in the main window even if you declined. The summary is never attached automatically.
 
-In **Beta privada - Conservacion 02**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
+In **Beta privada - Preparacion 01**, consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
 
 Up to 1,000 manual actions are aggregated in memory. The summary contains the app version and rows with operation, result, duration range and count. Operations are `add` (add game), `configure` (edit game), `backup`, `sync` (sync or refresh history), `restore` and `import`. Results are `ok`, `error` and `cancel`. Batch restoration counts once. Any skipped item or failure counts as an error.
 

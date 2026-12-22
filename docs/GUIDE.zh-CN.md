@@ -1,6 +1,10 @@
-# SavePhoenix 简体中文快速指南 · Beta privada - Conservacion 02
+# SavePhoenix 简体中文快速指南 · Beta privada - Preparacion 01
 
-**Beta privada - Conservacion 02 · 内测开发分支**。本版本支持七种语言。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
+**测试志愿者**请使用本地或 USB 备份，无需连接 Google。请勿索取或分享 OAuth JSON 文件、令牌或凭据。
+
+**仅限获授权的维护者**。如缺少客户端，请选择 **设置 → Google Drive → 导入 Google OAuth 客户端**，直接选择桌面客户端的原始 JSON 文件，无需重命名。不得将该文件放入分发给他人的软件包。在同一 Windows 用户下更新会保留配置和已导入的客户端。更换客户端后，请重新授权同一 Google 账号并核对目标文件夹。
+
+**Beta privada - Preparacion 01 · 内测开发分支**。本版本支持七种语言。GitHub 的 Code ZIP 是源代码。Windows 实机和 Legion Go 仍需测试。
 
 **存档保护**　导入或恢复前，如果 PG 索引损坏、重复或路径有歧义，SavePhoenix 会停止操作。16 MiB 的大小限制仅适用于 `index.json`。如果向多个位置恢复存档时发生中断，修复过程中会先检查恢复日志、所有目标位置和恢复前的副本，再移动文件。如果检查失败，请保持游戏关闭，保留文件和恢复日志，确保所有位置都能访问后再重试。
 
@@ -33,4 +37,4 @@
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
-Linux 模拟测试中，游戏运行时，按配置数量分组的平均 CPU 占用为单核的 0.29%–0.72%，常驻内存约 33 MiB。游戏运行或状态不明时，没有 ZIP 处理、备份、复制、同步或网络操作。这不是 Windows 实机测量结果。截图来自上一版 Internacional 01。
+Linux 模拟测试中，游戏运行时，按配置数量分组的平均 CPU 占用为单核的 0.29%–0.72%，常驻内存约 33 MiB。游戏运行或状态不明时，没有 ZIP 处理、备份、复制、同步或网络操作。这不是 Windows 实机测量结果。截图来自旧版 Internacional 01。

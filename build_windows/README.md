@@ -1,8 +1,12 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Compilar el portable de Windows x64
+# SavePhoenix · Beta privada - Preparacion 01 · Compilar el portable de Windows x64
 
-El paquete estándar `SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Conservacion02-Google-Test-Windows-x64.zip`. Esta variante es exclusiva del mantenedor autorizado y no se distribuye. Verificá que el ZIP estándar mida menos de 20 MiB (20 971 520 bytes).
+El paquete estándar `SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip` se genera sin cliente de Google. Solo con `--google-desktop` y la configuración del propietario se genera `SavePhoenix-BetaPrivada-Preparacion01-Google-Test-Windows-x64.zip`. Esta variante es exclusiva del mantenedor autorizado y no se distribuye. Verificá que el ZIP estándar mida menos de 20 MiB (20 971 520 bytes).
 
-Para repetir el armado usá el runtime, las licencias y el lanzador verificados de Conservacion 01 (`76cc8b7`) y un directorio de salida nuevo. No copies la carpeta de un portable usado. Conservá `Licencias/` y los avisos del runtime. Verificá el SHA-256 del nuevo ZIP y la presencia de las guías en `Guías/`. La prueba de recursos no ejecuta el binario en Windows.
+**Voluntarios de la beta.** Usá copias locales o USB sin conectar Google. El paquete estándar no incluye cliente OAuth. No pidas ni compartas el JSON, tokens ni credenciales.
+
+**Solo para el mantenedor autorizado.** Si falta el cliente, elegí **Configuración → Google Drive → Importar cliente OAuth de Google** y seleccioná el JSON original de escritorio sin renombrarlo. No lo incluyas en paquetes para terceros. Al actualizar en el mismo usuario de Windows se conservan los perfiles y el cliente local ya importado. Si cambiás de cliente, volvé a autorizar la misma cuenta y verificá el destino.
+
+Para repetir el armado usá el runtime, las licencias y el lanzador verificados de Conservacion 02 (`7bd261c`) y un directorio de salida nuevo. No copies la carpeta de un portable usado. Conservá `Licencias/` y los avisos del runtime. Verificá el SHA-256 del nuevo ZIP y la presencia de las guías en `Guías/`. La prueba de recursos no ejecuta el binario en Windows.
 
 El lanzador nativo se compila en Go, sin dependencias externas. Incluye un runtime relocatable de CPython con Tcl/Tk y los paquetes opcionales de OAuth.
 

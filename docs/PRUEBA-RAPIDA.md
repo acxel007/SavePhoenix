@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Prueba rápida
+# SavePhoenix · Beta privada - Preparacion 01 · Prueba rápida
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Conservacion 02**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Conservacion02-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Preparacion 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Preparacion01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Si se interrumpe una comprobación de procesos, el monitor vuelve a esperar un cierre confirmado. El informe local distingue errores del monitor y del respaldo automático. Si falla el guardado del perfil, el reintento reutiliza el ZIP verificado si la partida sigue igual. También se corrigió un cierre intermitente al volver a abrir la Biblioteca de Drive.
 
@@ -12,7 +12,7 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 ## Autodiagnóstico del portable de desarrollo
 
-Este procedimiento requiere el arranque actualizado de esta rama. El ZIP de Conservacion 02 ya entregado puede mostrar un informe antiguo sin fecha. Aunque tenga el mismo título, ese informe no sirve para aprobar la prueba. Falta validar los pasos en Windows físico.
+Usá solo el portable **Preparacion 01** para esta comprobación. El ZIP anterior de Conservacion 02 puede mostrar un informe sin fecha. Descartá ese resultado y cualquier PASS de otra versión o ejecución. Falta validar el procedimiento en Windows físico.
 
 Extraé el paquete completo en una carpeta nueva. Abrí PowerShell allí y ejecutá una sola prueba a la vez. El proceso espera al lanzador y comprueba el resultado de esa ejecución. El ejemplo usa la versión de esta rama.
 
@@ -26,7 +26,7 @@ $archivo = Join-Path $env:LOCALAPPDATA 'SavePhoenix\self-test.txt'
 if ($p.ExitCode -ne 0) { throw "Prueba no aprobada. Salida $($p.ExitCode). Descartá cualquier PASS anterior." }
 $lineas = @(Get-Content -LiteralPath $archivo -Encoding UTF8 -ErrorAction Stop)
 if ($lineas.Count -ne 4 -or $lineas[0] -cne 'SavePhoenix self-test v1' -or
-    $lineas[1] -cne 'Version: Beta privada - Conservacion 02' -or
+    $lineas[1] -cne 'Version: Beta privada - Preparacion 01' -or
     $lineas[2] -cnotmatch '^UTC: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)$' -or
     $lineas[3] -cne 'Status: PASS') { throw 'Informe ausente, incompatible o sin aprobación.' }
 $hora = [DateTimeOffset]::Parse($lineas[2].Substring(5), [Globalization.CultureInfo]::InvariantCulture)
@@ -108,7 +108,7 @@ En **Configuración → Métricas locales** podés activar la medición solo par
 
 **Voluntarios.** Probá las copias locales o USB. No pidas, importes ni compartas archivos JSON de OAuth.
 
-**Solo para el mantenedor autorizado.** En el equipo privado de prueba, abrí **Configuración → Google Drive → Importar cliente OAuth de Google** y elegí la exportación original del cliente de **Escritorio** del proyecto autorizado (hasta 64 KiB). Verificá la procedencia antes de confirmar un reemplazo. La copia local en `%LOCALAPPDATA%\SavePhoenix\credentials.json` tiene prioridad sobre el cliente del portable. Si el archivo previo es inválido o está redirigido, revisalo localmente antes de reintentar. Conservá el original privado, fuera del ZIP, del repositorio y de los informes. Elegí **Conectar con Google** si hace falta autorizar. Cambiar los bytes del cliente cambia la clave de búsqueda de la sesión.
+**Solo para el mantenedor autorizado.** En el equipo privado de prueba, abrí **Configuración → Google Drive → Importar cliente OAuth de Google** y elegí la exportación original del cliente de **Escritorio** del proyecto autorizado sin renombrarla (hasta 64 KiB). Los perfiles y el cliente ya importado se conservan al actualizar bajo el mismo usuario de Windows. Si ya funciona, no hace falta volver a importarlo. Verificá la procedencia antes de confirmar un reemplazo. La copia local en `%LOCALAPPDATA%\SavePhoenix\credentials.json` tiene prioridad sobre el cliente del portable. Si el archivo previo es inválido o está redirigido, revisalo localmente antes de reintentar. Conservá el original privado, fuera del ZIP, del repositorio y de los informes. Elegí **Conectar con Google** si hace falta autorizar. Cambiar los bytes del cliente cambia la clave de búsqueda de la sesión.
 
 **Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Ante una autorización vencida o revocada, debe pedir **Conectar con Google**, detener los reintentos de esa sesión y mantener la subida pendiente. Una cuenta distinta no debe recibirla. Al volver a la original, comprobá que no haya duplicados ni restauración automática. Un corte de red o un error 403 no implica que el permiso haya vencido.
 

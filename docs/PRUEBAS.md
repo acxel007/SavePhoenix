@@ -1,10 +1,14 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Prueba privada / Private test
+# SavePhoenix · Beta privada - Preparacion 01 · Prueba privada / Private test
 
 [Guía en español](GUIA.md) · [English guide](GUIDE.en.md) · [Inicio](../README.md)
 
-**Conservacion 02 · código `47b4e00`**. Pasaron 198 pruebas en Linux con Tk y datos ficticios. Se simularon errores del monitor y de persistencia del respaldo. Se comprobó el reintento sin duplicados y la liberación de las casillas de Biblioteca en el hilo de Tk. Quedan pendientes las [pruebas físicas con voluntarios](voluntarios/TESTERS-PRIVADOS.md).
+**Preparacion 01 · base `c766185`**. Pasaron 210 pruebas en Linux con Tk. Se probaron el autodiagnóstico y la importación OAuth con datos ficticios, incluidos reintentos durante diálogos simulados. Faltan Windows físico, diálogos nativos y autorización real.
 
-**Conservacion 02 · application baseline `47b4e00`**. All 198 tests passed on Linux with Tk and fixtures. Tests simulated monitor and backup persistence failures, verified retries without duplicates and checked that Library checkbox variables were released on the Tk thread. [Volunteer hardware checks](voluntarios/TESTERS-PRIVADOS.en.md) are pending.
+**Preparacion 01 · baseline `c766185`**. All 210 tests passed on Linux with Tk. Tests covered self-test reporting and OAuth imports with fixtures, including retries during simulated dialogs. Physical Windows devices, native dialogs and live authorization remain unverified.
+
+**Histórico · Conservacion 02 · código `47b4e00`**. Pasaron 198 pruebas en Linux con Tk y datos ficticios. Se simularon errores del monitor y de persistencia del respaldo. Se comprobó el reintento sin duplicados y la liberación de las casillas de Biblioteca en el hilo de Tk. Quedan pendientes las [pruebas físicas con voluntarios](voluntarios/TESTERS-PRIVADOS.md).
+
+**Historical · Conservacion 02 · application baseline `47b4e00`**. All 198 tests passed on Linux with Tk and fixtures. Tests simulated monitor and backup persistence failures, verified retries without duplicates and checked that Library checkbox variables were released on the Tk thread. [Volunteer hardware checks](voluntarios/TESTERS-PRIVADOS.en.md) are pending.
 
 **Histórico · Conservacion 01 · base `d784a2f`**. Pasaron 196 pruebas en Linux con Tk y datos ficticios. Se probaron índices PG inválidos, falta de espacio simulada y recuperación con varias ubicaciones. Si la segunda copia previa era inválida, la primera ubicación quedó intacta. Tras un bloqueo simulado al mover archivos, el registro permitió reintentar. Falta el [recorrido de 10–15 minutos](PRUEBA-RAPIDA.md) en Windows físico, Legion Go, USB, Steam y Drive reales.
 
@@ -41,7 +45,7 @@ Método y registros en el repositorio / Method and logs in the repository: `tool
 
 ## PC → Legion Go → PC
 
-1. **Preparación.** Un invitado usa un perfil limpio de Windows en cada equipo y el portable privado extraído. Verificá primero una copia local sin Google. Usá un juego de prueba con una partida descartable, alias «PC Demo» y «Go Demo» y sin otra nube activa. Desactivá la restauración automática. Seguí la [preparación de Drive](GUIA.md) solo si tenés la configuración local autorizada. Conectá la misma cuenta de prueba y elegí la misma carpeta «Órbita DEMO» en ambos equipos.
+1. **Preparación.** Solo el mantenedor autorizado usa Drive en esta prueba. Usá un perfil limpio de Windows en cada equipo y el portable privado extraído. Verificá primero una copia local sin Google. Usá un juego de prueba con una partida descartable, alias «PC Demo» y «Go Demo» y sin otra nube activa. Desactivá la restauración automática. Seguí la [preparación de Drive](GUIA.md) solo si tenés la configuración local autorizada. Conectá la misma cuenta de prueba y elegí la misma carpeta «Órbita DEMO» en ambos equipos.
 2. **PC.** Configurá el ejecutable real, los guardados de prueba, Drive directo y la detección al cerrar. Dejá SavePhoenix abierto. Iniciá desde el acceso habitual, guardá nivel 2 y cerrá todas las instancias. Esperá la copia local y la confirmación de sincronización antes de cambiar de equipo.
 3. **Legion Go.** Con el juego cerrado, elegí el respaldo en **Biblioteca de Drive**. Vinculá el ejecutable y las ubicaciones locales con los mismos tipos e ID. Pulsá **Sincronizar y actualizar historial**. Si hay cambios locales o ramas divergentes, detenete, respaldá el progreso por separado y revisá ambas versiones. No fuerces la restauración. En un destino vacío o sin cambios, revisá **Versión nueva lista** y confirmá **Aplicar versión nueva**. Abrí el juego y comprobá nivel 2.
 4. **Regreso.** Activá la detección en la Legion Go antes de jugar la siguiente sesión. Guardá nivel 3, cerrá y esperá la sincronización. En la PC, con el juego cerrado, sincronizá, revisá y aplicá explícitamente. Abrí el juego y verificá nivel 3.
@@ -54,7 +58,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 ## English walkthrough
 
-1. **Setup.** Have a guest tester use a clean Windows profile on each device. Extract the private portable and check local backup without Google first. Use disposable game progress, aliases “PC Demo” and “Go Demo”, and disable competing cloud sync and automatic restore. Follow the [Drive setup](GUIDE.en.md) only with authorized local configuration. Connect the same test account and select the same “Órbita DEMO” folder on both devices.
+1. **Setup.** Only the authorized maintainer should run this Drive test. Use a clean Windows profile on each device. Extract the private portable and check local backup without Google first. Use disposable game progress, aliases “PC Demo” and “Go Demo”, and disable competing cloud sync and automatic restore. Follow the [Drive setup](GUIDE.en.md) only with authorized local configuration. Connect the same test account and select the same “Órbita DEMO” folder on both devices.
 2. **PC.** Configure the actual game executable, test saves, direct Drive and detection on exit. Keep SavePhoenix running. Open the game from the usual shortcut, save level 2 and close every instance. Wait for local backup and confirmed sync before switching.
 3. **Legion Go.** With the game closed, select the backup in **Drive library**. Link the local executable and save locations with matching types and IDs. Select **Sync and refresh history**. If local progress changed or versions diverged, stop, back up separately and review both versions. Never force a restore. For an empty or unchanged destination, review **New version ready** and confirm **Apply new version**. Launch and verify level 2.
 4. **Return.** Enable detection on Legion Go before the next session. Save level 3, exit and wait for sync. With the game closed on PC, sync, review and explicitly apply. Launch and verify level 3.
@@ -64,7 +68,7 @@ Con el juego cerrado, elegí una carpeta de la unidad A en **Automatización →
 
 | Paquete y rótulo / Build and label | Windows y equipo / Windows and device | Paso / Step | Esperado / Expected | Observado / Observed | Resultado / Status |
 |---|---|---|---|---|---|
-| Conservacion 02 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
+| Preparacion 01 · ____ | ____ | USB B | Sin escrituras / No writes | ____ | Pendiente / Pending |
 
 Sin rutas personales, correos, tokens ni archivos de configuración. / Omit personal paths, emails, tokens and configuration files.
 

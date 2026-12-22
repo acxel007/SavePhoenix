@@ -1,4 +1,8 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Guide de prise en main
+# SavePhoenix · Beta privada - Preparacion 01 · Guide de prise en main
+
+**Bénévoles** — Utilisez les sauvegardes locales ou USB sans connecter Google. Ne demandez et ne partagez jamais de fichier JSON OAuth, de jeton ou d’identifiants.
+
+**Responsable autorisé uniquement** — Si le client manque, ouvrez **Paramètres → Google Drive → Importer un client OAuth Google** et choisissez le fichier JSON d’origine du client de bureau sans le renommer. Excluez-le de tout paquet destiné à des tiers. La mise à jour conserve les profils et le client déjà importé pour le même utilisateur Windows. Si vous changez de client, autorisez à nouveau le même compte et vérifiez la destination.
 
 [Español](GUIA.md) · [English](GUIDE.en.md) · [Português](../README.pt.md) · [Deutsch](GUIDE.de.md) · [简体中文](GUIDE.zh-CN.md) · [日本語](GUIDE.ja.md)
 

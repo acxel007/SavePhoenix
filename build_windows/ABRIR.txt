@@ -1,4 +1,4 @@
-SavePhoenix | Beta privada - Conservacion 02 | Windows 10/11 x64
+SavePhoenix | Beta privada - Preparacion 01 | Windows 10/11 x64
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 Guías/docs/PRUEBA-RAPIDA.md · F11 / Esc
@@ -14,9 +14,10 @@ Kit ES/EN · Guías/docs/voluntarios/
 4. Solo si querés automatizar, elegí el .exe real del juego y activá el
    respaldo al cerrar. Podés abrirlo desde Steam o tu acceso habitual.
    Activá el inicio con Windows para que SavePhoenix se abra minimizado.
-5. El paquete estándar funciona sin Google y no incluye configuración de
-   Drive. Para una prueba autorizada, consultá Guías/LEEME.txt. Si ya tenés
-   conexión, elegí el destino en Configuración → Google Drive.
+5. Voluntarios, usen copias locales o USB sin conectar Google. No compartan
+   credenciales. Solo el mantenedor autorizado usa Configuración → Google Drive →
+   Importar cliente OAuth de Google con el JSON original sin renombrar.
+   No se incluye en paquetes para terceros. Consultá Guías/LEEME.txt.
 
 Si se interrumpe una restauración, mantené el juego cerrado y conservá los
 archivos y el registro de recuperación. Verificá el acceso a todas las

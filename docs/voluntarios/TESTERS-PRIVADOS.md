@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Prueba privada con 3–5 voluntarios
+# SavePhoenix · Beta privada - Preparacion 01 · Prueba privada con 3–5 voluntarios
 
 [English](TESTERS-PRIVADOS.en.md) · [Prueba rápida](../PRUEBA-RAPIDA.md) · [Guía completa](../GUIA.md)
 
@@ -6,7 +6,7 @@
 
 ## Antes de empezar
 
-- Usá el portable estándar recibido en privado. Extraelo completo en una carpeta nueva, abrí `SavePhoenix.exe` y anotá la versión del título (por ejemplo, `Beta privada - Conservacion 02`). El ZIP de **Code** en GitHub contiene el código fuente. Si Windows bloquea el programa, detenete y anotá el bloqueo sin desactivar protecciones.
+- Usá el portable estándar recibido en privado. Extraelo completo en una carpeta nueva, abrí `SavePhoenix.exe` y anotá la versión del título (por ejemplo, `Beta privada - Preparacion 01`). El ZIP de **Code** en GitHub contiene el código fuente. Si Windows bloquea el programa, detenete y anotá el bloqueo sin desactivar protecciones.
 - Usá un usuario de Windows de prueba y un perfil de juego nuevo. Otra carpeta del portable comparte preferencias con el mismo usuario. Si ya existe Demo o ves datos reales, pará y usá otro usuario de prueba.
 - No conectes Google. Google-Test es exclusivo del mantenedor autorizado y no se distribuye. Esta prueba no ofrece acceso público a Drive. Nadie debe pedirte JSON de Google, contraseñas, tokens, rutas absolutas, datos de cuentas ni partidas reales.
 - Las métricas son voluntarias. Podés rechazarlas y usar un reloj. Si las activás antes de agregar el juego, resumen intentos, resultados y duración por rangos en esta sesión. Cerrar la aplicación descarta el resumen. Minimizarla mantiene la sesión. Podés desactivar y borrar desde Configuración. Los archivos que exportaste se eliminan aparte.

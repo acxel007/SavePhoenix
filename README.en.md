@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Windows x64
+# SavePhoenix · Beta privada - Preparacion 01 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip` and open `SavePhoenix.exe`.
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip` and open `SavePhoenix.exe`.
 
 If a process check is interrupted, the monitor waits for a confirmed close again. Local reports distinguish monitor and automatic backup errors. A failed profile write is retried using the verified ZIP if saves are unchanged. This build also fixes an intermittent crash when reopening the Drive Library.
 
@@ -14,9 +14,11 @@ On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% o
 
 Use **Find known saves → Choose by title without Steam** for Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II and Fallout 4. Check the suggested path. Use **+ Folder** or **+ Files** for other games. If Drive asks for authorization, check the local ZIP, reconnect the same account and verify the folder before syncing.
 
-**Local backups work without Google.** For Drive only, close the app and reuse your previous local configuration at `app/credentials.desktop.json` on each device. The standard package has no ready-to-use client for guests. If the file is missing, stay in local mode. Never upload it to GitHub or share sessions.
+**Beta volunteers.** Use local or USB backups with Google disconnected. The standard package contains no OAuth client. Never request or share the JSON file, tokens or credentials.
 
-**Conservacion 02** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
+**Authorized maintainer only.** If a client is missing, choose **Settings → Google Drive → Import Google OAuth client** and select the original Desktop JSON without renaming it. Keep it out of packages for others. Updating under the same Windows user preserves profiles and the previously imported local client. If you change clients, authorize the same account again and verify the destination. In External/Testing, the Drive refresh token expires after 7 days.
+
+**Preparacion 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 
@@ -30,7 +32,7 @@ Back up PC game saves, including manually installed games. SavePhoenix works wit
 
 1. Extract the entire portable ZIP into a permanent folder and open **SavePhoenix.exe**. Keep the executable and bundled folders together; no separate Python installation is needed for the portable package.
 2. Create separate sample save and backup folders. Add them as a game, save two versions of a sample file, and try restoring the first version with the game closed. SavePhoenix keeps the previous folder beside the restored folder as `.previa-…`.
-3. Use a shared, offline-ready folder with Drive for desktop, or use direct Drive. Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Settings → Google Drive**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive on the first PC and link the backup through **Drive library** on the second. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+3. **Authorized maintainer only.** Choose either a shared offline-ready folder with Drive for desktop or direct Drive. The following sign-in steps apply to direct Drive only. Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Settings → Google Drive**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive on the first PC and link the backup through **Drive library** on the second. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
 
 Profiles are stored in local SQLite per Windows user/device; Drive roots are separate per Google account. Existing JSON profiles are imported once without altering the original file. Match logical location IDs across devices rather than list order. Old positional multi-location restores are blocked; a compatible single location is still supported. Select **Report a problem** in the app to open GitHub; do not attach private data.
 

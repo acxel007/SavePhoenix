@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Conservacion 02 · Windows x64
+# SavePhoenix · Beta privada - Preparacion 01 · Windows x64
 
-**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Conservacion02-Windows-x64.zip` e abra `SavePhoenix.exe`.
+**Esta branch contém código e guias.** O botão verde **Code → Download ZIP** baixa o código-fonte. Não há instalador público aqui. Para testar o aplicativo, extraia `SavePhoenix-BetaPrivada-Preparacion01-Windows-x64.zip` e abra `SavePhoenix.exe`.
 
 **Proteção das partidas.** Antes de importar ou restaurar, o SavePhoenix rejeita índices PG corrompidos ou duplicados e caminhos ambíguos. O limite de 16 MiB vale apenas para `index.json`. Se uma restauração em vários locais for interrompida, a recuperação verifica o registro, os destinos e as cópias anteriores antes de mover arquivos. Se a verificação falhar, mantenha o jogo fechado, preserve os arquivos e o registro e recupere o acesso a todos os locais antes de tentar novamente.
 
@@ -10,7 +10,9 @@ No Linux, com um jogo simulado em execução, as médias ficaram entre 0,29% e 0
 
 A validação física desta beta no Windows, no Legion Go e com USB e Drive reais ainda está pendente. Use dados fictícios. Para jogos fora do catálogo, use **+ Pasta** ou **+ Arquivos**.
 
-**Os backups locais funcionam sem o Google.** Apenas para o Drive, feche o aplicativo e reutilize em cada dispositivo a configuração local anterior em `app/credentials.desktop.json`. O pacote padrão não inclui um cliente pronto para convidados. Se faltar o arquivo, continue no modo local. Não envie o arquivo ao GitHub nem compartilhe sessões.
+**Voluntários da beta.** Usem cópias locais ou USB sem conectar o Google. O pacote padrão não inclui cliente OAuth. Não solicitem nem compartilhem o JSON, tokens ou credenciais.
+
+**Somente para o mantenedor autorizado.** Se faltar o cliente, escolha **Configurações → Google Drive → Importar cliente OAuth do Google** e selecione o JSON original para computador sem renomeá-lo. Não o inclua em pacotes para terceiros. A atualização no mesmo usuário do Windows preserva os perfis e o cliente local já importado. Se mudar de cliente, autorize novamente a mesma conta e confira o destino.
 
 [Roteiro PC ↔ Legion Go e USB em espanhol e inglês](docs/PRUEBAS.md)
 
@@ -66,4 +68,4 @@ Para consultar as instalações do catálogo, escolha **Buscar jogos instalados 
 
 Confira o caminho e a fonte oficial no painel de detalhes. Use **Revisar pasta** e confirme antes de salvar. A resposta padrão é **Não**. A busca não lê partidas nem inicia backup ou restauração. Para incluir apenas o progresso de Hades II, cancele e use **+ Arquivos**.
 
-Além de Stardew Valley e Factorio, Conservacion 02 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas ou jogos fora do catálogo, selecione manualmente o local correto.
+Além de Stardew Valley e Factorio, Preparacion 01 inclui Cyberpunk 2077, The Witcher 3, Hades II e Fallout 4. Os quatro novos jogos não estão no ZIP Feedback 01 já entregue. Confira os [AppIDs e as fontes](docs/GUIA.md). Hades II também pode guardar configurações e logs na pasta. Para Hades, pastas redirecionadas ou jogos fora do catálogo, selecione manualmente o local correto.
