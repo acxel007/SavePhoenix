@@ -230,22 +230,105 @@ def _publish_journal(marker, token, present):
         raise
 
 
-def restore_set(items, archive, files, before, guard):
+def physical_path(path):
+    """Pin each ancestor as well as the leaf. Only the leaf may be absent."""
+    chain = []
+    for p in (*reversed(path.parents), path):
+        st = _entry(p)
+        if st is None and p == path:
+            chain.append(None)
+        elif (not st or not st.st_ino or p.is_symlink()
+              or getattr(st, 'st_file_attributes', 0) & 1024):
+            raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
+        else:
+            chain.append((st.st_dev, st.st_ino))
+    return tuple(chain)
+
+
+def cleanup_stage(base, pin):
+    try:
+        if physical_path(base) == pin:
+            shutil.rmtree(base)
+    except (ValueError, OSError):
+        pass  # A displaced staging tree is not ours to remove.
+
+
+class ReviewedSwap:
+    """Track only our own renames after the last read-only remote check."""
+    def __init__(self, guard, items, stages, old):
+        self.guard = guard
+        self.paths = {}
+        self.changed = set()
+        self.marker = None
+        for (dest, kind), (stage, _), previous_path in zip(items, stages, old):
+            if _entry(previous_path) is not None:
+                raise FileExistsError()
+            for path in (dest, stage, previous_path):
+                self.paths[path] = self.state(path, kind)
+            if self.paths[previous_path][1][-1] is not None:
+                raise FileExistsError()
+
+    @staticmethod
+    def state(path, kind):
+        pin = physical_path(path)
+        contents = fingerprints([(path, kind)]) if pin[-1] is not None else None
+        return kind, pin, contents
+
+    def published(self, marker, expected):
+        self.marker = marker
+        self.record = self.state(marker, 'file')
+        if hash_file(marker) != hashlib.sha256(json.dumps(expected).encode()).hexdigest():
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+
+    def check(self, *, rollback=False):
+        if not rollback:
+            self.guard()
+        if self.marker and self.state(self.marker, 'file') != self.record:
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        for path, expected in self.paths.items():
+            kind, pin, _ = expected
+            if rollback and path not in self.changed and pin[-1] is not None:
+                continue
+            if self.state(path, kind) != expected:
+                raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+
+    def move(self, source, dest):
+        self.check()
+        kind, src, contents = self.paths[source]
+        _, target, _ = self.paths[dest]
+        if src[-1] is None or target[-1] is not None:
+            raise ValueError(tr('Falló la verificación.'))
+        source.rename(dest)
+        self.paths[dest] = kind, target[:-1] + (src[-1],), contents
+        self.paths[source] = kind, src[:-1] + (None,), None
+        self.changed.update((source, dest))
+
+
+def restore_set(items, archive, files, before, guard, *, precommit=None):
     """Stage on each destination volume, then journal one reversible transaction."""
     stages = []
+    pins = {}
     token = uuid.uuid4().hex[:16]
     marker = journal(items)
     try:
         for dest, kind in items:
             base = Path(tempfile.mkdtemp(dir=dest.parent, prefix='.savephoenix-stage-'))
+            if precommit:
+                pins[base] = physical_path(base)
             stages.append((base / 'item', kind))
             if kind == 'folder':
                 stages[-1][0].mkdir()
+                if precommit:
+                    pins[stages[-1][0]] = physical_path(stages[-1][0])
         for key in files:
             number, sep, rel = key.partition('/')
             if not sep or not number.isdecimal() or int(number) >= len(items):
                 raise ValueError(tr('Ruta no válida'))
             root, kind = stages[int(number)]
+            if precommit:
+                anchor = root if kind == 'folder' else root.parent
+                if physical_path(anchor) != pins[anchor]:
+                    raise ValueError(tr('Falló la verificación.'))
             if kind == 'file':
                 if rel != 'slot':
                     raise ValueError(tr('Ruta no válida'))
@@ -256,34 +339,63 @@ def restore_set(items, archive, files, before, guard):
                     raise ValueError(tr('Ruta no válida'))
                 out.parent.mkdir(parents=True, exist_ok=True)
             with archive.open('data/' + key) as src, out.open('xb') as dst:
+                if precommit and kind == 'file':
+                    pins[root] = physical_path(root)
                 shutil.copyfileobj(src, dst)
                 dst.flush()
                 os.fsync(dst.fileno())
+        swap = None
+        if precommit:
+            if any(physical_path(base) != pin for base, pin in pins.items()):
+                raise ValueError(tr('Falló la verificación.'))
+            swap = ReviewedSwap(guard, items, stages, [previous(p, token) for p, _ in items])
         if fingerprints(stages) != files or fingerprints(items) != before:
             raise ValueError(tr('Falló la verificación.'))
-        if guard:
+        if swap:
+            precommit()
+            swap.check()
+        elif guard:
             guard()
         present = [_entry(p) is not None for p, _ in items]
         if any(_entry(previous(p, token)) is not None for p, _ in items):
             raise FileExistsError()
         _publish_journal(marker, token, present)
+        if swap:
+            swap.published(marker, dict(token=token, present=present))
         try:
             for (p, _), (stage, _), exists in zip(items, stages, present):
-                if guard:
-                    guard()
-                if exists:
-                    p.rename(previous(p, token))
-                if stage.exists():
-                    stage.rename(p)
+                if swap:
+                    if exists:
+                        swap.move(p, previous(p, token))
+                    if swap.paths[stage][1][-1] is not None:
+                        swap.move(stage, p)
+                else:
+                    if guard:
+                        guard()
+                    if exists:
+                        p.rename(previous(p, token))
+                    if stage.exists():
+                        stage.rename(p)
+            if swap:
+                swap.check()
             marker.unlink()
         except Exception:
+            if swap:
+                swap.check(rollback=True)
             recover_set(items)
             raise
         return next((previous(p, token) for (p, _), exists in zip(items, present) if exists),
                     items[0][0].parent)
     finally:
         for stage, _ in stages:
-            shutil.rmtree(stage.parent, ignore_errors=True)
+            if precommit:
+                try:
+                    if _entry(stage) is None or physical_path(stage) == pins.get(stage):
+                        cleanup_stage(stage.parent, pins[stage.parent])
+                except (ValueError, OSError):
+                    pass
+            else:
+                shutil.rmtree(stage.parent, ignore_errors=True)
 
 
 def manual_data(g):

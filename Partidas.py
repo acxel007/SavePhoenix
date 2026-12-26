@@ -7,7 +7,7 @@ from typing import NamedTuple
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
-from ubicaciones import (check, roots, layout, source_files, fingerprints, validate_roots,
+from ubicaciones import (ReviewedSwap, physical_path, cleanup_stage, check, roots, layout, source_files, fingerprints, validate_roots,
                          recover_profile_set, restore_set, hash_file, manual_data, check_manual_tree, check_private_name)
 
 def manual_key(category,name):
@@ -870,9 +870,14 @@ def import_existing(g,source,applying,others,guard,snapshot):
     return previous
 
 
-def restore(g,p,manual=False,require_closed=None,clean=False):
+def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
     if require_closed: require_closed()
-    s,b=paths(g)
+    if precommit:
+        # Never recover a newly appeared journal during a reviewed operation.
+        s=Path(g['save'])
+        validate_roots(g)
+    else:
+        s,_=paths(g)
     check(p)
     before=local_files(g)
     if clean and before!=g.get('base',{}):
@@ -880,17 +885,19 @@ def restore(g,p,manual=False,require_closed=None,clean=False):
     with zipfile.ZipFile(p) as archive:
         files=verified_index(g,archive)['files']
         if layout(g)!=['/']:
-            old=restore_set(roots(g),archive,files,before,require_closed)
+            old=restore_set(roots(g),archive,files,before,require_closed,precommit=precommit)
             g.update(base=files,id=p.name)
             if manual:g['manual_restore']=True
             else:g.pop('manual_restore',None)
             return old
     stage=Path(tempfile.mkdtemp(prefix='.savephoenix-stage-',dir=s.parent))
+    pin=physical_path(stage) if precommit else None
     old=s.with_name(s.name+'.previa-'+uuid.uuid4().hex[:8])
     try:
         with zipfile.ZipFile(p) as z:
             _check_pg_members(z)  # The file may have changed since verification.
             for n,h in files.items():
+                if pin and physical_path(stage)!=pin:raise ValueError(tr('Falló la verificación.'))
                 dest=stage/n
                 if stage not in dest.resolve().parents: raise ValueError(n)
                 dest.parent.mkdir(parents=True,exist_ok=True)
@@ -898,15 +905,25 @@ def restore(g,p,manual=False,require_closed=None,clean=False):
                     shutil.copyfileobj(src,out)
                     out.flush()
                     os.fsync(out.fileno())
+        swap=None
+        if precommit:
+            if physical_path(stage)!=pin:raise ValueError(tr('Falló la verificación.'))
+            swap=ReviewedSwap(require_closed,roots(g),[(stage,'folder')],[old])
         if scan(stage)!=files or scan(s)!=before: raise ValueError(tr('Falló la verificación.'))
-        if require_closed: require_closed()
+        if swap:
+            precommit()
+            swap.check()
+        elif require_closed:require_closed()
         marker=write_restore_marker(s,old)
+        if swap:swap.published(marker,dict(previous=old.name))
         try:
-            s.rename(old)
+            move=swap.move if swap else Path.rename
+            move(s,old)
             fsync_directory(s.parent)
-            stage.rename(s)
+            move(stage,s)
             fsync_directory(s.parent)
         except Exception:
+            if swap:swap.check(rollback=True)
             recover_interrupted_restore(s)
             raise
         g.update(base=files,id=p.name)
@@ -917,7 +934,8 @@ def restore(g,p,manual=False,require_closed=None,clean=False):
         marker.unlink()
         return old
     finally:
-        if stage.exists(): shutil.rmtree(stage)
+        if pin:cleanup_stage(stage,pin)
+        elif stage.exists(): shutil.rmtree(stage)
 
 def begin_trial(g):
     if g.get('trial'): raise ValueError(tr('Ya hay una prueba activa.'))
@@ -1108,7 +1126,7 @@ def library_candidate(games,item,session,guard,*,manual=None):
 class LibraryReview(NamedTuple):
     inventory: dict
     checksum: str
-    targets: list
+    targets: dict
     before: dict
     summary: str
 
@@ -1121,10 +1139,8 @@ def review_library_version(games,item,session,guard,name,version):
     if version not in remote or g.get('id') not in remote:
         raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
     path=Path(g['cloud'])/version
-    targets=[]
-    for p in [path.parent,Path(g['exe']),*(p for p,_ in roots(g))]:
-        for parent in p.parents:check(parent)
-        targets.append((p,file_identity(p),file_identity(p.parent)))
+    targets={p:physical_path(p) for p in [path,Path(g['exe']),*(p for p,_ in roots(g))]}
+    targets.update((p,physical_path(p)) for _,p in source_files(roots(g)))
     index=verified_library_version(g,path,guard)
     before=local_files(g)
     return LibraryReview(remote,hash_file(path),targets,before,preview_changes(g,index,before))
@@ -1140,22 +1156,42 @@ def restore_library_version(games,item,session,guard,name,version,review):
         if review_library_version(games,item,session,guard,name,version)!=review:
             raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
     recheck()
-    prior=None
+    prior=prior_zip=None
     if before:
         # A separate verified ZIP, outside the top-level PG graph and sync glob.
         prior=Path(tempfile.mkdtemp(prefix='Previa-',dir=path.parent))
         sources=dict(source_files(roots(g)))
         if set(sources)!=set(before):raise ValueError(tr('Falló la verificación.'))
-        write_snapshot(g.copy(),prior,sources,before,None,None,guard)
+        prior_dir=physical_path(prior)
+        copy=g.copy()
+        write_snapshot(copy,prior,sources,before,None,None,guard)
+        if physical_path(prior)!=prior_dir:raise ValueError(tr('Falló la verificación.'))
+        prior_zip=prior/copy['id']
+        prior_pin=physical_path(prior_zip)
+        prior_hash=hash_file(prior_zip)
         recheck()
     def commit_guard():
-        check(path)
-        if hash_file(path)!=review.checksum:
-            raise ValueError(tr('Falló la verificación.'))
         guard()
+        for fixed in (path,Path(g['exe'])):
+            if physical_path(fixed)!=review.targets[fixed]:
+                raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+        if hash_file(path)!=review.checksum or (prior_zip and (
+                physical_path(prior_zip)!=prior_pin or hash_file(prior_zip)!=prior_hash)):
+            raise ValueError(tr('Falló la verificación.'))
         verify_game_closed(g)
+    def precommit():
+        # Last remote read. After journal publication only local guards run.
+        recheck()
+        commit_guard()
+        if prior_zip and verified_library_version(g,prior_zip,guard)['files']!=before:
+            raise ValueError(tr('Falló la verificación.'))
+        from ubicaciones import journal,location_rows
+        original=[(Path(r['path']),r['kind']) for r in location_rows(g)]
+        for marker in (restore_marker(Path(g['save'])),journal(roots(g)),journal(original)):
+            if physical_path(marker)[-1] is not None:
+                raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
     g['base']=before
-    old=restore(g,path,manual=True,require_closed=commit_guard,clean=True)
+    old=restore(g,path,manual=True,require_closed=commit_guard,clean=True,precommit=precommit)
     return g,prior or old
 
 
@@ -2214,10 +2250,14 @@ def _window(cfg,marker):
         ready_rows=[]
         controls_batch=[]
         busy=True
+        exporting=False
         cancel_export=threading.Event()
         def leave():
             if busy:
-                cancel_export.set()
+                if exporting:
+                    cancel_export.set()
+                else:
+                    note.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
                 return
             ready_rows.clear()
             controls_batch.clear()
@@ -2354,7 +2394,7 @@ def _window(cfg,marker):
                 if not msg.askyesno(tr('Restaurar esta versión'),detail+'\n'+question,default='no',parent=pane):
                     reload_library()
                     return
-                note.config(text=tr('Verificando respaldos…'))
+                note.config(text=tr('Restaurando…'))
                 library_job(lambda:restore_library_version(snapshot,item,session,guard,name,version,review),finish)
             library_job(lambda:review_library_version(snapshot,item,session,guard,name,version),confirm)
         def select_all():
@@ -2425,6 +2465,7 @@ def _window(cfg,marker):
         export.pack(side='right')
         ttk.Label(header,text=folder['name'],width=30).pack(side='left')
         def bulk(items,button):
+            nonlocal exporting
             from copy import deepcopy
             if busy:return
             try:alias=saved_name(owner)
@@ -2494,6 +2535,7 @@ def _window(cfg,marker):
                 if location:text+='\n'+str(Path(path)/'SavePhoenix'/location)
                 (msg.showinfo if ok else msg.showwarning)('SavePhoenix',text,parent=root)
             lock()
+            exporting=True
             cancel_export.clear()
             note.config(text=tr('Exportando…'))
             button.config(text=tr('Cancelar'),state='normal',command=cancel_export.set)
@@ -2570,6 +2612,7 @@ def _window(cfg,marker):
                     if not isinstance(value,tuple):
                         dest='\n'.join(str(p) for p,_ in roots(games[name]))
                         label.config(text=value+'\n'+tr('Destino actual: {name}').format(name=dest))
+                    ttk.Label(actions,text=tr('Se verifica antes de confirmar.'),wraplength=275).pack(anchor='e')
                     picker=ttk.Combobox(actions,state='readonly',width=36,values=[
                         version_date(v)+' · '+v[19:-4] for v in versions])
                     picker.current(0)

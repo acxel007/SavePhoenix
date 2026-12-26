@@ -630,6 +630,135 @@ class LibraryRestore(unittest.TestCase):
             with self.assertRaises(ValueError):app.review_library_version(*args)
         self.assertEqual(slot.read_text(),'latest')
 
+    def test_manual_does_not_recover_a_new_marker(self):
+        import json
+        g,slot,version=self.cached_versions()
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A',version)
+        review=app.review_library_version(*args)
+        restore=app.restore
+        marker=app.restore_marker(slot.parent)
+        contents=json.dumps({'previous':slot.parent.name+'.previa-12345678'})
+        def inject(*args,**kwargs):
+            marker.write_text(contents)
+            return restore(*args,**kwargs)
+        with patch.object(app,'restore',inject),self.assertRaises(ValueError):
+            app.restore_library_version(*args,review)
+        self.assertEqual(marker.read_text(),contents)
+        self.assertEqual(slot.read_text(),'latest')
+
+    def test_late_manual_changes(self):
+        for change in ('destination','parent','exe','cache','selected','prior_missing',
+                       'prior_corrupt','prior_replaced','remote','marker','stage','old'):
+            with self.subTest(change=change):
+                case=LibraryRestore()
+                case.setUp()
+                try:case.late_change(change)
+                finally:case.doCleanups()
+
+    def late_change(self,change):
+        import shutil
+        g,slot,version=self.cached_versions()
+        parent=slot.parent.with_name('dedicated')
+        parent.mkdir()
+        dest=parent/'save'
+        slot.parent.rename(dest)
+        slot=dest/'slot'
+        g['save']=str(dest)
+        cache=Path(g['cloud'])
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A',version)
+        review=app.review_library_version(*args)
+        original=shutil.copyfileobj
+        touched=[]
+        def inject(src,out,*a):
+            original(src,out,*a)
+            if '.savephoenix-stage-' not in str(getattr(out,'name','')):return
+            touched.append(True)
+            prior,=cache.glob('Previa-*/*.zip')
+            if change.startswith('prior'):
+                if change=='prior_missing':prior.unlink()
+                elif change=='prior_corrupt':prior.write_bytes(b'bad')
+                else:
+                    previous=prior.with_suffix('.hold')
+                    prior.rename(previous)
+                    shutil.copyfile(previous,prior)
+            elif change=='marker':app.restore_marker(dest).write_text('foreign')
+            elif change=='remote':
+                self.conn[0].archive('extra',version[:-14]+'0123456789.zip',
+                                     (cache/version).read_bytes(),g['key'],g['drive_folder'])
+            elif change=='parent':
+                moved=parent.with_name('other-parent')
+                parent.rename(moved)
+                parent.mkdir()
+                for child in moved.iterdir():child.rename(parent/child.name)
+            elif change=='old':
+                dest.with_name('save.previa-12345678').mkdir()
+            else:
+                p={'destination':dest,'exe':Path(g['exe']),
+                   'cache':cache,'selected':cache/version,'stage':Path(out.name).parent}[change]
+                old=p.with_name('displaced')
+                p.rename(old)
+                if old.is_dir():shutil.copytree(old,p)
+                else:shutil.copyfile(old,p)
+        with patch.object(shutil,'copyfileobj',inject), patch.object(app.uuid,'uuid4') as token:
+            token.return_value.hex='12345678'+'a'*24
+            with self.assertRaises((ValueError,OSError)):
+                app.restore_library_version(*args,review)
+        self.assertTrue(touched)
+        self.assertEqual(slot.read_text(),'latest')
+        self.assertEqual(g['id'],g['synced_id'])
+        if change=='marker':self.assertEqual(app.restore_marker(dest).read_text(),'foreign')
+        if change=='stage':self.assertTrue(list(parent.glob('.savephoenix-stage-*')))
+
+    def test_manual_multiple_transaction(self):
+        import ubicaciones
+        g=self.games['A']
+        dest=Path(g['save'])
+        extra=dest.parent/'other.sav'
+        g['locations']=[dict(path=str(dest),kind='folder',label='a'),
+                        dict(path=str(extra),kind='file',label='b')]
+        slot=dest/'slot'
+        slot.write_text('first')
+        extra.write_text('first')
+        g['id']=next(Path(g['cloud']).glob('PG-*.zip')).name
+        app.backup(g)
+        folders.sync(self.conn,g)
+        g.pop('pending_upload')
+        slot.write_text('later')
+        extra.write_text('later')
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A',g['id'])
+        review=app.review_library_version(*args)
+        marker=ubicaciones.journal(app.roots(g))
+        get=self.conn[0].get
+        def no_get_after_publish(*a,**kw):
+            self.assertFalse(marker.exists())
+            return get(*a,**kw)
+        rename=Path.rename
+        reached=[]
+        def fail(source,target):
+            if source==extra:
+                reached.append(slot.read_text())
+                raise OSError('blocked')
+            return rename(source,target)
+        with patch.object(self.conn[0],'get',no_get_after_publish):
+            with patch.object(Path,'rename',fail),self.assertRaises(OSError):
+                app.restore_library_version(*args,review)
+            self.assertEqual(reached,['first'])
+            self.assertFalse(marker.exists())
+            self.assertEqual([slot.read_text(),extra.read_text()],['later','later'])
+            def replace_second(source,target):
+                rename(source,target)
+                if target==dest and source.name=='item':
+                    rename(extra,extra.with_suffix('.hold'))
+                    extra.write_text('later')
+            with patch.object(Path,'rename',replace_second),self.assertRaises(ValueError):
+                app.restore_library_version(*args,review)
+            self.assertFalse(marker.exists())
+            self.assertEqual([slot.read_text(),extra.read_text()],['later','later'])
+            review=app.review_library_version(*args)
+            app.restore_library_version(*args,review)
+            self.assertEqual([slot.read_text(),extra.read_text()],['first','first'])
+            self.assertFalse(marker.exists())
+
     def test_cached_manual_tk(self):
         from test_main_window import descendants
         import gc
@@ -671,8 +800,23 @@ class LibraryRestore(unittest.TestCase):
             self.assertTrue(button('Seleccionar todos los listos').instate(['disabled']))
             self.assertTrue(button('Restaurar seleccionados').instate(['disabled']))
             self.assertTrue(button(action).winfo_viewable())
+            self.assertTrue(any(isinstance(w,ttk.Label) and w['text']==app.tr('Se verifica antes de confirmar.')
+                                for w in descendants(root)))
+            latest_zip=Path(g['cloud'])/latest
+            latest_zip.write_bytes(b'invalid')
+            button(action).invoke()
+            wait(lambda:button('Actualizar').instate(['!disabled']))
+            ask.assert_not_called()
+            latest_zip.write_bytes(original[latest])
+            button('Actualizar').invoke()
+            wait(lambda:button(action))
             slot.write_text('different')
             button(action).invoke()
+            pane=root.grab_current()
+            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+            self.assertTrue(pane.winfo_exists())
+            self.assertTrue(any(isinstance(w,ttk.Label) and 'transferencia en curso' in w['text']
+                                for w in descendants(pane)))
             wait(lambda:ask.called and button(action))
             self.assertEqual(slot.read_text(),'different')
             self.assertFalse(list(Path(g['cloud']).glob('Previa-*')))

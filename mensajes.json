@@ -3910,5 +3910,13 @@
     "de": "Schließe das Spiel. Daten an diesen Speicherorten ersetzen? Eine Sicherung des vorhandenen Spielstands wird vorher geprüft. Die Wiederherstellung erfolgt manuell.",
     "ja": "ゲームを終了してください。指定した場所のデータを置き換えますか？現在のセーブデータがあれば、先にバックアップを作成して検証します。手動復元になります。",
     "zh-CN": "请先关闭游戏。要替换这些位置的数据吗？如有当前进度，会先备份并验证。本次为手动恢复。"
+  },
+  "Se verifica antes de confirmar.": {
+    "en": "Verified before you confirm.",
+    "pt": "Verificação antes da confirmação.",
+    "fr": "Vérification avant confirmation.",
+    "de": "Prüfung vor der Bestätigung.",
+    "ja": "確認画面の前に検証します。",
+    "zh-CN": "确认前会先验证备份。"
   }
 }
