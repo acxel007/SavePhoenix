@@ -2,6 +2,7 @@ import idiomas
 from idiomas import tr
 import hashlib,json,os,re,shutil,subprocess,tempfile,uuid,zipfile,datetime,sys,time,queue,threading
 from pathlib import Path
+from typing import NamedTuple
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -330,7 +331,9 @@ def apply_ready(g,expected,guard):
 def preview(g,p):
     index=info(p)
     check_layout(g,index)
-    before=local_files(g)
+    return preview_changes(g,index,local_files(g))
+
+def preview_changes(g,index,before):
     files=index['files']
     locations='\n'.join(str(p) for p,_ in roots(g))
     return locations+'\n'+tr('Dispositivo {device} · {add} nuevos · {change} cambios · {remove} retirados').format(
@@ -1023,7 +1026,7 @@ def library_link(games,item,session,guard):
     return name,g,missing
 
 
-def library_candidate(games,item,session,guard):
+def library_inventory(games,item,session,guard):
     import drive_folders,nube
     from ubicaciones import journal,location_rows
     match=library_link(games,item,session,guard)
@@ -1063,23 +1066,97 @@ def library_candidate(games,item,session,guard):
         if not isinstance(index,dict) or index.get('game_key')!=key or nube._checksum(p)!=remote[p.name]:
             raise ValueError(tr('Falló la verificación.'))
     if not remote:raise ValueError(tr('Historial inválido.'))
-    if g.get('manual_restore'):
-        raise ValueError(tr('Restauración manual activa: al jugar se conserva tu elección.'))
-    p=next_archive(g,*archive_graph(copies),preview_only=True)
-    if not p and local_files(g)!=g.get('base',{}):
-        raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
-    current=tr('Sin versión nueva elegible. Ya tenés la última. Para volver a una anterior, revisá Historial.')
-    if not p:raise ValueError(current)
+    heads,nodes=archive_graph(copies)
+    if len(heads)!=1:
+        raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
+    return name,g,remote,heads,nodes
+
+
+def verified_library_version(g,p,guard):
     with zipfile.ZipFile(p) as archive:
         index=verified_index(g,archive)
-        if index.get('layout')!=layout(g):raise ValueError(tr('Revisá las ubicaciones y su orden.'))
+        if index.get('game_key')!=g['game_key'] or index.get('layout')!=layout(g):
+            raise ValueError(tr('Revisá las ubicaciones y su orden.'))
         for path,expected in index['files'].items():
             guard()
             with archive.open('data/'+path) as stream:
                 if hashlib.file_digest(stream,'sha256').hexdigest()!=expected:
                     raise ValueError(tr('Falló la verificación.'))
-        if index['files']==g.get('base'):raise ValueError(current)
+    return index
+
+
+def library_candidate(games,item,session,guard,*,manual=None):
+    inventory=library_inventory(games,item,session,guard)
+    if not inventory:return None
+    name,g,remote,heads,nodes=inventory
+    # A version picker is independent of batch eligibility. Its selection
+    # must pass full payload verification before confirmation is offered.
+    if manual is not None and g.get('id') in remote:
+        manual[name]=heads+sorted(set(remote)-set(heads),reverse=True)
+    if g.get('manual_restore'):
+        raise ValueError(tr('Restauración manual activa: al jugar se conserva tu elección.'))
+    p=next_archive(g,heads,nodes,preview_only=True)
+    if not p and local_files(g)!=g.get('base',{}):
+        raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
+    current=tr('Sin versión nueva elegible. La copia ya está en el historial.')
+    if not p:raise ValueError(current)
+    index=verified_library_version(g,p,guard)
+    if index['files']==g.get('base'):raise ValueError(current)
     return name,p.name,hash_file(p)
+
+
+class LibraryReview(NamedTuple):
+    inventory: dict
+    checksum: str
+    targets: list
+    before: dict
+    summary: str
+
+
+def review_library_version(games,item,session,guard,name,version):
+    inventory=library_inventory(games,item,session,guard)
+    if not inventory or inventory[0]!=name:
+        raise ValueError(tr('Historial inválido.'))
+    _,g,remote,_,_=inventory
+    if version not in remote or g.get('id') not in remote:
+        raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
+    path=Path(g['cloud'])/version
+    targets=[]
+    for p in [path.parent,Path(g['exe']),*(p for p,_ in roots(g))]:
+        for parent in p.parents:check(parent)
+        targets.append((p,file_identity(p),file_identity(p.parent)))
+    index=verified_library_version(g,path,guard)
+    before=local_files(g)
+    return LibraryReview(remote,hash_file(path),targets,before,preview_changes(g,index,before))
+
+
+def restore_library_version(games,item,session,guard,name,version,review):
+    # Operate on a detached profile. Only publish its new base after a successful swap.
+    g=games[name].copy()
+    path=Path(g['cloud'])/version
+    before=review.before
+    def recheck():
+        guard()
+        if review_library_version(games,item,session,guard,name,version)!=review:
+            raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+    recheck()
+    prior=None
+    if before:
+        # A separate verified ZIP, outside the top-level PG graph and sync glob.
+        prior=Path(tempfile.mkdtemp(prefix='Previa-',dir=path.parent))
+        sources=dict(source_files(roots(g)))
+        if set(sources)!=set(before):raise ValueError(tr('Falló la verificación.'))
+        write_snapshot(g.copy(),prior,sources,before,None,None,guard)
+        recheck()
+    def commit_guard():
+        check(path)
+        if hash_file(path)!=review.checksum:
+            raise ValueError(tr('Falló la verificación.'))
+        guard()
+        verify_game_closed(g)
+    g['base']=before
+    old=restore(g,path,manual=True,require_closed=commit_guard,clean=True)
+    return g,prior or old
 
 
 def monitor_supported():
@@ -2236,6 +2313,50 @@ def _window(cfg,marker):
                     retry_only(str(exc) if type(exc) is ValueError else unavailable)
             note.config(text=tr('Verificando respaldos…'))
             library_job(verify,finish)
+        def version_date(version):
+            stamp=version[3:18]
+            return f'{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]} {stamp[9:11]}:{stamp[11:13]}:{stamp[13:15]} UTC'
+        def manual_restore(item,name,version):
+            from copy import deepcopy
+            snapshot=deepcopy(games)
+            lock()
+            note.config(text=tr('Verificando respaldos…'))
+            def guard():
+                identity()
+                if games!=snapshot or db.load_games().get(name)!=snapshot[name]:
+                    raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+            def failed(exc):
+                text=reason(exc) if type(exc) is ValueError or isinstance(exc,zipfile.BadZipFile) else (
+                    unavailable if isinstance(exc,(ConnectionError,PermissionError)) else
+                    tr('Falló la restauración. Revisá el historial.'))
+                retry_only(text)
+            def finish(result):
+                nonlocal deferred_refresh
+                if isinstance(result,Exception):
+                    failed(result)
+                    return
+                profile,prior=result
+                deferred_refresh=True
+                ready.pop(name,None)
+                games[name].update(base=profile['base'],id=version,manual_restore=True)
+                try:
+                    save_settings()
+                    text=tr('Aplicado')
+                except Exception:
+                    text=tr('Aplicado, pero no se pudo guardar el perfil.')
+                retry_only(name+' · '+text+' · '+tr('Carpeta anterior en ')+str(prior))
+            def confirm(review):
+                if isinstance(review,Exception):
+                    failed(review)
+                    return
+                question=tr('Cerrá el juego. ¿Reemplazar los datos en estas ubicaciones? Se verificará una copia del progreso actual antes de reemplazarlo. La restauración será manual.')
+                detail=name+' · '+version_date(version)+'\n'+version+'\n'+review.summary
+                if not msg.askyesno(tr('Restaurar esta versión'),detail+'\n'+question,default='no',parent=pane):
+                    reload_library()
+                    return
+                note.config(text=tr('Verificando respaldos…'))
+                library_job(lambda:restore_library_version(snapshot,item,session,guard,name,version,review),finish)
+            library_job(lambda:review_library_version(snapshot,item,session,guard,name,version),confirm)
         def select_all():
             for var,*_ in ready_rows:var.set(True)
         def restore_selected(done):
@@ -2383,14 +2504,15 @@ def _window(cfg,marker):
             snapshot=deepcopy(games)
             output=[]
             for item in sorted(scan(),key=lambda entry:entry!=focus):
-                try:value=library_candidate(snapshot,item,session,identity)
+                manual={}
+                try:value=library_candidate(snapshot,item,session,identity,manual=manual)
                 except IncompleteLink as exc:
                     value=(tr('El ID del juego no coincide. Revisá el perfil original.')
                            if str(exc) in inferred_keys else exc.with_traceback(None))
                 except (ValueError,zipfile.BadZipFile,KeyError,OSError,TypeError,RuntimeError) as exc:
                     if isinstance(exc,PermissionError) or nube.login_failure(exc)=='authorization':raise
                     value=unavailable if isinstance(exc,ConnectionError) else reason(exc)
-                output.append((item,value))
+                output.append((item,value,manual))
             return output
         def render(found,prefix):
             if isinstance(found,Exception) or not found:
@@ -2402,12 +2524,12 @@ def _window(cfg,marker):
             except (OSError,sqlite3.Error,ValueError):
                 retry_only(prefix+unavailable)
                 return
-            items.extend(item for item,_ in found)
+            items.extend(item for item,_,_ in found)
             titles.update(item['name'].casefold() for item in items)
             export.config(state='normal')
             controls_batch.append(export)
             idle(prefix+tr('Solo se pueden marcar versiones nuevas verificadas. Steam solo sirve para avisos.'))
-            for item,value in found:
+            for item,value,manual in found:
                 row=ttk.Frame(rows,padding=(8,7))
                 row.pack(fill='x')
                 ttk.Separator(rows).pack(fill='x')
@@ -2421,7 +2543,7 @@ def _window(cfg,marker):
                 ttk.Label(heading,text=title,wraplength=185,font=arcade.HEAVY,foreground=arcade.TEXT).pack(anchor='w')
                 actions=ttk.Frame(row)
                 actions.pack(side='right')
-                label=ttk.Label(row,wraplength=400)
+                label=ttk.Label(row,wraplength=280 if manual else 400)
                 label.pack(side='left',anchor='w',fill='x',expand=True)
                 def action(text,command):
                     btn=ttk.Button(actions,text=text,command=command)
@@ -2429,9 +2551,7 @@ def _window(cfg,marker):
                     controls_batch.append(btn)
                 if isinstance(value,tuple):
                     dest='\n'.join(str(p) for p,_ in roots(games[value[0]]))
-                    stamp=value[1][3:18]
-                    date=f'{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]} {stamp[9:11]}:{stamp[11:13]} UTC'
-                    ttk.Label(heading,text=date).pack(anchor='w')
+                    ttk.Label(heading,text=version_date(value[1])).pack(anchor='w')
                     label.config(text=tr('Listo para restaurar')+'\n'+tr('Destino actual: {name}').format(name=dest),foreground=arcade.AQUA)
                     ready_rows.append((var,item,value,label))
                     controls_batch.append(box)
@@ -2444,6 +2564,19 @@ def _window(cfg,marker):
                     label.config(text=value or tr('Pendiente de configurar'))
                     if value is None:
                         action(tr('Vincular juego'),lambda x=item:link(x))
+                if manual:
+                    (name,versions),=manual.items()
+                    if name in inferred_keys:continue
+                    if not isinstance(value,tuple):
+                        dest='\n'.join(str(p) for p,_ in roots(games[name]))
+                        label.config(text=value+'\n'+tr('Destino actual: {name}').format(name=dest))
+                    picker=ttk.Combobox(actions,state='readonly',width=36,values=[
+                        version_date(v)+' · '+v[19:-4] for v in versions])
+                    picker.current(0)
+                    picker.pack(anchor='e')
+                    controls_batch.append(picker)
+                    action(tr('Restaurar esta versión'),lambda x=item,n=name,v=versions,c=picker:
+                           manual_restore(x,n,v[c.current()]))
                 if alerts:
                     action(tr('Steam opcional')+' · '+item.get('steam_id','AppID'),lambda x=item:associate(x))
             for title,action in [(tr('Seleccionar todos los listos'),select_all),(tr('Restaurar seleccionados'),measured('restore',restore_selected))]:

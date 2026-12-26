@@ -563,6 +563,145 @@ class LibraryRestore(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'cambios locales'):self.preview('A')
         self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in drive.calls))
 
+    def cached_versions(self):
+        g=self.games['A']
+        first=self.preview('A')[1]
+        app.apply_ready(g,first,lambda:None)
+        slot=Path(g['save'])/'slot'
+        slot.write_text('latest')
+        app.backup(g)
+        folders.sync(self.conn,g)
+        g.pop('pending_upload')
+        g['synced_id']=g['id']
+        self.conn[0].calls.clear()
+        return g,slot,first
+
+    def test_cached_manual_recheck_and_previous(self):
+        g,slot,first=self.cached_versions()
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A',first)
+        review=app.review_library_version(*args)
+        slot.write_text('unsaved')
+        with self.assertRaises(ValueError):app.restore_library_version(*args,review)
+        review=app.review_library_version(*args)
+        with patch.dict(g,drive_root='wrong'):
+            with self.assertRaises(ValueError):app.restore_library_version(*args,review)
+        with patch.dict(self.conn[1],permissionId='B'):
+            with self.assertRaises(ValueError):app.restore_library_version(*args,review)
+        with patch('vigilancia.snapshot',return_value={g['exe']:True}):
+            with self.assertRaises(ValueError):app.restore_library_version(*args,review)
+        with patch.object(app,'write_snapshot',side_effect=OSError('full')):
+            with self.assertRaises(OSError):app.restore_library_version(*args,review)
+        self.assertEqual(slot.read_text(),'unsaved')
+        rename=Path.rename
+        def fail_publish(source,target):
+            if target==slot.parent and source.name.startswith('.savephoenix-stage-'):
+                raise OSError('blocked')
+            return rename(source,target)
+        with patch.object(Path,'rename',fail_publish):
+            with self.assertRaises(OSError):app.restore_library_version(*args,review)
+        self.assertEqual(slot.read_text(),'unsaved')
+        self.assertEqual(g['id'],g['synced_id'])
+        self.assertFalse(app.restore_marker(slot.parent).exists())
+        archive=Path(g['cloud'])/first
+        import zipfile
+        archive.write_bytes(b'invalid')
+        with self.assertRaises(zipfile.BadZipFile):app.restore_library_version(*args,review)
+        self.assertEqual(slot.read_text(),'unsaved')
+
+    def test_cached_payload_and_conflict(self):
+        import zipfile
+        g,slot,first=self.cached_versions()
+        path=Path(g['cloud'])/first
+        duplicate=path.with_name(first[:-14]+'0123456789.zip')
+        duplicate.write_bytes(path.read_bytes())
+        drive=self.conn[0]
+        drive.archive('extra',duplicate.name,duplicate.read_bytes(),g['key'],g['drive_folder'])
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A',first)
+        with self.assertRaisesRegex(ValueError,'conflicto'):app.review_library_version(*args)
+        duplicate.unlink()
+        drive.entries.pop('extra')
+        tag,=[k for k,row in drive.entries.items() if row['name']==first]
+        with zipfile.ZipFile(path) as archive:metadata=archive.read('index.json')
+        for filename in ['data/slot','data/../slot']:
+            with zipfile.ZipFile(path,'w') as archive:
+                archive.writestr('index.json',metadata)
+                archive.writestr(filename,b'tampered')
+            drive.archive(tag,first,path.read_bytes(),g['key'],g['drive_folder'])
+            with self.assertRaises(ValueError):app.review_library_version(*args)
+        self.assertEqual(slot.read_text(),'latest')
+
+    def test_cached_manual_tk(self):
+        from test_main_window import descendants
+        import gc
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        g,slot,first=self.cached_versions()
+        latest=g['id']
+        self.assertNotIn('steam_id',g)
+        original={p.name:p.read_bytes() for p in app.history(g)}
+        db=ProfileDB()
+        name='NFS Most Wanted 2005'
+        db.save_games({name:g})
+        db.save_root('A','chosen','Demo')
+        db.remember_account('A')
+        db.library_seen('A',mark=True)
+        def button(text):
+            return next((w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']==text),None)
+        def wait(predicate):
+            end=time.monotonic()+5
+            while time.monotonic()<end:
+                root.update()
+                if predicate():return
+                time.sleep(.01)
+            self.fail([w['text'] for w in descendants(root) if isinstance(w,ttk.Label)])
+        action='Restaurar esta versión'
+        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+              patch('nube.credentials_path',return_value=Path(__file__)),
+              patch('nube.connect',return_value=self.conn),
+              patch.object(messagebox,'askyesno',side_effect=[False,True,True]) as ask,
+              patch.object(messagebox,'showerror') as error,
+              patch.object(app,'monitor_supported',return_value=False),
+              patch('first_use.pending',return_value=(False,False))):
+            app.main()
+            wait(lambda:any(isinstance(w,ttk.Label) and 'Google Drive conectado.' in w['text'] for w in descendants(root)))
+            button('Biblioteca de Drive').invoke()
+            wait(lambda:button(action))
+            self.assertTrue(button('Seleccionar todos los listos').instate(['disabled']))
+            self.assertTrue(button('Restaurar seleccionados').instate(['disabled']))
+            self.assertTrue(button(action).winfo_viewable())
+            slot.write_text('different')
+            button(action).invoke()
+            wait(lambda:ask.called and button(action))
+            self.assertEqual(slot.read_text(),'different')
+            self.assertFalse(list(Path(g['cloud']).glob('Previa-*')))
+            for i,version,expected in [(0,latest,'latest'),(1,first,'A')]:
+                if i:
+                    button('Actualizar').invoke()
+                    wait(lambda:button(action))
+                picker=next(w for w in descendants(root.grab_current()) if isinstance(w,ttk.Combobox))
+                self.assertEqual(len(picker['values']),2)
+                picker.current(i)
+                before=slot.read_text()
+                button(action).invoke()
+                wait(lambda:button('Actualizar').instate(['!disabled']))
+                self.assertIn(version,ask.call_args.args[1])
+                self.assertIn(g['save'],ask.call_args.args[1])
+                self.assertEqual(ask.call_args.kwargs['default'],'no')
+                self.assertEqual(slot.read_text(),expected)
+                saved=db.load_games()[name]
+                self.assertEqual(saved['id'],version)
+                self.assertTrue(saved['manual_restore'])
+                self.assertEqual(saved['synced_id'],latest)
+                self.assertNotIn('pending_upload',saved)
+                self.assertTrue(any(app.info(p)['files']=={'slot':app.digest(before.encode())}
+                                    for p in Path(g['cloud']).glob('Previa-*/*.zip')))
+            button('Cerrar').invoke()
+            error.assert_not_called()
+        self.assertEqual(original,{p.name:p.read_bytes() for p in app.history(g)})
+        self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in self.conn[0].calls))
+
     def test_new_id_with_identical_progress_is_not_selectable(self):
         g=self.games['A']
         app.apply_ready(g,self.preview('A')[1],lambda:None)

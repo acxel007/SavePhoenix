@@ -185,7 +185,7 @@ En Perfil 01, la fila se vuelve a comprobar en la misma ventana. Si falla la ver
 
 Si faltan descargas, cerrá la biblioteca y revisá el historial del juego. **Sincronizar y actualizar historial** puede descargar ZIP de Drive y subir ZIP locales. Usalo solo si querés ese intercambio. Si hay cambios locales o conflictos, conservá ambas versiones y revisá el historial antes de continuar.
 
-Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
+**Restaurar una sola partida.** Una casilla gris excluye el juego de la selección masiva de versiones nuevas. Tener el ZIP en Historial no garantiza que la partida activa coincida con él. Para un juego ya vinculado con el historial completo y sin conflictos, cerrá el juego, elegí la versión por fecha UTC e identificador (la última aparece primero) y pulsá **Restaurar esta versión**. Comprobá las rutas y los cambios antes de confirmar. Si hay progreso, se crea una copia verificada en una subcarpeta local `Previa-…` del historial, fuera de la sincronización. El juego conserva la elección manual. Cancelar no modifica las partidas. También podés consultar **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
 ### Avisos opcionales de Steam en Windows
 

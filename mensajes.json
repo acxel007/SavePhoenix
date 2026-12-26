@@ -3751,14 +3751,6 @@
     "ja": "ダウンロードが必要です。「同期して履歴を更新」ではローカルの ZIP もアップロードされる場合があります。",
     "zh-CN": "有备份需要下载。“同步并刷新历史记录”也可能上传本地 ZIP。"
   },
-  "Sin versión nueva elegible. Ya tenés la última. Para volver a una anterior, revisá Historial.": {
-    "en": "You already have the latest version. For an earlier one, check History.",
-    "pt": "Você já tem a versão mais recente. Para voltar a uma anterior, consulte o Histórico.",
-    "fr": "Vous avez déjà la dernière version. Pour revenir en arrière, consultez l’historique.",
-    "de": "Du hast bereits die neueste Version. Frühere Versionen findest du im Verlauf.",
-    "ja": "すでに最新版です。以前のバージョンに戻すには履歴を確認してください。",
-    "zh-CN": "已是最新版本。若要恢复早期版本，请查看历史记录。"
-  },
   "Estas son tus partidas guardadas en Google Drive. Elegí las que querés recuperar en esta PC.": {
     "en": "These are your saves in Google Drive. Choose which ones to restore on this PC.",
     "pt": "Estas são suas partidas salvas no Google Drive. Escolha quais recuperar neste PC.",
@@ -3894,5 +3886,29 @@
     "de": "Namen speichern",
     "ja": "名前を保存",
     "zh-CN": "保存名称"
+  },
+  "Sin versión nueva elegible. La copia ya está en el historial.": {
+    "en": "No newer version is eligible. The backup is already in History.",
+    "pt": "Nenhuma versão nova disponível. A cópia já está no histórico.",
+    "fr": "Aucune nouvelle version applicable. La sauvegarde est déjà dans l’historique.",
+    "de": "Keine neue Version verfügbar. Die Sicherung ist bereits im Verlauf.",
+    "ja": "適用できる新しいバージョンはありません。バックアップはすでに履歴にあります。",
+    "zh-CN": "没有可应用的新版本。备份已在历史记录中。"
+  },
+  "Restaurar esta versión": {
+    "en": "Restore this version",
+    "pt": "Restaurar esta versão",
+    "fr": "Restaurer cette version",
+    "de": "Diese Version wiederherstellen",
+    "ja": "このバージョンを復元",
+    "zh-CN": "恢复此版本"
+  },
+  "Cerrá el juego. ¿Reemplazar los datos en estas ubicaciones? Se verificará una copia del progreso actual antes de reemplazarlo. La restauración será manual.": {
+    "en": "Close the game. Replace the data at these locations? A backup of existing progress will be verified first. This is a manual restore.",
+    "pt": "Feche o jogo. Substituir os dados nestes locais? Uma cópia do progresso existente será verificada antes. A restauração será manual.",
+    "fr": "Fermez le jeu. Remplacer les données à ces emplacements ? Une sauvegarde de la progression existante sera vérifiée au préalable. La restauration sera manuelle.",
+    "de": "Schließe das Spiel. Daten an diesen Speicherorten ersetzen? Eine Sicherung des vorhandenen Spielstands wird vorher geprüft. Die Wiederherstellung erfolgt manuell.",
+    "ja": "ゲームを終了してください。指定した場所のデータを置き換えますか？現在のセーブデータがあれば、先にバックアップを作成して検証します。手動復元になります。",
+    "zh-CN": "请先关闭游戏。要替换这些位置的数据吗？如有当前进度，会先备份并验证。本次为手动恢复。"
   }
 }

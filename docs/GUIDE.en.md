@@ -176,7 +176,7 @@ In Perfil 01 the row is rechecked in place. If verification fails, address the i
 
 If downloads are missing, close the library and check the game history. **Sync and refresh history** can download ZIPs from Drive and upload local ZIPs. Use it only if you want that exchange. If local progress changed or versions conflict, keep both versions and review the history before continuing.
 
-A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
+**Restore one game.** A disabled checkbox excludes the game from bulk restoration of new versions. Having the ZIP in History does not guarantee that your active save matches it. For a linked game with complete, conflict-free history, close the game, choose a version by UTC date and ID (latest first) and select **Restore this version**. Review the paths and changes before confirming. Existing progress is backed up and verified in a local `Previa-…` subfolder of the history folder, outside SavePhoenix sync. The game keeps your manual choice. Canceling leaves saves untouched. You can also review **History**. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
 
 ### Optional Steam alerts on Windows
 
