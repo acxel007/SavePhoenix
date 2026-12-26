@@ -1,0 +1,179 @@
+from contextlib import nullcontext
+import gc
+import os
+from pathlib import Path
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import ttk, messagebox
+import unittest
+from unittest.mock import patch
+
+import idiomas
+import inicio_windows as start
+import Partidas
+from test_main_window import descendants
+
+
+class Registry:
+    HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, REG_BINARY = range(5)
+
+    def __init__(self):
+        self.values = {}
+        self.writes = []
+        self.fail_read = False
+
+    def OpenKey(self, hive, key, reserved, access):
+        assert hive == self.HKEY_CURRENT_USER
+        if key not in self.values:
+            raise FileNotFoundError()
+        return nullcontext(key)
+
+    def CreateKeyEx(self, hive, key, reserved, access):
+        assert key == start.RUN
+        self.values.setdefault(key, None)
+        return self.OpenKey(hive, key, reserved, access)
+
+    def QueryValueEx(self, key, name):
+        assert name == 'PartidasPG'
+        if self.fail_read:
+            self.fail_read = False
+            raise PermissionError()
+        if not self.values[key]:
+            raise FileNotFoundError()
+        return self.values[key]
+
+    def SetValueEx(self, key, name, reserved, kind, value):
+        assert key == start.RUN and name == 'PartidasPG'
+        self.writes.append(value)
+        self.values[key] = (value, kind)
+
+    def DeleteValue(self, key, name):
+        assert key == start.RUN and name == 'PartidasPG'
+        self.writes.append(None)
+        self.values[key] = None
+
+
+class Startup(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='Área de prueba ')
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.launcher = self.home/'SavePhoenix.exe'
+        self.launcher.touch()
+        for path in (self.home/'runtime'/'pythonw.exe', self.home/'app'/'boot_savephoenix.py'):
+            path.parent.mkdir()
+            path.touch()
+        self.reg = Registry()
+        self.cmd = f'"{self.launcher}" --minimized'
+        ctx = patch.dict(os.environ, SAVEPHOENIX_PORTABLE_HOME=tmp.name, HOME=tmp.name, LOCALAPPDATA=tmp.name)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def read(self):
+        return start.inspect(self.reg)
+
+    def test_roundtrip_and_stale_confirmation(self):
+        off = self.read()
+        self.assertEqual(off, start.State('off', self.cmd))
+        start.apply(off, self.reg)
+        self.assertEqual(self.read().status, 'registered')
+        with self.assertRaises(OSError):
+            start.apply(off, self.reg)
+        start.apply(self.read(), self.reg)
+        self.assertEqual(self.read(), off)
+        self.assertEqual(self.reg.writes, [self.cmd, None])
+
+    def test_missing_launcher_and_pythonw(self):
+        boot = self.home/'app'/'boot_savephoenix.py'
+        boot.unlink()
+        self.assertEqual(self.read().status, 'unavailable')
+        boot.touch()
+        self.launcher.unlink()
+        self.assertEqual(self.read().status, 'unavailable')
+        del os.environ['SAVEPHOENIX_PORTABLE_HOME']
+        with patch.object(sys, 'executable', str(self.home/'python.exe')):
+            self.assertEqual(self.read().status, 'unavailable')
+            (self.home/'pythonw.exe').touch()
+            self.assertIn('Partidas.py', self.read().command)
+
+    def test_repair_only_exact_missing_command(self):
+        old = r'"C:\Old folder\SavePhoenix.exe" --minimized'
+        for bad in ('other.exe',old+' extra',r'C:\Other.exe --minimized'):
+            self.reg.values[start.RUN] = (bad, self.reg.REG_SZ)
+            self.assertEqual(self.read().status, 'foreign')
+        self.reg.values[start.RUN] = (old, self.reg.REG_SZ)
+        with patch.object(Path, 'stat', return_value=None), patch.object(start,'command',return_value=self.cmd):
+            self.assertEqual(self.read().status,'foreign')
+        with patch.object(Path, 'stat', side_effect=FileNotFoundError), patch.object(start,'command',return_value=self.cmd):
+            self.assertEqual(self.read().status, 'moved')
+            start.apply(self.read(), self.reg)
+        self.assertEqual(self.reg.writes,[self.cmd])
+
+    def test_approval_never_written(self):
+        start.apply(self.read(), self.reg)
+        for data, status in [(bytes([3])+bytes(11),'blocked'),(b'?','unknown'),(bytes([2])+bytes(11),'registered')]:
+            self.reg.values[start.APPROVED] = (data, self.reg.REG_BINARY)
+            self.assertEqual(self.read().status, status)
+            if status != 'registered':
+                with self.assertRaises(OSError):
+                    start.apply(self.read(), self.reg)
+        self.assertEqual(self.reg.writes,[self.cmd])
+
+    def test_permissions_and_readback(self):
+        with patch.object(self.reg,'OpenKey',side_effect=PermissionError):
+            self.assertEqual(self.read().status,'error')
+        with patch.object(self.reg,'CreateKeyEx',side_effect=PermissionError), self.assertRaises(PermissionError):
+            start.apply(self.read(), self.reg)
+        write = self.reg.SetValueEx
+        def fail(*args):
+            write(*args)
+            self.reg.fail_read = True
+        with patch.object(self.reg,'SetValueEx',side_effect=fail), self.assertRaises(OSError):
+            start.apply(self.read(), self.reg)
+        self.assertEqual(self.read().status,'off')
+        def concurrent(*args):
+            self.reg.values[start.RUN] = ('other.exe', self.reg.REG_SZ)
+        with patch.object(self.reg,'SetValueEx',side_effect=concurrent), self.assertRaises(OSError):
+            start.apply(self.read(), self.reg)
+        self.assertEqual(self.read().status,'foreign')
+
+    def test_empty_settings(self):
+        inspect, apply = start.inspect, start.apply
+        def fake(reg=None):
+            return inspect(self.reg)
+        for lang in ('es','en','pt','de','fr','ja','zh-CN'):
+            try: root = tk.Tk()
+            except tk.TclError as exc: self.skipTest(str(exc))
+            with (self.subTest(lang=lang), patch.object(Path,'home',return_value=self.home),
+                  patch.object(idiomas,'current',lang),patch.object(idiomas,'settings',self.home/'lang'),
+                  patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+                  patch('nube.credentials_path',return_value=self.home/'absent'),
+                  patch('first_use.pending',return_value=(False,False)),patch.object(Partidas,'monitor_supported',return_value=False),
+                  patch.object(start,'inspect',fake),patch.object(start,'apply',lambda state:apply(state,self.reg)),
+                  patch.object(messagebox,'showinfo'),patch.object(messagebox,'askyesno',side_effect=[False,True,True]) as ask):
+                Partidas.main()
+                root.update()
+                def button(parent,key):
+                    return next(w for w in descendants(parent) if isinstance(w,ttk.Button)
+                                and w.cget('text').startswith(idiomas.tr(key)))
+                errors = []
+                def check():
+                    pane = root.grab_current()
+                    try:
+                        b = button(pane,'Inicio con Windows')
+                        self.assertTrue(b.winfo_viewable())
+                        self.assertLessEqual(pane.winfo_rooty()+pane.winfo_height(),pane.winfo_screenheight())
+                        for label in ('Desactivado','Registrado','Desactivado'):
+                            b.invoke()
+                            self.assertIn(idiomas.tr(label),b.cget('text'))
+                            self.assertEqual(ask.call_args.kwargs['default'],'no')
+                    except Exception as exc: errors.append(exc)
+                    finally: pane.destroy()
+                root.after(80,check)
+                button(root,'Configuración').invoke()
+                self.assertFalse(errors,errors)
+                self.assertEqual(self.reg.writes,[self.cmd,None])
+                self.reg.writes.clear()
+            root.destroy()
+            gc.collect()

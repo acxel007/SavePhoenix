@@ -199,7 +199,7 @@ class ManualData(unittest.TestCase):
                 g=db.load_games()[category]
                 self.assertEqual(g['category'],category)
                 self.assertFalse(g.get('exe') or g.get('observe') or g.get('account'))
-                for label in ['Sincronizar y actualizar historial','Alternar inicio con Windows','Copia externa al cerrar']:
+                for label in ['Sincronizar y actualizar historial','Copia externa al cerrar']:
                     self.assertTrue(button(label).instate(['disabled']))
                 invoke('Respaldar ahora')
                 path.write_text('second')

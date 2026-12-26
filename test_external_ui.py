@@ -68,17 +68,7 @@ class ExternalLaunchUI(unittest.TestCase):
                 prefs=ProfileDB(legacy_path=cfg).load_games()['Demo']
                 self.assertTrue(prefs['observe'])
                 self.assertEqual(prefs['exe'],str(exe.resolve()))
-                # Exercise the reversible startup command without touching HKCU.
-                registry=MagicMock()
-                registry.QueryValueEx.side_effect=[FileNotFoundError(),('existing',1)]
-                with patch.dict('sys.modules',winreg=registry), patch.dict('os.environ',SAVEPHOENIX_PORTABLE_HOME=str(home)):
-                    (home/'SavePhoenix.exe').touch()
-                    buttons['Alternar inicio con Windows']()
-                    command=registry.SetValueEx.call_args.args[-1]
-                    self.assertIn('SavePhoenix.exe',command)
-                    self.assertTrue(command.endswith('--minimized'))
-                    buttons['Alternar inicio con Windows']()
-                    self.assertEqual('PartidasPG',registry.DeleteValue.call_args.args[-1])
+                self.assertNotIn('Alternar inicio con Windows',buttons)
                 # Launch the application outside SavePhoenix.
                 running[0]=True
                 callbacks[-1]()

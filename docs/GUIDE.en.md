@@ -45,7 +45,9 @@ For games, choose **Add → Add game**.
 
 Extract the entire Windows x64 portable ZIP into a permanent folder. Run **SavePhoenix.exe**. Keep the executable together with the `runtime` and `app` folders. Python is bundled. GitHub’s source ZIP is for development.
 
-Choose Spanish, English, Brazilian Portuguese, French, German, Simplified Chinese or Japanese at the top right. **Medium window** restores the desktop layout. **F11** toggles full screen and **Escape** exits it. Minimize the window to keep monitoring. Toggle Windows startup to run minimized at sign-in. Toggle it again to turn it off before moving the application.
+Choose Spanish, English, Brazilian Portuguese, French, German, Simplified Chinese or Japanese at the top right. **Medium window** restores the desktop layout. **F11** toggles full screen and **Escape** exits it. Minimize the window to keep monitoring. Under **Settings → Windows startup**, confirm the path to start minimized at sign-in for your user, even without games. You can also disable it there or repair an outdated path after moving the entire portable folder.
+
+**Registered** confirms the saved command. To test actual startup, check **Windows Settings → Apps → Startup**, close SavePhoenix, restart Windows and sign in. Check that it appears minimized. If Windows disabled the entry, enable it there. For an unknown entry, check for another installation. SavePhoenix leaves it untouched.
 
 Close Beta 06 before upgrading. Back up your real saves and keep a private copy of `%USERPROFILE%\.partidas-pg.json`. Settings remain local to each PC. Never synchronize this file or the app directory.
 

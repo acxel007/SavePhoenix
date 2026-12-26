@@ -463,14 +463,6 @@
     "zh-CN": "设备别名",
     "ja": "デバイスの別名"
   },
-  "Alternar inicio con Windows": {
-    "en": "Toggle launch at startup",
-    "pt": "Alternar início com o Windows",
-    "fr": "Lancement avec Windows",
-    "de": "Autostart ein/aus",
-    "zh-CN": "切换开机自启",
-    "ja": "自動起動の切り替え"
-  },
   "Aplicación": {
     "en": "Application",
     "pt": "Aplicativo",
@@ -1734,22 +1726,6 @@
     "de": "Gib die numerische Steam-AppID für diese Sicherung ein.",
     "zh-CN": "请输入此备份对应的 Steam AppID（纯数字）。",
     "ja": "このバックアップの Steam AppID を数字で入力してください。"
-  },
-  "Inicio con Windows activado.": {
-    "en": "Launch at Windows startup enabled.",
-    "pt": "Início com o Windows ativado.",
-    "fr": "Lancement avec Windows activé.",
-    "de": "Autostart mit Windows aktiviert.",
-    "zh-CN": "已启用 Windows 开机自启。",
-    "ja": "Windows 起動時の自動起動を有効にしました。"
-  },
-  "Inicio con Windows desactivado.": {
-    "en": "Launch at Windows startup disabled.",
-    "pt": "Início com o Windows desativado.",
-    "fr": "Lancement avec Windows désactivé.",
-    "de": "Autostart mit Windows deaktiviert.",
-    "zh-CN": "已关闭 Windows 开机自启。",
-    "ja": "Windows 起動時の自動起動を無効にしました。"
   },
   "Juego": {
     "en": "Game",
@@ -3918,5 +3894,117 @@
     "de": "Prüfung vor der Bestätigung.",
     "ja": "確認画面の前に検証します。",
     "zh-CN": "确认前会先验证备份。"
+  },
+  "Inicio con Windows": {
+    "en": "Windows startup",
+    "pt": "Início com o Windows",
+    "fr": "Démarrage avec Windows",
+    "de": "Windows-Autostart",
+    "zh-CN": "Windows 启动项",
+    "ja": "Windows 自動起動"
+  },
+  "Registrado": {
+    "en": "Registered",
+    "pt": "Registrado",
+    "fr": "Enregistré",
+    "de": "Eingetragen",
+    "zh-CN": "已注册",
+    "ja": "登録済み"
+  },
+  "Ruta obsoleta": {
+    "en": "Outdated path",
+    "pt": "Caminho antigo",
+    "fr": "Chemin obsolète",
+    "de": "Veralteter Pfad",
+    "zh-CN": "路径已过期",
+    "ja": "古いパス"
+  },
+  "Bloqueado por Windows": {
+    "en": "Disabled by Windows",
+    "pt": "Bloqueado pelo Windows",
+    "fr": "Bloqué par Windows",
+    "de": "Von Windows blockiert",
+    "zh-CN": "Windows 已禁用",
+    "ja": "Windows で無効"
+  },
+  "No verificado": {
+    "en": "Unverified",
+    "pt": "Não verificado",
+    "fr": "Non vérifié",
+    "de": "Ungeprüft",
+    "zh-CN": "未验证",
+    "ja": "未確認"
+  },
+  "Entrada desconocida": {
+    "en": "Unknown entry",
+    "pt": "Entrada desconhecida",
+    "fr": "Entrée inconnue",
+    "de": "Unbekannter Eintrag",
+    "zh-CN": "未知启动项",
+    "ja": "不明な項目"
+  },
+  "No disponible": {
+    "en": "Unavailable",
+    "pt": "Indisponível",
+    "fr": "Indisponible",
+    "de": "Nicht verfügbar",
+    "zh-CN": "不可用",
+    "ja": "利用不可"
+  },
+  "Error de registro": {
+    "en": "Registry error",
+    "pt": "Erro no registro",
+    "fr": "Erreur de registre",
+    "de": "Registrierungsfehler",
+    "zh-CN": "注册表错误",
+    "ja": "レジストリ エラー"
+  },
+  "¿Activar el inicio minimizado al iniciar sesión con este usuario?": {
+    "en": "Start minimized when this user signs in?",
+    "pt": "Iniciar minimizado ao entrar com este usuário?",
+    "fr": "Démarrer en mode réduit à la connexion de cet utilisateur ?",
+    "de": "Bei Anmeldung dieses Benutzers minimiert starten?",
+    "zh-CN": "此用户登录时最小化启动吗？",
+    "ja": "このユーザーのサインイン時に最小化して起動しますか？"
+  },
+  "¿Desactivar el inicio automático para este usuario?": {
+    "en": "Turn off startup for this user?",
+    "pt": "Desativar o início automático para este usuário?",
+    "fr": "Désactiver le démarrage automatique pour cet utilisateur ?",
+    "de": "Autostart für diesen Benutzer deaktivieren?",
+    "zh-CN": "为此用户关闭自动启动吗？",
+    "ja": "このユーザーの自動起動を無効にしますか？"
+  },
+  "¿Reparar el inicio minimizado usando esta copia de SavePhoenix?": {
+    "en": "Repair minimized startup using this copy of SavePhoenix?",
+    "pt": "Reparar o início minimizado usando esta cópia do SavePhoenix?",
+    "fr": "Réparer le démarrage en mode réduit avec cette copie de SavePhoenix ?",
+    "de": "Minimierten Autostart mit dieser Kopie von SavePhoenix reparieren?",
+    "zh-CN": "使用此 SavePhoenix 副本修复最小化启动吗？",
+    "ja": "この SavePhoenix で最小化起動の設定を修復しますか？"
+  },
+  "Revisá Configuración de Windows → Aplicaciones → Inicio. Cerrá SavePhoenix y reiniciá Windows para comprobar el resultado.": {
+    "en": "Check Windows Settings → Apps → Startup. Close SavePhoenix and restart Windows to verify the result.",
+    "pt": "Confira Configurações do Windows → Aplicativos → Inicialização. Feche o SavePhoenix e reinicie o Windows para verificar.",
+    "fr": "Vérifiez Paramètres Windows → Applications → Démarrage. Fermez SavePhoenix et redémarrez Windows pour vérifier.",
+    "de": "Windows-Einstellungen → Apps → Autostart prüfen. SavePhoenix schließen und Windows zur Kontrolle neu starten.",
+    "zh-CN": "请检查 Windows 设置 → 应用 → 启动。关闭 SavePhoenix 并重启 Windows 以确认结果。",
+    "ja": "Windows の設定 → アプリ → スタートアップを確認してください。SavePhoenix を閉じ、Windows を再起動して結果を確認してください。"
+  },
+  "Se requiere Windows y un lanzador válido en una ruta corta y permanente.": {
+    "en": "Requires Windows and a valid launcher in a short, permanent path.",
+    "pt": "Requer Windows e um inicializador válido em um caminho curto e permanente.",
+    "fr": "Windows et un lanceur valide dans un chemin court et permanent sont requis.",
+    "de": "Windows und ein gültiges Startprogramm unter einem kurzen, dauerhaften Pfad erforderlich.",
+    "zh-CN": "需要 Windows 和位于较短固定路径中的有效启动器。",
+    "ja": "Windows と、短い固定パスにある有効なランチャーが必要です。"
+  },
+  "No se pudo verificar el cambio. Revisá los permisos y volvé a abrir Configuración.": {
+    "en": "Could not verify the change. Check permissions and reopen Settings.",
+    "pt": "Não foi possível verificar a alteração. Confira as permissões e reabra Configurações.",
+    "fr": "Modification non vérifiée. Vérifiez les autorisations et rouvrez les paramètres.",
+    "de": "Änderung nicht bestätigt. Berechtigungen prüfen und Einstellungen erneut öffnen.",
+    "zh-CN": "无法验证更改。请检查权限并重新打开设置。",
+    "ja": "変更を確認できません。権限を確認し、設定を開き直してください。"
   }
 }

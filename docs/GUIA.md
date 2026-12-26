@@ -45,7 +45,9 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 Extraé **todo** el ZIP portable de Windows x64 en una ubicación permanente de cada equipo. Abrí **SavePhoenix.exe**. Mantené juntas las carpetas `app`, `runtime` y el ejecutable. No necesitás instalar Python. El ZIP de código de GitHub sirve para desarrollar y compilar.
 
-Elegí arriba a la derecha entre español, inglés, portugués de Brasil, francés, alemán, chino simplificado y japonés. **Ventana media** vuelve a la vista de escritorio. **F11** alterna pantalla completa y **Esc** sale de ella. **Minimizar** deja activo el monitor. Para que arranque minimizado al iniciar sesión, usá **Alternar inicio con Windows**. Volvé a pulsarlo para desactivarlo. Desactivalo antes de mover la aplicación.
+Elegí arriba a la derecha entre español, inglés, portugués de Brasil, francés, alemán, chino simplificado y japonés. **Ventana media** vuelve a la vista de escritorio. **F11** alterna pantalla completa y **Esc** sale de ella. **Minimizar** deja activo el monitor. En **Configuración → Inicio con Windows**, confirmá la ruta para iniciar minimizado con tu usuario, incluso sin juegos. Desde ahí podés desactivarlo o reparar una ruta obsoleta si moviste la carpeta completa del portable.
+
+**Registrado** confirma el comando guardado. Para comprobar el inicio real, revisá **Configuración de Windows → Aplicaciones → Inicio**, cerrá SavePhoenix, reiniciá Windows e iniciá sesión. Comprobá que aparece minimizado. Si Windows bloqueó la entrada, habilitala allí. Si la entrada es desconocida, revisá si tenés otra instalación. SavePhoenix no la sustituye.
 
 Si venís de Beta 06, cerrá la anterior antes de abrir esta. Al iniciar por primera vez se importan los perfiles de `%USERPROFILE%\.partidas-pg.json` a SQLite sin cambiar el JSON original. Conservá una copia privada de ese archivo y de tus partidas. La configuración es local en cada equipo. No sincronices ese archivo ni la carpeta del programa.
 

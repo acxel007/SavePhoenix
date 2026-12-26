@@ -1573,6 +1573,36 @@ def _window(cfg,marker):
             toggle.pack(fill='x',pady=(6,0))
             show_toggle()
             ttk.Label(panel,wraplength=490,text=tr('Te avisa al instalar un juego de Steam con respaldo asociado en esta carpeta. Podés respaldar sin Steam. No restaura partidas automáticamente.')).pack(anchor='w',pady=3)
+        import inicio_windows as startup
+        title=tr('Inicio con Windows')
+        states={'off':tr('Desactivado'),'registered':tr('Registrado'),'moved':tr('Ruta obsoleta'),
+                'blocked':tr('Bloqueado por Windows'),'unknown':tr('No verificado'),
+                'foreign':tr('Entrada desconocida'),'unavailable':tr('No disponible'),'error':tr('Error de registro')}
+        questions={'off':tr('¿Activar el inicio minimizado al iniciar sesión con este usuario?'),
+                   'registered':tr('¿Desactivar el inicio automático para este usuario?'),
+                   'moved':tr('¿Reparar el inicio minimizado usando esta copia de SavePhoenix?')}
+        help_text=tr('Revisá Configuración de Windows → Aplicaciones → Inicio. Cerrá SavePhoenix y reiniciá Windows para comprobar el resultado.')
+        def refresh_start():
+            state=startup.inspect()
+            start.config(text=title+' · '+states[state.status])
+            return state
+        def configure_start():
+            state=refresh_start()
+            if state.status=='unavailable':
+                return msg.showinfo(title,tr('Se requiere Windows y un lanzador válido en una ruta corta y permanente.'),parent=pane)
+            if state.status in questions:
+                if not msg.askyesno(title,questions[state.status]+'\n\n'+state.command,parent=pane,default='no'):
+                    return
+                try:
+                    startup.apply(state)
+                except OSError:
+                    refresh_start()
+                    return msg.showwarning(title,tr('No se pudo verificar el cambio. Revisá los permisos y volvé a abrir Configuración.'),parent=pane)
+                state=refresh_start()
+            msg.showinfo(title,states[state.status]+'\n\n'+help_text,parent=pane)
+        start=ttk.Button(panel,command=configure_start)
+        start.pack(fill='x',pady=(6,0))
+        refresh_start()
         ttk.Button(panel,text=tr('Condiciones y privacidad beta'),command=lambda:select('terms')).pack(fill='x',pady=(6,0))
         ttk.Button(panel,text=tr('Tutorial'),command=lambda:select('tour')).pack(fill='x',pady=(6,0))
         ttk.Button(panel,text=tr('Métricas locales'),command=lambda:privacy(pane)).pack(fill='x',pady=(8,0))
@@ -2009,25 +2039,6 @@ def _window(cfg,marker):
         if not g.get('exe'):
             prompt+='\n'+tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')
         return msg.askyesno(title,prompt,parent=root,default='no')
-    def startup():
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run',0,winreg.KEY_SET_VALUE|winreg.KEY_QUERY_VALUE) as k:
-            try:winreg.QueryValueEx(k,'PartidasPG')
-            except FileNotFoundError:
-                portable=os.environ.get('SAVEPHOENIX_PORTABLE_HOME')
-                launcher=Path(portable)/'SavePhoenix.exe' if portable else None
-                if launcher and launcher.is_file():
-                    args=[str(launcher),'--minimized']
-                elif getattr(sys,'frozen',False):
-                    args=[sys.executable,'--minimized']
-                else:
-                    args=[str(Path(sys.executable).with_name('pythonw.exe')),str(Path(__file__).resolve()),'--minimized']
-                cmd=subprocess.list2cmdline(args)
-                winreg.SetValueEx(k,'PartidasPG',0,winreg.REG_SZ,cmd)
-                status.config(text=tr('Inicio con Windows activado.'))
-            else:
-                winreg.DeleteValue(k,'PartidasPG')
-                status.config(text=tr('Inicio con Windows desactivado.'))
     def trial():
         if upload_job:raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         g=game()
@@ -3247,7 +3258,6 @@ def _window(cfg,marker):
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     library_btn=button('Biblioteca de Drive',library,ui.side,standalone=True)
-    game_only.append(button('Alternar inicio con Windows',startup,ui.side))
     button('Reportar fallo',report,ui.side)
     button('Ventana media',ui.medium,ui.top)
     button('Pantalla completa · F11',ui.toggle,ui.top)

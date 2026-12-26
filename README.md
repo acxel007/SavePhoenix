@@ -52,7 +52,7 @@ SavePhoenix también funciona con juegos instalados manualmente si elegís su ej
 1. Agregá el juego y elegí su carpeta de partidas y su destino de copias.
 2. En **Automatización**, pulsá **Elegir ejecutable del juego** y seleccioná el **.exe real del juego**, no `Steam.exe`, Epic ni un acceso directo. En Steam podés encontrar la carpeta desde las propiedades del juego.
 3. Elegí **Automático al cerrar** en **Configurar juego** y dejá SavePhoenix abierto o minimizado. Entrá al juego como de costumbre. Al cerrar todas sus ventanas, SavePhoenix espera unos segundos, verifica que el proceso terminó y crea la copia. Si vinculaste Drive, puede subir la copia en segundo plano; sin conexión conserva el respaldo local.
-4. Pulsá **Alternar inicio con Windows** en SavePhoenix para que se abra minimizado cuando iniciás sesión. La opción es reversible y no requiere permisos de administrador. Para activarla, guardá antes la app en una carpeta permanente.
+4. Pulsá **Configuración → Inicio con Windows** y confirmá la activación en SavePhoenix para que se abra minimizado cuando iniciás sesión. La opción es reversible y no requiere permisos de administrador. Para activarla, guardá antes la app en una carpeta permanente.
 
 Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en cuando si el proceso sigue activo. Deja las nuevas copias y subidas para cuando los juegos vigilados estén cerrados. Si una subida empezó antes de que volvieras a jugar, puede terminar en segundo plano.
 
