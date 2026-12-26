@@ -929,6 +929,13 @@ class IncompleteLink(ValueError):
     """A verified metadata repair is available, never a restore candidate."""
 
 
+def library_pending(g):
+    if g.get('trial'):raise ValueError(tr('Terminá la prueba primero.'))
+    if g.get('pending_backup'):raise ValueError(tr('Primero respaldá el progreso pendiente.'))
+    if g.get('folder_pending'):raise ValueError(tr('Carpeta de Drive pendiente. Se conserva el historial local.'))
+    if g.get('pending_upload'):raise ValueError(tr('Subida pendiente. Revisá las copias locales antes de sincronizar.'))
+
+
 def library_link(games,item,session,guard):
     import drive_folders,nube
     guard()
@@ -956,15 +963,14 @@ def library_link(games,item,session,guard):
         raise ValueError(tr('Otra carpeta de juego. Verificá el destino original sin mover las copias.'))
     missing={field:item[field] for field in ('drive_folder','game_id') if field not in g}
     if missing:
-        if g.get('trial') or g.get('folder_pending') or g.get('pending_backup') or g.get('pending_upload'):
-            raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+        library_pending(g)
         # Read-only discovery rejects duplicate scopes and verifies all remote ZIP metadata.
         # Never call paths(), history() or sync() here: they may recover or create files.
         remote=drive_folders.library_versions(session,item,guard)
         if not remote:raise ValueError(tr('Historial inválido.'))
         if 'id' in g:
             version=g['id']
-            if version not in remote:raise ValueError(tr('Sincronizá el historial y volvé a abrir la biblioteca.'))
+            if version not in remote:raise ValueError(tr('La versión local falta en Drive. Revisá el historial antes de subir copias.'))
             archive=Path(g['cloud'])/version
             check(archive.parent)
             check(archive)
@@ -983,11 +989,16 @@ def library_candidate(games,item,session,guard):
     name,g,missing=match
     if missing:raise IncompleteLink(name)
     key=item['game_id']
-    if g.get('mode')=='off' or g.get('trial') or g.get('pending_backup') or g.get('pending_upload'):
-        raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+    if g.get('mode')=='off':raise ValueError(tr('Perfil desactivado. Editalo para continuar.'))
+    library_pending(g)
     exe=g.get('exe')
-    if not exe or not Path(exe).is_file():raise ValueError(tr('Pendiente de configurar'))
+    if not exe or not Path(exe).is_file():
+        raise ValueError(tr('En Configurar juego, elegí el .exe para verificar el cierre.'))
     verify_game_closed(g)
+    if (not g.get('save') or not g.get('cloud') or not location_rows(g)
+            or not Path(g['cloud']).is_dir()
+            or any(not (p if kind=='folder' else p.parent).is_dir() for p,kind in roots(g))):
+        raise ValueError(tr('En Configurar juego, revisá las rutas de partidas e historial.'))
     original=[(Path(r['path']),r['kind']) for r in location_rows(g)]
     if any(os.path.lexists(p) for p in (restore_marker(Path(g['save'])),journal(roots(g)),journal(original))):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
@@ -997,15 +1008,24 @@ def library_candidate(games,item,session,guard):
         if nube.login_failure(exc)=='authorization':raise
         raise ConnectionError() from exc
     copies=history(g)
-    if set(remote)!={p.name for p in copies}:
-        raise ValueError(tr('Sincronizá el historial y volvé a abrir la biblioteca.'))
+    local={p.name for p in copies}
+    if set(remote)-local:
+        raise ValueError(tr('Faltan descargas. Sincronizar y actualizar historial también puede subir ZIP locales.'))
+    if local-set(remote) or (g.get('id') and g['id'] not in local):
+        raise ValueError(tr('La versión local falta en Drive. Revisá el historial antes de subir copias.'))
     for p in copies:
         guard()
         index=info(p)
         if not isinstance(index,dict) or index.get('game_key')!=key or nube._checksum(p)!=remote[p.name]:
             raise ValueError(tr('Falló la verificación.'))
+    if not remote:raise ValueError(tr('Historial inválido.'))
+    if g.get('manual_restore'):
+        raise ValueError(tr('Restauración manual activa: al jugar se conserva tu elección.'))
     p=candidate(g)
-    if not p:raise ValueError(tr('Sin versión nueva elegible. Para volver a una anterior, revisá Historial.'))
+    if not p and local_files(g)!=g.get('base',{}):
+        raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
+    current=tr('Sin versión nueva elegible. Ya tenés la última. Para volver a una anterior, revisá Historial.')
+    if not p:raise ValueError(current)
     with zipfile.ZipFile(p) as archive:
         index=verified_index(g,archive)
         if index.get('layout')!=layout(g):raise ValueError(tr('Revisá las ubicaciones y su orden.'))
@@ -1014,6 +1034,7 @@ def library_candidate(games,item,session,guard):
             with archive.open('data/'+path) as stream:
                 if hashlib.file_digest(stream,'sha256').hexdigest()!=expected:
                     raise ValueError(tr('Falló la verificación.'))
+        if index['files']==g.get('base'):raise ValueError(current)
     return name,p.name,hash_file(p)
 
 
@@ -1952,7 +1973,8 @@ def _window(cfg,marker):
         panel.pack(fill='both',expand=True)
         header=ttk.Frame(panel)
         header.pack(fill='x')
-        ttk.Label(header,text=folder['name'],width=32,font=arcade.HEAVY).pack(side='left')
+        root_label=ttk.Label(header,text=folder['name'],width=32,font=arcade.HEAVY)
+        root_label.pack(side='left')
         note=ttk.Label(panel,text=tr('Verificando respaldos…'))
         note.pack(anchor='w',pady=6)
         canvas=tk.Canvas(panel,width=890,height=310,bg=arcade.PANEL,highlightthickness=0)
@@ -2039,7 +2061,7 @@ def _window(cfg,marker):
                 leave()
                 run(lambda:edit(remote=item),standalone=True)
             library_job(scan,finish)
-        def repair(item,name,label):
+        def repair(item,name):
             from copy import deepcopy
             snapshot=deepcopy(games)
             question=tr('¿Completar solo los identificadores faltantes del perfil local? No se descargan ni restauran partidas.')
@@ -2059,9 +2081,20 @@ def _window(cfg,marker):
                         raise ValueError(unavailable)
                     guard_idle()
                     games[name]=db.complete_drive_link(name,snapshot[name],result[2])
-                    label.config(text=tr('Vínculo reparado.'))
-                    note.config(text=tr('Cerrá y volvé a abrir la biblioteca para comprobar si hay una versión nueva.'))
+                    # The transaction only proves identity. Recheck eligibility independently.
+                    busy=True
+                    selected={value for var,_,value,_ in ready_rows if var.get()}
+                    ready_rows.clear()
+                    controls_batch.clear()
+                    for parent in (rows,bar):
+                        for child in parent.winfo_children():child.destroy()
+                    for child in header.winfo_children():
+                        if child not in (root_label,alias_field):child.destroy()
+                    alias_field.pack_forget()
+                    note.config(text=tr('Identidad vinculada.')+' '+tr('Verificando respaldos…'))
+                    library_job(preview_all,lambda found:render(found,selected,name))
                 except Exception as exc:
+                    busy=False
                     note.config(text=str(exc) if type(exc) is ValueError else unavailable)
             note.config(text=tr('Verificando respaldos…'))
             library_job(verify,finish)
@@ -2072,7 +2105,8 @@ def _window(cfg,marker):
             # Keep Tk variable ownership in ready_rows, cleared by leave() on the UI thread.
             chosen=[(item,value,label) for var,item,value,label in ready_rows if var.get()]
             if not chosen:return 'cancel'
-            summary='\n'.join(f'{v[0]} · {v[1]}' for _,v,_ in chosen)
+            summary='\n'.join(f'{v[0]} · {v[1]}\n'+
+                              '\n'.join(str(p) for p,_ in roots(games[v[0]])) for _,v,_ in chosen)
             if not msg.askyesno('SavePhoenix',tr('¿Aplicar estas versiones con los juegos cerrados?')+'\n'+summary,parent=pane):return 'cancel'
             lock()
             note.config(text=tr('Verificando respaldos…'))
@@ -2216,23 +2250,33 @@ def _window(cfg,marker):
                     value=unavailable if isinstance(exc,ConnectionError) else reason(exc)
                 output.append((item,value))
             return output
-        def render(found):
+        def render(found,selected=(),repaired=None):
             nonlocal busy
             busy=False
+            prefix=(repaired+' · '+tr('Identidad vinculada.')+' ') if repaired else ''
+            if repaired and supported:
+                toggle.config(state='normal')
+                controls_batch.append(toggle)
             if isinstance(found,Exception) or not found:
-                note.config(text=unavailable if found else tr('No hay respaldos verificables en esta carpeta.'))
+                note.config(text=prefix+(unavailable if found else tr('No hay respaldos verificables en esta carpeta.')))
                 return
             export=ttk.Button(header,text=tr('Exportar biblioteca a USB'),command=lambda:bulk([i for i,_ in found],export))
             export.pack(side='right')
+            alias_field.config(state='normal')
             alias_field.pack(side='right',padx=6)
             ttk.Label(header,text=tr('Alias')).pack(side='right')
             controls_batch.extend((export,alias_field))
-            note.config(text=tr('Solo podés marcar y restaurar juegos listos con una versión nueva verificada.'),wraplength=820)
+            note.config(text=prefix+tr('Solo se pueden marcar versiones nuevas verificadas. Steam solo sirve para avisos.'),wraplength=820)
+            from collections import Counter
+            titles=Counter(item['name'].casefold() for item,_ in found)
             for i,(item,value) in enumerate(found):
                 var=tk.BooleanVar(pane,False)
                 box=ttk.Checkbutton(rows,variable=var)
                 box.grid(row=i,column=0)
-                ttk.Label(rows,text=item['name']+' · '+item['game_id'][:12],wraplength=220).grid(row=i,column=1,sticky='w')
+                title=item['name']
+                if titles[title.casefold()]>1:title+=' · '+item['game_id'][:12]
+                if isinstance(value,tuple) and value[0]!=item['name']:title+='\n'+value[0]
+                ttk.Label(rows,text=title,wraplength=170).grid(row=i,column=1,sticky='w')
                 label=ttk.Label(rows,wraplength=245)
                 label.grid(row=i,column=2,sticky='w',padx=6,pady=6)
                 if supported and not isinstance(value,IncompleteLink):
@@ -2240,7 +2284,11 @@ def _window(cfg,marker):
                     steam.grid(row=i,column=3)
                     controls_batch.append(steam)
                 if isinstance(value,tuple):
-                    label.config(text=tr('Listo')+' · '+value[1])
+                    var.set(value in selected)
+                    dest='\n'.join(str(p) for p,_ in roots(games[value[0]]))
+                    stamp=value[1][3:18]
+                    date=f'{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]} {stamp[9:11]}:{stamp[11:13]} UTC'
+                    label.config(text=tr('Listo para restaurar')+'\n'+date+'\n'+dest)
                     ready_rows.append((var,item,value,label))
                     controls_batch.append(box)
                 else:
@@ -2248,7 +2296,7 @@ def _window(cfg,marker):
                     if isinstance(value,IncompleteLink):
                         label.config(text=tr('Faltan identificadores locales del vínculo.'))
                         btn=ttk.Button(rows,text=tr('Reparar vínculo'),
-                                       command=lambda x=item,n=str(value),w=label:repair(x,n,w))
+                                       command=lambda x=item,n=str(value):repair(x,n))
                         btn.grid(row=i,column=3)
                         controls_batch.append(btn)
                         continue

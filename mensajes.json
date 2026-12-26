@@ -751,14 +751,6 @@
     "zh-CN": "请关闭应用并检查文件权限。",
     "ja": "アプリを閉じてファイルのアクセス権を確認してください。"
   },
-  "Cerrá y volvé a abrir la biblioteca para comprobar si hay una versión nueva.": {
-    "en": "Close and reopen the library to check for a new version.",
-    "pt": "Feche e reabra a biblioteca para verificar se há uma nova versão.",
-    "fr": "Fermez puis rouvrez la bibliothèque pour rechercher une nouvelle version.",
-    "de": "Schließe die Bibliothek und öffne sie erneut, um nach einer neuen Version zu suchen.",
-    "zh-CN": "请关闭并重新打开备份库，检查是否有新版本。",
-    "ja": "ライブラリを開き直して新しいバージョンがあるか確認してください。"
-  },
   "Cliente OAuth importado. Ahora podés vincular Google Drive.": {
     "en": "OAuth client imported. You can now link Google Drive.",
     "pt": "Cliente OAuth importado. Agora você pode vincular o Google Drive.",
@@ -1887,14 +1879,6 @@
     "zh-CN": "所选内容包含敏感数据或锁文件。请选择其他位置。",
     "ja": "機密データまたはロックファイルが含まれています。別の場所を選んでください。"
   },
-  "Listo": {
-    "en": "Ready",
-    "pt": "Pronto",
-    "fr": "Prêt",
-    "de": "Bereit",
-    "zh-CN": "已就绪",
-    "ja": "準備完了"
-  },
   "Llegaron nuevas versiones. Volvé a elegir.": {
     "en": "New versions arrived. Choose again.",
     "pt": "Há novas versões. Escolha novamente.",
@@ -2671,14 +2655,6 @@
     "zh-CN": "未找到建议位置。请手动选择路径。",
     "ja": "候補が見つかりません。手動でパスを選んでください。"
   },
-  "Sin versión nueva elegible. Para volver a una anterior, revisá Historial.": {
-    "en": "No eligible new version. To go back, check History.",
-    "pt": "Sem versão nova elegível. Para voltar a uma anterior, confira o Histórico.",
-    "fr": "Aucune nouvelle version applicable. Consultez l’historique pour revenir à une version antérieure.",
-    "de": "Keine geeignete neue Version. Frühere Versionen findest du im Verlauf.",
-    "zh-CN": "没有可应用的新版本。如需回退，请查看“历史记录”。",
-    "ja": "適用できる新しいバージョンはありません。以前の状態に戻すには履歴を確認してください。"
-  },
   "Sincronización en pausa.": {
     "en": "Sync paused.",
     "pt": "Sincronização pausada.",
@@ -2719,14 +2695,6 @@
     "zh-CN": "同步并刷新历史记录",
     "ja": "同期して履歴を更新"
   },
-  "Sincronizá el historial y volvé a abrir la biblioteca.": {
-    "en": "Sync history and reopen the library.",
-    "pt": "Sincronize o histórico e reabra a biblioteca.",
-    "fr": "Synchronisez l’historique puis rouvrez la bibliothèque.",
-    "de": "Synchronisiere den Verlauf und öffne die Bibliothek erneut.",
-    "zh-CN": "请同步历史记录并重新打开备份库。",
-    "ja": "履歴を同期してライブラリを開き直してください。"
-  },
   "Solo en esta PC": {
     "en": "Only on this PC",
     "pt": "Apenas neste PC",
@@ -2742,14 +2710,6 @@
     "de": "Nur manuell",
     "zh-CN": "仅手动备份",
     "ja": "手動のみ"
-  },
-  "Solo podés marcar y restaurar juegos listos con una versión nueva verificada.": {
-    "en": "Only ready games with a verified new version can be selected and restored.",
-    "pt": "Só é possível selecionar e restaurar jogos prontos com uma nova versão verificada.",
-    "fr": "Seuls les jeux prêts disposant d’une nouvelle version vérifiée peuvent être cochés et restaurés.",
-    "de": "Nur bereite Spiele mit geprüfter neuer Version lassen sich auswählen und wiederherstellen.",
-    "zh-CN": "只有已就绪且有经过验证的新版本的游戏才能被选中并恢复。",
-    "ja": "検証済みの新しいバージョンがあり、準備が完了したゲームのみ選択して復元できます。"
   },
   "Steam opcional": {
     "en": "Optional Steam",
@@ -2886,14 +2846,6 @@
     "de": "Autorisiere Google Drive erneut.",
     "zh-CN": "请重新授权 Google Drive。",
     "ja": "Google ドライブを再認証してください。"
-  },
-  "Vínculo reparado.": {
-    "en": "Link repaired.",
-    "pt": "Vínculo reparado.",
-    "fr": "Lien réparé.",
-    "de": "Verknüpfung repariert.",
-    "zh-CN": "关联已修复。",
-    "ja": "連携を修復しました。"
   },
   "Ya existe un juego con ese nombre.": {
     "en": "A game with this name already exists.",
@@ -3782,5 +3734,77 @@
     "de": "Aus Datenschutzgründen übersprungen: {private} · Ungültig oder doppelt: {invalid}",
     "ja": "プライバシー保護で除外：{private} 件 · 無効または重複：{invalid} 件",
     "zh-CN": "因隐私保护跳过：{private} 项 · 无效或重复：{invalid} 项"
+  },
+  "Solo se pueden marcar versiones nuevas verificadas. Steam solo sirve para avisos.": {
+    "en": "Only verified new versions can be selected. Steam is only for alerts.",
+    "pt": "Só é possível marcar versões novas verificadas. O Steam serve apenas para avisos.",
+    "fr": "Seules les nouvelles versions vérifiées sont sélectionnables. Steam sert uniquement aux alertes.",
+    "de": "Nur geprüfte neue Versionen sind auswählbar. Steam dient nur für Hinweise.",
+    "ja": "検証済みの新しいバージョンだけを選択できます。Steam は通知専用です。",
+    "zh-CN": "只能选择已验证的新版本。Steam 仅用于提醒。"
+  },
+  "Identidad vinculada.": {
+    "en": "Profile linked.",
+    "pt": "Perfil vinculado.",
+    "fr": "Profil associé.",
+    "de": "Profil verknüpft.",
+    "ja": "プロフィールを関連付けました。",
+    "zh-CN": "已关联配置。"
+  },
+  "Listo para restaurar": {
+    "en": "Ready to restore",
+    "pt": "Pronto para restaurar",
+    "fr": "Prêt à restaurer",
+    "de": "Bereit zur Wiederherstellung",
+    "ja": "復元可能",
+    "zh-CN": "可恢复"
+  },
+  "En Configurar juego, elegí el .exe para verificar el cierre.": {
+    "en": "Select the .exe in Game settings so we can check that the game is closed.",
+    "pt": "Em Configurar jogo, selecione o .exe para verificar se o jogo está fechado.",
+    "fr": "Dans Configurer le jeu, choisissez le .exe pour vérifier que le jeu est fermé.",
+    "de": "Wähle unter „Spiel einrichten“ die .exe, um zu prüfen, ob das Spiel beendet ist.",
+    "ja": "「ゲームの設定」で .exe を選択すると、ゲームの終了を確認できます。",
+    "zh-CN": "请在“配置游戏”中选择 .exe 文件，以便检查游戏是否已关闭。"
+  },
+  "En Configurar juego, revisá las rutas de partidas e historial.": {
+    "en": "Check save and history paths in Game settings.",
+    "pt": "Em Configurar jogo, confira os caminhos das partidas e do histórico.",
+    "fr": "Dans Configurer le jeu, vérifiez les chemins des sauvegardes et de l’historique.",
+    "de": "Prüfe unter „Spiel einrichten“ die Pfade für Spielstände und Verlauf.",
+    "ja": "「ゲームの設定」でセーブデータと履歴の保存先を確認してください。",
+    "zh-CN": "请在“配置游戏”中检查存档和历史记录路径。"
+  },
+  "Subida pendiente. Revisá las copias locales antes de sincronizar.": {
+    "en": "Upload pending. Review local backups before syncing.",
+    "pt": "Envio pendente. Confira as cópias locais antes de sincronizar.",
+    "fr": "Envoi en attente. Vérifiez les copies locales avant la synchronisation.",
+    "de": "Upload ausstehend. Prüfe die lokalen Sicherungen vor der Synchronisierung.",
+    "ja": "アップロード待ちです。同期前にローカルのバックアップを確認してください。",
+    "zh-CN": "有待上传的备份。请在同步前检查本地备份。"
+  },
+  "La versión local falta en Drive. Revisá el historial antes de subir copias.": {
+    "en": "A local version is missing from Drive. Review history before uploading.",
+    "pt": "Falta uma versão local no Drive. Confira o histórico antes de enviar cópias.",
+    "fr": "Une version locale manque dans Drive. Vérifiez l’historique avant tout envoi.",
+    "de": "Eine lokale Version fehlt in Drive. Prüfe vor dem Hochladen den Verlauf.",
+    "ja": "ドライブにないローカル版があります。アップロード前に履歴を確認してください。",
+    "zh-CN": "云端硬盘缺少本地版本。请在上传前检查历史记录。"
+  },
+  "Faltan descargas. Sincronizar y actualizar historial también puede subir ZIP locales.": {
+    "en": "Downloads needed. Sync and refresh history may also upload local ZIPs.",
+    "pt": "Faltam downloads. Sincronizar e atualizar histórico também pode enviar ZIPs locais.",
+    "fr": "Téléchargements nécessaires. Synchroniser et actualiser l’historique peut aussi envoyer des ZIP locaux.",
+    "de": "Downloads fehlen. „Verlauf synchronisieren und aktualisieren“ kann auch lokale ZIPs hochladen.",
+    "ja": "ダウンロードが必要です。「同期して履歴を更新」ではローカルの ZIP もアップロードされる場合があります。",
+    "zh-CN": "有备份需要下载。“同步并刷新历史记录”也可能上传本地 ZIP。"
+  },
+  "Sin versión nueva elegible. Ya tenés la última. Para volver a una anterior, revisá Historial.": {
+    "en": "You already have the latest version. For an earlier one, check History.",
+    "pt": "Você já tem a versão mais recente. Para voltar a uma anterior, consulte o Histórico.",
+    "fr": "Vous avez déjà la dernière version. Pour revenir en arrière, consultez l’historique.",
+    "de": "Du hast bereits die neueste Version. Frühere Versionen findest du im Verlauf.",
+    "ja": "すでに最新版です。以前のバージョンに戻すには履歴を確認してください。",
+    "zh-CN": "已是最新版本。若要恢复早期版本，请查看历史记录。"
   }
 }

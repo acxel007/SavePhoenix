@@ -481,7 +481,63 @@ class LibraryRestore(unittest.TestCase):
             app.library_link(games,item,self.conn,lambda:None)
         self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in drive.calls))
 
+    def test_library_block_reasons(self):
+        g=self.games['A']
+        with patch.dict(g,exe=''):
+            with self.assertRaisesRegex(ValueError,'exe'):self.preview('A')
+        with patch.dict(g,save=str(Path.home()/'missing')):
+            with self.assertRaisesRegex(ValueError,'rutas'):self.preview('A')
+        for state in (True,None):
+            with patch('vigilancia.snapshot',return_value={g['exe']:state}):
+                with self.assertRaisesRegex(ValueError,'abierto'):self.preview('A')
+        with patch.dict(g,pending_upload=True):
+            with self.assertRaisesRegex(ValueError,'Subida pendiente'):self.preview('A')
+        _,version,_=self.preview('A')
+        drive=self.conn[0]
+        tag,=[k for k,row in drive.entries.items() if row['name']==version]
+        with patch.dict(drive.entries[tag],md5Checksum='bad'):
+            # No verifiable version remains, so discovery rejects the folder itself.
+            with self.assertRaisesRegex(ValueError,'No se pudo verificar la biblioteca'):self.preview('A')
+        with patch.dict(drive.entries[tag],md5Checksum='0'*32):
+            with self.assertRaisesRegex(ValueError,'Falló la verificación'):self.preview('A')
+        archive=Path(g['cloud'])/version
+        archive.rename(archive.with_suffix('.tmp'))
+        with self.assertRaisesRegex(ValueError,'Faltan descargas'):self.preview('A')
+        archive.with_suffix('.tmp').rename(archive)
+        app.apply_ready(g,version,lambda:None)
+        (Path(g['save'])/'slot').write_text('changed')
+        with self.assertRaisesRegex(ValueError,'cambios locales'):self.preview('A')
+        self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in drive.calls))
+
+    def test_new_id_with_identical_progress_is_not_selectable(self):
+        g=self.games['A']
+        app.apply_ready(g,self.preview('A')[1],lambda:None)
+        other=dict(g)
+        other.pop('base')
+        app.backup(other)
+        self.assertNotEqual(other['id'],g['id'])
+        folders.sync(self.conn,other)
+        with self.assertRaisesRegex(ValueError,'Sin versión'):self.preview('A')
+
+    def test_older_drive_cannot_replace_new_local(self):
+        g=self.games['A']
+        app.apply_ready(g,self.preview('A')[1],lambda:None)
+        slot=Path(g['save'])/'slot'
+        slot.write_text('newer local')
+        app.backup(g)
+        with self.assertRaisesRegex(ValueError,'Subida pendiente'):self.preview('A')
+        g.pop('pending_upload')  # Legacy profiles without a pending flag must also fail closed.
+        with self.assertRaisesRegex(ValueError,'falta en Drive'):self.preview('A')
+        self.assertEqual(slot.read_text(),'newer local')
+        self.assertEqual(len(app.history(g)),2)
+
     def test_pl01_repair_in_tk(self):
+        self.repair_window(newer=False)
+
+    def test_manual_repair_newer_in_tk(self):
+        self.repair_window(newer=True)
+
+    def repair_window(self,newer):
         import gc
         import intercambio
         try:root=tk.Tk()
@@ -504,6 +560,13 @@ class LibraryRestore(unittest.TestCase):
         self.assertNotIn('drive_folder',g)
         g.pop('pending_upload')
         g['synced_id']=g['id']
+        if newer:
+            other=dict(g,save=str(Path.home()/'other'))
+            Path(other['save']).mkdir()
+            (Path(other['save'])/'slot').write_text('new')
+            app.backup(other)
+            folders.sync(self.conn,other)
+            g.pop('game_id')
         db.save_games({'Example':g})
         drive=self.conn[0]
         drive.calls.clear()
@@ -527,6 +590,16 @@ class LibraryRestore(unittest.TestCase):
         def close():
             pane=root.grab_current()
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+        def verify_row():
+            wait(lambda:button('Seleccionar todos los listos') and
+                 (label('Listo para restaurar') if newer else label('Sin versión nueva elegible')))
+            self.assertIsNone(button('Reparar vínculo'))
+            self.assertEqual(button('Seleccionar todos los listos').instate(['disabled']),not newer)
+            if newer:
+                self.assertTrue(label(g['save']))
+                button('Seleccionar todos los listos').invoke()
+                boxes=[w for w in tree(root.grab_current()) if isinstance(w,ttk.Checkbutton)]
+                self.assertEqual([w.instate(['selected']) for w in boxes],[True,False,False,False,False])
         with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch('nube.connect',return_value=self.conn) as login,
@@ -551,13 +624,15 @@ class LibraryRestore(unittest.TestCase):
                     self.assertEqual(db.load_games()['Example'],g)
                     db.remember_account('A')
                 else:
-                    wait(lambda:label('Vínculo reparado.'))
-                    self.assertEqual(db.load_games()['Example'],dict(g,drive_folder=self.items['A']['drive_folder']))
+                    wait(lambda:db.load_games()['Example'].get('drive_folder'))
+                    verify_row()
+                    self.assertTrue(label('Identidad vinculada'))
+                    saved=ProfileDB().load_games()['Example']
+                    self.assertEqual(saved,dict(g,drive_folder=self.items['A']['drive_folder'],game_id=g['game_key']))
+                    if newer:self.assertEqual(app.library_candidate({'Example':saved},self.items['A'],self.conn,lambda:None)[1],other['id'])
                 close()
             button('Biblioteca de Drive').invoke()
-            wait(lambda:label('Sin versión nueva elegible'))
-            self.assertTrue(button('Seleccionar todos los listos').instate(['disabled']))
-            self.assertIsNone(button('Reparar vínculo'))
+            verify_row()
             close()
             restore.assert_not_called()
             sync.assert_not_called()

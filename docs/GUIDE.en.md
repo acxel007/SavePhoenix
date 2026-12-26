@@ -170,7 +170,11 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 Exportacion 01 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
 
-Reopen the library. A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
+In the development revision the row is rechecked in place. **Profile linked** confirms the local link. **Ready to restore** shows the version and destination paths. Check them before confirming. **Select all ready games** excludes blocked games. The previously delivered Exportacion 01 portable still requires closing and reopening the library.
+
+If downloads are missing, close the library and check the game history. **Sync and refresh history** can download ZIPs from Drive and upload local ZIPs. Use it only if you want that exchange. If local progress changed or versions conflict, keep both versions and review the history before continuing.
+
+A disabled checkbox means the row is not ready for restoration. If you already have the latest version, there may be nothing to select. Use **History** to review earlier backups. Check **Game settings** if the executable is missing. **Optional Steam** is only for installation alerts and is not required for recovery.
 
 ### Optional Steam alerts on Windows
 

@@ -179,7 +179,11 @@ Abrí **Biblioteca de Drive**. La lista consulta metadatos de la carpeta elegida
 
 Exportacion 01 ofrece **Reparar vínculo** si al perfil le faltan identificadores locales y la cuenta, el destino, el juego y la carpeta única de Drive coinciden. Cerrá el juego, comprobá el perfil y confirmá la reparación. Solo se completan los identificadores locales. No se descargan, mueven ni restauran partidas. Si el destino o la identidad difieren, verificá la cuenta en el avatar y la carpeta en **Configuración → Google Drive**. Conservá el perfil y sus ZIP originales.
 
-Volvé a abrir la biblioteca. Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
+En la revisión de desarrollo, la fila se vuelve a comprobar en la misma ventana. **Identidad vinculada** confirma el vínculo local. **Listo para restaurar** muestra la versión y las rutas que recibirán los archivos. Revisalas antes de confirmar. **Seleccionar todos los listos** excluye juegos bloqueados. El portable Exportacion 01 ya entregado todavía requiere cerrar y volver a abrir la biblioteca.
+
+Si faltan descargas, cerrá la biblioteca y revisá el historial del juego. **Sincronizar y actualizar historial** puede descargar ZIP de Drive y subir ZIP locales. Usalo solo si querés ese intercambio. Si hay cambios locales o conflictos, conservá ambas versiones y revisá el historial antes de continuar.
+
+Una casilla gris indica que esa fila no está lista para restaurar. Si ya tenés la última versión, es normal que no haya nada que seleccionar. Para revisar una copia anterior usá **Historial**. Si falta configurar el ejecutable, revisá **Configurar juego**. **Steam opcional** solo configura avisos de instalación y no es necesario para recuperar partidas.
 
 ### Avisos opcionales de Steam en Windows
 
