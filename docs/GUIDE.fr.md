@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Exportacion 01 · Guide de prise en main
+# SavePhoenix · Beta privada - Perfil 01 · Guide de prise en main
 
-**En développement.** Après avoir accepté les conditions, saisissez un nom facultatif à la première étape et passez à la suivante, ou laissez le champ vide. Ouvrez l’avatar → **Utilisateur actuel → Modifier le nom**. Ce menu permet aussi de connecter Google. Le mode local et chaque compte ont des noms distincts sur ce PC. Utilisez un pseudonyme comme Luna. Il apparaît dans le dossier des prochains exports USB sans déplacer les sauvegardes existantes.
+**Perfil 01.** Après avoir accepté les conditions, saisissez un nom facultatif à la première étape et passez à la suivante, ou laissez le champ vide. Ouvrez l’avatar → **Utilisateur actuel → Modifier le nom**. Ce menu permet aussi de connecter Google. Le mode local et chaque compte ont des noms distincts sur ce PC. Utilisez un pseudonyme comme Luna. Il apparaît dans le dossier des prochains exports USB sans déplacer les sauvegardes existantes. À la première connexion manuelle à Google, modifiez le nom local proposé et choisissez **Enregistrer le nom** ou **Passer**. Ce choix reste sur ce PC pour ce compte. Si vous passez cette étape, la question ne revient plus.
 
 Lisez les projets de texte de la bêta privée (beta-2) avant de les accepter. Vous pouvez les relire dans les paramètres. Fermez le tutoriel avant de jouer, car la détection et la synchronisation sont en pause. La sauvegarde manuelle fonctionne sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
 
@@ -16,7 +16,7 @@ Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffré
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 
-Le catalogue de Exportacion 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
+Le catalogue de Perfil 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
 
 Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
 

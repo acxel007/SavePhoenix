@@ -414,6 +414,35 @@ def export_alias(value):
         raise ValueError(tr('Usuario actual → Editar nombre. Usá de 1 a 24 letras o números, con espacios o guiones. Evitá nombres reservados, correos y rutas.'))
     return value
 
+def _ask_profile_name(root, suggestion):
+    import tkinter as tk
+    from tkinter import ttk,messagebox
+    pane=tk.Toplevel(root)
+    pane.title(tr('Usuario actual'))
+    pane.transient(root)
+    box=ttk.Frame(pane,padding=16)
+    box.pack(fill='both',expand=True)
+    ttk.Label(box,wraplength=390,justify='left',text=tr('Nombre para esta cuenta en esta PC y en futuras exportaciones USB. Podés editarlo u omitirlo. No se envía a Google.')).pack(anchor='w')
+    entry=ttk.Entry(box,width=32)
+    entry.pack(fill='x',pady=12)
+    entry.insert(0,suggestion)
+    entry.selection_range(0,'end')
+    result=None
+    def accept():
+        nonlocal result
+        try:result=export_alias(entry.get())
+        except ValueError as exc:
+            messagebox.showwarning('SavePhoenix',str(exc),parent=pane)
+            return
+        pane.destroy()
+    ttk.Button(box,text=tr('Omitir'),command=pane.destroy).pack(side='left')
+    ttk.Button(box,text=tr('Guardar nombre'),command=accept).pack(side='right')
+    pane.bind('<Escape>',lambda event:pane.destroy())
+    pane.grab_set()
+    entry.focus_set()
+    root.wait_window(pane)
+    return result
+
 def verify_cloud_zip(stream,key,guard):
     with zipfile.ZipFile(stream) as archive:
         index=_read_index(archive)
@@ -1681,6 +1710,23 @@ def _window(cfg,marker):
             show_account()
             status.config(text=tr('Google Drive conectado.'))
             owner=connection[1]['permissionId']
+            if interactive:
+                login_job=True
+                try:
+                    if db.name_prompt(owner):
+                        local=db.profile_name(None)
+                        try:suggestion=export_alias(local) if local else ''
+                        except ValueError:suggestion=''
+                        name=_ask_profile_name(root,suggestion)
+                        if connection is not result or account_state!='connected' or result[1]['permissionId']!=owner:
+                            return
+                        if not db.name_prompt(owner,answered=True,name=name):return
+                        show_account()
+                except sqlite3.Error:
+                    msg.showerror('SavePhoenix',tr('No se pudo acceder al nombre del perfil. Volvé a intentar.'),parent=root)
+                    return
+                finally:
+                    login_job=False
             current=db.root_for(owner)
             if interactive and not current:
                 run(choose_cloud_root,standalone=True)

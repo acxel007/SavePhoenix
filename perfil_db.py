@@ -180,6 +180,25 @@ class ProfileDB:
             row = conn.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
             return row[0] if row else None
 
+    def name_prompt(self, account_id, *, answered=False, name=None):
+        identity = json.dumps([self.device, account_id])
+        key = 'profile_prompt/' + identity
+        with self._connect() as conn:
+            if answered:
+                conn.execute('BEGIN IMMEDIATE')
+            if not account_id or conn.execute(
+                    'SELECT last_account FROM settings WHERE device_id=?',
+                    (self.device,)).fetchone() != (account_id,):
+                return False
+            if conn.execute('SELECT 1 FROM meta WHERE key IN (?,?)',
+                            (key, 'profile_name/' + identity)).fetchone():
+                return False
+            if answered:
+                if name is not None:
+                    conn.execute('INSERT INTO meta VALUES (?,?)', ('profile_name/' + identity, name))
+                conn.execute('INSERT INTO meta VALUES (?,?)', (key, '1'))
+            return True
+
     def _avatar_key(self, account_id):
         return 'avatar/' + json.dumps([self.device, account_id])
 

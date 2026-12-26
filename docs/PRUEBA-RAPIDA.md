@@ -1,8 +1,8 @@
-# SavePhoenix · Beta privada - Exportacion 01 · Prueba rápida
+# SavePhoenix · Beta privada - Perfil 01 · Prueba rápida
 
-**Solo rama de desarrollo.** Probá un nombre ficticio en el primer paso del tutorial y pulsá Siguiente. Reiniciá y comprobalo en el avatar → **Usuario actual → Editar nombre**. Dejalo vacío para omitirlo en el primer inicio. Cada cuenta y el modo local guardan nombres independientes. Solo el mantenedor autorizado prueba **Usuario actual → Conectar con Google** y comprueba el nombre de esa cuenta en la confirmación de exportación USB.
+**Perfil 01.** Probá un nombre ficticio en el primer paso del tutorial y pulsá Siguiente. Reiniciá y comprobalo en el avatar → **Usuario actual → Editar nombre**. Dejalo vacío para omitirlo en el primer inicio. Cada cuenta y el modo local guardan nombres independientes. Solo el mantenedor autorizado prueba **Usuario actual → Conectar con Google** y comprueba el nombre de esa cuenta en la confirmación de exportación USB. En una cuenta de prueba nueva, comprobá que aparezca el nombre local como sugerencia. Cambialo y pulsá **Guardar nombre**. En otra, elegí **Omitir**. Al reconectar no debe repetirse la pregunta ni cambiar el nombre local.
 
-Cuando tengas el portable **`SavePhoenix-BetaPrivada-Exportacion01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Exportacion 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Exportacion01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
+Cuando tengas el portable **`SavePhoenix-BetaPrivada-Perfil01-Windows-x64.zip`**, extraelo completo en una carpeta nueva y abrí `SavePhoenix.exe`. Verificá que la ventana muestre **Beta privada - Perfil 01**. **Code → Download ZIP** en GitHub descarga el código fuente. El paquete estándar no incluye configuración de Google. La variante `SavePhoenix-BetaPrivada-Perfil01-Google-Test-Windows-x64.zip` es solo para pruebas autorizadas del mantenedor y no se distribuye.
 
 Podés respaldar manualmente sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
 
@@ -16,7 +16,7 @@ Abrí un solo SavePhoenix a la vez. Extraer el ZIP en otra carpeta no borra las 
 
 En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un núcleo según la cantidad de perfiles y unos 33 MiB de memoria residente. Con el juego activo o su estado incierto no hubo operaciones de ZIP, respaldo, copia, sincronización ni red. Falta medir en Windows y Legion Go. [Resultados de laboratorio](PRUEBAS.md). Las capturas de las guías pueden mostrar ediciones anteriores.
 
-## Antes de jugar · Exportacion 01
+## Antes de jugar · Perfil 01
 
 1. En un perfil de Windows de prueba, leé ambos borradores beta-2. Salí sin aceptar y comprobá que vuelven a aparecer. La importación de perfiles antiguos debe esperar a la aceptación.
 2. Solo si aceptás, marcá la casilla y confirmá. Cerrá el primer tutorial con la X. La app debe salir, sin iniciar la detección ni Google. Al abrir de nuevo vuelve el tutorial, sin repetir la aceptación.
@@ -25,7 +25,7 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 ## Autodiagnóstico del portable de desarrollo
 
-Usá solo el portable **Exportacion 01** para esta comprobación. Descartá cualquier PASS de otra ejecución o versión, incluido el de Preparacion 02. La hora UTC debe quedar entre el inicio y el fin de esta prueba. Falta validar el procedimiento en Windows físico.
+Usá solo el portable **Perfil 01** para esta comprobación. Descartá cualquier PASS de otra ejecución o versión, incluido el de Preparacion 02. La hora UTC debe quedar entre el inicio y el fin de esta prueba. Falta validar el procedimiento en Windows físico.
 
 Extraé el paquete completo en una carpeta nueva. Abrí PowerShell allí y ejecutá una sola prueba a la vez. El proceso espera al lanzador y comprueba el resultado de esa ejecución. El ejemplo usa la versión de esta rama.
 
@@ -39,7 +39,7 @@ $archivo = Join-Path $env:LOCALAPPDATA 'SavePhoenix\self-test.txt'
 if ($p.ExitCode -ne 0) { throw "Prueba no aprobada. Salida $($p.ExitCode). Descartá cualquier PASS anterior." }
 $lineas = @(Get-Content -LiteralPath $archivo -Encoding UTF8 -ErrorAction Stop)
 if ($lineas.Count -ne 4 -or $lineas[0] -cne 'SavePhoenix self-test v1' -or
-    $lineas[1] -cne 'Version: Beta privada - Exportacion 01' -or
+    $lineas[1] -cne 'Version: Beta privada - Perfil 01' -or
     $lineas[2] -cnotmatch '^UTC: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)$' -or
     $lineas[3] -cne 'Status: PASS') { throw 'Informe ausente, incompatible o sin aprobación.' }
 $hora = [DateTimeOffset]::Parse($lineas[2].Substring(5), [Globalization.CultureInfo]::InvariantCulture)
@@ -84,7 +84,7 @@ Con la escala que usás normalmente, probá **Ventana media → Pantalla complet
 
 Cambiá el idioma en la parte superior. Probá Español, English, Português (Brasil), Français, Deutsch, 简体中文 y 日本語. Al reiniciar debe mantenerse la última elección.
 
-En **Agregar → Agregar juego → Buscar partidas conocidas**, se abre un menú sin consultar Steam. Cancelá y verificá que tus campos sigan intactos. Volvé a abrirlo. Con **Elegir por nombre sin Steam** elegí uno de los diez títulos de Exportacion 01 (Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades y Transistor) y pulsá **Buscar carpeta**. Revisá ruta y fuente. Cancelá sin guardar. Una carpeta antigua no prueba que el juego siga instalado. Si no hay coincidencias, usá **+ Carpeta** o **+ Archivos**.
+En **Agregar → Agregar juego → Buscar partidas conocidas**, se abre un menú sin consultar Steam. Cancelá y verificá que tus campos sigan intactos. Volvé a abrirlo. Con **Elegir por nombre sin Steam** elegí uno de los diez títulos de Perfil 01 (Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II, Fallout 4, Baldur's Gate 3 (Public), Skyrim (2011), Hades y Transistor) y pulsá **Buscar carpeta**. Revisá ruta y fuente. Cancelá sin guardar. Una carpeta antigua no prueba que el juego siga instalado. Si no hay coincidencias, usá **+ Carpeta** o **+ Archivos**.
 
 Solo si usás Steam, probá **Buscar juegos instalados en Steam (opcional)**. La opción avanzada revisa también carpetas locales. Podés agregar un juego sin usar ninguna búsqueda.
 
@@ -129,14 +129,14 @@ En el perfil del juego, elegí **Sincronizar copias → En esta PC + Google Driv
 
 Probá **Configuración → Google Drive → Cambiar carpeta** junto al avatar, incluso sin juegos. Con una cuenta de prueba sin destino, elegí **Crear o usar SavePhoenix** y cerrá antes de **Confirmar creación**. Comprobá que no se creó nada y que seguís conectado. Volvé por Configuración para confirmar o **Elegir una carpeta existente**. Al reiniciar no debe aparecer la bienvenida. Si la carpeta guardada no está disponible, revisá la conexión y el destino antes de cambiarlo.
 
-1. Si estás probando un perfil heredado y aparece **Reparar vínculo**, revisá y confirmá solo la recuperación del vínculo; no descarga ni restaura partidas. En la revisión de desarrollo comprobá que el botón desaparezca y se indique el estado sin reabrir. Si ya tenés el mismo progreso, la casilla debe seguir gris. Si falla la consulta en la revisión de desarrollo, pulsá **Actualizar** y comprobá que no queden marcas anteriores. Si hay una versión nueva verificada, revisá la ruta indicada. No hace falta AppID. Solo con acceso autorizado, usá la misma cuenta de prueba y carpeta de Drive. En los portables privados reutilizá la configuración local `app/credentials.desktop.json` si ya la tenés. Si falta, omití esta prueba. No compartas el archivo. Desactivá la restauración automática.
+1. Si estás probando un perfil heredado y aparece **Reparar vínculo**, revisá y confirmá solo la recuperación del vínculo; no descarga ni restaura partidas. En Perfil 01 comprobá que el botón desaparezca y se indique el estado sin reabrir. Si ya tenés el mismo progreso, la casilla debe seguir gris. Si falla la consulta en Perfil 01, pulsá **Actualizar** y comprobá que no queden marcas anteriores. Si hay una versión nueva verificada, revisá la ruta indicada. No hace falta AppID. Solo con acceso autorizado, usá la misma cuenta de prueba y carpeta de Drive. En los portables privados reutilizá la configuración local `app/credentials.desktop.json` si ya la tenés. Si falta, omití esta prueba. No compartas el archivo. Desactivá la restauración automática.
 2. En la PC guardá nivel 2, cerrá el juego y esperá confirmación de sincronización. En Legion Go abrí **Biblioteca de Drive**, vinculá la instalación y sus ubicaciones locales con los mismos tipos e ID. Cerrá la biblioteca y pulsá **Sincronizar y actualizar historial**. **Esperado** — descargar no reemplaza la partida.
 3. Volvé a la biblioteca. Las casillas empiezan vacías. Marcá solo la de prueba, pulsá **Restaurar seleccionados**, revisá y confirmá con el juego cerrado. Verificá nivel 2 dentro del juego. Guardá nivel 3, cerrá, sincronizá y repetí la revisión en la PC. **Esperado** — nivel 3 en la PC.
 4. Si hay cambios locales inesperados o ramas en conflicto, detenete y conservá ambas copias. El juego debe quedar fuera de la selección o indicarse como omitido. Nunca fuerces la sustitución.
 
 ## Avisos de Steam
 
-1. En la revisión de desarrollo, elegí **Configuración → Activar avisos de Steam**. En el portable Exportacion 01 entregado, el ajuste sigue en la biblioteca. Para probar la asociación, abrí la biblioteca y confirmá **Steam opcional · AppID** para el respaldo de prueba. Tomá el número de la página oficial del juego. En la otra PC habilitá **Activar avisos de Steam** para la misma cuenta y carpeta.
+1. En Perfil 01, elegí **Configuración → Activar avisos de Steam**. En el portable Exportacion 01 entregado, el ajuste sigue en la biblioteca. Para probar la asociación, abrí la biblioteca y confirmá **Steam opcional · AppID** para el respaldo de prueba. Tomá el número de la página oficial del juego. En la otra PC habilitá **Activar avisos de Steam** para la misma cuenta y carpeta.
 2. Con SavePhoenix abierto, completá la instalación y dejá el juego cerrado. **Esperado** — el aviso permite revisar la biblioteca, descartar o aplazar. No inicia el juego ni restaura por sí solo. Para Epic y otros instaladores usá la selección manual.
 
 ## Registro privado

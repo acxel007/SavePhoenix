@@ -3878,5 +3878,21 @@
     "de": "Zur Ordnerauswahl Google unter „Aktueller Benutzer“ verbinden.",
     "ja": "フォルダーを選ぶには「現在のユーザー」で Google に接続してください。",
     "zh-CN": "请在“当前用户”中连接 Google 后选择文件夹。"
+  },
+  "Nombre para esta cuenta en esta PC y en futuras exportaciones USB. Podés editarlo u omitirlo. No se envía a Google.": {
+    "en": "Name for this account on this PC and future USB exports. Edit or skip it. The name is not sent to Google.",
+    "pt": "Nome desta conta neste PC e nas próximas exportações USB. Você pode editar ou pular. Não será enviado ao Google.",
+    "fr": "Nom pour ce compte sur ce PC et les prochains exports USB. Vous pouvez le modifier ou passer cette étape. Il ne sera pas envoyé à Google.",
+    "de": "Name für dieses Konto auf diesem PC und für künftige USB-Exporte. Ändern oder überspringen. Der Name wird nicht an Google gesendet.",
+    "ja": "このアカウントでこの PC と今後の USB 書き出しに使う名前です。編集またはスキップできます。Google には送信されません。",
+    "zh-CN": "此账号在本机和今后导出到 USB 时使用的名称。可以修改或跳过。名称不会发送给 Google。"
+  },
+  "Guardar nombre": {
+    "en": "Save name",
+    "pt": "Salvar nome",
+    "fr": "Enregistrer le nom",
+    "de": "Namen speichern",
+    "ja": "名前を保存",
+    "zh-CN": "保存名称"
   }
 }

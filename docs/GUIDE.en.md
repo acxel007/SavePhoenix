@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Exportacion 01 · Move between a PC and Legion Go
+# SavePhoenix · Beta privada - Perfil 01 · Move between a PC and Legion Go
 
-**Development preview.** After accepting the terms, enter an optional name on the first tour step and choose **Next**. You may leave it blank or skip the tour. Open the avatar → **Current user → Edit name** to change it. Connect Google from this menu. Local mode and each account have separate names on this PC. Use a nickname such as Luna because it appears in the USB folder. Changes apply to future exports without moving saves or changing accounts.
+**Perfil 01.** After accepting the terms, enter an optional name on the first tour step and choose **Next**. You may leave it blank or skip the tour. Open the avatar → **Current user → Edit name** to change it. Connect Google from this menu. Local mode and each account have separate names on this PC. Use a nickname such as Luna because it appears in the USB folder. Changes apply to future exports without moving saves or changing accounts. When you first connect Google manually, edit the suggested local name and choose **Save name** or **Skip**. The choice stays on this PC for that account. Skipping prevents repeat prompts.
 
 Manual backup works without an executable. Local history is created automatically. If it already contains backups, PG import warns you before opening the file picker. To recover one of those backups, choose **Restore selected version**. Never clear history to import.
 
@@ -8,7 +8,7 @@ PG backup ZIPs accept only unencrypted STORED or DEFLATED entries. This check le
 
 ## First launch on the development branch
 
-The delivered Preparacion 02 portable keeps its original start screen. In Exportacion 01, choose a language and read the full private test terms and privacy notice (beta-2). These drafts still need legal review and approval before any public distribution. **Exit without accepting** or close the window to leave without recording acceptance, before monitoring or Google connection starts. To participate, tick the box and choose **Accept and continue**. Metrics remain off and optional.
+The delivered Preparacion 02 portable keeps its original start screen. In Perfil 01, choose a language and read the full private test terms and privacy notice (beta-2). These drafts still need legal review and approval before any public distribution. **Exit without accepting** or close the window to leave without recording acceptance, before monitoring or Google connection starts. To participate, tick the box and choose **Accept and continue**. Metrics remain off and optional.
 
 Review the same text under **Settings → Beta terms and privacy**. Closing the first tour with X exits without marking it skipped. Close the tour before playing because it pauses monitoring and sync. The tour highlights six controls without running a backup or restore. Use **Back**, **Next**, **Finish** or **Skip**. Tab moves focus and Esc skips the tour. Replay it from **Settings → Tour**. The accepted revision and whether you finished or skipped are stored locally. A new revision prompts again, including on PCs with existing profiles.
 
@@ -59,7 +59,7 @@ Close Beta 06 before upgrading. Back up your real saves and keep a private copy 
 
 Open **Game settings** or **Add game**. For Drive games, link the backup from the library on the second PC. Use a different device alias on each PC. The alias is shared with the history. Avoid personal information.
 
-### Game settings in Exportacion 01
+### Game settings in Perfil 01
 
 ![Spanish game editor showing a missing save location and Only on this PC selected](configurar-juego.png)
 
@@ -99,7 +99,7 @@ The links point to Steam and each game's official instructions.
 - [Hades](https://store.steampowered.com/app/1145360/) · `1145360` · [`%USERPROFILE%\Documents\Saved Games\Hades`](https://www.supergiantgames.com/faqs/hades/)
 - [Transistor](https://store.steampowered.com/app/237930/) · `237930` · [`%USERPROFILE%\Documents\Saved Games\Transistor`](https://www.supergiantgames.com/faqs/transistor/)
 
-Exportacion 01 includes ten games. Preparacion 02 includes the first six and Feedback 01 only Stardew Valley and Factorio. Windows must identify the current profile’s [standard folders](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) on a fixed local drive.
+Perfil 01 includes ten games. Preparacion 02 includes the first six and Feedback 01 only Stardew Valley and Factorio. Windows must identify the current profile’s [standard folders](https://learn.microsoft.com/en-us/windows/desktop/shell/knownfolderid) on a fixed local drive.
 
 - Baldur’s Gate 3 suggestions are limited to `Public` under `C:/Users/<user>/AppData/Local`. Select any other profile manually. Profiles are never enumerated.
 - Skyrim refers to the original 2011 edition. Choose the folder manually for Special Edition.
@@ -170,9 +170,9 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 ### If you already synced on this PC with an older build
 
-Exportacion 01 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
+Perfil 01 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
 
-In the development revision the row is rechecked in place. If verification fails, address the issue and click **Refresh**. This rechecks links and clears previous selections without syncing or restoring. If authorization expired, close the library and reconnect Google Drive. **Profile linked** confirms the local link. **Ready to restore** shows the version and destination paths. Check them before confirming. **Select all ready games** excludes blocked games. The previously delivered Exportacion 01 portable still requires closing and reopening the library.
+In Perfil 01 the row is rechecked in place. If verification fails, address the issue and click **Refresh**. This rechecks links and clears previous selections without syncing or restoring. If authorization expired, close the library and reconnect Google Drive. **Profile linked** confirms the local link. **Ready to restore** shows the version and destination paths. Check them before confirming. **Select all ready games** excludes blocked games. The previously delivered Exportacion 01 portable still requires closing and reopening the library.
 
 If downloads are missing, close the library and check the game history. **Sync and refresh history** can download ZIPs from Drive and upload local ZIPs. Use it only if you want that exchange. If local progress changed or versions conflict, keep both versions and review the history before continuing.
 
@@ -286,7 +286,7 @@ In **Review and export**, check your comment in `diagnostico.txt`. When metrics 
 
 To spot slow steps, enable metrics before adding or configuring a game. Closing the options dismisses the invitation for this session. For help, use **Report a problem** in the main window even if you declined. The summary is never attached automatically.
 
-In **Beta privada - Exportacion 01**, metrics consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
+In **Beta privada - Perfil 01**, metrics consent and counts last for the current session only. Each time you reopen SavePhoenix the notice returns with metrics off, even if previously enabled. Exporting saves a local file without sending the summary to anyone. Ignore the notice, select **Not now**, or use **View options**. You can also open **Settings → Local metrics**. **Enable for this session** counts subsequent actions only. Closing the dialog without enabling metrics leaves every feature available.
 
 Up to 1,000 manual actions are aggregated in memory. The summary contains the app version and rows with operation, result, duration range and count. Operations are `add` (add game), `configure` (edit game), `backup`, `sync` (sync or refresh history), `restore` and `import`. Results are `ok`, `error` and `cancel`. Batch restoration counts once. Any skipped item or failure counts as an error.
 

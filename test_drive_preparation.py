@@ -84,6 +84,7 @@ class Preparation(unittest.TestCase):
         self.addCleanup(db.close)
         parent,child=self.prepare()
         db.remember_account('A')
+        for account in ('A','B'):db.profile_name(account,'Demo')
         wizard=phase.startswith('wizard')
         steam=phase.startswith('steam')
         if not wizard:db.save_root('A',parent['id'],'SavePhoenix')
@@ -410,10 +411,15 @@ class Preparation(unittest.TestCase):
             with patch('first_use.pending', return_value=(False, False)):
                 app.main()
             root.update()
+            db.profile_name(None,'Luna')
+            root.after(40,lambda:later('Omitir'))
             root.after(50,lambda:later('Crear o usar SavePhoenix'))
             root.after(70,lambda:later('Confirmar creación'))
             button('Conectar con Google').invoke()
             wait(lambda:db.root_for('A'))
+            self.assertFalse(ProfileDB().name_prompt('A'))
+            self.assertIsNone(db.profile_name('A'))
+            self.assertEqual(db.profile_name(None),'Luna')
             delay=[]
             root.after(300,lambda:delay.append(True))
             wait(lambda:delay)
@@ -474,6 +480,7 @@ class Preparation(unittest.TestCase):
         self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         db=ProfileDB()
+        db.remember_account(None)  # Start signed out so startup login cannot race interactive cancellation.
         def tree(parent):
             for child in parent.winfo_children():
                 yield child
@@ -545,8 +552,29 @@ class Preparation(unittest.TestCase):
             self.assertLessEqual(cfg.winfo_rootx()+cfg.winfo_width(),root.winfo_rootx()+root.winfo_width())
             self.assertFalse(any(isinstance(w,ttk.Button) and w.cget('text')=='Carpeta de Google Drive' for w in tree(root)))
             modal('Configuración',offline)
+            db.profile_name(None,'Luna')
+            with patch.object(app,'_ask_profile_name') as offer:
+                connect.return_value=None
+                open_user('Conectar con Google')
+                button('Conectar con Google').invoke()
+                pump(410)
+                offer.assert_not_called()
+                connect.return_value=self.conn
+            initial=[]
+            def accept_name():
+                entry=next(w for w in tree(root.grab_current()) if isinstance(w,ttk.Entry))
+                initial.append(entry.get())
+                entry.insert('end',' Demo')
+                button('Guardar nombre').invoke()
+            prompt=app._ask_profile_name
+            def answer_when_open(parent,suggestion):
+                parent.after_idle(accept_name)
+                return prompt(parent,suggestion)
             open_user('Conectar con Google')
-            modal('Conectar con Google',dismiss,470)
+            with patch.object(app,'_ask_profile_name',side_effect=answer_when_open):
+                modal('Conectar con Google',dismiss,570)
+            self.assertEqual(initial,['Luna'])
+            self.assertEqual(ProfileDB().profile_name('A'),'Luna Demo')
             self.assertEqual(db.last_account(),'A')
             self.assertIsNone(db.root_for('A'))
             self.assertTrue(has('Configuración → Google Drive'))
@@ -574,7 +602,7 @@ class Preparation(unittest.TestCase):
             with patch('tkinter.simpledialog.askstring',return_value='Luna A'):
                 button('Editar nombre').invoke()
             self.assertEqual(db.profile_name('A'),'Luna A')
-            self.assertIsNone(db.profile_name(None))
+            self.assertEqual(db.profile_name(None),'Luna')
             db.profile_name('B','Sol B')
             open_user('Cambiar de cuenta de Google')
             connect.return_value=(self.drive,dict(permissionId='B'))
@@ -593,6 +621,29 @@ class Preparation(unittest.TestCase):
             self.assertTrue(has('Luna A'))
             self.assertTrue(all(call[0]=='get' for call in self.drive.calls))
             error.assert_not_called()
+
+    def test_first_name_atomic(self):
+        import sqlite3
+        db=ProfileDB()
+        db.profile_name(None,'Luna')
+        db.remember_account('A')
+        self.assertTrue(db.name_prompt('A'))
+        db.remember_account('B')
+        self.assertFalse(db.name_prompt('A',answered=True,name='Wrong'))
+        self.assertIsNone(db.profile_name('A'))
+        db.profile_name('B','Sol')
+        self.assertFalse(db.name_prompt('B'))
+        db.remember_account('A')
+        with db._connect() as conn:
+            conn.execute("""CREATE TRIGGER fail_marker BEFORE INSERT ON meta
+                            WHEN NEW.key LIKE 'profile_prompt/%'
+                            BEGIN SELECT RAISE(ABORT,'test'); END""")
+        with self.assertRaises(sqlite3.DatabaseError):
+            db.name_prompt('A',answered=True,name='Luna A')
+        self.assertIsNone(db.profile_name('A'))
+        self.assertEqual(db.profile_name(None),'Luna')
+        self.assertEqual(db.profile_name('B'),'Sol')
+        self.assertTrue(ProfileDB().name_prompt('A'))
 
     def test_tk_background_reconnect_without_destination(self):
         try:root=tk.Tk()
