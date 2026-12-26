@@ -511,14 +511,6 @@
     "zh-CN": "文件/文档",
     "ja": "ファイル・文書"
   },
-  "Asociación actualizada. Volvé a abrir la biblioteca.": {
-    "en": "Link updated. Reopen the library.",
-    "pt": "Vínculo atualizado. Reabra a biblioteca.",
-    "fr": "Association mise à jour. Rouvrez la bibliothèque.",
-    "de": "Verknüpfung aktualisiert. Öffne die Bibliothek erneut.",
-    "zh-CN": "关联已更新。请重新打开备份库。",
-    "ja": "連携を更新しました。ライブラリを開き直してください。"
-  },
   "Automatización": {
     "en": "Automation",
     "pt": "Automação",
@@ -2479,14 +2471,6 @@
     "zh-CN": "请检查配置和待处理的备份。",
     "ja": "プロファイルと保留中のバックアップを確認してください。"
   },
-  "Revisá el resultado de cada juego. Cerrá y volvé a abrir para actualizar.": {
-    "en": "Check each game’s result. Close and reopen to refresh.",
-    "pt": "Confira o resultado de cada jogo. Feche e reabra para atualizar.",
-    "fr": "Vérifiez le résultat de chaque jeu. Fermez puis rouvrez pour actualiser.",
-    "de": "Prüfe das Ergebnis pro Spiel. Zum Aktualisieren schließen und erneut öffnen.",
-    "zh-CN": "请逐个查看游戏的处理结果。关闭后重新打开即可刷新。",
-    "ja": "ゲームごとの結果を確認してください。開き直すと更新されます。"
-  },
   "Revisá la cuenta, la carpeta y el juego.": {
     "en": "Check the account, folder and game.",
     "pt": "Confira a conta, a pasta e o jogo.",
@@ -3806,5 +3790,61 @@
     "de": "Du hast bereits die neueste Version. Frühere Versionen findest du im Verlauf.",
     "ja": "すでに最新版です。以前のバージョンに戻すには履歴を確認してください。",
     "zh-CN": "已是最新版本。若要恢复早期版本，请查看历史记录。"
+  },
+  "Estas son tus partidas guardadas en Google Drive. Elegí las que querés recuperar en esta PC.": {
+    "en": "These are your saves in Google Drive. Choose which ones to restore on this PC.",
+    "pt": "Estas são suas partidas salvas no Google Drive. Escolha quais recuperar neste PC.",
+    "fr": "Voici vos sauvegardes sur Google Drive. Choisissez celles à restaurer sur ce PC.",
+    "de": "Hier sind deine Spielstände in Google Drive. Wähle aus, welche du auf diesem PC wiederherstellen möchtest.",
+    "ja": "Google ドライブに保存したセーブデータです。この PC に復元するものを選んでください。",
+    "zh-CN": "这些是保存在 Google 云端硬盘中的游戏存档。请选择要恢复到此电脑的存档。"
+  },
+  "Cerrá la biblioteca y volvé a conectar Google Drive.": {
+    "en": "Close the library and reconnect Google Drive.",
+    "pt": "Feche a biblioteca e reconecte o Google Drive.",
+    "fr": "Fermez la bibliothèque et reconnectez Google Drive.",
+    "de": "Schließe die Bibliothek und verbinde Google Drive erneut.",
+    "ja": "ライブラリを閉じて Google ドライブに再接続してください。",
+    "zh-CN": "请关闭备份库并重新连接 Google 云端硬盘。"
+  },
+  "Asociación actualizada. Pulsá Actualizar.": {
+    "en": "Association updated. Click Refresh.",
+    "pt": "Associação atualizada. Clique em Atualizar.",
+    "fr": "Association mise à jour. Cliquez sur Actualiser.",
+    "de": "Zuordnung geändert. Klicke auf „Aktualisieren“.",
+    "ja": "関連付けを変更しました。「更新」を押してください。",
+    "zh-CN": "已更改关联。请点击“刷新”。"
+  },
+  "Revisá el resultado de cada juego. Pulsá Actualizar para volver a verificar.": {
+    "en": "Review each game's result. Click Refresh to check again.",
+    "pt": "Confira o resultado de cada jogo. Clique em Atualizar para verificar novamente.",
+    "fr": "Vérifiez le résultat de chaque jeu. Cliquez sur Actualiser pour relancer la vérification.",
+    "de": "Prüfe das Ergebnis für jedes Spiel. Klicke für eine erneute Prüfung auf „Aktualisieren“.",
+    "ja": "各ゲームの結果を確認してください。「更新」で再確認できます。",
+    "zh-CN": "请查看每款游戏的结果。点击“刷新”可重新检查。"
+  },
+  "Actualizar": {
+    "en": "Refresh",
+    "pt": "Atualizar",
+    "fr": "Actualiser",
+    "de": "Aktualisieren",
+    "ja": "更新",
+    "zh-CN": "刷新"
+  },
+  "Restaurar en esta PC": {
+    "en": "Restore on this PC",
+    "pt": "Restaurar neste PC",
+    "fr": "Restaurer sur ce PC",
+    "de": "Auf diesem PC wiederherstellen",
+    "ja": "この PC に復元",
+    "zh-CN": "恢复到此电脑"
+  },
+  "Te avisa al instalar un juego de Steam con respaldo asociado en esta carpeta. Podés respaldar sin Steam. No restaura partidas automáticamente.": {
+    "en": "Get an alert when you install a Steam game linked to a backup in this folder. Backups work without Steam. Alerts never restore saves automatically.",
+    "pt": "Receba um aviso ao instalar um jogo do Steam com backup vinculado nesta pasta. Você pode fazer backups sem o Steam. O aviso não restaura partidas automaticamente.",
+    "fr": "Une alerte signale l’installation d’un jeu Steam associé à une sauvegarde dans ce dossier. Vous pouvez sauvegarder sans Steam. Aucune restauration automatique lors d’une alerte.",
+    "de": "Du wirst beim Installieren eines Steam-Spiels mit verknüpfter Sicherung in diesem Ordner benachrichtigt. Sichern geht ohne Steam. Hinweise lösen keine automatische Wiederherstellung aus.",
+    "ja": "このフォルダーのバックアップと関連付けた Steam ゲームをインストールすると通知します。バックアップに Steam は不要です。通知による自動復元はありません。",
+    "zh-CN": "安装与此文件夹中备份关联的 Steam 游戏时会收到提醒。备份无需 Steam，提醒不会自动恢复存档。"
   }
 }

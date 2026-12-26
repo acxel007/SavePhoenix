@@ -170,7 +170,7 @@ Open **Drive library**. SavePhoenix checks metadata in the selected folder to ma
 
 Exportacion 01 offers **Repair link** when local IDs are missing and the account, destination, game and unique Drive folder match. Close the game, check the profile and confirm. Only missing local IDs are filled in. The repair never downloads, moves or restores saves. If identities differ, check the account in the avatar menu and the folder under **Settings → Google Drive**. Keep the original profile and ZIP files.
 
-In the development revision the row is rechecked in place. **Profile linked** confirms the local link. **Ready to restore** shows the version and destination paths. Check them before confirming. **Select all ready games** excludes blocked games. The previously delivered Exportacion 01 portable still requires closing and reopening the library.
+In the development revision the row is rechecked in place. If verification fails, address the issue and click **Refresh**. This rechecks links and clears previous selections without syncing or restoring. If authorization expired, close the library and reconnect Google Drive. **Profile linked** confirms the local link. **Ready to restore** shows the version and destination paths. Check them before confirming. **Select all ready games** excludes blocked games. The previously delivered Exportacion 01 portable still requires closing and reopening the library.
 
 If downloads are missing, close the library and check the game history. **Sync and refresh history** can download ZIPs from Drive and upload local ZIPs. Use it only if you want that exchange. If local progress changed or versions conflict, keep both versions and review the history before continuing.
 
@@ -178,8 +178,8 @@ A disabled checkbox means the row is not ready for restoration. If you already h
 
 ### Optional Steam alerts on Windows
 
-1. Open **Drive library** and locate the correct backup. Select **Optional Steam · AppID**, enter the number after `/app/` in the Steam store address and confirm. Only the AppID is added as private metadata on the game's Drive folder. To correct it, click **Steam** beside the number, remove the association and reopen the library. Older backups require explicit association.
-2. On the receiving device, choose the same account and folder and select **Enable Steam alerts** in the library. Alerts start disabled. Select **Disable Steam alerts** to stop them while keeping the associations.
+1. In this revision, choose **Settings → Enable Steam alerts** with the correct account and folder. Alerts are off by default. Once enabled, open **Drive library** and locate the correct backup. Select **Optional Steam · AppID**, enter the number after `/app/` in the Steam store address and confirm. Only the AppID is added as private metadata on the game's Drive folder. To correct it, click **Steam** beside the number, remove the association and click **Refresh**. Older backups require explicit association.
+2. On the receiving device, choose the same account and folder and select **Enable Steam alerts** in **Settings**. The previous Exportacion 01 portable had this setting in the library. Select **Disable Steam alerts** to stop them while keeping the associations.
 3. Keep SavePhoenix open. While idle it checks existing and new installations about once a minute. Associations added on another PC may take ten minutes to appear. It checks Steam's registered local libraries and manifests for linked AppIDs only. Alerts require a complete installation, a unique match and online verification. Titles are never used for matching.
 4. **Yes** opens the library with that backup first. **No** dismisses the alert for this device, account, folder and association. **Cancel** postpones it until SavePhoenix restarts. The alert never downloads or applies saves or starts a game. Continue with linking and review below. For Epic, manual installations or missed detections, open the library manually.
 

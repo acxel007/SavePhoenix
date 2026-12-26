@@ -213,6 +213,8 @@ class Preparation(unittest.TestCase):
                     wait(lambda:shown(authorize))
                     if phase=='library':
                         pane=root.grab_current()
+                        self.assertTrue(shown('Cerrá la biblioteca y volvé a conectar Google Drive.'))
+                        self.assertTrue(next(w for w in descendants(pane) if isinstance(w,ttk.Button) and w['text']=='Actualizar').instate(['disabled']))
                         pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
                         self.assertFalse(pane.winfo_exists())
                 session.return_value.close.assert_called_once()
@@ -516,6 +518,7 @@ class Preparation(unittest.TestCase):
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
         def change():
             self.assertTrue(has('Destino actual: Primera'))
+            self.assertFalse(any(isinstance(w,ttk.Button) and 'avisos de Steam' in w['text'] for w in tree(root.grab_current())))
             button('Cambiar carpeta').invoke()
         def choose():
             button('Elegir una carpeta existente').invoke()

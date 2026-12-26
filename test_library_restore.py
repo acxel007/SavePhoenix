@@ -216,6 +216,21 @@ class LibraryRestore(unittest.TestCase):
         app.apply_ready(b,self.preview('B')[1],lambda:None)
         with self.assertRaisesRegex(ValueError,'Sin versión'):self.preview('B')
 
+    def check_long_library(self,lang):
+        with patch('idiomas.current',lang):
+            self.localized_library(lang,app.tr('Google Drive conectado.'),app.tr('Usuario actual'),(),
+                                   app.tr('Biblioteca de Drive'),app.tr('Restaurar seleccionados'),
+                                   app.tr('Seleccionar todos los listos'))
+
+    def test_spanish_long_library(self):
+        self.check_long_library('es')
+
+    def test_english_long_library(self):
+        self.check_long_library('en')
+
+    def test_portuguese_long_library(self):
+        self.check_long_library('pt')
+
     def test_french_account_and_library(self):
         self.localized_library('fr','Google Drive connecté.','Utilisateur actuel',
                                ('Se déconnecter','Changer de compte Google','Créer un compte Google'),
@@ -274,10 +289,21 @@ class LibraryRestore(unittest.TestCase):
             for title in actions:
                 self.assertTrue(button(title).winfo_viewable())
             avatar.invoke()
+            for name in 'AB':
+                self.conn[0].entries[self.items[name]['drive_folder']]['name']='Demo'*37
             button(library).invoke()
             wait(lambda:button(restore))
             pane=root.grab_current()
             self.assertEqual(pane.title(),library)
+            root.update_idletasks()
+            self.assertIsNone(button(app.tr('Activar avisos de Steam')))
+            for w in descendants(pane):
+                if isinstance(w,(ttk.Button,ttk.Label)):
+                    self.assertGreaterEqual(w.winfo_width(),w.winfo_reqwidth(),w.cget('text'))
+                    self.assertLessEqual(w.winfo_rootx()+w.winfo_width(),pane.winfo_rootx()+pane.winfo_width())
+            for name in 'AB':
+                self.assertTrue(any(isinstance(w,ttk.Label) and self.items[name]['game_id'][:12] in w['text']
+                                    for w in descendants(pane)))
             boxes=[w for w in descendants(pane) if isinstance(w,ttk.Checkbutton)]
             self.assertEqual(len(boxes),5)
             self.assertTrue(all(w.instate(['!selected']) for w in boxes))
@@ -400,9 +426,25 @@ class LibraryRestore(unittest.TestCase):
             self.assertTrue(all(not w.instate(['selected']) for w in boxes()))
             self.assertTrue(boxes()[3].instate(['disabled']))
             boxes()[0].invoke()
+            with patch.object(self.conn[0],'get',side_effect=ConnectionError):
+                button('Actualizar').invoke()
+                self.assertFalse(boxes())
+                wait(lambda:button('Actualizar').instate(['!disabled']))
+                self.assertIsNone(button(action))
+            with patch.object(folders,'discover',return_value=[]):
+                button('Actualizar').invoke()
+                wait(lambda:button('Actualizar').instate(['!disabled']))
+                self.assertFalse(boxes())
+                self.assertIsNone(button(action))
+            button('Actualizar').invoke()
+            wait(lambda:button(action))
+            self.assertEqual(len(boxes()),5)
+            self.assertFalse(any(box.instate(['selected']) for box in boxes()))
+            boxes()[0].invoke()
             with patch.object(messagebox,'askyesno',return_value=False) as decline:
                 button(action).invoke()
                 decline.assert_called_once()
+                self.assertIn(self.games['A']['save'],decline.call_args.args[1])
                 self.assertTrue(boxes()[0].instate(['selected']))
                 self.assertFalse(slot('A').exists())
             button(action).invoke()
@@ -480,6 +522,14 @@ class LibraryRestore(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.library_link(games,item,self.conn,lambda:None)
         self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in drive.calls))
+
+    def test_preview_never_recovers_journal(self):
+        with patch.object(app,'paths',side_effect=AssertionError('write-capable path')):
+            self.assertEqual(self.preview('A')[0],'A')
+            marker=app.restore_marker(Path(self.games['A']['save']))
+            marker.write_text('fixture')
+            with self.assertRaisesRegex(ValueError,'restauración pendiente'):self.preview('A')
+            self.assertEqual(marker.read_text(),'fixture')
 
     def test_library_block_reasons(self):
         g=self.games['A']
@@ -610,27 +660,40 @@ class LibraryRestore(unittest.TestCase):
             with patch('first_use.pending', return_value=(False, False)):
                 app.main()
             wait(lambda:login.called and label('Google Drive conectado.'))
+            button('Biblioteca de Drive').invoke()
             for changed in (True,False):
-                button('Biblioteca de Drive').invoke()
                 wait(lambda:button('Reparar vínculo'))
                 self.assertTrue(button('Restaurar seleccionados').instate(['disabled']))
                 if changed:
                     button('Reparar vínculo').invoke()
                     self.assertEqual(db.load_games()['Example'],g)
                     db.remember_account('B')
-                button('Reparar vínculo').invoke()
                 if changed:
+                    button('Reparar vínculo').invoke()
                     wait(lambda:label('No se pudo verificar la biblioteca'))
                     self.assertEqual(db.load_games()['Example'],g)
                     db.remember_account('A')
+                    self.assertIsNotNone(button('Actualizar'))
+                    button('Actualizar').invoke()
                 else:
+                    # Verification succeeds; the follow-up full catalog read fails.
+                    discover=folders.discover
+                    def flaky(*args,**kwargs):
+                        if 'game_id' not in kwargs:raise ConnectionError()
+                        return discover(*args,**kwargs)
+                    with patch.object(folders,'discover',side_effect=flaky):
+                        button('Reparar vínculo').invoke()
+                        wait(lambda:label('No se pudo verificar la biblioteca'))
+                    self.assertIsNone(button('Reparar vínculo'))
+                    self.assertFalse(button('Actualizar').instate(['disabled']))
+                    self.assertTrue(label('Identidad vinculada'))
+                    button('Actualizar').invoke()
                     wait(lambda:db.load_games()['Example'].get('drive_folder'))
                     verify_row()
-                    self.assertTrue(label('Identidad vinculada'))
                     saved=ProfileDB().load_games()['Example']
                     self.assertEqual(saved,dict(g,drive_folder=self.items['A']['drive_folder'],game_id=g['game_key']))
                     if newer:self.assertEqual(app.library_candidate({'Example':saved},self.items['A'],self.conn,lambda:None)[1],other['id'])
-                close()
+            close()
             button('Biblioteca de Drive').invoke()
             verify_row()
             close()
