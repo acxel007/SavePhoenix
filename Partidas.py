@@ -2755,26 +2755,6 @@ def _window(cfg,marker):
         return tr('Aplicación') if kind=='application' else tr('Archivos/documentos')
     def warning():
         return tr('Cerrá la aplicación antes de continuar. El ZIP no está cifrado. Revisá los datos, el filtro puede omitir información privada.')
-    def add():
-        kind=arcade.add_kind(root)
-        if not kind:return
-        if kind=='game':return edit()
-        name=simpledialog.askstring(category_label(kind),tr('Nombre del perfil'),parent=root)
-        if not name or not name.strip():return
-        name=name.strip()
-        if any(n.casefold()==name.casefold() for n in games):
-            raise ValueError(tr('Ya existe un juego con ese nombre.'))
-        folder=msg.askyesnocancel(category_label(kind),tr('¿Elegir una carpeta específica? Elegí «No» para seleccionar un archivo.'),parent=root)
-        if folder is None:return
-        selected=fd.askdirectory(parent=root,mustexist=True) if folder else fd.askopenfilename(parent=root)
-        if not selected:return
-        path=Path(selected)
-        key=manual_key(kind,name)
-        cache=Path.home()/'.partidas-cache'/'manual'/key
-        row=dict(path=str(path),kind='folder' if folder else 'file')
-        g=dict(category=kind,mode='manual',on_exit=False,save=str(path),locations=[row],
-               cloud=str(cache),game_key=key)
-        manual_job(name,g,'add')
     def existing_save(done,applying=False):
         g=game()
         guard_closed(g)
@@ -2832,16 +2812,6 @@ def _window(cfg,marker):
             except Exception as exc:return value,exc.with_traceback(None)
         def prepare():
             guard()
-            if action=='add':
-                validate_roots(g)
-                if not (path.is_dir() if roots(g)[0][1]=='folder' else path.is_file()):
-                    raise ValueError(tr('Revisá las ubicaciones y su orden.'))
-                for part in (cache.parent.parent,cache.parent,cache):
-                    if os.path.lexists(part):check(part)
-                if cache.exists() and any(cache.iterdir()):
-                    raise ValueError(tr('El historial local ya contiene datos. Revisá el destino.'))
-                check_manual_tree(g)
-                cache.mkdir(parents=True,exist_ok=True)
             validate_profile(name,g,others)
             if action=='save':
                 backup(g,guard=guard)
@@ -2866,19 +2836,10 @@ def _window(cfg,marker):
             if isinstance(value,Exception):return fail(value)
             value,prepared=value
             try:
-                if action=='add':
-                    db.save_games(dict(games,**{name:g}))
-                    games[name]=g
-                    pick.config(values=list(games))
-                    pick.set(name)
-                    ui.intro.pack_forget()
-                    ui.book.pack(fill='both',expand=True)
-                    text=warning()
-                else:
-                    games[name]=g
-                    save_settings()
-                    text=(tr('Carpeta anterior en ')+str(value) if action=='restore'
-                          else tr('Copia local verificada o sin cambios. '))
+                games[name]=g
+                save_settings()
+                text=(tr('Carpeta anterior en ')+str(value) if action=='restore'
+                      else tr('Copia local verificada o sin cambios. '))
             except Exception as exc:return fail(exc)
             release('ok')
             status.config(text=name+' · '+text)
@@ -3268,7 +3229,7 @@ def _window(cfg,marker):
     switch_drive=button('Cambiar de cuenta de Google',login,ui.profile.panel,pack=False,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
-    add_btn=button('Agregar',add,ui.side,'Action.TButton')
+    add_btn=button('Agregar',edit,ui.side,'Action.TButton')
     quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
     quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]

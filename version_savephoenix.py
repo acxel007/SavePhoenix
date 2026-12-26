@@ -1,5 +1,5 @@
 """Shared release identity. This module also runs on the packaging host."""
-EDITION = 'Perfil 01'
+EDITION = 'Rescate 01'
 VERSION = 'Beta privada - ' + EDITION
 
 

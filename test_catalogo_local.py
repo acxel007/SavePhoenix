@@ -446,7 +446,6 @@ class CatalogTests(unittest.TestCase):
                 except Exception as exc:
                     errors.append(exc)
                     win.destroy()
-            root.after(30,lambda:click('Agregar juego'))
             root.after(120,edit)
             click('Agregar')
             if errors:raise errors[0]

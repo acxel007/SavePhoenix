@@ -199,7 +199,7 @@ class MetricsTests(unittest.TestCase):
                         (save/'private-slot').write_bytes(b'changed')
                         button(root,'Respaldar ahora').invoke()
                     self.assertEqual(len(list(cache.glob('PG-*.zip'))),2)
-                    with patch('arcade.editor'),patch('arcade.add_kind',return_value='game'),patch('metricas.time') as clock:
+                    with patch('arcade.editor'),patch('metricas.time') as clock:
                         clock.monotonic.side_effect=[10,17,25,66]
                         button(root,'Agregar').invoke()
                         button(root,'Configurar juego').invoke()

@@ -4,7 +4,7 @@ import tempfile
 import time
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog, filedialog
+from tkinter import ttk, messagebox, filedialog
 import unittest
 from unittest.mock import patch
 
@@ -128,8 +128,16 @@ class ManualData(unittest.TestCase):
         self.assertEqual(self.doc.read_text(),'divergent')
         self.assertEqual(len(app.history(g)),2)
 
-    def test_add_backup_preview_cancel_restore_and_export_in_tk(self):
+    def test_legacy_backup_preview_cancel_restore_and_export_in_tk(self):
         self.manual_workflow()
+
+    def test_english_manual_workflow(self):
+        with patch.object(idiomas,'current','en'):
+            self.manual_workflow()
+
+    def test_portuguese_manual_workflow(self):
+        with patch.object(idiomas,'current','pt'):
+            self.manual_workflow()
 
     def test_french_manual_workflow(self):
         with patch.object(idiomas,'current','fr'):
@@ -167,35 +175,42 @@ class ManualData(unittest.TestCase):
                 root.update()
                 time.sleep(.01)
             self.assertFalse(button('Agregar').instate(['disabled']))
-        def add(kind):
-            root.after(30,lambda:button(kind).invoke())
-            invoke('Agregar')
-            root.update()
+        db=ProfileDB()
+        profiles={'application':self.profile(self.project,'application',self.home/'AppHistory'),
+                  'documents':self.profile(self.doc)}
+        (self.home/"AppHistory").mkdir()
+        db.save_games(profiles)
         with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=self.home/'absent'),
               patch('nube.connect') as connect, patch('intercambio.exchange') as exchange,
               patch('subprocess.Popen') as launch,patch('vigilancia.snapshot') as monitor,
               patch.object(app,'monitor_supported',return_value=False),
-              patch.object(simpledialog,'askstring') as name,
               patch.object(filedialog,'askdirectory',return_value=str(self.project)) as folder,
               patch.object(filedialog,'askopenfilename',return_value=str(self.doc)),
-              patch.object(messagebox,'askyesnocancel') as choose,
               patch.object(messagebox,'askyesno',return_value=True) as confirm,
               patch.object(messagebox,'showerror') as error):
             with patch('first_use.pending', return_value=(False, False)):
                 app.main()
             root.update()
-            db=ProfileDB()
-            name.return_value='Cancelled'
-            choose.return_value=None
-            add('Aplicación')
-            self.assertEqual(db.load_games(),{})
-            for category,kind,path in [('application','Aplicación',self.project/'sample.txt'),
-                                       ('documents','Archivos/documentos',self.doc)]:
+            before=db.load_games()
+            seen=[]
+            def cancel_game():
+                pane=root.grab_current()
+                labels=[w['text'] for w in tree(pane) if isinstance(w,ttk.Button)]
+                seen.append(idiomas.tr('+ Carpeta') in labels and idiomas.tr('Aplicación') not in labels)
+                if idiomas.tr('Cancelar') in labels:
+                    next(w for w in tree(pane) if isinstance(w,ttk.Button) and w['text']==idiomas.tr('Cancelar')).invoke()
+                else:pane.destroy()
+            root.after(100,cancel_game)
+            invoke('Agregar')
+            self.assertEqual(seen,[True])
+            self.assertEqual(db.load_games(),before)
+            picker=next(w for w in tree(root) if isinstance(w,ttk.Combobox) and w.get() in profiles)
+            for category,path in [('application',self.project/'sample.txt'),('documents',self.doc)]:
                 path.write_text('first')
-                name.return_value=category
-                choose.return_value=category=='application'
-                add(kind)
+                picker.set(category)
+                picker.event_generate('<<ComboboxSelected>>')
+                root.update()
                 g=db.load_games()[category]
                 self.assertEqual(g['category'],category)
                 self.assertFalse(g.get('exe') or g.get('observe') or g.get('account'))
@@ -240,26 +255,13 @@ class ManualData(unittest.TestCase):
                         if started.is_set():root.after(100,heartbeat)
                         else:root.after(10,schedule)
                     root.after(10,schedule)
-                    if operation=='check_manual_tree':
-                        extra=self.home/'empty'
-                        extra.mkdir()
-                        folder.return_value=str(extra)
-                        name.return_value='Extra'
-                        choose.return_value=True
-                        add('Aplicación')
-                    elif operation=='backup':
+                    if operation in ('backup','check_manual_tree'):
                         invoke('Respaldar ahora')
                     else:
                         versions.selection_set(1)
                         invoke('Restaurar versión seleccionada')
                 self.assertEqual(observations,[(True,True)])
             error.assert_not_called()
-            picker=next(w for w in tree(root) if isinstance(w,ttk.Combobox) and w.get()=='Extra')
-            picker.set('documents')
-            picker.event_generate('<<ComboboxSelected>>')
-            root.update()
-            name.return_value='documents'
-            choose.return_value=False
             def changed(*args,**kw):
                 self.doc.write_text('changed')
                 return True
@@ -300,7 +302,6 @@ class ManualData(unittest.TestCase):
                 root.update()
                 time.sleep(.01)
             self.assertEqual(len(list(usb.glob('PG-*.zip'))),1)
-            add('Archivos/documentos')
-            self.assertEqual(len(ProfileDB().load_games()),3)
-            self.assertEqual(error.call_count,2)
+            self.assertEqual(set(db.load_games()),set(profiles))
+            error.assert_called_once()
             for mock in (connect,exchange,launch,monitor):mock.assert_not_called()

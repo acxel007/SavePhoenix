@@ -390,9 +390,6 @@ class Preparation(unittest.TestCase):
                 button('+ Carpeta').invoke()
                 if drive:button('Sincronizar copias').invoke()
                 button('Guardar configuración').invoke()
-            # Target the category dialog, not the empty library's shortcut.
-            root.after(30,lambda:next(w for w in tree(root.grab_current())
-                                      if isinstance(w,ttk.Button) and w['text']=='Agregar juego').invoke())
             root.after(120,editor)
             button('Agregar').invoke()
         calls=[]

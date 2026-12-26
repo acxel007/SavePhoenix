@@ -2087,14 +2087,6 @@
     "zh-CN": "游戏名称",
     "ja": "ゲーム名"
   },
-  "Nombre del perfil": {
-    "en": "Profile name",
-    "pt": "Nome do perfil",
-    "fr": "Nom du profil",
-    "de": "Profilname",
-    "zh-CN": "配置名称",
-    "ja": "プロファイル名"
-  },
   "Omitido": {
     "en": "Skipped",
     "pt": "Ignorado",
@@ -2894,14 +2886,6 @@
     "de": "Externe Sicherung deaktivieren und ausstehende Übertragungen verwerfen? Dateien bleiben erhalten.",
     "zh-CN": "要关闭外部备份并清除待传输任务吗？文件会保留。",
     "ja": "外部バックアップを無効にし、保留中の転送を取り消しますか？ファイルは残ります。"
-  },
-  "¿Elegir una carpeta específica? Elegí «No» para seleccionar un archivo.": {
-    "en": "Choose a specific folder? Select No for a single file.",
-    "pt": "Escolher uma pasta específica? Selecione Não para um arquivo.",
-    "fr": "Choisir un dossier précis ? Cliquez sur « Non » pour sélectionner un fichier.",
-    "de": "Einen bestimmten Ordner wählen? Wähle „Nein“ für eine einzelne Datei.",
-    "zh-CN": "要选择具体文件夹吗？如需选择单个文件，请选“否”。",
-    "ja": "特定のフォルダーを選びますか？ファイルを 1 つ選ぶには「いいえ」を押してください。"
   },
   "¿Guardar este AppID en la carpeta del respaldo en Drive para tus equipos?": {
     "en": "Save this AppID in the Drive backup folder for your devices?",

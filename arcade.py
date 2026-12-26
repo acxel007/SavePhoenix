@@ -735,21 +735,3 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     win.grab_set()
     try:parent.wait_window(win)
     finally:local.trace_remove('write',trace)
-
-
-def add_kind(parent):
-    win = tk.Toplevel(parent)
-    win.title(tr('Agregar'))
-    win.transient(parent)
-    result = []
-    def choose(kind):
-        result.append(kind)
-        win.destroy()
-    for kind, caption in [('game',tr('Agregar juego')), ('application',tr('Aplicación')),
-                          ('documents',tr('Archivos/documentos'))]:
-        ttk.Button(win, text=caption, width=32, command=lambda k=kind:choose(k)).pack(
-            fill='x', padx=18, pady=6)
-    win.bind('<Escape>', lambda event:win.destroy())
-    win.grab_set()
-    parent.wait_window(win)
-    return result[0] if result else None

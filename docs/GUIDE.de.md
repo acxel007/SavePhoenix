@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Perfil 01 · Kurzanleitung
+# SavePhoenix · Beta privada - Rescate 01 · Kurzanleitung
 
-**Perfil 01.** Nach der Zustimmung kannst du im ersten Schritt einen Namen eingeben und weitergehen oder das Feld leer lassen. Öffne den Avatar → **Aktueller Benutzer → Namen ändern**. Dort kannst du auch Google verbinden. Der lokale Modus und jedes Konto haben auf diesem PC eigene Namen. Verwende einen Spitznamen wie Luna. Er erscheint im Ordner künftiger USB-Exporte. Vorhandene Sicherungen bleiben an ihrem Platz. Bei der ersten manuellen Google-Verbindung kannst du den lokalen Vorschlag ändern und **Namen speichern** oder **Überspringen** wählen. Die Entscheidung bleibt für dieses Konto auf diesem PC. Nach dem Überspringen erscheint die Frage nicht erneut.
+**Rescate 01.** Nach der Zustimmung kannst du im ersten Schritt einen Namen eingeben und weitergehen oder das Feld leer lassen. Öffne den Avatar → **Aktueller Benutzer → Namen ändern**. Dort kannst du auch Google verbinden. Der lokale Modus und jedes Konto haben auf diesem PC eigene Namen. Verwende einen Spitznamen wie Luna. Er erscheint im Ordner künftiger USB-Exporte. Vorhandene Sicherungen bleiben an ihrem Platz. Bei der ersten manuellen Google-Verbindung kannst du den lokalen Vorschlag ändern und **Namen speichern** oder **Überspringen** wählen. Die Entscheidung bleibt für dieses Konto auf diesem PC. Nach dem Überspringen erscheint die Frage nicht erneut.
 
 Lies vor der Zustimmung die Entwürfe der privaten Beta (beta-2). In den Einstellungen kannst du sie erneut lesen. Schließe das Tutorial vor dem Spielen, da Erkennung und Synchronisierung pausieren. Manuelles Sichern ist ohne .exe möglich. Der lokale Verlauf wird automatisch angelegt. Enthält er bereits Sicherungen, erscheint vor der Dateiauswahl beim PG-Import ein Hinweis. Nutze **Gewählte Version wiederherstellen** für vorhandene Sicherungen. Leere den Verlauf nie für einen Import.
 
@@ -16,14 +16,14 @@ PG-Sicherungen im ZIP-Format erlauben nur unverschlüsselte Einträge vom Typ ST
 
 Diese private Beta unterstützt sieben Sprachen. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Tests auf Windows-PC und Legion Go mit echtem USB-Laufwerk und Google-Konto stehen aus. Google-Test ist ausschließlich für autorisierte Tests durch die Projektleitung bestimmt. Gib diese Variante nicht weiter.
 
-Der Katalog von Perfil 01 umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. Als weitere Titel kommen Baldur's Gate 3 (Public), Skyrim (2011), Hades und Transistor hinzu. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
+Der Katalog von Rescate 01 umfasst Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II und Fallout 4. Als weitere Titel kommen Baldur's Gate 3 (Public), Skyrim (2011), Hades und Transistor hinzu. Wähle für andere Spiele die Dateien oder Ordner selbst aus. Steam ist optional.
 
 Entpacke das Paket in einen neuen Ordner und folge der Startanleitung in ABRIR.txt. Wähle im Sprachmenü **Deutsch**. SavePhoenix merkt sich die Auswahl. Für den ersten Test brauchst du kein Google-Konto.
 
 ## Einen Spielstand sichern und wiederherstellen
 
 1. Erstelle einen eigenen Testordner mit der Datei `test.sav` und dem Inhalt „Stand A“. Schließe den Editor.
-2. Wähle **Hinzufügen → Spiel hinzufügen**. Gib einen Testnamen ein und wähle über **+ Ordner** den Testordner. Bei einem echten Spiel gehört hier der Ordner mit deinem Fortschritt hin. Vermeide den Installationsordner und das Ziel der Sicherungen.
+2. Wähle **Hinzufügen**. Gib einen Testnamen ein und wähle über **+ Ordner** den Testordner. Bei einem echten Spiel gehört hier der Ordner mit deinem Fortschritt hin. Vermeide den Installationsordner und das Ziel der Sicherungen.
 3. Wähle **Nur auf diesem PC** und **Per Klick auf „Jetzt sichern“**. Für diesen Test bleibt die Startdatei leer. Klicke auf **Einstellungen speichern**.
 4. Klicke auf **Jetzt sichern**. Ändere die Datei auf „Stand B“, schließe den Editor und sichere erneut.
 5. Wähle im **Verlauf** die erste Version und **Gewählte Version wiederherstellen**. Brich zuerst ab und prüfe, ob B erhalten bleibt. Wiederhole den Schritt, prüfe den Zielpfad und bestätige bei beendetem Spiel. Die Datei sollte wieder „Stand A“ enthalten.
@@ -34,7 +34,7 @@ Für **Automatisch beim Beenden** brauchst du die tatsächliche .exe des Spiels.
 
 ## Anwendungen und Dokumente
 
-Wähle unter **Hinzufügen** die Kategorie **Anwendung** oder **Dateien/Dokumente**. Wähle nur die benötigten Daten aus. Lass Browserprofile, Passwörter und Schlüssel weg. Der Filter erkennt nicht alle vertraulichen Daten. Schließe die Anwendung vor Sicherung und Wiederherstellung. Diese Profile arbeiten manuell und lokal, ohne Prozessüberwachung, Drive oder automatische USB-Kopie.
+Bestehende Profile für Anwendungen und Dokumente bleiben verfügbar. **Hinzufügen** öffnet direkt das Spielformular. Lass Browserprofile, Passwörter und Schlüssel weg. Der Filter erkennt nicht alle vertraulichen Daten. Schließe die Anwendung vor Sicherung und Wiederherstellung. Diese Profile arbeiten manuell und lokal, ohne Prozessüberwachung, Drive oder automatische USB-Kopie.
 
 ## USB und ZIP
 

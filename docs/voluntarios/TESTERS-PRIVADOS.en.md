@@ -1,4 +1,4 @@
-# SavePhoenix · Beta privada - Perfil 01 · Private test for 3–5 volunteers
+# SavePhoenix · Beta privada - Rescate 01 · Private test for 3–5 volunteers
 
 [Español](TESTERS-PRIVADOS.md) · [Quick test in Spanish](../PRUEBA-RAPIDA.md) · [Full English guide](../GUIDE.en.md)
 
@@ -6,7 +6,7 @@
 
 ## Before you start
 
-- Use the standard portable package you received privately. Extract everything into a new folder, open `SavePhoenix.exe` and record the version in the title, for example `Beta privada - Perfil 01`. GitHub’s **Code** ZIP contains source code. If Windows blocks the program, stop and note the block. Leave security protections enabled.
+- Use the standard portable package you received privately. Extract everything into a new folder, open `SavePhoenix.exe` and record the version in the title, for example `Beta privada - Rescate 01`. GitHub’s **Code** ZIP contains source code. If Windows blocks the program, stop and note the block. Leave security protections enabled.
 - Use a test Windows user and a new game profile. Another copy of the portable app shares the same Windows user’s settings. If Demo already exists or you see real data, stop and switch to a fresh test user.
 - Leave Google disconnected. Google-Test is for the authorized maintainer only and must never be distributed. This test provides no public Drive access. Nobody should ask you for Google JSON files, passwords, tokens, absolute paths, account details or real saves.
 - Metrics are voluntary. You can decline and use a clock. If enabled before adding the game, metrics summarize attempts, outcomes and duration ranges for this session. Exiting discards the summary. Minimizing keeps the session open. You can turn off and clear metrics in Settings. Delete exported files separately.
@@ -16,7 +16,7 @@
 Time each task roughly from the first action to the visible result. If something fails, keep the files locally and fill in the checklist. Stop if you do not recognize a destination.
 
 1. **Prepare · 2 min.** Create a new local folder named `DemoNivel` outside the app and synced folders. Save `nivel.txt` inside it with the text `Nivel 1`. Close the editor after every change.
-2. **Add · 2 min.** Choose **Add → Add game** and enter `Demo`. Use **+ Folder** to select `DemoNivel`. Choose **When I click Back up now** and **Only on this PC**. Keep the default history and save without an executable. Demo should appear without asking for an account.
+2. **Add · 2 min.** Choose **Add** and enter `Demo`. Use **+ Folder** to select `DemoNivel`. Choose **When I click Back up now** and **Only on this PC**. Keep the default history and save without an executable. Demo should appear without asking for an account.
 3. **Back up · 2 min.** Click **Back up now** and confirm the game is closed. Change the text to `Nivel 2`, close the editor and back up again. History should show two versions. Identify the second by date.
 4. **Cancel and restore · 3 min.** Select the first version and click **Restore selected version**. Cancel and verify that `Nivel 2` remains. Close the editor. Repeat, check the destination is your test folder and confirm. Expect `Nivel 1` in the file, `Nivel 2` in the sibling folder ending in `.previa-…` and both versions in History.
 5. **Repeat · 2 min.** Exit SavePhoenix completely and reopen it. With the editor closed, restore the second version. Verify `Nivel 2` and record both results.

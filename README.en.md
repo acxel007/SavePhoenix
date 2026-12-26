@@ -1,6 +1,8 @@
-# SavePhoenix · Beta privada - Perfil 01 · Windows x64
+# SavePhoenix · Beta privada - Rescate 01 · Windows x64
 
-**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Perfil01-Windows-x64.zip` and open `SavePhoenix.exe`.
+**New in Rescate 01.** Add opens the game editor directly. In the Drive library you can explicitly restore a current or older eligible cached version even when the new-version checkbox is disabled. Settings distinguishes startup registration from Windows permission.
+
+**This branch contains source code and guides.** The green **Code → Download ZIP** button downloads source code. There is no public installer here. To test the app, extract `SavePhoenix-BetaPrivada-Rescate01-Windows-x64.zip` and open `SavePhoenix.exe`.
 
 Manual backup works without an executable. Local history is created automatically. If it already contains backups, PG import warns you before opening the file picker. To recover one of those backups, choose **Restore selected version**. Never clear history to import.
 
@@ -22,7 +24,7 @@ Use **Find known saves → Choose by title without Steam** for Stardew Valley, F
 
 **Authorized maintainer only.** If a client is missing, choose **Settings → Google Drive → Import Google OAuth client** and select the original Desktop JSON without renaming it. Keep it out of packages for others. Updating under the same Windows user preserves profiles and the previously imported local client. If you change clients, authorize the same account again and verify the destination. In External/Testing, the Drive refresh token expires after 7 days.
 
-**Perfil 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
+**Rescate 01** lets you review local reports and opt into photos and metrics separately. No mailbox is configured and nothing is sent automatically. Google-Test is restricted to authorized maintainer testing. Physical Windows tests remain pending.
 
 [**Step-by-step PC and Legion Go guide**](docs/GUIDE.en.md) · [PC ↔ Legion Go and USB test](docs/PRUEBAS.md)
 

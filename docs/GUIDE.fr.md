@@ -1,6 +1,6 @@
-# SavePhoenix · Beta privada - Perfil 01 · Guide de prise en main
+# SavePhoenix · Beta privada - Rescate 01 · Guide de prise en main
 
-**Perfil 01.** Après avoir accepté les conditions, saisissez un nom facultatif à la première étape et passez à la suivante, ou laissez le champ vide. Ouvrez l’avatar → **Utilisateur actuel → Modifier le nom**. Ce menu permet aussi de connecter Google. Le mode local et chaque compte ont des noms distincts sur ce PC. Utilisez un pseudonyme comme Luna. Il apparaît dans le dossier des prochains exports USB sans déplacer les sauvegardes existantes. À la première connexion manuelle à Google, modifiez le nom local proposé et choisissez **Enregistrer le nom** ou **Passer**. Ce choix reste sur ce PC pour ce compte. Si vous passez cette étape, la question ne revient plus.
+**Rescate 01.** Après avoir accepté les conditions, saisissez un nom facultatif à la première étape et passez à la suivante, ou laissez le champ vide. Ouvrez l’avatar → **Utilisateur actuel → Modifier le nom**. Ce menu permet aussi de connecter Google. Le mode local et chaque compte ont des noms distincts sur ce PC. Utilisez un pseudonyme comme Luna. Il apparaît dans le dossier des prochains exports USB sans déplacer les sauvegardes existantes. À la première connexion manuelle à Google, modifiez le nom local proposé et choisissez **Enregistrer le nom** ou **Passer**. Ce choix reste sur ce PC pour ce compte. Si vous passez cette étape, la question ne revient plus.
 
 Lisez les projets de texte de la bêta privée (beta-2) avant de les accepter. Vous pouvez les relire dans les paramètres. Fermez le tutoriel avant de jouer, car la détection et la synchronisation sont en pause. La sauvegarde manuelle fonctionne sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
 
@@ -16,13 +16,13 @@ Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffré
 
 Cette bêta privée propose sept langues. Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語. Les essais sur Windows et Legion Go avec une clé USB et un compte Google réels restent à faire. Google-Test est réservé aux essais autorisés du responsable du projet. Ne le distribuez pas.
 
-Le catalogue de Perfil 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
+Le catalogue de Rescate 01 comprend Stardew Valley, Factorio, Cyberpunk 2077, The Witcher 3, Hades II et Fallout 4. Pour compléter les dix titres, la version ajoute Baldur's Gate 3 (Public), Skyrim (2011), Hades et Transistor. Pour les autres jeux, sélectionnez manuellement les fichiers ou les dossiers. Steam est facultatif.
 
 Extrayez le portable dans un nouveau dossier et suivez les instructions du fichier ABRIR.txt. Choisissez **Français** dans le menu des langues. Le choix est mémorisé. Commencez avec des données fictives, sans Google.
 
 ## Premier essai sur ce PC
 
-1. Créez un dossier de test contenant un fichier nommé `test.sav` avec le texte « partie A ». Dans **Ajouter → Ajouter un jeu**, donnez un nom au jeu fictif.
+1. Créez un dossier de test contenant un fichier nommé `test.sav` avec le texte « partie A ». Dans **Ajouter**, donnez un nom au jeu fictif.
 2. Cliquez sur **+ Dossier** et choisissez le dossier de test. Pour un vrai jeu, indiquez où il écrit la progression. Le dossier d’installation et le dossier des copies ont d’autres usages.
 3. Choisissez **Sur ce PC uniquement** et **Au clic sur « Sauvegarder »**. Laissez le chemin de l’exécutable vide pour cet essai. Cliquez sur **Enregistrer la configuration**.
 4. Fermez le jeu ou l’éditeur, cliquez sur **Sauvegarder** et vérifiez l’historique. Remplacez A par B, fermez l’éditeur et sauvegardez à nouveau.
@@ -34,7 +34,7 @@ Pour une copie à la fermeture, indiquez l’exécutable réel du jeu, activez l
 
 ## Documents et applications
 
-Dans **Ajouter**, choisissez **Application** ou **Fichiers et documents**. Sélectionnez uniquement les données utiles, sans mots de passe, clés ni profils de navigateur. Le filtrage a ses limites. Fermez l’application avant la copie et la restauration. Ces profils sont manuels et locaux, sans détection de processus, Drive ou copie USB automatique.
+Les profils d’applications et de documents existants restent accessibles. **Ajouter** ouvre directement la fiche de jeu. Évitez les mots de passe, clés et profils de navigateur. Le filtrage a ses limites. Fermez l’application avant la copie et la restauration. Ces profils sont manuels et locaux, sans détection de processus, Drive ou copie USB automatique.
 
 ## USB et archives
 
