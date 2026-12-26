@@ -1,5 +1,7 @@
 # SavePhoenix · Beta privada - Exportacion 01 · Guide de prise en main
 
+**En développement.** Après avoir accepté les conditions, saisissez un nom facultatif à la première étape et passez à la suivante, ou laissez le champ vide. Ouvrez l’avatar → **Utilisateur actuel → Modifier le nom**. Ce menu permet aussi de connecter Google. Le mode local et chaque compte ont des noms distincts sur ce PC. Utilisez un pseudonyme comme Luna. Il apparaît dans le dossier des prochains exports USB sans déplacer les sauvegardes existantes.
+
 Lisez les projets de texte de la bêta privée (beta-2) avant de les accepter. Vous pouvez les relire dans les paramètres. Fermez le tutoriel avant de jouer, car la détection et la synchronisation sont en pause. La sauvegarde manuelle fonctionne sans exécutable. L’historique local est créé automatiquement. S’il contient des sauvegardes, un avertissement précède le choix du fichier PG. Pour récupérer une sauvegarde existante, cliquez sur **Restaurer la version choisie**. Ne videz jamais l’historique pour importer.
 
 Les archives ZIP de sauvegarde PG acceptent uniquement les entrées non chiffrées de type STORED ou DEFLATED. Ce contrôle préserve les sauvegardes existantes et n’ajoute aucune limite de taille aux parties.

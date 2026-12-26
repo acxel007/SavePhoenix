@@ -488,6 +488,10 @@ class Preparation(unittest.TestCase):
             while time.monotonic()<end:
                 root.update()
                 time.sleep(.01)
+        def open_user(action):
+            button('Usuario actual').invoke()
+            root.update_idletasks()
+            self.assertTrue(button(action).winfo_viewable())
         def modal(label,action,delay=80):
             results=[]
             def check():
@@ -541,19 +545,23 @@ class Preparation(unittest.TestCase):
             self.assertLessEqual(cfg.winfo_rootx()+cfg.winfo_width(),root.winfo_rootx()+root.winfo_width())
             self.assertFalse(any(isinstance(w,ttk.Button) and w.cget('text')=='Carpeta de Google Drive' for w in tree(root)))
             modal('Configuración',offline)
+            open_user('Conectar con Google')
             modal('Conectar con Google',dismiss,470)
             self.assertEqual(db.last_account(),'A')
             self.assertIsNone(db.root_for('A'))
             self.assertTrue(has('Configuración → Google Drive'))
-            modal('Conectar con Google',dismiss,470)
+            open_user('Cambiar de cuenta de Google')
+            modal('Cambiar de cuenta de Google',dismiss,470)
             self.assertFalse(self.drive.entries)
             self.drive.folder('first','Primera')
             db.save_root('A','first','Primera')
-            button('Conectar con Google').invoke()
+            open_user('Cambiar de cuenta de Google')
+            button('Cambiar de cuenta de Google').invoke()
             pump(600)
             self.assertIsNone(root.grab_current())
             self.drive.entries['first']['trashed']=True
-            button('Conectar con Google').invoke()
+            open_user('Cambiar de cuenta de Google')
+            button('Cambiar de cuenta de Google').invoke()
             pump(600)
             self.assertTrue(has('No se pudo verificar el destino'))
             self.assertEqual(db.root_for('A')['id'],'first')
@@ -562,10 +570,19 @@ class Preparation(unittest.TestCase):
             modal('Configuración',change)
             self.assertEqual(db.root_for('A')['id'],'second')
             pump(250)
+            open_user('Editar nombre')
+            with patch('tkinter.simpledialog.askstring',return_value='Luna A'):
+                button('Editar nombre').invoke()
+            self.assertEqual(db.profile_name('A'),'Luna A')
+            self.assertIsNone(db.profile_name(None))
+            db.profile_name('B','Sol B')
+            open_user('Cambiar de cuenta de Google')
             connect.return_value=(self.drive,dict(permissionId='B'))
             modal('Cambiar de cuenta de Google',lambda:button('Cancelar').invoke(),470)
             self.assertEqual(db.last_account(),'B')
             self.assertIsNone(db.root_for('B'))
+            open_user('Cambiar de cuenta de Google')
+            self.assertTrue(has('Sol B'))
             connect.return_value=self.conn
             self.drive.folder('homonym','Segunda')
             button('Cambiar de cuenta de Google').invoke()
@@ -573,6 +590,7 @@ class Preparation(unittest.TestCase):
             self.assertIsNone(root.grab_current())
             self.assertEqual(db.last_account(),'A')
             self.assertEqual(db.root_for('A')['id'],'second')
+            self.assertTrue(has('Luna A'))
             self.assertTrue(all(call[0]=='get' for call in self.drive.calls))
             error.assert_not_called()
 

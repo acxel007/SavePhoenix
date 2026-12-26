@@ -172,6 +172,14 @@ class ProfileDB:
             conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
                          ('intro/' + self.device, state))
 
+    def profile_name(self, account_id, value=None):
+        key = 'profile_name/' + json.dumps([self.device, account_id])
+        with self._connect() as conn:
+            if value is not None:
+                conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)', (key, value))
+            row = conn.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
+            return row[0] if row else None
+
     def _avatar_key(self, account_id):
         return 'avatar/' + json.dumps([self.device, account_id])
 

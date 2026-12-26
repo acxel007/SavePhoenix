@@ -1,5 +1,7 @@
 # SavePhoenix · Beta privada - Exportacion 01 · Move between a PC and Legion Go
 
+**Development preview.** After accepting the terms, enter an optional name on the first tour step and choose **Next**. You may leave it blank or skip the tour. Open the avatar → **Current user → Edit name** to change it. Connect Google from this menu. Local mode and each account have separate names on this PC. Use a nickname such as Luna because it appears in the USB folder. Changes apply to future exports without moving saves or changing accounts.
+
 Manual backup works without an executable. Local history is created automatically. If it already contains backups, PG import warns you before opening the file picker. To recover one of those backups, choose **Restore selected version**. Never clear history to import.
 
 PG backup ZIPs accept only unencrypted STORED or DEFLATED entries. This check leaves existing backups unchanged and adds no size limit for saves.
@@ -26,7 +28,7 @@ On Linux with a simulated active game, mean CPU use ranged from 0.29% to 0.72% o
 
 **Authorized maintainer only.** If a client is missing, choose **Settings → Google Drive → Import Google OAuth client** and select the original Desktop JSON without renaming it. Keep it out of packages for others. Updating under the same Windows user preserves profiles and the previously imported local client. If you change clients, authorize the same account again and verify the destination.
 
-**Google is optional.** The standard ZIP ships without credentials. Google-Test is reserved for authorized maintainer testing. For an **External** OAuth project in **Testing**, the Drive refresh token expires after **7 days**. If prompted to authorize again, first verify the local ZIP in History. Reconnect the same account, check the folder and retry sync. Confirm that the local copy remains available. Expired or revoked access pauses retries for that session until you select **Connect with Google**. If offline, restore connectivity. For a 403, check permissions and quota.
+**Google is optional.** The standard ZIP ships without credentials. Google-Test is reserved for authorized maintainer testing. For an **External** OAuth project in **Testing**, the Drive refresh token expires after **7 days**. If prompted to authorize again, first verify the local ZIP in History. Reconnect the same account, check the folder and retry sync. Confirm that the local copy remains available. Expired or revoked access pauses retries for that session until you select **Current user → Connect with Google**. If offline, restore connectivity. For a 403, check permissions and quota.
 
 ## Local profiles
 
@@ -118,7 +120,7 @@ Under **When to back up**, choose **When I click Back up now** for on-demand bac
 
 **Synced folder (advanced).** For OneDrive or Google Drive for desktop, set the synced folder to a separate per-game directory available offline on both devices. Keep local history separate. An updated folder means delivery to that directory. Check actual upload and download completion in the provider.
 
-**On this PC + Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Settings → Google Drive → Change folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
+**On this PC + Google Drive.** Check the local Drive setup above. Previously imported clients take priority. Select **Current user → Connect with Google** to authorize once on each device. SavePhoenix attempts to reconnect in the background on startup; reauthorize if the session expires. In **Settings → Google Drive → Change folder**, select the same app-visible folder on both PCs or create one. The limited `drive.file` permission does not list all of My Drive. Enable direct Drive for each game on the first PC. Use the library on the second PC to link an existing backup. Finish old transfers before switching folders; edit each old game profile and explicitly confirm the change. Existing Drive archives stay where they are.
 
 **With the game closed, you can use Back up now.** SavePhoenix verifies the local ZIP first. Pending sync means delivery is still unconfirmed. Windows can retry in the background. Use **Sync and refresh history** to exchange existing versions now. This action neither captures a new save nor automatically applies a download. For synced folders, also check upload completion in your provider.
 
@@ -150,7 +152,7 @@ Select the avatar in the upper-right corner. Under **Current user**, check the c
 | --- | --- |
 | **Switch Google account** | Choose an account in your browser. Cancelling or failing authorization keeps the previous session. The new account uses its own folder. Switch back to sync games linked to the original account. |
 | **Sign out** | Wait for transfers to finish, then confirm. SavePhoenix blocks automatic reconnection on this PC and tries to remove the active account’s local credential. The block remains in effect even if you see a credential store warning. Profiles, saves and local backups are kept. |
-| **Create a Google account** | Register on Google’s website, then return to SavePhoenix and select **Connect with Google**. Never enter your Google password in the app. |
+| **Create a Google account** | Register on Google’s website, then return to SavePhoenix and select **Current user → Connect with Google**. Never enter your Google password in the app. |
 
 Signing out affects only SavePhoenix on this PC. It leaves your browser session and other devices connected.
 
@@ -305,8 +307,8 @@ The marker stores only state. Detection may fail if it cannot be read or updated
 ## Copy the Drive library to USB
 
 1. Close games and check the account and Drive folder. Open **Drive library → Export library to USB**. No checkboxes are needed. This covers every verifiable version of the listed games, including branches and games not configured here. Progress not yet uploaded is excluded.
-2. You can change “My profile” in Alias before exporting. Use up to 24 characters without an email or path. Create or select a private subfolder outside saves, histories and synced folders. The disk root is not accepted. Confirm the game count and destination. Original ZIPs are unencrypted and can contain personal data. Keep the folder private.
+2. Check the profile name under **Current user → Edit name** before exporting. Use up to 24 characters without an email or path. Create or select a private subfolder outside saves, histories and synced folders. The disk root is not accepted. Confirm the game count and destination. Original ZIPs are unencrypted and can contain personal data. Keep the folder private.
 3. Wait for the result before unplugging. **Cancel** can wait for an ongoing read. Verified ZIPs remain after interruption. The summary separates privacy skips from invalid or duplicate entries. Review skipped versions in Drive before retrying. If space runs out, a file exceeds the FAT32 limit or the disk disconnects, check the result and retry on a suitable disk. Each attempt creates a new folder.
-4. Look under `SavePhoenix/My profile-date-time-suffix/Game-ID/versions/PG-….zip`. Import one PG into a compatible manual local profile with a matching game key, matching locations and empty history. Review and confirm restoration separately.
+4. Look under `SavePhoenix/Luna-date-time-suffix/Game-ID/versions/PG-….zip`. Import one PG into a compatible manual local profile with a matching game key, matching locations and empty history. Review and confirm restoration separately.
 
 The profile’s `index.json` contains `schema: 1`, `complete` and `archives`. Treat a missing index or false flag as incomplete. Each record includes the game folder, PG key, dated version, relative path, SHA-256 and logical slots. An optional `hint` suggests a catalog root and relative path only for single-folder games associated with a known title. Never trust the index to authorize writes. On another PC, use the known-save search and confirm the local location or select it manually. This version does not import the index or change original archives or live saves.

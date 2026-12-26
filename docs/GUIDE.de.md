@@ -1,5 +1,7 @@
 # SavePhoenix · Beta privada - Exportacion 01 · Kurzanleitung
 
+**In Entwicklung.** Nach der Zustimmung kannst du im ersten Schritt einen Namen eingeben und weitergehen oder das Feld leer lassen. Öffne den Avatar → **Aktueller Benutzer → Namen ändern**. Dort kannst du auch Google verbinden. Der lokale Modus und jedes Konto haben auf diesem PC eigene Namen. Verwende einen Spitznamen wie Luna. Er erscheint im Ordner künftiger USB-Exporte. Vorhandene Sicherungen bleiben an ihrem Platz.
+
 Lies vor der Zustimmung die Entwürfe der privaten Beta (beta-2). In den Einstellungen kannst du sie erneut lesen. Schließe das Tutorial vor dem Spielen, da Erkennung und Synchronisierung pausieren. Manuelles Sichern ist ohne .exe möglich. Der lokale Verlauf wird automatisch angelegt. Enthält er bereits Sicherungen, erscheint vor der Dateiauswahl beim PG-Import ein Hinweis. Nutze **Gewählte Version wiederherstellen** für vorhandene Sicherungen. Leere den Verlauf nie für einen Import.
 
 PG-Sicherungen im ZIP-Format erlauben nur unverschlüsselte Einträge vom Typ STORED oder DEFLATED. Die Prüfung lässt vorhandene Sicherungen unverändert und führt keine neue Größenbegrenzung für Spielstände ein.

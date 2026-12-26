@@ -263,6 +263,7 @@ class LibraryRestore(unittest.TestCase):
         db.save_root('A','chosen','Demo')
         db.remember_account('A')
         db.library_seen('A',mark=True)
+        db.profile_name('A','Demo')
         db.close()
 
         def button(title):
@@ -286,6 +287,11 @@ class LibraryRestore(unittest.TestCase):
             avatar=button(user)
             avatar.invoke()
             root.update()
+            self.assertFalse(button(app.tr('Conectar con Google')).winfo_viewable())
+            self.assertTrue(button(app.tr('Editar nombre')).winfo_viewable())
+            self.assertLessEqual(button(app.tr('Editar nombre')).master.winfo_rooty()+
+                                 button(app.tr('Editar nombre')).master.winfo_height(),
+                                 root.winfo_rooty()+root.winfo_height())
             for title in actions:
                 self.assertTrue(button(title).winfo_viewable())
             avatar.invoke()
@@ -320,9 +326,7 @@ class LibraryRestore(unittest.TestCase):
                 export.invoke()
                 warn.assert_called_once()
                 ask.assert_not_called()
-            alias=next(w for w in descendants(pane) if isinstance(w,ttk.Entry))
-            alias.delete(0,'end')
-            alias.insert(0,'Demo')
+            self.assertFalse(any(isinstance(w,ttk.Entry) for w in descendants(pane)))
             tick=[]
             def slow(*args):
                 time.sleep(.25)

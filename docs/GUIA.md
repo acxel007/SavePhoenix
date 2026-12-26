@@ -1,5 +1,7 @@
 # SavePhoenix · Beta privada - Exportacion 01 · Guía para pasar de la PC a la Legion Go
 
+**Perfil en desarrollo.** Después de aceptar las condiciones, escribí un nombre opcional en el primer paso y pulsá **Siguiente**. Podés dejarlo vacío u omitir el recorrido. Para editarlo, abrí el avatar → **Usuario actual → Editar nombre**. Ahí también podés conectar Google. El modo local y cada cuenta tienen nombres independientes en esta PC. Usá un apodo, como Luna, porque aparece en la carpeta USB. El cambio solo afecta las próximas exportaciones, sin mover partidas ni cambiar tu cuenta.
+
 Podés respaldar manualmente sin ejecutable. El historial local se crea automáticamente. Si ya tiene copias, la importación PG avisa antes de abrir el selector. Para recuperar una versión de ese historial, elegila y pulsá **Restaurar versión seleccionada**. Nunca vacíes el historial para importar.
 
 Los ZIP de respaldo PG solo admiten entradas sin cifrar de tipo STORED o DEFLATED. Esta comprobación no modifica copias existentes ni añade límites de tamaño a las partidas.
@@ -26,7 +28,7 @@ En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un n
 
 **Solo para el mantenedor autorizado.** Si falta el cliente, elegí **Configuración → Google Drive → Importar cliente OAuth de Google** y seleccioná el JSON original de escritorio sin renombrarlo. No lo incluyas en paquetes para terceros. Al actualizar en el mismo usuario de Windows se conservan los perfiles y el cliente local ya importado. Si cambiás de cliente, volvé a autorizar la misma cuenta y verificá el destino.
 
-**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Si el permiso vence o se revoca, se pausan los reintentos de esa sesión hasta que elijas **Conectar con Google**. Sin red, recuperá la conexión. Ante un error 403, comprobá permisos y cuota.
+**Google opcional.** El ZIP estándar viene sin credenciales. La variante Google-Test queda reservada al mantenedor para pruebas autorizadas. Si el proyecto OAuth es **External** y sigue en **Testing**, el token de actualización de Drive vence a los **7 días**. Si Google pide autorización de nuevo, verificá primero que el ZIP local siga en Historial. Volvé a conectar la misma cuenta, comprobá la carpeta y reintentá la sincronización. Confirmá que la copia local se conserva. Si el permiso vence o se revoca, se pausan los reintentos de esa sesión hasta que elijas **Usuario actual → Conectar con Google**. Sin red, recuperá la conexión. Ante un error 403, comprobá permisos y cuota.
 
 ## Perfiles locales
 
@@ -123,7 +125,7 @@ En **Cuándo crear una copia**, elegí **Al pulsar Respaldar ahora** para hacer 
 - **En esta PC + Google Drive.** Seguí estos pasos.
 
 1. Verificá la configuración local de Drive indicada al inicio. Si ya importaste un cliente propio, se conserva su prioridad.
-2. Pulsá **Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
+2. Pulsá **Usuario actual → Conectar con Google** una vez por dispositivo y autorizá en el navegador. La app intenta reconectar en segundo plano al abrirse. Si Google vence o revoca el permiso, volvé a vincular manualmente. La credencial de sesión queda en el Administrador de credenciales de Windows; no en SQLite.
 3. Abrí **Configuración → Google Drive → Cambiar carpeta** y seleccioná una carpeta disponible para la app o creá una. Por el permiso `drive.file`, no se listan todas las carpetas de Mi unidad. Elegí la misma carpeta en ambos equipos. En el equipo de origen, configurá cada juego con **En esta PC + Google Drive**. Para recuperar una copia existente, usá la biblioteca en la segunda PC.
 4. **Si ya usabas Drive en otra beta**, sincronizá primero con el destino viejo y conservá sus ZIP. Al elegir otro destino, editá cada perfil y aceptá el cambio explícitamente; las copias anteriores no se borran. Sincronizá de nuevo y verificá el historial en el segundo dispositivo antes de usar partidas reales.
 
@@ -159,7 +161,7 @@ Pulsá el avatar de la esquina superior derecha. En **Usuario actual** comprobá
 | --- | --- |
 | **Cambiar de cuenta de Google** | Elegí la cuenta en el navegador. Si cancelás o falla la autorización, se conserva la sesión anterior. La nueva cuenta usa su propia carpeta. Para sincronizar juegos de la anterior, volvé a esa cuenta. |
 | **Cerrar sesión** | Esperá a que terminen las transferencias y confirmá. SavePhoenix bloquea la reconexión automática en esta PC e intenta quitar la credencial local de la cuenta activa. Si aparece una advertencia del almacén, el bloqueo sigue vigente. Los perfiles, las partidas y las copias locales se conservan. |
-| **Crear una cuenta de Google** | Completá el registro en el sitio de Google. Después volvé a SavePhoenix y pulsá **Conectar con Google**. Nunca ingreses tu contraseña en la app. |
+| **Crear una cuenta de Google** | Completá el registro en el sitio de Google. Después volvé a SavePhoenix y pulsá **Usuario actual → Conectar con Google**. Nunca ingreses tu contraseña en la app. |
 
 El cierre afecta solo a SavePhoenix en esta PC. No cierra la sesión del navegador ni revoca el acceso de otros equipos.
 
@@ -324,8 +326,8 @@ El marcador solo guarda el estado. Si no se puede leer o actualizar, la detecci�
 ## Copiar la biblioteca de Drive a USB
 
 1. Cerrá los juegos. Con la cuenta y la carpeta de Drive correctas, abrí **Biblioteca de Drive → Exportar biblioteca a USB**. No hace falta marcar juegos. Se incluyen todas las versiones verificables de los juegos listados, incluso ramas y juegos sin configurar aquí. El progreso que todavía no llegó a Drive queda fuera.
-2. Podés cambiar «Mi perfil» en Alias antes de exportar. Usá hasta 24 caracteres sin correo ni rutas. Creá o elegí una subcarpeta privada dentro del USB. Evitá la raíz de la unidad, partidas, historiales y carpetas sincronizadas. Confirmá la cantidad de juegos y el destino. Los ZIP originales no están cifrados y pueden contener datos personales. No compartas la carpeta.
+2. Verificá el nombre de la cuenta en **Usuario actual → Editar nombre** antes de exportar. Usá hasta 24 caracteres sin correo ni rutas. Creá o elegí una subcarpeta privada dentro del USB. Evitá la raíz de la unidad, partidas, historiales y carpetas sincronizadas. Confirmá la cantidad de juegos y el destino. Los ZIP originales no están cifrados y pueden contener datos personales. No compartas la carpeta.
 3. Esperá el resultado antes de retirar la unidad. **Cancelar** puede esperar a que termine una lectura. Se conservan los ZIP verificados si se interrumpe. El aviso separa omisiones por privacidad de entradas inválidas o duplicadas. Revisá esas versiones en Drive antes de reintentar. Si falta espacio, hay un archivo demasiado grande para FAT32 o la unidad se desconecta, revisá el resultado y repetí en un destino adecuado. Cada intento usa una carpeta nueva.
-4. Encontrarás `SavePhoenix/Mi perfil-fecha-hora-sufijo/Juego-ID/versions/PG-….zip`. Para recuperar una versión, usá la importación PG con un perfil local manual compatible, clave de juego y ubicaciones coincidentes e historial vacío. Revisá y confirmá la restauración por separado.
+4. Encontrarás `SavePhoenix/Luna-fecha-hora-sufijo/Juego-ID/versions/PG-….zip`. Para recuperar una versión, usá la importación PG con un perfil local manual compatible, clave de juego y ubicaciones coincidentes e historial vacío. Revisá y confirmá la restauración por separado.
 
 La bitácora `index.json` junto a las carpetas de juegos indica el formato (`schema: 1`), si terminó (`complete`) y los archivos verificados (`archives`). Si falta o indica false, tratá la exportación como incompleta. Cada entrada incluye nombre de carpeta, clave PG, versión fechada, ruta relativa, SHA-256 y ranuras lógicas. La pista `hint` solo propone una raíz y ruta del catálogo para una carpeta única asociada a un título conocido. Nunca uses la bitácora como autorización para escribir. En otra PC, usá **Buscar partidas conocidas** y confirmá la ubicación local o elegila manualmente. Esta versión no importa la bitácora ni modifica los ZIP o los guardados activos.

@@ -2167,14 +2167,6 @@
     "zh-CN": "全屏 · F11",
     "ja": "全画面 · F11"
   },
-  "Para elegir una carpeta, conectá Google desde la ventana principal.": {
-    "en": "Connect Google from the main window to choose a folder.",
-    "pt": "Conecte o Google na janela principal para escolher uma pasta.",
-    "fr": "Pour choisir un dossier, connectez Google depuis la fenêtre principale.",
-    "de": "Verbinde Google im Hauptfenster, um einen Ordner zu wählen.",
-    "zh-CN": "请在主窗口连接 Google 后再选择文件夹。",
-    "ja": "フォルダーを選ぶには、メイン画面で Google に接続してください。"
-  },
   "Pendiente de configurar": {
     "en": "Setup required",
     "pt": "Configuração pendente",
@@ -3631,14 +3623,6 @@
     "ja": "書き出し未完了 · ZIP {n} 件を検証済み。外部ディスク、空き容量、Google ドライブを確認してください。",
     "zh-CN": "导出未完成 · 已验证 {n} 个 ZIP。请检查磁盘、可用空间和云端硬盘。"
   },
-  "Mi perfil": {
-    "en": "My profile",
-    "pt": "Meu perfil",
-    "fr": "Mon profil",
-    "de": "Mein Profil",
-    "ja": "マイプロフィール",
-    "zh-CN": "我的个人资料"
-  },
   "Juego {i}/{n} · ZIP verificados: {count}": {
     "en": "Game {i}/{n} · Verified ZIPs: {count}",
     "pt": "Jogo {i}/{n} · ZIPs verificados: {count}",
@@ -3670,22 +3654,6 @@
     "de": "Verbinde das Laufwerk und wähle einen beschreibbaren Ordner außerhalb von Spielständen und Sicherungen.",
     "ja": "ディスクを接続し、セーブデータやバックアップの保存先以外で書き込み可能なフォルダーを選んでください。",
     "zh-CN": "请连接磁盘，并选择存档和备份目录以外可写入的文件夹。"
-  },
-  "Alias": {
-    "en": "Alias",
-    "pt": "Apelido",
-    "fr": "Alias",
-    "de": "Alias",
-    "ja": "別名",
-    "zh-CN": "别名"
-  },
-  "Usá un alias de hasta 24 letras o números, sin correo ni rutas.": {
-    "en": "Use up to 24 letters or digits. Avoid email addresses and paths.",
-    "pt": "Use até 24 letras ou números, sem e-mail nem caminhos.",
-    "fr": "Utilisez au plus 24 lettres ou chiffres, sans adresse ni chemin.",
-    "de": "Bis zu 24 Buchstaben oder Ziffern, keine E-Mail-Adresse oder Pfadangabe.",
-    "ja": "別名は24文字以内の英数字などで入力してください。メールアドレスやパスは使えません。",
-    "zh-CN": "别名最多 24 个字母或数字，请勿填写邮箱或路径。"
   },
   "Creá o elegí una subcarpeta en el USB o disco, no la raíz.": {
     "en": "Create or choose a subfolder on the USB drive or disk, not its root.",
@@ -3846,5 +3814,69 @@
     "de": "Du wirst beim Installieren eines Steam-Spiels mit verknüpfter Sicherung in diesem Ordner benachrichtigt. Sichern geht ohne Steam. Hinweise lösen keine automatische Wiederherstellung aus.",
     "ja": "このフォルダーのバックアップと関連付けた Steam ゲームをインストールすると通知します。バックアップに Steam は不要です。通知による自動復元はありません。",
     "zh-CN": "安装与此文件夹中备份关联的 Steam 游戏时会收到提醒。备份无需 Steam，提醒不会自动恢复存档。"
+  },
+  "Jugador": {
+    "en": "Player",
+    "pt": "Jogador",
+    "fr": "Joueur",
+    "de": "Spieler",
+    "ja": "プレイヤー",
+    "zh-CN": "玩家"
+  },
+  "Editar nombre": {
+    "en": "Edit name",
+    "pt": "Editar nome",
+    "fr": "Modifier le nom",
+    "de": "Namen ändern",
+    "ja": "名前を編集",
+    "zh-CN": "编辑名称"
+  },
+  "Nombre guardado.": {
+    "en": "Name saved.",
+    "pt": "Nome salvo.",
+    "fr": "Nom enregistré.",
+    "de": "Name gespeichert.",
+    "ja": "名前を保存しました。",
+    "zh-CN": "名称已保存。"
+  },
+  "Nombre opcional para esta PC · Ejemplo: Luna": {
+    "en": "Optional name for this PC · Example: Luna",
+    "pt": "Nome opcional neste PC · Exemplo: Luna",
+    "fr": "Nom facultatif sur ce PC · Exemple : Luna",
+    "de": "Optionaler Name auf diesem PC · Beispiel: Luna",
+    "ja": "この PC で使う名前（任意）· 例：ルナ",
+    "zh-CN": "本机昵称（可选）· 例如：小月"
+  },
+  "Nombre del perfil para esta PC y la carpeta USB. Por ejemplo, Luna.": {
+    "en": "Profile name on this PC and for the USB folder. For example, Luna.",
+    "pt": "Nome do perfil neste PC e para a pasta USB. Por exemplo, Luna.",
+    "fr": "Nom du profil sur ce PC et du dossier USB. Par exemple, Luna.",
+    "de": "Profilname auf diesem PC und für den USB-Ordner. Beispiel: Luna.",
+    "ja": "この PC と USB フォルダーに使うプロフィール名（例：ルナ）",
+    "zh-CN": "此电脑上的个人资料名称，也用于 USB 文件夹。例如：小月。"
+  },
+  "No se pudo acceder al nombre del perfil. Volvé a intentar.": {
+    "en": "Could not access the profile name. Try again.",
+    "pt": "Não foi possível acessar o nome do perfil. Tente novamente.",
+    "fr": "Impossible d’accéder au nom du profil. Réessayez.",
+    "de": "Zugriff auf den Profilnamen fehlgeschlagen. Bitte erneut versuchen.",
+    "ja": "プロフィール名にアクセスできません。もう一度お試しください。",
+    "zh-CN": "无法访问个人资料名称，请重试。"
+  },
+  "Usuario actual → Editar nombre. Usá de 1 a 24 letras o números, con espacios o guiones. Evitá nombres reservados, correos y rutas.": {
+    "en": "Current user → Edit name. Use 1–24 letters or digits with spaces or hyphens. Avoid reserved names, email addresses and paths.",
+    "pt": "Usuário atual → Editar nome. Use de 1 a 24 letras ou números com espaços ou hífens. Evite nomes reservados, e-mails e caminhos.",
+    "fr": "Utilisateur actuel → Modifier le nom. Utilisez 1 à 24 lettres ou chiffres avec espaces ou tirets. Évitez les noms réservés, adresses e-mail et chemins.",
+    "de": "Aktueller Benutzer → Namen ändern. 1–24 Buchstaben oder Ziffern mit Leerzeichen oder Bindestrichen. Keine reservierten Namen, E-Mail-Adressen oder Pfade.",
+    "ja": "現在のユーザー → 名前を編集。英数字や日本語、空白、ハイフンで 1～24 文字。予約名、メールアドレス、パスは使えません。",
+    "zh-CN": "当前用户 → 编辑名称。可使用 1 至 24 个汉字、字母、数字、空格或连字符。请勿使用保留名称、邮箱地址或路径。"
+  },
+  "Para elegir una carpeta, conectá Google desde Usuario actual.": {
+    "en": "To choose a folder, connect Google under Current user.",
+    "pt": "Para escolher uma pasta, conecte o Google em Usuário atual.",
+    "fr": "Pour choisir un dossier, connectez Google depuis Utilisateur actuel.",
+    "de": "Zur Ordnerauswahl Google unter „Aktueller Benutzer“ verbinden.",
+    "ja": "フォルダーを選ぶには「現在のユーザー」で Google に接続してください。",
+    "zh-CN": "请在“当前用户”中连接 Google 后选择文件夹。"
   }
 }

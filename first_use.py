@@ -137,7 +137,7 @@ def terms(root, db):
     return accepted
 
 
-def tour(root, db, ui, add, backup, restore, library):
+def tour(root, db, ui, add, backup, restore, library, save_name=None):
     steps = [
         (tr('Agregar juego'), tr('La detección y la sincronización se pausan durante el tutorial. Cerralo antes de jugar. Podés empezar sin Steam ni Google.')),
         (tr('1. Dónde guarda el juego sus partidas'), tr('Elegí la carpeta de progreso o archivos concretos. Evitá la carpeta de instalación.')),
@@ -157,6 +157,10 @@ def tour(root, db, ui, add, backup, restore, library):
     note = tk.Label(card, bg=arcade.PANEL, fg=arcade.TEXT, font=arcade.FONT,
                     wraplength=655, justify='left')
     note.pack(anchor='w', pady=6)
+    name_row = ttk.Frame(card)
+    ttk.Label(name_row, text=tr('Nombre opcional para esta PC · Ejemplo: Luna')).pack(side='left')
+    entry = ttk.Entry(name_row, width=22)
+    entry.pack(side='right')
     nav = ttk.Frame(card)
     nav.pack(fill='x')
     index = 0
@@ -169,6 +173,8 @@ def tour(root, db, ui, add, backup, restore, library):
 
     def move(delta):
         nonlocal index, preview
+        if save_name and index == 0 and delta > 0 and entry.get():
+            if not save_name(entry.get()):return
         if index + delta == len(steps):
             finish('done')
             return
@@ -176,6 +182,10 @@ def tour(root, db, ui, add, backup, restore, library):
         for edge in outline:
             edge.destroy()
         outline.clear()
+        if save_name and not index:
+            name_row.pack(before=nav,fill='x',pady=(0,6))
+        else:
+            name_row.pack_forget()
         title, text = steps[index]
         heading.configure(text=f'{index+1} / {len(steps)}    {title}')
         note.configure(text=text)
@@ -233,16 +243,16 @@ def tour(root, db, ui, add, backup, restore, library):
     back.pack(side='right', padx=8)
 
     def cycle(event, direction):
-        buttons = [w for w in (skip, back, forward) if not w.instate(['disabled'])]
+        buttons = [w for w in (entry, skip, back, forward) if w.winfo_ismapped() and not w.instate(['disabled'])]
         buttons[(buttons.index(event.widget)+direction) % len(buttons)].focus_set()
         return 'break'
 
-    for widget in (skip, back, forward):
+    for widget in (entry, skip, back, forward):
         widget.bind('<Tab>', lambda e:cycle(e,1))
         widget.bind('<Shift-Tab>', lambda e:cycle(e,-1))
         widget.bind('<ISO_Left_Tab>', lambda e:cycle(e,-1))
         widget.bind('<Escape>', lambda e:(finish('skip'),'break')[1])
-        widget.bind('<Return>', lambda e:(e.widget.invoke(),'break')[1])
+        widget.bind('<Return>', lambda e:((forward if e.widget is entry else e.widget).invoke(),'break')[1])
     closed = False
     def close_window():
         nonlocal closed

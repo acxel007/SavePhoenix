@@ -137,6 +137,43 @@ class Welcome(unittest.TestCase):
         self.assertTrue(any(isinstance(w,ttk.Button) and w.winfo_ismapped()
                             and w['text']==idiomas.tr('Agregar juego') for w in descendants(root)))
 
+    def test_optional_name_and_local_edit(self):
+        def enter(root):
+            entry=next(w for w in descendants(root.children['tour']) if isinstance(w,ttk.Entry))
+            self.assertTrue(entry.winfo_viewable())
+            self.assertGreaterEqual(entry.winfo_width(),entry.winfo_reqwidth())
+            entry.insert(0,'  Lu\u0301na 星  ')
+            self.step(1)(root)
+        def edit(root):
+            self.click('Usuario actual')(root)
+            root.update_idletasks()
+            link=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']=='Conectar con Google')
+            self.assertTrue(link.winfo_viewable())
+            self.assertTrue(any(isinstance(w,ttk.Label) and w['text']=='Lúna 星' for w in descendants(link.master)))
+            self.assertLessEqual(link.master.winfo_rooty()+link.master.winfo_height(),root.winfo_rooty()+root.winfo_height())
+            with patch('tkinter.simpledialog.askstring',return_value='Demo') as prompt:
+                self.click('Editar nombre')(root)
+                self.assertEqual(prompt.call_args.kwargs['initialvalue'],'Lúna 星')
+            self.assertFalse(link.winfo_viewable())
+        self.launch([self.accept,enter,self.step(2,'skip'),self.direct])
+        self.assertEqual(ProfileDB().profile_name(None),'Lúna 星')
+        self.launch([self.direct,edit])
+        self.assertEqual(ProfileDB().profile_name(None),'Demo')
+
+    def test_profile_contexts(self):
+        import sqlite3
+        db=ProfileDB()
+        db.profile_name('A','Demo')
+        db.profile_name('B','B')
+        db.profile_name(None,'Local')
+        with self.assertRaises(sqlite3.Error):
+            with patch.object(db,'_connect',side_effect=sqlite3.OperationalError):
+                db.profile_name('A','Lost')
+        self.assertEqual([ProfileDB().profile_name(k) for k in ('A','B',None)],['Demo','B','Local'])
+        self.assertEqual(Partidas.export_alias('星'*24),'星'*24)
+        for bad in ('a\n','LPT¹','a\u202eb','---','A\\B','x@x',None):
+            with self.assertRaises(ValueError):Partidas.export_alias(bad)
+
     def test_direct(self):
         for lang in idiomas.names:
             with self.subTest(lang=lang):

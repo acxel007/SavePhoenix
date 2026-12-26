@@ -407,9 +407,11 @@ def private_part(part):
             or re.fullmatch(r'(?i)(credentials|client_secret|token|refresh_token|access_token|passwords?|id_rsa)([._-].*)?|\.env.*|.*\.(pem|pfx|key|p12|kdbx)',part))
 
 def export_alias(value):
-    value=value.strip()
-    if not re.fullmatch(r'[\w -]{1,24}',value) or _RESERVED.fullmatch(value.upper()):
-        raise ValueError(tr('Usá un alias de hasta 24 letras o números, sin correo ni rutas.'))
+    import unicodedata
+    if isinstance(value,str):
+        value=unicodedata.normalize('NFC',value.strip(' '))
+    if not isinstance(value,str) or not any(c.isalnum() for c in value) or not re.fullmatch(r'[\w -]{1,24}',value) or _RESERVED.fullmatch(value.upper()):
+        raise ValueError(tr('Usuario actual → Editar nombre. Usá de 1 a 24 letras o números, con espacios o guiones. Evitá nombres reservados, correos y rutas.'))
     return value
 
 def verify_cloud_zip(stream,key,guard):
@@ -441,7 +443,7 @@ def export_library(session,owner,root_id,items,folder,profiles,guard,completed,p
     from contextlib import closing
     from ubicaciones import validate_feedback_path,validate_manual_path,_exclude_profile_paths
     guard()
-    alias=export_alias(tr('Mi perfil') if alias is None else alias)
+    alias=export_alias(tr('Jugador') if alias is None else alias)
     if counts is None:counts={}
     counts.update(invalid=0,private=0)
     validate_manual_path(folder,removable=True)
@@ -1280,6 +1282,8 @@ def _window(cfg,marker):
         except Exception as e: status.config(text=str(e))
     connection=None
     label('Usuario actual',16,ui.profile.panel).config(foreground=arcade.TEXT)
+    display_name=label('',bar=ui.profile.panel)
+    display_name.config(wraplength=320,foreground=arcade.AQUA)
     account=label('',bar=ui.profile.panel)
     account_state='pending' if db.last_account() else 'local'
     account.config(wraplength=320)
@@ -1293,8 +1297,47 @@ def _window(cfg,marker):
             return
         ui.profile.render(name)
     ui.profile.choose=choose_avatar
+    def read_name(owner):
+        try:
+            return db.profile_name(owner)
+        except sqlite3.Error:
+            raise ValueError(tr('No se pudo acceder al nombre del perfil. Volvé a intentar.')) from None
+    def saved_name(owner):
+        name=read_name(owner)
+        return export_alias(name if name is not None else tr('Jugador'))
+    def save_name(owner,value):
+        try:
+            db.profile_name(owner,export_alias(value))
+        except ValueError as exc:
+            msg.showwarning('SavePhoenix',str(exc),parent=root)
+            return False
+        except sqlite3.Error:
+            msg.showerror('SavePhoenix',tr('No se pudo acceder al nombre del perfil. Volvé a intentar.'),parent=root)
+            return False
+        return True
+    editing_name=False
+    def edit_name():
+        nonlocal login_job,editing_name
+        if login_job or upload_job is not None:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        login_job=editing_name=True
+        try:
+            owner=db.last_account()
+            current=read_name(owner)
+            try:old=export_alias(current) if current is not None else tr('Jugador')
+            except ValueError:old=''
+            value=simpledialog.askstring(tr('Editar nombre'),tr('Nombre del perfil para esta PC y la carpeta USB. Por ejemplo, Luna.'),initialvalue=old,parent=root)
+            if value is not None and owner==db.last_account() and save_name(owner,value):
+                show_account()
+                status.config(text=tr('Nombre guardado.')+' '+saved_name(owner))
+        finally:
+            login_job=editing_name=False
     def show_account():
         ui.profile.render(db.avatar(db.last_account()))
+        try:display_name.config(text=saved_name(db.last_account()))
+        except ValueError as exc:display_name.config(text=str(exc))
+        (link_drive if connection else switch_drive).pack_forget()
+        (switch_drive if connection else link_drive).pack(before=sign_out,fill='x',pady=3)
         sign_out.config(state='normal' if connection or db.last_account() else 'disabled')
         if connection:
             user=connection[1]
@@ -1327,11 +1370,17 @@ def _window(cfg,marker):
     def privacy(parent):
         metricas.dialog(parent,metrics,games.values(),offer.pack_forget)
     touring=False
-    def tutorial():
+    def tutorial(initial=False):
         nonlocal touring
         touring=True
         try:
-            closed=first_use.tour(root,db,ui,add_btn if games else quick_add,backup_btn,restore_btn,library_btn)
+            writer=None
+            if initial:
+                owner=db.last_account()
+                try:
+                    if db.profile_name(owner) is None:writer=lambda value:save_name(owner,value)
+                except sqlite3.Error:pass
+            closed=first_use.tour(root,db,ui,add_btn if games else quick_add,backup_btn,restore_btn,library_btn,writer)
         finally:
             touring=False
         if not closed:(backup_btn if games else quick_add).focus_set()
@@ -1349,7 +1398,7 @@ def _window(cfg,marker):
         panel.pack(fill='both',expand=True)
         ttk.Label(panel,text='Google Drive',font=arcade.HEAVY,foreground=arcade.AQUA).pack(anchor='w')
         description=(tr('Destino actual: {name}').format(name=current['name']) if current else
-                     tr('Sin carpeta elegida.') if owner else tr('Para elegir una carpeta, conectá Google desde la ventana principal.'))
+                     tr('Sin carpeta elegida.') if owner else tr('Para elegir una carpeta, conectá Google desde Usuario actual.'))
         ttk.Label(panel,text=description,wraplength=420).pack(anchor='w',pady=10)
         change=[]
         def select(action):
@@ -1683,7 +1732,7 @@ def _window(cfg,marker):
         login(False)
     def login(interactive=True):
         nonlocal login_job,account_state,login_timer
-        if zip_job or touring:
+        if zip_job or touring or editing_name:
             if not interactive and login_timer is None:login_timer=root.after(500,reconnect)
             return
         try:
@@ -1963,7 +2012,7 @@ def _window(cfg,marker):
             if invite:return
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         if not connection:
-            raise ValueError(tr('Conectá la cuenta de Google original.'))
+            raise ValueError(tr('Usuario actual')+' → '+tr('Conectar con Google'))
         session=connection
         owner=session[1]['permissionId']
         folder=db.root_for(owner)
@@ -2064,7 +2113,6 @@ def _window(cfg,marker):
             for parent in (rows,bar):
                 for child in parent.winfo_children():child.destroy()
             canvas.yview_moveto(0)
-            alias_field.config(state='disabled')
             export.config(state='disabled')
             items.clear()
             titles.clear()
@@ -2203,20 +2251,16 @@ def _window(cfg,marker):
             library_job(apply_one,finish)
         def reason(exc):
             return str(exc) if type(exc) is ValueError else tr('Falló la verificación.')
-        alias_field=ttk.Entry(header,width=17)
-        alias_field.insert(0,tr('Mi perfil'))
         items=[]
         from collections import Counter
         titles=Counter()
         export=ttk.Button(header,text=tr('Exportar biblioteca a USB'),command=lambda:bulk(items,export))
         export.pack(side='right')
-        alias_field.pack(side='right',padx=6)
-        ttk.Label(header,text=tr('Alias')).pack(side='right')
         ttk.Label(header,text=folder['name'],width=30).pack(side='left')
         def bulk(items,button):
             from copy import deepcopy
             if busy:return
-            try:alias=export_alias(alias_field.get())
+            try:alias=saved_name(owner)
             except ValueError as exc:
                 msg.showwarning('SavePhoenix',str(exc),parent=pane)
                 return
@@ -2314,9 +2358,8 @@ def _window(cfg,marker):
                 return
             items.extend(item for item,_ in found)
             titles.update(item['name'].casefold() for item in items)
-            alias_field.config(state='normal')
             export.config(state='normal')
-            controls_batch.extend((export,alias_field))
+            controls_batch.append(export)
             idle(prefix+tr('Solo se pueden marcar versiones nuevas verificadas. Steam solo sirve para avisos.'))
             for item,value in found:
                 row=ttk.Frame(rows,padding=(8,7))
@@ -2967,15 +3010,16 @@ def _window(cfg,marker):
         fixed.append((w,t))
         controls.append(w)
         return w
-    button('Cambiar de cuenta de Google',login,ui.profile.panel,standalone=True)
+    button('Editar nombre',edit_name,ui.profile.panel,standalone=True)
+    link_drive=button('Conectar con Google',login,ui.profile.panel,standalone=True)
+    retry_drive=button('Reintentar conexión',lambda:login(False),ui.profile.panel,pack=False,standalone=True)
+    switch_drive=button('Cambiar de cuenta de Google',login,ui.profile.panel,pack=False,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
     add_btn=button('Agregar',add,ui.side,'Action.TButton')
     quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
     quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
-    link_drive=button('Conectar con Google',login,ui.side)
-    retry_drive=button('Reintentar conexión',lambda:login(False),ui.side,pack=False)
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     library_btn=button('Biblioteca de Drive',library,ui.side,standalone=True)
     game_only.append(button('Alternar inicio con Windows',startup,ui.side))
@@ -3279,7 +3323,7 @@ def _window(cfg,marker):
     root.protocol('WM_DELETE_WINDOW',close)
     pick.bind('<<ComboboxSelected>>',lambda e:run(lambda:status.config(text=tr('Perfil seleccionado.'))))
     if games:pick.current(0)
-    if guide and tutorial():
+    if guide and tutorial(initial=True):
         db.close()
         root.destroy()
         return
