@@ -1582,24 +1582,40 @@ def _window(cfg,marker):
                    'registered':tr('¿Desactivar el inicio automático para este usuario?'),
                    'moved':tr('¿Reparar el inicio minimizado usando esta copia de SavePhoenix?')}
         help_text=tr('Revisá Configuración de Windows → Aplicaciones → Inicio. Cerrá SavePhoenix y reiniciá Windows para comprobar el resultado.')
+        states['allowed']=tr('Permitido por Windows')
+        def summary(state):
+            label=states[state.status]
+            if state.status in questions and (state.approval or state.status!='off'):
+                label+=' · '+states[state.permission]
+            return label
         def refresh_start():
             state=startup.inspect()
-            start.config(text=title+' · '+states[state.status])
+            start.config(text=title+' · '+summary(state))
             return state
         def configure_start():
             state=refresh_start()
             if state.status=='unavailable':
                 return msg.showinfo(title,tr('Se requiere Windows y un lanzador válido en una ruta corta y permanente.'),parent=pane)
             if state.status in questions:
-                if not msg.askyesno(title,questions[state.status]+'\n\n'+state.command,parent=pane,default='no'):
+                notice=tr('Esto solo cambia el registro de inicio de SavePhoenix. Windows conserva su decisión.')
+                prompt=summary(state)+'\n'+notice+'\n\n'+questions[state.status]+'\n'+state.command
+                remove=False
+                if state.status=='moved':
+                    options=tr('Sí para reparar, No para quitar la entrada anterior o Cancelar para conservarla.')
+                    answer=msg.askyesnocancel(title,prompt+'\n\n'+options,parent=pane,default='cancel')
+                    if answer is None:return
+                    remove=not answer
+                    if remove and not msg.askyesno(title,questions['registered']+'\n'+state.previous[0],parent=pane,default='no'):
+                        return
+                elif not msg.askyesno(title,prompt,parent=pane,default='no'):
                     return
                 try:
-                    startup.apply(state)
+                    startup.apply(state,remove_stale=remove)
                 except OSError:
                     refresh_start()
                     return msg.showwarning(title,tr('No se pudo verificar el cambio. Revisá los permisos y volvé a abrir Configuración.'),parent=pane)
                 state=refresh_start()
-            msg.showinfo(title,states[state.status]+'\n\n'+help_text,parent=pane)
+            msg.showinfo(title,summary(state)+'\n\n'+help_text,parent=pane)
         start=ttk.Button(panel,command=configure_start)
         start.pack(fill='x',pady=(6,0))
         refresh_start()

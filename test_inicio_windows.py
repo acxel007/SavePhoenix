@@ -111,14 +111,38 @@ class Startup(unittest.TestCase):
         self.assertEqual(self.reg.writes,[self.cmd])
 
     def test_approval_never_written(self):
-        start.apply(self.read(), self.reg)
-        for data, status in [(bytes([3])+bytes(11),'blocked'),(b'?','unknown'),(bytes([2])+bytes(11),'registered')]:
-            self.reg.values[start.APPROVED] = (data, self.reg.REG_BINARY)
-            self.assertEqual(self.read().status, status)
-            if status != 'registered':
-                with self.assertRaises(OSError):
-                    start.apply(self.read(), self.reg)
-        self.assertEqual(self.reg.writes,[self.cmd])
+        for data, permission in [(bytes([3])+bytes(11),'blocked'),(b'?','unknown'),(bytes([2])+bytes(11),'allowed')]:
+            approval = (data, self.reg.REG_BINARY)
+            self.reg.values[start.APPROVED] = approval
+            for status in ('off','registered'):
+                state = self.read()
+                self.assertEqual((state.status,state.permission),(status,permission))
+                start.apply(state,self.reg)
+                self.assertEqual(self.reg.values[start.APPROVED],approval)
+            self.assertEqual(self.read().status,'off')
+        self.assertEqual(self.reg.writes,[self.cmd,None]*3)
+
+    def test_blocked_stale_and_foreign(self):
+        approval = (bytes([3])+bytes(11), self.reg.REG_BINARY)
+        self.reg.values[start.APPROVED] = approval
+        for remove in (True,False):
+            self.reg.values[start.RUN] = (r'C:\Old\SavePhoenix.exe --minimized',self.reg.REG_SZ)
+            with patch.object(Path,'stat',side_effect=FileNotFoundError), patch.object(start,'command',return_value=self.cmd):
+                self.assertEqual(self.read().status,'moved')
+                start.apply(self.read(),self.reg,remove_stale=remove)
+            self.assertEqual(self.read().status,'off' if remove else 'registered')
+            self.assertEqual(self.reg.values[start.APPROVED],approval)
+        self.reg.values[start.RUN] = ('other.exe',self.reg.REG_SZ)
+        with self.assertRaises(OSError):
+            start.apply(self.read(),self.reg)
+        self.assertEqual(self.reg.writes,[None,self.cmd])
+
+    def test_concurrent_approval_change(self):
+        before = self.read()
+        self.reg.values[start.APPROVED] = (b'?',self.reg.REG_BINARY)
+        with self.assertRaises(OSError):
+            start.apply(before,self.reg)
+        self.assertFalse(self.reg.writes)
 
     def test_permissions_and_readback(self):
         with patch.object(self.reg,'OpenKey',side_effect=PermissionError):
@@ -139,6 +163,7 @@ class Startup(unittest.TestCase):
         self.assertEqual(self.read().status,'foreign')
 
     def test_empty_settings(self):
+        self.reg.values[start.APPROVED] = (bytes([3])+bytes(11),self.reg.REG_BINARY)
         inspect, apply = start.inspect, start.apply
         def fake(reg=None):
             return inspect(self.reg)
@@ -150,7 +175,7 @@ class Startup(unittest.TestCase):
                   patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
                   patch('nube.credentials_path',return_value=self.home/'absent'),
                   patch('first_use.pending',return_value=(False,False)),patch.object(Partidas,'monitor_supported',return_value=False),
-                  patch.object(start,'inspect',fake),patch.object(start,'apply',lambda state:apply(state,self.reg)),
+                  patch.object(start,'inspect',fake),patch.object(start,'apply',lambda state,**kw:apply(state,self.reg,**kw)),
                   patch.object(messagebox,'showinfo'),patch.object(messagebox,'askyesno',side_effect=[False,True,True]) as ask):
                 Partidas.main()
                 root.update()
@@ -167,6 +192,8 @@ class Startup(unittest.TestCase):
                         for label in ('Desactivado','Registrado','Desactivado'):
                             b.invoke()
                             self.assertIn(idiomas.tr(label),b.cget('text'))
+                            self.assertIn(idiomas.tr('Bloqueado por Windows'),b.cget('text'))
+                            self.assertIn(idiomas.tr('Bloqueado por Windows'),ask.call_args.args[1])
                             self.assertEqual(ask.call_args.kwargs['default'],'no')
                     except Exception as exc: errors.append(exc)
                     finally: pane.destroy()

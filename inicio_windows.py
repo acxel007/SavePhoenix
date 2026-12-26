@@ -15,6 +15,7 @@ class State(NamedTuple):
     command: str = ''
     previous: tuple | None = None
     approval: tuple | None = None
+    permission: str = 'unknown'
 
 
 def command():
@@ -74,12 +75,12 @@ def inspect(reg=None):
             status = 'moved'
         else:
             status = 'registered' if old else 'off'
+        permission = 'unknown'
         if approval:
             data, kind = approval
             code = int.from_bytes(data[:4], 'little') if kind == reg.REG_BINARY and len(data) == 12 else None
-            if code != 2:
-                status = 'blocked' if code == 3 else 'unknown'
-        return State(status, cmd, old, approval)
+            permission = {2: 'allowed', 3: 'blocked'}.get(code, 'unknown')
+        return State(status, cmd, old, approval, permission)
     except (OSError, ValueError):
         return State('error')
 
@@ -91,12 +92,14 @@ def _write(reg, handle, value):
         reg.SetValueEx(handle, NAME, 0, value[1], value[0])
 
 
-def apply(before, reg=None):
+def apply(before, reg=None, *, remove_stale=False):
     if reg is None:
         import winreg as reg
     if before.status not in ('off', 'registered', 'moved') or inspect(reg) != before:
         raise OSError()
-    target = None if before.status == 'registered' else (before.command, reg.REG_SZ)
+    if remove_stale and before.status != 'moved':
+        raise OSError()
+    target = None if remove_stale or before.status == 'registered' else (before.command, reg.REG_SZ)
     with reg.CreateKeyEx(reg.HKEY_CURRENT_USER, RUN, 0, reg.KEY_QUERY_VALUE | reg.KEY_SET_VALUE) as handle:
         if inspect(reg) != before:
             raise OSError()

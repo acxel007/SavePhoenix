@@ -4006,5 +4006,29 @@
     "de": "Änderung nicht bestätigt. Berechtigungen prüfen und Einstellungen erneut öffnen.",
     "zh-CN": "无法验证更改。请检查权限并重新打开设置。",
     "ja": "変更を確認できません。権限を確認し、設定を開き直してください。"
+  },
+  "Permitido por Windows": {
+    "en": "Allowed by Windows",
+    "pt": "Permitido pelo Windows",
+    "fr": "Autorisé par Windows",
+    "de": "Von Windows zugelassen",
+    "zh-CN": "Windows 已允许",
+    "ja": "Windows で許可"
+  },
+  "Esto solo cambia el registro de inicio de SavePhoenix. Windows conserva su decisión.": {
+    "en": "This only changes the SavePhoenix startup entry. Windows keeps its current setting.",
+    "pt": "Isso só altera a entrada de inicialização do SavePhoenix. O Windows mantém sua configuração.",
+    "fr": "Seule l’entrée de démarrage de SavePhoenix change. Windows conserve son réglage.",
+    "de": "Nur der SavePhoenix-Starteintrag wird geändert. Die Windows-Einstellung bleibt erhalten.",
+    "zh-CN": "仅更改 SavePhoenix 启动项。Windows 的权限设置保持不变。",
+    "ja": "SavePhoenix の起動項目のみ変更します。Windows の許可設定は変わりません。"
+  },
+  "Sí para reparar, No para quitar la entrada anterior o Cancelar para conservarla.": {
+    "en": "Yes to repair, No to remove the old entry, or Cancel to keep it.",
+    "pt": "Sim para reparar, Não para remover a entrada antiga ou Cancelar para mantê-la.",
+    "fr": "Oui pour réparer, Non pour retirer l’ancienne entrée ou Annuler pour la conserver.",
+    "de": "Ja zum Reparieren, Nein zum Entfernen des alten Eintrags oder Abbrechen zum Beibehalten.",
+    "zh-CN": "选“是”修复，选“否”移除旧启动项，选“取消”保留原设置。",
+    "ja": "「はい」で修復、「いいえ」で古い項目を削除、「キャンセル」で変更せずに戻ります。"
   }
 }
