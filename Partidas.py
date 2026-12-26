@@ -922,16 +922,19 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
             fsync_directory(s.parent)
             move(stage,s)
             fsync_directory(s.parent)
+            if swap:swap.check()
         except Exception:
+            # Once published, leave an unverified destination and journal untouched.
+            if swap and stage in swap.changed:raise
             if swap:swap.check(rollback=True)
             recover_interrupted_restore(s)
             raise
+        marker.unlink()
         g.update(base=files,id=p.name)
         if manual:
             g['manual_restore']=True
         else:
             g.pop('manual_restore',None)
-        marker.unlink()
         return old
     finally:
         if pin:cleanup_stage(stage,pin)

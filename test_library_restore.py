@@ -709,6 +709,60 @@ class LibraryRestore(unittest.TestCase):
         if change=='marker':self.assertEqual(app.restore_marker(dest).read_text(),'foreign')
         if change=='stage':self.assertTrue(list(parent.glob('.savephoenix-stage-*')))
 
+    def test_final_single_root_checks(self):
+        for fault in ('destination','marker','unlink'):
+            with self.subTest(fault=fault):
+                case=LibraryRestore()
+                case.setUp()
+                try:case.final_single_root(fault)
+                finally:case.doCleanups()
+
+    def final_single_root(self,fault):
+        from copy import deepcopy
+        import zipfile
+        g,slot,version=self.cached_versions()
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A',version)
+        review=app.review_library_version(*args)
+        dest=slot.parent
+        marker=app.restore_marker(dest)
+        rename,unlink,restore=Path.rename,Path.unlink,app.restore
+        attempts=[]
+        profiles=[]
+        moved=[]
+        def capture(profile,*args,**kwargs):
+            profiles.append((profile,deepcopy(profile)))
+            return restore(profile,*args,**kwargs)
+        def publish(source,target):
+            if source==dest:moved.append(target)
+            rename(source,target)
+            if target==dest and source.name.startswith('.savephoenix-stage-'):
+                if fault=='destination':
+                    slot.write_text('unexpected')
+                elif fault=='marker':
+                    rename(marker,marker.with_suffix('.original'))
+                    marker.write_text('foreign')
+        def remove(path,*args,**kwargs):
+            if path==marker:
+                attempts.append(path)
+                if fault=='unlink':raise PermissionError('locked')
+            return unlink(path,*args,**kwargs)
+        with (patch.object(Path,'rename',publish),patch.object(Path,'unlink',remove),
+              patch.object(app,'restore',capture),self.assertRaises(
+                  PermissionError if fault=='unlink' else ValueError)):
+            app.restore_library_version(*args,review)
+        self.assertEqual(attempts,[marker] if fault=='unlink' else [])
+        self.assertTrue(marker.exists())
+        if fault=='marker':self.assertEqual(marker.read_text(),'foreign')
+        self.assertEqual(slot.read_text(),'unexpected' if fault=='destination' else 'A')
+        profile,before=profiles[0]
+        self.assertEqual(profile,before)
+        self.assertEqual(g['id'],g['synced_id'])
+        old,=moved
+        self.assertEqual((old/'slot').read_text(),'latest')
+        prior,=Path(g['cloud']).glob('Previa-*/*.zip')
+        with zipfile.ZipFile(prior) as archive:
+            self.assertEqual(archive.read('data/slot'),b'latest')
+
     def test_manual_multiple_transaction(self):
         import ubicaciones
         g=self.games['A']
