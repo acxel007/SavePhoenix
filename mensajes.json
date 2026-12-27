@@ -4174,5 +4174,13 @@
     "de": "Lokaler Verlauf wird geladen…",
     "zh-CN": "正在读取本地历史记录…",
     "ja": "ローカル履歴を読み込んでいます…"
+  },
+  "Reintentar lectura": {
+    "en": "Retry reading",
+    "pt": "Tentar ler novamente",
+    "fr": "Relire l’historique",
+    "de": "Erneut einlesen",
+    "zh-CN": "重新读取",
+    "ja": "再読み込み"
   }
 }

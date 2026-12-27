@@ -221,12 +221,14 @@ class ManualData(unittest.TestCase):
                 versions=next(w for w in tree(root) if isinstance(w,tk.Listbox))
                 self.assertEqual(versions.size(),2)
                 versions.selection_set(1)
+                versions.event_generate('<<ListboxSelect>>')
                 confirm.return_value=False
                 invoke('Restaurar versión seleccionada')
                 self.assertIn(g['save'],confirm.call_args.args[1])
                 self.assertEqual(path.read_text(),'second')
                 confirm.return_value=True
                 versions.selection_set(1)
+                versions.event_generate('<<ListboxSelect>>')
                 invoke('Restaurar versión seleccionada')
                 self.assertEqual(path.read_text(),'first')
                 self.assertTrue(list(self.home.glob(Path(g['save']).name+'.previa-*')))
@@ -258,6 +260,7 @@ class ManualData(unittest.TestCase):
                         invoke('Respaldar ahora')
                     else:
                         versions.selection_set(1)
+                        versions.event_generate('<<ListboxSelect>>')
                         invoke('Restaurar versión seleccionada')
                 self.assertEqual(observations,[(True,True)])
             error.assert_not_called()
@@ -266,6 +269,7 @@ class ManualData(unittest.TestCase):
                 return True
             confirm.side_effect=changed
             versions.selection_set(0)
+            versions.event_generate('<<ListboxSelect>>')
             invoke('Restaurar versión seleccionada')
             self.assertEqual(self.doc.read_text(),'changed')
             error.assert_called_once()
@@ -299,6 +303,7 @@ class ManualData(unittest.TestCase):
             usb.mkdir()
             folder.return_value=str(usb)
             versions.selection_set(1)
+            versions.event_generate('<<ListboxSelect>>')
             next(w for w in tree(root) if isinstance(w,ttk.Notebook)).select(2)
             root.update()
             export=button('Exportar respaldo')

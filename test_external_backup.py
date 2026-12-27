@@ -105,10 +105,10 @@ class ExternalBackup(unittest.TestCase):
 
         def wait_idle():
             deadline = time.perf_counter()+4
-            while export.instate(['disabled']) and time.perf_counter()<deadline:
+            while buttons['Agregar'].instate(['disabled']) and time.perf_counter()<deadline:
                 root.update()
                 time.sleep(.01)
-            self.assertFalse(export.instate(['disabled']))
+            self.assertFalse(buttons['Agregar'].instate(['disabled']))
 
         def pending():
             return db.load_games()['Demo']['external']['pending']

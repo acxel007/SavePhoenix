@@ -296,6 +296,7 @@ class MainWindow(unittest.TestCase):
                 with patch('tkinter.messagebox.askyesno',side_effect=[False,True]) as confirm:
                     for expected in ('niveau 2','level 1'):
                         history.selection_set(0)
+                        history.event_generate('<<ListboxSelect>>')
                         controls['Restaurar versión seleccionada'].invoke()
                         self.assertEqual(slot.read_text(),expected)
                         self.assertEqual(confirm.call_args.kwargs['default'],'no')

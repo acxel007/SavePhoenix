@@ -293,10 +293,10 @@ class PortableZipTests(unittest.TestCase):
 
         def wait_idle():
             deadline = time.monotonic() + 4
-            while export.instate(['disabled']) and time.monotonic() < deadline:
+            while buttons['Agregar'].instate(['disabled']) and time.monotonic() < deadline:
                 root.update()
                 time.sleep(.01)
-            self.assertFalse(export.instate(['disabled']))
+            self.assertFalse(buttons['Agregar'].instate(['disabled']))
 
         import metricas
         session=metricas.Session()
@@ -328,6 +328,7 @@ class PortableZipTests(unittest.TestCase):
             from test_main_window import wait_history
             wait_history(root)
             versions.selection_set(1)
+            versions.event_generate('<<ListboxSelect>>')
             book=next(w for w in widgets(root) if isinstance(w,ttk.Notebook))
             book.select(2)
             root.update()
@@ -418,6 +419,8 @@ class PortableZipTests(unittest.TestCase):
                 confirm.assert_not_called()
                 self.assertIn('Restaurar versión seleccionada',error.call_args.args[1])
                 self.assertEqual({p.name:p.read_bytes() for p in self.history.iterdir()},snapshot)
+            wait_history(root)
+            self.assertTrue(export.instate(['disabled']))
             self.assertEqual(versions.size(),1)
             self.assertEqual([count(k) for k in ('cancel','error','ok')],[2,4,1])
             self.assertEqual(error.call_count,5)

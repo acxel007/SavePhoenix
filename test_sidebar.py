@@ -39,10 +39,9 @@ class Sidebar(unittest.TestCase):
             self.assertLess(ticks[0],.25)
             self.assertTrue(self.button('Restaurar versión seleccionada').instate(['disabled']))
             self.assertTrue(self.button('Exportar respaldo').instate(['disabled']))
-            while self.button('Restaurar versión seleccionada').instate(['disabled']) and time.monotonic()-start<4:
-                self.root.update()
-                time.sleep(.01)
-            self.assertFalse(self.button('Restaurar versión seleccionada').instate(['disabled']))
+            wait_history(self.root)
+            self.assertTrue(self.button('Restaurar versión seleccionada').instate(['disabled']))
+            self.assertTrue(self.button('Exportar respaldo').instate(['disabled']))
             self.assertLessEqual(len(calls),2)
             self.assertEqual(calls[-1][0],str(self.home/'cache0'))
             self.assertTrue(all(t!=threading.get_ident() for _,t in calls))

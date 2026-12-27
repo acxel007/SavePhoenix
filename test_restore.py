@@ -200,6 +200,162 @@ with patch.object(Path, 'rename', interrupted):
 
 
 class RestoreWindow(unittest.TestCase):
+    def select(self,index=0):
+        self.listing.selection_set(index)
+        self.listing.event_generate('<<ListboxSelect>>')
+        self.root.update()
+
+    def late_swap(self,action):
+        import Partidas as app
+        import shutil,time
+        if action=='legacy':self.g.update(category='documents',on_exit=False)
+        replacement=self.home/'replacement'
+        replacement.mkdir()
+        self.slot.write_bytes(b'unreviewed')
+        other=dict(self.g,cloud=str(replacement))
+        backup(other)
+        self.slot.write_bytes(b'two')
+        if action=='apply':
+            backup(self.g.copy())
+            self.slot.write_bytes(b'one')
+        if action=='branch':
+            backup({k:v for k,v in self.g.items() if k not in ('id','base')})
+        before=self.slot.read_bytes()
+        self.open_app()
+        self.select()
+        self.ask.return_value=True
+        target=self.home/'usb'
+        target.mkdir()
+        operation='portable_zip' if action.startswith('export') else 'restore'
+        real=getattr(app,operation)
+        calls=[]
+        def replace(p):
+            tmp=p.with_suffix('.new')
+            shutil.copyfile(replacement/other['id'],tmp)
+            tmp.replace(p)
+            calls.append(p)
+        def swap(g,p,*args,**kwargs):
+            if action=='descriptor':
+                import zipfile
+                opening=zipfile.ZipFile
+                def redirect(path,*a,**kw):
+                    if path==p:
+                        calls.append(p)
+                        path=replacement/other['id']
+                    return opening(path,*a,**kw)
+                with patch.object(zipfile,'ZipFile',redirect):
+                    return real(g,p,*args,**kwargs)
+            if action=='export_stage':
+                import intercambio
+                publish=intercambio.copy_missing
+                def late_publish(*a,**kw):
+                    replace(p)
+                    return publish(*a,**kw)
+                with patch.object(intercambio,'copy_missing',late_publish):
+                    return real(g,p,*args,**kwargs)
+            if action=='stage':
+                copy=shutil.copyfileobj
+                def late(*a,**kw):
+                    copy(*a,**kw)
+                    replace(p)
+                with patch.object(shutil,'copyfileobj',late):
+                    return real(g,p,*args,**kwargs)
+            replace(p)
+            return real(g,p,*args,**kwargs)
+        label={'apply':'Aplicar versión nueva','branch':'Usar esta versión y resolver conflicto',
+               'export':'Exportar respaldo','export_stage':'Exportar respaldo'}.get(action,'Restaurar versión seleccionada')
+        with patch.object(app,operation,swap),patch('tkinter.filedialog.askdirectory',return_value=str(target)):
+            self.buttons[label].invoke()
+            deadline=time.monotonic()+4
+            while self.buttons['Agregar'].instate(['disabled']) and time.monotonic()<deadline:
+                self.root.update()
+                time.sleep(.005)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(self.slot.read_bytes(),before)
+        self.assertEqual(list(target.iterdir()),[])
+        self.assertFalse(list(self.home.glob('Demo.previa-*')))
+        self.assertFalse(app.recovery_pending(self.g))
+        self.write.assert_not_called()
+
+    def test_pin_restore(self):self.late_swap('restore')
+    def test_pin_export(self):self.late_swap('export')
+    def test_pin_apply(self):self.late_swap('apply')
+    def test_pin_branch(self):self.late_swap('branch')
+    def test_pin_stage(self):self.late_swap('stage')
+
+    def test_pin_legacy(self):self.late_swap('legacy')
+    def test_pin_descriptor(self):self.late_swap('descriptor')
+    def test_pin_export_stage(self):self.late_swap('export_stage')
+
+    def test_pin_sync_replaces_branch(self):
+        import shutil
+        mirror=self.home/'mirror'
+        mirror.mkdir()
+        self.g['mirror']=str(mirror)
+        branch={k:v for k,v in self.g.items() if k not in ('base','id')}
+        backup(branch)
+        self.open_app()
+        self.select()
+        self.ask.return_value=True
+        def exchange(*args,**kwargs):
+            # Keep the names and both graph heads, but swap their contents.
+            first=self.cache/self.g['id']
+            second=self.cache/branch['id']
+            tmp=mirror/'temp'
+            shutil.copyfile(first,tmp)
+            shutil.copyfile(second,first)
+            tmp.replace(second)
+        self.sync.side_effect=exchange
+        with patch('Partidas.resolve') as resolve:
+            self.buttons['Usar esta versión y resolver conflicto'].invoke()
+            resolve.assert_not_called()
+        self.sync.assert_called_once()
+        self.write.assert_not_called()
+        self.assertEqual(self.slot.read_bytes(),b'two')
+        self.assertFalse(list(self.home.glob('Demo.previa-*')))
+
+    def test_pin_selection_changed_back(self):
+        backup(self.g.copy())
+        self.open_app()
+        self.select()
+        def switch(*args,**kw):
+            for i in (1,0):
+                self.listing.selection_clear(0,'end')
+                self.select(i)
+            return True
+        self.ask.side_effect=switch
+        self.buttons['Restaurar versión seleccionada'].invoke()
+        self.ask.assert_called_once()
+        self.unchanged()
+
+    def test_retry_inventory(self):
+        import idiomas
+        from tkinter import ttk
+        from test_main_window import descendants
+        with patch('Partidas.local_inventory',side_effect=OSError):
+            self.open_app()
+            retry=self.buttons['Reintentar lectura']
+            language=next(w for w in descendants(self.root) if isinstance(w,ttk.Combobox))
+            for i in range(len(idiomas.names)):
+                language.current(i)
+                language.event_generate('<<ComboboxSelected>>')
+                wait_history(self.root)
+                self.assertEqual(retry['text'],idiomas.tr('Reintentar lectura'))
+                self.assertTrue(retry.winfo_viewable())
+                self.assertGreaterEqual(retry.winfo_width(),retry.winfo_reqwidth())
+        restore=self.buttons['Restaurar versión seleccionada']
+        export=self.buttons['Exportar respaldo']
+        self.assertTrue(restore.instate(['disabled']) and export.instate(['disabled']))
+        for event in ('<Enter>','<ButtonPress-1>','<ButtonRelease-1>'):
+            retry.event_generate(event,x=retry.winfo_width()//2,y=retry.winfo_height()//2)
+        wait_history(self.root)
+        self.assertFalse(retry.winfo_viewable())
+        self.assertEqual(self.listing.size(),1)
+        self.assertTrue(restore.instate(['disabled']) and export.instate(['disabled']))
+        self.select()
+        self.assertFalse(restore.instate(['disabled']) or export.instate(['disabled']))
+        self.unchanged()
+
     def setUp(self):
         import gc
         import tkinter as tk
@@ -264,7 +420,7 @@ class RestoreWindow(unittest.TestCase):
 
     def test_history_cancel_then_confirm_without_executable(self):
         self.open_app()
-        self.listing.selection_set(0)
+        self.select()
         button=self.buttons['Restaurar versión seleccionada']
         button.invoke()
         self.ask.assert_called_once()
@@ -285,14 +441,14 @@ class RestoreWindow(unittest.TestCase):
             self.states[str(self.exe)]=False
             self.tick()
             self.states[str(self.exe)]=state
-            self.listing.selection_set(0)
+            self.select()
             self.buttons['Restaurar versión seleccionada'].invoke()
             self.assertEqual(self.slot.read_bytes(),b'two')
         self.ask.assert_not_called()
         self.assertEqual(self.error.call_count,2)
         self.states[str(self.exe)]=False
         self.tick()
-        self.listing.selection_set(0)
+        self.select()
         def reopen(*args,**kwargs):
             self.states[str(self.exe)]=True
             return True
@@ -329,7 +485,7 @@ class RestoreWindow(unittest.TestCase):
         self.g['exe']=str(self.exe)
         self.open_app()
         self.exe.unlink()
-        self.listing.selection_set(0)
+        self.select()
         self.buttons['Restaurar versión seleccionada'].invoke()
         self.error.assert_called_once()
         self.ask.assert_not_called()
@@ -341,7 +497,7 @@ class RestoreWindow(unittest.TestCase):
         self.g['mirror']=str(self.home/'mirror')
         (self.home/'mirror').mkdir()
         self.open_app()
-        self.listing.selection_set(0)
+        self.select()
         self.buttons['Usar esta versión y resolver conflicto'].invoke()
         self.ask.assert_called_once()
         self.assertIn('juego está cerrado',self.ask.call_args.args[1])
@@ -420,7 +576,7 @@ class RestoreWindow(unittest.TestCase):
         from tkinter import ttk
         self.g.update(exe=str(self.exe),observe=False)
         self.open_app()
-        self.listing.selection_set(0)
+        self.select()
         book=next(w for w in descendants(self.root) if isinstance(w,ttk.Notebook))
         for state in (True,None,False,False,False):
             self.states[str(self.exe)]=state
@@ -495,7 +651,7 @@ class RestoreWindow(unittest.TestCase):
 
     def test_stale_export_and_restore(self):
         self.open_app()
-        self.listing.selection_set(0)
+        self.select()
         current=next(iter(self.initial))
         def replace(*args,**kwargs):
             other=current.with_suffix('.tmp')
@@ -521,7 +677,7 @@ class RestoreWindow(unittest.TestCase):
         self.states[str(self.exe)]=True
         self.open_app()
         self.assertEqual(self.listing.size(),1)
-        self.listing.selection_set(0)
+        self.select()
         self.unchanged()
 
     def test_marker_and_profile_rechecked(self):
@@ -642,7 +798,7 @@ class RestoreWindow(unittest.TestCase):
                 self.assertEqual(getattr(entry,'filename',entry),'index.json')
         self.assertTrue(any(isinstance(w,ttk.Label) and 'se verifica al restaurar' in w.cget('text')
                             for w in descendants(self.root)))
-        self.listing.selection_set(0)
+        self.select()
         self.ask.return_value=True
         self.buttons['Restaurar versión seleccionada'].invoke()
         self.error.assert_called_once()

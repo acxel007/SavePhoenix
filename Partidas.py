@@ -121,10 +121,12 @@ def require_clear(g):
 
 class RestoreRecord:
     """Bind a transaction to its staged record, including legacy journal aliases."""
-    def __init__(self,g):
+    def __init__(self,g,source_pin=None):
         self.profile=g
+        self.source_pin=source_pin
 
     def clear(self):
+        if self.source_pin:self.source_pin.verify(profile=self.profile)
         require_clear(self.profile)
 
     def prepare(self,tmp,created,marker,data):
@@ -136,6 +138,7 @@ class RestoreRecord:
         self.clear()
 
     def check(self):
+        if self.source_pin:self.source_pin.verify(profile=self.profile)
         marker=self.marker
         if (set(recovery_records(self.profile))!={marker} or physical_path(marker)!=self.pin
                 or marker.stat().st_nlink!=1 or marker.stat().st_size!=len(self.payload)
@@ -407,8 +410,10 @@ def _read_index(archive):
         raise ValueError(tr('Falló la verificación.'))
     return index
 
-def info(p):
+def info(p,source_pin=None):
+    if source_pin:source_pin.verify(p)
     with zipfile.ZipFile(p) as z:
+        if source_pin:source_pin.verify(p,z)
         return _read_index(z)
 
 def graph(g):
@@ -439,6 +444,35 @@ def archive_graph(copies,metadata=info):
 def _same_archive(previous,current):
     return all(getattr(previous,k)==getattr(current,k)
                for k in ('st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns'))
+
+class StaleHistory(ValueError):pass
+
+def _history_profile(g):
+    fields=('key','game_id','game_key','drive_root','category','save','cloud','locations','exe','account',
+                'root','drive_folder','mirror','id','mode','trial','manual_restore')
+    return json.dumps([g.get(k) for k in fields],sort_keys=True,default=str)
+
+class HistoryPin(NamedTuple):
+    # Safe to pass to background tasks. Never capture a Tk callback.
+    path:Path
+    stat:os.stat_result
+    cancelled:threading.Event
+    db:object
+    owner:object
+    signature:str
+
+    def verify(self,path=None,archive=None,*,profile=None):
+        import sqlite3
+        try:
+            check(self.path)
+            valid=((path is None or path==self.path)
+                   and (profile is None or _history_profile(profile)==self.signature)
+                   and _same_archive(self.stat,self.path.stat())
+                   and (archive is None or _same_archive(self.stat,os.fstat(archive.fp.fileno())))
+                   and not self.cancelled.is_set() and self.db.last_account()==self.owner)
+        except (OSError,ValueError,sqlite3.Error):
+            valid=False
+        if not valid:raise StaleHistory(tr('Llegaron nuevas versiones. Volvé a elegir.'))
 
 def local_inventory(g):
     # Read each bounded manifest once. Never retain payloads or per-file maps.
@@ -488,14 +522,14 @@ def check_layout(g,index):
     if index.get('layout',['/'])!=layout(g):
         raise ValueError(tr('Los identificadores de las ubicaciones no coinciden con el respaldo.'))
 
-def apply_ready(g,expected,guard):
+def apply_ready(g,expected,guard,*,source_pin=None):
     guard()
     p=candidate(g)
     if not p or p.name!=expected: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-    return restore(g,p,require_closed=guard,clean=True)
+    return restore(g,p,require_closed=guard,clean=True,source_pin=source_pin)
 
-def preview(g,p):
-    index=info(p)
+def preview(g,p,source_pin=None):
+    index=info(p,source_pin)
     check_layout(g,index)
     return preview_changes(g,index,local_files(g))
 
@@ -507,13 +541,16 @@ def preview_changes(g,index,before):
         change=sum(files[k]!=before[k] for k in files.keys()&before.keys()),
         remove=len(before.keys()-files.keys()))
 
-def resolve(g,p,require_closed=None):
+def resolve(g,p,require_closed=None,*,source_pin=None):
     if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
     heads,_=graph(g)
     if len(heads)<2 or p.name not in heads or p.parent!=paths(g)[1]:
         raise ValueError(tr('Seleccioná una de las versiones en conflicto.'))
-    old=restore(g,p,require_closed=require_closed)
-    backup(g,merge=heads,guard=require_closed)
+    old=restore(g,p,require_closed=require_closed,source_pin=source_pin)
+    def merge_guard():
+        if require_closed:require_closed()
+        if source_pin:source_pin.verify(p)
+    backup(g,merge=heads,guard=merge_guard)
     return old
 
 def validate_profile(name,g,games):
@@ -786,7 +823,7 @@ def export_library(session,owner,root_id,items,folder,profiles,guard,completed,p
     manifest(not failed)
     return not failed
 
-def portable_zip(g, source, destination, guard, *, importing=False, profiles=()):
+def portable_zip(g, source, destination, guard, *, importing=False, profiles=(), source_pin=None):
     """Rebuild one self-contained snapshot, then publish with the existing verified copy."""
     import intercambio, nube
     guard()
@@ -814,6 +851,7 @@ def portable_zip(g, source, destination, guard, *, importing=False, profiles=())
             if any(target.is_relative_to(p.resolve()) for p in protected):
                 raise ValueError(tr('Separá las carpetas.'))
     with tempfile.TemporaryDirectory() as scratch, zipfile.ZipFile(source) as archive:
+        if source_pin:source_pin.verify(source,archive,profile=g)
         if len(archive.infolist())<2 or 'index.json' not in archive.namelist():
             raise ValueError(tr('Historial inválido.'))
         index=verified_index(g,archive)
@@ -1036,10 +1074,11 @@ def import_existing(g,source,applying,others,guard,snapshot):
     return previous
 
 
-def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
+def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,source_pin=None):
     if require_closed: require_closed()
+    if source_pin:source_pin.verify(p,profile=g)
     require_clear(g)
-    record=RestoreRecord(g)
+    record=RestoreRecord(g,source_pin)
     if precommit:
         # Never recover a newly appeared journal during a reviewed operation.
         s=Path(g['save'])
@@ -1050,7 +1089,9 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
     before=local_files(g)
     if clean and before!=g.get('base',{}):
         raise ValueError(tr('Hay cambios locales. Revisá las versiones antes de jugar.'))
+    if source_pin:source_pin.verify(p,profile=g)
     with zipfile.ZipFile(p) as archive:
+        if source_pin:source_pin.verify(p,archive,profile=g)
         files=verified_index(g,archive)['files']
         if layout(g)!=['/']:
             old=restore_set(roots(g),archive,files,before,require_closed,record=record,precommit=precommit)
@@ -1062,7 +1103,9 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
     pin=physical_path(stage) if precommit else None
     old=s.with_name(s.name+'.previa-'+uuid.uuid4().hex[:8])
     try:
+        if source_pin:source_pin.verify(p,profile=g)
         with zipfile.ZipFile(p) as z:
+            if source_pin:source_pin.verify(p,z,profile=g)
             _check_pg_members(z)  # The file may have changed since verification.
             for n,h in files.items():
                 if pin and physical_path(stage)!=pin:raise ValueError(tr('Falló la verificación.'))
@@ -1545,11 +1588,9 @@ def _window(cfg,marker):
     def inventory_key():
         name=pick.get()
         g=games.get(name,{})
-        fields=('key','game_id','game_key','drive_root','category','save','cloud','locations','exe','account',
-                'root','drive_folder','mirror','id','mode','trial','manual_restore')
         owner=connection[1]['permissionId'] if connection else None
         return (name,id(g),id(connection),owner,db.last_account(),
-                json.dumps([g.get(k) for k in fields],sort_keys=True,default=str))
+                _history_profile(g))
     def start_inventory():
         nonlocal inventory_result,inventory_timer
         request=inventory_request
@@ -1582,25 +1623,28 @@ def _window(cfg,marker):
                 restore_btn.config(state='disabled')
                 export_zip.config(state='disabled')
                 summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
-    class StaleHistory(ValueError):pass
+                retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+    row_epoch=threading.Event()
+    selected_path=None
+    branch_names=set()
+    def invalidate_row():
+        nonlocal row_epoch
+        row_epoch.set()
+        row_epoch=threading.Event()
     def checked_row(g,path,context):
         previous=inventory_files.get(path)
         if (inventory_request is not None or g is not games.get(pick.get()) or
                 context is not inventory_context or context!=inventory_key() or previous is None):
             raise StaleHistory(tr('Llegaron nuevas versiones. Volvé a elegir.'))
         require_clear(g)
-        try:
-            check(path)
-            matches=_same_archive(previous,path.stat())
-        except (ValueError,OSError):
-            matches=False
-        if not matches:
-            raise StaleHistory(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        return path
+        pin=HistoryPin(path,previous,row_epoch,db,context[4],context[5])
+        pin.verify()
+        return pin
     def stop_inventory(event):
         nonlocal closed,inventory_request
         if event.widget is not root:return
         closed=True
+        invalidate_row()
         inventory_request=None
         for timer in (inventory_timer,monitor_timer,login_timer):
             if timer is not None:root.after_cancel(timer)
@@ -1615,6 +1659,9 @@ def _window(cfg,marker):
             if shown_game is not g or rows:
                 retained=rows[selection[0]] if selection and selection[0]<len(rows) else None
             selected=retained
+            invalidate_row()
+            branch_names.clear()
+            retry_read.pack_forget()
             inventory_files.clear()
             inventory_context=None
             inventory_request=None
@@ -1678,6 +1725,7 @@ def _window(cfg,marker):
                 summary.config(text=tr('Restauración interrumpida · recuperación pendiente'))
             elif heads is None:
                 diagnostico.record('error_lectura')
+                retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
                 summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
             else:
                 if len(heads)>1:diagnostico.record('conflicto')
@@ -1708,10 +1756,10 @@ def _window(cfg,marker):
                 versions.selection_set(index)
                 versions.activate(index)
                 versions.see(index)
-            transfer_selection()
             if not pending and not manual and len(heads)>1 and not g.get('trial'):
+                branch_names.update(heads)
                 resolve_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
-                if not blocked:resolve_btn.config(state='normal')
+            transfer_selection()
     class AuthorizationRequired(ValueError):
         pass
     def run(fn, *, standalone=False):
@@ -1793,8 +1841,9 @@ def _window(cfg,marker):
         finally:
             login_job=editing_name=False
     def show_account():
-        if pick.get() in games and inventory_context and inventory_context!=inventory_key() and not zip_job:
-            refresh()
+        if pick.get() in games and inventory_context and inventory_context!=inventory_key():
+            invalidate_row()
+            if not zip_job:refresh()
         ui.profile.render(db.avatar(db.last_account()))
         try:display_name.config(text=saved_name(db.last_account()))
         except ValueError as exc:display_name.config(text=str(exc))
@@ -3132,7 +3181,7 @@ def _window(cfg,marker):
         if not source:return 'cancel'
         return manual_job(pick.get(),g,'stage_import',Path(source),done)
 
-    def manual_job(name,profile,action,archive=None,done=metricas.noop):
+    def manual_job(name,profile,action,archive=None,done=metricas.noop,source_pin=None):
         nonlocal zip_job
         from copy import deepcopy
         if zip_job or login_job or upload_job is not None or active:
@@ -3157,6 +3206,7 @@ def _window(cfg,marker):
             msg.showerror('SavePhoenix',name+' · '+text,parent=root)
         def guard():
             guard_processes(exes)
+            if source_pin:source_pin.verify(archive,profile=g)
             # restore_set owns a journal during its own transaction.
             if action in ('save','stage_import'):require_clear(g)
             if action=='apply_import' and g.get('exe'):verify_game_closed(g)
@@ -3185,7 +3235,7 @@ def _window(cfg,marker):
                 if len(heads)>1:raise ValueError(tr('Hay versiones en conflicto. Revisá el historial y elegí cuál seguir.'))
                 if archive.parent!=cache or archive.name not in nodes:raise ValueError(tr('Historial inválido.'))
                 snapshot=(destinations(),local_files(g),hash_file(archive),nodes)
-                return snapshot,preview(g,archive)
+                return snapshot,preview(g,archive,source_pin)
             return completed()
         def apply(snapshot):
             validate_profile(name,g,others)
@@ -3196,7 +3246,7 @@ def _window(cfg,marker):
                 if (destinations()!=snapshot[0] or local_files(g)!=snapshot[1]
                         or hash_file(archive)!=snapshot[2]):
                     raise ValueError(tr('Falló la verificación.'))
-            return completed(restore(g,archive,manual=True,require_closed=recheck))
+            return completed(restore(g,archive,manual=True,require_closed=recheck,source_pin=source_pin))
         def finish(value):
             if isinstance(value,Exception):return fail(value)
             value,prepared=value
@@ -3325,11 +3375,13 @@ def _window(cfg,marker):
         context=inventory_context
         g=game()
         guard_restore(g)
-        if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
         expected=ready.get(pick.get())
         if not expected:raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        checked_row(g,Path(g['cloud'])/expected,context)
-        old=apply_ready(g,expected,lambda:guard_restore(g))
+        pin=checked_row(g,Path(g['cloud'])/expected,context)
+        if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
+        checked_row(g,pin.path,context)
+        pin.verify()
+        old=apply_ready(g,expected,lambda:guard_restore(g),source_pin=pin)
         status.config(text=tr('Carpeta anterior en ')+str(old))
         return 'ok'
     def report():
@@ -3408,22 +3460,25 @@ def _window(cfg,marker):
         profile=deepcopy(g)
         profiles=deepcopy(list(games.values())) if not importing else ()
         executables=tuple(observed())
+        source_pin=None
         if automatic:
             source=Path(profile['cloud'])/profile['external']['pending'][0]
         elif not importing:
             if not versions.curselection():raise ValueError(tr('Seleccioná una versión.'))
-            source=checked_row(g,rows[versions.curselection()[0]],context)
+            source=rows[versions.curselection()[0]]
+            source_pin=checked_row(g,source,context)
         results=queue.SimpleQueue()
         def guard():
             guard_processes(executables)
             require_clear(profile)
+            if source_pin:source_pin.verify(source,profile=profile)
         def worker():
             try:
                 target=intercambio.external_folder(profile['external']) if automatic else destination
                 if automatic:
                     guard()
                     validate_external_folder(target,profiles)
-                path=portable_zip(profile,source,target,guard,importing=importing,profiles=profiles)
+                path=portable_zip(profile,source,target,guard,importing=importing,profiles=profiles,source_pin=source_pin)
             except Exception as exc:
                 results.put((None,str(exc) if type(exc) is ValueError else tr('Falló la verificación.')))
             else:
@@ -3497,7 +3552,9 @@ def _window(cfg,marker):
                 if not folder:return
                 destination=Path(folder)
             if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+str(source)+' → '+str(destination),parent=root):return 'cancel'
-            if not importing and not automatic:checked_row(g,source,context)
+            if source_pin:
+                checked_row(g,source,context)
+                source_pin.verify()
             status.config(text=(tr('Importando…') if importing else tr('Exportando…'))+' · '+name)
             threading.Thread(target=worker,daemon=True,name='SavePhoenix-ZIP').start()
             started=True
@@ -3550,12 +3607,12 @@ def _window(cfg,marker):
         guard_restore(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
-        checked_row(g,p,context)
-        if manual_data(g):return manual_job(pick.get(),g,'restore',p,done)
-        prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
+        pin=checked_row(g,p,context)
+        if manual_data(g):return manual_job(pick.get(),g,'restore',p,done,pin)
+        prompt=preview(g,p,pin)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
         if confirm_restore(g,tr('Restaurar'),prompt):
             checked_row(g,p,context)
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g))))
+            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g),source_pin=pin)))
             return 'ok'
         return 'cancel'
     def choose():
@@ -3563,14 +3620,18 @@ def _window(cfg,marker):
         g=game()
         guard_restore(g)
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
-        p=checked_row(g,rows[versions.curselection()[0]],context)
-        if not confirm_restore(g,tr('Resolver conflicto'),preview(g,p)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)):return 'cancel'
+        p=rows[versions.curselection()[0]]
+        pin=checked_row(g,p,context)
+        if not confirm_restore(g,tr('Resolver conflicto'),preview(g,p,pin)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)):return 'cancel'
         guard_restore(g)
         checked_row(g,p,context)
+        pin.verify()
         original=graph(g)[0]
         if intercambio.connected(g): sync()
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-        old=resolve(g,p,require_closed=lambda:guard_restore(g))
+        checked_row(g,p,context)
+        pin.verify()
+        old=resolve(g,p,require_closed=lambda:guard_restore(g),source_pin=pin)
         save_settings()
         if intercambio.connected(g): sync()
         status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
@@ -3730,8 +3791,18 @@ def _window(cfg,marker):
         if key:fixed.append((w,key))
         return w
     def transfer_selection(*args):
+        nonlocal selected_path
         choice=versions.curselection()
-        if choice and choice[0]<len(rows):
+        path=rows[choice[0]] if choice and rows and choice[0]<len(rows) else None
+        if path!=selected_path:
+            invalidate_row()
+            selected_path=path
+        allowed=(path is not None and inventory_context is not None and not zip_job
+                 and not active and not upload_job and not any(shown_lock) and pick.cget('state')!='disabled')
+        for widget in (restore_btn,export_zip):
+            widget.config(state='normal' if allowed else 'disabled')
+        resolve_btn.config(state='normal' if allowed and path.name in branch_names else 'disabled')
+        if path is not None:
             export_hint.config(text=tr('Copiar a una carpeta o USB')+'\n'+row_labels[choice[0]])
         else:export_hint.config(text=tr('Elegí una versión en Historial para copiarla a una carpeta o USB.'))
     out=transfer_row(ui.transfers)
@@ -3766,6 +3837,7 @@ def _window(cfg,marker):
     restore_btn=button('Restaurar versión seleccionada',measured('restore',recover),actions)
     resolve_btn=button('Usar esta versión y resolver conflicto',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
+    retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)
     local_actions=(backup_btn,restore_btn,export_zip,import_zip)
     resume_btn=button('Recuperar operación interrumpida',resume_restore,actions,'Ready.TButton',False,standalone=True)
     offer=ttk.Frame(ui.foot)
@@ -4037,6 +4109,7 @@ def _window(cfg,marker):
     def present_game():
         nonlocal deferred_refresh,inventory_request,inventory_context,retained
         if pick.get() not in games:
+            invalidate_row()
             inventory_request=inventory_context=retained=None
             inventory_files.clear()
             versions.loading=False

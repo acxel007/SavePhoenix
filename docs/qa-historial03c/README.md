@@ -48,3 +48,23 @@ Para sacar capturas en una ejecución independiente, definir `SHOTS` como carpet
 
 - Tk 8.6 con Xvfb y xfwm4, 94/94 a 1024 × 576 y 94/94 a 1280 × 800. En una corrida anterior, dos pruebas adelantaban el monitor invocando el comando Tcl sin sacar el evento de la cola. Ahora se programa ese mismo evento una sola vez a demora cero. El monitor deja a Tk liberar el comando al retornar.
 - Tk 9 a 1024 × 576 con TZ=America/Costa_Rica, `python -X faulthandler -m unittest discover -v`, 306/306 en 237,687 s. Durante el cierre quedaron seis avisos Tcl de `refresh` y uno de `<lambda>`. Hay un temporizador `refresh` de la exportación en Biblioteca Drive. El registro no identifica de manera concluyente el origen de cada aviso. Ninguno menciona `watch_tick` ni `poll_inventory`.
+
+## Corrección 1 · Conservar el ZIP revisado
+
+Base `0148b96d01a81324e908b166d3d9c7a15e8fd3ea`. En esa revisión fallaron los seis casos iniciales de sustitución al restaurar, aplicar la versión nueva, resolver un conflicto, exportar y preparar la restauración, y de lectura fallida con cero filas. La prueba sustituye el origen de manera intencional con otro ZIP sintético válido del mismo juego.
+
+Con la corrección, los comandos de versión conservan la identidad y metadatos de la fila y comprueban el descriptor abierto. Al cambiar de selección o regenerar la lista se invalida la operación anterior. La preparación y la publicación vuelven a verificar el origen. Si ya se publicó un registro de recuperación, se conservan las protecciones del registro y la recuperación explícita.
+
+Para comprobar en Tk, ejecutar desde la raíz con una pantalla de prueba activa
+
+```sh
+python -X faulthandler -m unittest -v test_restore.RestoreWindow -k pin_ -k retry_inventory
+```
+
+También se simulan un descriptor distinto con la ruta original intacta, una exportación interrumpida antes de publicar, un perfil heredado, una sustitución durante sincronización y el regreso a la misma selección después de cambiar de fila. **Reintentar lectura** aparece al fallar la consulta y vuelve a cargar el inventario local. Restaurar y exportar requieren una selección válida, incluso después de un reintento exitoso.
+
+Resultados en Linux con Xvfb y datos ficticios
+
+- Tk 9, 316/316 durante la ejecución completa con `python -X faulthandler -m unittest discover -v` en 315,514 s. La prueba añadida después para sustituir una rama durante la sincronización se ejecutó aparte. Los once casos anteriores pasaron juntos en 10,985 s al reanudar. Persistieron seis avisos Tcl de `refresh` y uno de `<lambda>` en la suite completa.
+- Tk 8.6, 1024 × 576 con 107/107 y el caso adicional de sincronización por separado, 1280 × 800 con 108/108. La prueba de reintento recorre los siete idiomas y comprueba que se pueda pulsar el botón tras el fallo sin guardar cambios.
+- Sin pruebas físicas de Windows, Legion Go ni USB. No se usaron cuentas ni partidas reales.
