@@ -1302,8 +1302,7 @@ def _window(cfg,marker):
     language.current(list(idiomas.names).index(idiomas.current))
     language.pack(side='right')
     label('Mis partidas',19,ui.side).config(foreground=arcade.TEXT)
-    pick=ttk.Combobox(ui.side,state='readonly',width=20,values=list(games),font=arcade.HEAVY)
-    pick.pack(fill='x',pady=5)
+    pick=arcade.GameLibrary(ui.side,games)
     title=label('',24,ui.banner)
     title.config(text='SavePhoenix')
     title.config(foreground=arcade.AQUA)
@@ -1358,7 +1357,8 @@ def _window(cfg,marker):
             if manual:ui.book.select(ui.log)
             ui.book.tab(ui.settings,state='disabled' if manual else 'normal')
             for w in game_only:w.config(state='disabled' if manual else 'normal')
-            title.config(text=(category_label(g['category'])+' · ' if manual else '')+pick.get())
+            heading=(category_label(g['category'])+' · ' if manual else '')+pick.get()
+            title.config(text=heading,wraplength=630,font=('Segoe UI',-16 if len(heading)>32 else -24,'bold'))
             auto.set(g.get('auto',False))
             trial_button.config(text=tr('Terminar prueba · volver o conservar') if g.get('trial') else tr('Crear respaldo e iniciar modo de prueba'))
             details.config(text=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+tr('Ejecutable: {name}').format(name=g.get('exe') or '—')+(('\n'+tr('Restauración manual activa: al jugar se conserva tu elección.')) if g.get('manual_restore') else ''))
@@ -2783,8 +2783,9 @@ def _window(cfg,marker):
             db.save_games(dict(games,**{name:g}))
             games[name]=g
             outcome='ok'
-            pick.config(values=list(games))
-            pick.set(name)
+            pick.choose(name)
+            if not add_btn.winfo_manager():
+                add_btn.pack(fill='x',pady=3,before=game_only[0])
             ui.intro.pack_forget()
             ui.book.pack(fill='both',expand=True)
             retry_upload.pop(name,None)
@@ -3238,7 +3239,6 @@ def _window(cfg,marker):
                 active=False
                 for w in controls:w.config(state='normal')
                 show_account()
-                pick.config(state='readonly')
                 language.config(state='readonly')
                 if watcher and g.get('observe') and not g.get('trial'):
                     # The external watcher waits for all matching instances and owns this backup.
@@ -3283,6 +3283,7 @@ def _window(cfg,marker):
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
     add_btn=button('Agregar',edit,ui.side,'Action.TButton')
+    if not games:add_btn.pack_forget()
     quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
     quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
@@ -3370,6 +3371,7 @@ def _window(cfg,marker):
             ui.intro.pack(fill='both',expand=True)
             ui.intro.redraw()
     empty_hint()
+    if not games:game_only[0].config(state="disabled")
     def switch(event):
         code=list(idiomas.names)[language.current()]
         try:
@@ -3390,6 +3392,7 @@ def _window(cfg,marker):
     language.bind('<<ComboboxSelected>>',switch)
     def show_monitor():
         nonlocal last_monitor_note
+        pick.update()
         name=pick.get()
         g=games.get(name,{})
         exe=g.get('exe')
@@ -3586,8 +3589,11 @@ def _window(cfg,marker):
         if monitor_timer is not None:root.after_cancel(monitor_timer)
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
-    pick.bind('<<ComboboxSelected>>',lambda e:run(lambda:status.config(text=tr('Perfil seleccionado.'))))
-    if games:pick.current(0)
+    def selected_game():
+        status.config(text=tr('Perfil seleccionado.'))
+        try:refresh()
+        except Exception as e:status.config(text=str(e))
+    pick.changed=selected_game
     if guide and tutorial(initial=True):
         db.close()
         root.destroy()

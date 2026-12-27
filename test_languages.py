@@ -158,13 +158,13 @@ class Languages(unittest.TestCase):
         with patch.multiple(tk,Tk=MagicMock(),Listbox=MagicMock(return_value=history),
                             BooleanVar=lambda value=False:MagicMock(get=lambda:value)), \
              patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),
-                            Button=button,Checkbutton=button,Combobox=MagicMock(side_effect=[language,pick])), \
+                            Button=button,Checkbutton=button,Combobox=MagicMock(return_value=language)), \
              patch.object(simpledialog,'askstring',return_value=pick.get()), \
              patch.object(filedialog,'askdirectory',side_effect=[str(save),str(copies)]), \
              patch.object(messagebox,'askokcancel',return_value=True), \
              patch.object(messagebox,'showerror',side_effect=AssertionError), \
              patch.object(messagebox,'askyesno',return_value=True) as confirm:
-            with patch('arcade.shell'):
+            with patch('arcade.GameLibrary',return_value=pick), patch('arcade.shell'):
                 with patch('first_use.pending', return_value=(False, False)):
                     Partidas.main()
             def add_game(parent,name,g,conn,accept,*args):

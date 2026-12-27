@@ -193,6 +193,143 @@ def profile_menu(root, top):
     return menu
 
 
+class GameLibrary:
+    """One selection, independent of search text and the visible row order."""
+    def __init__(self,parent,games):
+        self.games=games
+        self.name=next(iter(games),'')
+        self.state='normal'
+        self.changed=None
+        self.panel=ttk.Frame(parent,height=1)
+        self.panel.pack(fill='both',expand=True,pady=4)
+        self.panel.pack_propagate(False)
+        self.search=ttk.Frame(self.panel)
+        self.caption=ttk.Label(self.search)
+        self.caption.pack(side='left',padx=(0,4))
+        self.query=tk.StringVar(parent)
+        self.entry=ttk.Entry(self.search,textvariable=self.query,width=6)
+        self.entry.pack(side='left',fill='x',expand=True)
+        self.clear=ttk.Button(self.search,text='×',width=2,command=self.reset)
+        self.clear.pack(side='right')
+        style=ttk.Style(parent)
+        style.configure('Games.Treeview',background=PANEL,fieldbackground=PANEL,rowheight=34,font=FONT)
+        style.map('Games.Treeview',background=[('selected','#54449b')],foreground=[('selected','white')])
+        self.tree=tree=ttk.Treeview(self.panel,show='',columns=('game','mode'),selectmode='browse',
+                                    style='Games.Treeview',height=1,takefocus=True)
+        tree.column('game',width=120,minwidth=60)
+        tree.column('mode',width=82,stretch=False,anchor='center')
+        scroll=ttk.Scrollbar(self.panel,command=tree.yview)
+        scroll.pack(side='right',fill='y')
+        tree.configure(yscrollcommand=scroll.set)
+        tree.pack(fill='both',expand=True)
+        # Treeview's default double click expands a branch, even when filtering
+        # has put a different game under the pointer. Every tap selects its row.
+        tree.bind('<Double-Button-1>',self.tap)
+        tree.bind('<<TreeviewSelect>>',self.select)
+        self.entry.bind('<Escape>',self.reset)
+        self.entry.bind('<Down>',self.enter)
+        self.query.trace_add('write',self.filter)
+        from tkinter.font import Font
+        self.font=Font(root=parent,font=FONT)
+        self.rows={}
+        self.matches=None
+        self.last_modes={}
+        self.update()
+
+    def tap(self,event):
+        row=self.tree.identify_row(event.y)
+        if row and self.state!='disabled':
+            self.tree.focus_set()
+            self.tree.focus(row)
+            self.tree.selection_set(row)
+        return 'break'
+
+    def reset(self,event=None):
+        if self.state=='disabled':return 'break'
+        self.query.set('')
+        self.entry.focus_set()
+        return 'break'
+
+    def enter(self,event):
+        self.tree.focus_set()
+        return 'break'
+
+    def get(self):
+        return self.name
+
+    def cget(self,key):
+        return self.state
+
+    def config(self,state):
+        self.state=state
+        for w in (self.entry,self.clear,self.tree):
+            w.state(['disabled' if state=='disabled' else '!disabled'])
+
+    def choose(self,name):
+        self.name=name
+        self.query.set('')
+        self.update()
+
+    def update(self):
+        self.show_matches()
+        if len(self.games)>4 and not self.search.winfo_manager():
+            self.search.pack(side='top',fill='x',before=self.tree,pady=(0,4))
+        elif len(self.games)<=4:
+            self.search.pack_forget()
+        if list(self.rows.values())!=list(self.games):
+            for row in self.rows:self.tree.delete(row)
+            self.rows={self.tree.insert('','end'):name for name in self.games}
+            self.last_modes.clear()
+            self.filter()
+        for row,name in self.rows.items():
+            g=self.games[name]
+            pending=any(g.get(k) for k in ('pending_backup','pending_upload','folder_pending')) or (g.get('external') or {}).get('pending')
+            if pending:mode=tr('Pendiente')
+            elif g.get('account'):mode='Drive'
+            elif g.get('mirror'):mode=tr('Espejo')
+            else:mode=tr('Local')
+            if self.last_modes.get(row)!=mode:
+                self.tree.item(row,values=(self.short_title(name),mode))
+                self.last_modes[row]=mode
+
+    def short_title(self,name):
+        # Keep edition suffixes visible. Never use this label to identify a game.
+        if self.font.measure(name)<=122:return name
+        n=min(len(name)//2,14)
+        while n>1 and self.font.measure(name[:n]+'…'+name[-n:])>122:n-=1
+        return name[:n]+'…'+name[-n:]
+
+    def show_matches(self):
+        suffix='' if self.matches is None else f' · {self.matches}'
+        self.caption.config(text=tr('Buscar')+suffix,foreground=GOLD if self.matches==0 else SOFT)
+
+    def filter(self,*args):
+        text=self.query.get().strip().casefold()
+        visible=[r for r,n in self.rows.items() if text in n.casefold()]
+        active=next((r for r,n in self.rows.items() if n==self.name),None)
+        self.matches=len(visible) if text else None
+        self.show_matches()
+        # Pin the active game even if the filter matches nothing.
+        if active and active not in visible:visible.insert(0,active)
+        self.tree.set_children('',*visible)
+        if active:
+            self.tree.focus(active)
+            if self.tree.selection()!=(active,):self.tree.selection_set(active)
+            self.tree.see(active)
+
+    def select(self,event):
+        selected=self.tree.selection()
+        if not self.name:return
+        if not selected or self.state=='disabled':
+            self.filter()
+            return
+        name=self.rows[selected[0]]
+        if name!=self.name:
+            self.name=name
+            self.filter()
+            if self.changed:self.changed()
+
+
 def shell(root):
     theme(root)
     available_w=max(1,root.winfo_screenwidth()-28)

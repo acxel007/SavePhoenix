@@ -1,0 +1,169 @@
+import gc
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import tkinter as tk
+from tkinter import ttk
+import unittest
+from unittest.mock import patch
+
+import Partidas
+import idiomas
+from perfil_db import ProfileDB
+from test_main_window import descendants
+
+
+class Sidebar(unittest.TestCase):
+    def window(self,count):
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        tmp=TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home=Path(tmp.name)
+        for ctx in (patch.dict(os.environ,LOCALAPPDATA=tmp.name,HOME=tmp.name),
+                    patch.object(Path,'home',return_value=home),patch.object(idiomas,'current','es'),
+                    patch.object(idiomas,'settings',home/'lang'),patch.object(tk,'Tk',return_value=root),
+                    patch.object(root,'mainloop'),patch('first_use.pending',return_value=(False,False)),
+                    patch('nube.credentials_path',return_value=home/'absent'),
+                    patch.object(Partidas,'monitor_supported',return_value=False)):
+            ctx.start()
+            self.addCleanup(ctx.stop)
+        self.addCleanup(root.destroy)
+        games={}
+        for i in range(count):
+            save=home/f'save{i}'
+            save.mkdir()
+            (home/f'cache{i}').mkdir()
+            (save/'level').write_text(str(i))
+            name=('Aventura','Bosque')[i] if i<2 else f'Circuito {i:02d}'
+            games[name]=dict(save=str(save),cloud=str(home/f'cache{i}'),exe='',mode='manual')
+        self.db=ProfileDB()
+        self.addCleanup(self.db.close)
+        self.db.save_games(games)
+        Partidas.main()
+        root.update()
+        self.root=root
+        self.home=home
+        self.assertFalse(any(isinstance(w,ttk.Combobox) and w.get() in games for w in descendants(root)))
+        return next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+
+    def test_list(self):
+        tree=self.window(31)
+        self.assertTrue(tree.winfo_viewable())
+        self.assertEqual(len(tree.get_children()),31)
+        self.assertGreaterEqual(tree.winfo_height(),100)
+        before=self.db.load_games()
+        def click(index):
+            x,y,w,h=tree.bbox(tree.get_children()[index],'game')
+            for event in ('<Button-1>','<ButtonRelease-1>'):
+                tree.event_generate(event,x=x+8,y=y+h//2)
+            self.root.update()
+        click(1)
+        self.assertEqual(tree.set(tree.selection()[0],'game'),'Bosque')
+        self.assertEqual(before,self.db.load_games())
+        with patch('tkinter.messagebox.askokcancel',return_value=True),patch('tkinter.messagebox.showerror',side_effect=AssertionError):
+            self.button('Respaldar ahora').invoke()
+        self.assertEqual(len(list((self.home/'cache1').glob('PG-*.zip'))),1)
+        self.assertFalse(list((self.home/'cache0').glob('PG-*.zip')))
+        self.assertTrue(self.db.load_games()['Bosque']['id'])
+        entry=next(w for w in descendants(tree.master) if type(w) is ttk.Entry)
+        entry.insert(0,'30')
+        self.root.update()
+        self.assertEqual(len(tree.get_children()),2)
+        click(1)
+        entry.delete(0,'end')
+        self.root.update()
+        self.assertEqual(tree.set(tree.selection()[0],'game'),'Circuito 30')
+        self.assertTrue(tree.bbox(tree.selection()[0]))
+        tree.focus_force()
+        self.root.update()
+        tree.event_generate('<Up>')
+        self.root.update()
+        self.assertEqual(tree.set(tree.selection()[0],'game'),'Circuito 29')
+        self.assertTrue(any(isinstance(w,ttk.Label) and w['text']=='Circuito 29' for w in descendants(self.root)))
+
+    def button(self,text):
+        return next(w for w in descendants(self.root) if isinstance(w,ttk.Button) and w['text']==text)
+
+    def test_empty(self):
+        tree=self.window(0)
+        self.assertFalse(tree.selection())
+        self.assertTrue(self.button('Configurar juego').instate(['disabled']))
+        self.assertTrue(self.button('Agregar juego').winfo_viewable())
+        self.assertFalse(self.button('Agregar').winfo_viewable())
+
+    def test_single(self):
+        tree=self.window(1)
+        self.assertTrue(tree.bbox(tree.selection()[0]))
+        self.assertTrue(self.button('Agregar').winfo_viewable())
+        self.assertFalse(self.button('Agregar juego').winfo_viewable())
+
+    def test_account_and_language_refresh(self):
+        import time
+        from unittest.mock import MagicMock
+        tree=self.window(31)
+        tree.selection_set(tree.get_children()[1])
+        self.root.update()
+        entry=next(w for w in descendants(tree.master) if type(w) is ttk.Entry)
+        entry.insert(0,'unmatched')
+        self.root.update()
+        self.assertEqual(tree.get_children(),tree.selection())
+        before=self.db.load_games()
+        with patch('nube.credentials_path',return_value=Path(__file__)),patch('nube.connect') as connect,patch('drive_folders.verify_root'):
+            for owner,button in [('A','Conectar con Google'),('B','Cambiar de cuenta de Google')]:
+                self.db.profile_name(owner,'Demo')
+                self.db.save_root(owner,'folder','Test')
+                connect.return_value=(MagicMock(),dict(permissionId=owner,emailAddress='demo@example.invalid'))
+                self.button('Usuario actual').invoke()
+                self.button(button).invoke()
+                end=time.monotonic()+2
+                while time.monotonic()<end and self.db.last_account()!=owner:
+                    self.root.update()
+                    time.sleep(.01)
+                self.assertEqual(self.db.last_account(),owner)
+                self.root.after(250,self.root.quit)
+                self.root.tk.mainloop()
+                self.assertEqual(tree.set(tree.selection()[0],'game'),'Bosque')
+        self.assertEqual(before,self.db.load_games())
+        combo=next(w for w in descendants(self.root) if isinstance(w,ttk.Combobox))
+        for i,code in enumerate(idiomas.names):
+            combo.current(i)
+            combo.event_generate('<<ComboboxSelected>>')
+            self.root.update()
+            self.assertEqual(idiomas.current,code)
+            self.assertEqual(tree.set(tree.selection()[0],'game'),'Bosque')
+            self.assertEqual(tree.set(tree.selection()[0],'mode'),idiomas.tr('Local'))
+            self.assertGreaterEqual(entry.winfo_width(),48)
+
+    def test_long_titles(self):
+        import arcade
+        self.window(0)
+        parent=tk.Toplevel(self.root)
+        parent.geometry('240x270')
+        names=['Los viajes de la galaxia '*3+suffix for suffix in ('Á','語')]
+        games={name:dict(game_key=str(i)) for i,name in enumerate(names)}
+        lib=arcade.GameLibrary(parent,games)
+        self.root.update()
+        rows=lib.tree.get_children()
+        self.assertNotEqual(*(lib.tree.set(row,'game') for row in rows))
+        lib.tree.selection_set(rows[1])
+        self.root.update()
+        self.assertEqual(lib.get(),names[1])
+        lib.config(state='disabled')
+        self.assertTrue(lib.entry.instate(['disabled']))
+        lib.tree.selection_set(rows[0])
+        self.root.update()
+        self.assertEqual(lib.get(),names[1])
+        lib.config(state='normal')
+        games[names[1]]['pending_backup']=True
+        lib.update()
+        self.assertEqual(lib.tree.set(rows[1],'mode'),'Pendiente')
+        games['Nuevo']=games.pop(names[1])
+        lib.choose('Nuevo')
+        self.root.update()
+        self.assertEqual(games[lib.get()]['game_key'],'1')
+        del games[names[0]]
+        lib.update()
+        self.root.update()
+        self.assertEqual(lib.tree.get_children(),lib.tree.selection())

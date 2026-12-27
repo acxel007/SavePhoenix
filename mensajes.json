@@ -3998,5 +3998,37 @@
     "de": "Vorgang gestoppt. Schließe SavePhoenix und öffne es erneut, um die Profile zu prüfen.",
     "zh-CN": "批量恢复已停止。请关闭并重新打开 SavePhoenix 以检查配置。",
     "ja": "一括復元を停止しました。SavePhoenix を閉じて再起動し、プロフィールを確認してください。"
+  },
+  "Buscar": {
+    "en": "Find",
+    "pt": "Buscar",
+    "fr": "Chercher",
+    "de": "Suche",
+    "ja": "検索",
+    "zh-CN": "搜索"
+  },
+  "Pendiente": {
+    "en": "Pending",
+    "pt": "Pendente",
+    "fr": "Attente",
+    "de": "Offen",
+    "ja": "保留中",
+    "zh-CN": "待处理"
+  },
+  "Espejo": {
+    "en": "Mirror",
+    "pt": "Espelho",
+    "fr": "Miroir",
+    "de": "Spiegel",
+    "ja": "ミラー",
+    "zh-CN": "镜像"
+  },
+  "Local": {
+    "en": "Local",
+    "pt": "Local",
+    "fr": "Local",
+    "de": "Lokal",
+    "ja": "ローカル",
+    "zh-CN": "本地"
   }
 }

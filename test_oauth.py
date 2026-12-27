@@ -317,7 +317,7 @@ class OAuthTests(unittest.TestCase):
 
         home=self.client.parent
         with patch.dict(os.environ,LOCALAPPDATA=str(home)), patch.object(Path,'home',return_value=home), \
-             patch.object(idiomas,'current','es'), patch('arcade.shell') as shell, \
+             patch.object(idiomas,'current','es'), patch('arcade.GameLibrary'), patch('arcade.shell') as shell, \
              patch.multiple(tk,Tk=MagicMock(),Listbox=MagicMock(),BooleanVar=MagicMock()), \
              patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),
                             Button=MagicMock(),Checkbutton=MagicMock(),Combobox=MagicMock()), \
@@ -375,7 +375,7 @@ class OAuthTests(unittest.TestCase):
         def thread(*,target,name,daemon):
             return MagicMock(start=lambda:workers.update({name:target}))
         with patch.dict(os.environ,LOCALAPPDATA=str(home)), patch.object(Path,'home',return_value=home), \
-             patch.object(idiomas,'current','es'), patch('arcade.shell'), \
+             patch.object(idiomas,'current','es'), patch('arcade.GameLibrary'), patch('arcade.shell'), \
              patch.object(Partidas,'monitor_supported',return_value=True), \
              patch.multiple(tk,Tk=lambda:window,Listbox=MagicMock(),BooleanVar=MagicMock()), \
              patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),

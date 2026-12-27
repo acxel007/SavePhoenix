@@ -334,6 +334,7 @@ class PortableZipTests(unittest.TestCase):
                 wait_idle()
             error.assert_called_once()
 
+            picker = next(w for w in widgets(root) if isinstance(w,ttk.Treeview))
             def exercise(button):
                 tick = threading.Event()
                 responsive = []
@@ -348,6 +349,11 @@ class PortableZipTests(unittest.TestCase):
                     for label in ('Restaurar versión seleccionada', 'Cambiar de cuenta de Google',
                                   'Importar respaldo PG (.zip)', 'Exportar respaldo'):
                         self.assertTrue(buttons[label].instate(['disabled']))
+                    self.assertTrue(picker.instate(['disabled']))
+                    selected=picker.selection()
+                    picker.selection_set(next(i for i in picker.get_children() if i not in selected))
+                    root.update()
+                    self.assertEqual(picker.selection(),selected)
                     if button==import_zip:
                         self.assertEqual(count('ok'),0)
                         button.invoke()  # Disabled while reserved. No second operation.
@@ -356,9 +362,7 @@ class PortableZipTests(unittest.TestCase):
 
             import_zip=buttons['Importar respaldo PG (.zip)']
             exercise(export)
-            picker = next(w for w in widgets(root) if isinstance(w, ttk.Combobox) and w.get() == 'Demo')
-            picker.set('Destino')
-            picker.event_generate('<<ComboboxSelected>>')
+            picker.selection_set(next(i for i in picker.get_children() if picker.set(i,'game')=='Destino'))
             root.update()
             with patch.object(filedialog,'askopenfilename',return_value='') as choose:
                 import_zip.invoke()

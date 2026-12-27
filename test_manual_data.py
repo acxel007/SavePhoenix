@@ -205,11 +205,10 @@ class ManualData(unittest.TestCase):
             invoke('Agregar')
             self.assertEqual(seen,[True])
             self.assertEqual(db.load_games(),before)
-            picker=next(w for w in tree(root) if isinstance(w,ttk.Combobox) and w.get() in profiles)
+            picker=next(w for w in tree(root) if isinstance(w,ttk.Treeview))
             for category,path in [('application',self.project/'sample.txt'),('documents',self.doc)]:
                 path.write_text('first')
-                picker.set(category)
-                picker.event_generate('<<ComboboxSelected>>')
+                picker.selection_set(next(i for i in picker.get_children() if picker.set(i,'game')==category))
                 root.update()
                 g=db.load_games()[category]
                 self.assertEqual(g['category'],category)

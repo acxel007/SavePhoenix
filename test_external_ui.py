@@ -54,13 +54,13 @@ class ExternalLaunchUI(unittest.TestCase):
                     patch.multiple(tk,Tk=MagicMock(return_value=window),Listbox=MagicMock(return_value=versions), \
                                    BooleanVar=lambda value=False:MagicMock(get=lambda:True)), \
                     patch.multiple(ttk,Frame=MagicMock(),Label=MagicMock(),Scrollbar=MagicMock(),Button=button,Checkbutton=button, \
-                                   Combobox=MagicMock(side_effect=[language,pick])), \
+                                   Combobox=MagicMock(return_value=language)), \
                     patch.object(filedialog,'askopenfilename',return_value=str(exe)), \
                     patch.object(messagebox,'askyesno',return_value=True), \
                     patch.object(messagebox,'showerror') as error, \
                     patch('nube.credentials_path',return_value=home/'absent.json'), \
                     patch('nube.sync') as cloud:
-                with patch('arcade.shell'):
+                with patch('arcade.GameLibrary',return_value=pick), patch('arcade.shell'):
                     with patch('first_use.pending', return_value=(False, False)):
                         Partidas.main()
                 buttons['Elegir ejecutable del juego']()
