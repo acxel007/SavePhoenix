@@ -358,7 +358,7 @@ def _ordinary_file(path):
         raise ValueError(tr('Evitá enlaces y carpetas redirigidas.'))
 
 
-def _download(session, url, target, expected):
+def _download(session, url, target, expected, guard):
     temp = None
     try:
         with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.sp-', suffix='.download',
@@ -375,6 +375,7 @@ def _download(session, url, target, expected):
                 raise ValueError(tr('Descarga incompleta'))
             out.flush()
             os.fsync(out.fileno())
+        guard()
         # Another instance or folder sync may have populated this exact snapshot.
         if target.exists() or target.is_symlink():
             _ordinary_file(target)
@@ -412,6 +413,7 @@ def _upload_large(session, path, meta, total, guard):
             if not chunk:
                 raise ValueError(tr('Subida sin verificar'))
             end = start + len(chunk) - 1
+            guard()
             with closing(session.put(url, data=chunk,
                                      headers={'Content-Type': 'application/zip',
                                               'Content-Length': str(len(chunk)),
@@ -508,7 +510,7 @@ def sync(connection, g, guard=lambda: None, *, parent=None):
                 if _checksum(p) != expected:
                     raise ValueError(tr('Copia diferente con el mismo nombre.'))
             else:
-                _download(session, url + '/' + f['id'], p, expected)
+                _download(session, url + '/' + f['id'], p, expected, guard)
             seen[name] = expected
         if not page.get('nextPageToken'):
             break

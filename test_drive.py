@@ -120,6 +120,14 @@ class DriveTests(unittest.TestCase):
         self.assertEqual(self.drive.chunks, 2)
         self.assertEqual(self.drive.snapshots[self.version], data)
 
+    def test_guard_after_transfer_before_publication(self):
+        self.drive.snapshots[self.version]=b'copy'
+        def guard():
+            if self.drive.downloads:raise ValueError('pending')
+        with self.assertRaisesRegex(ValueError,'pending'):
+            nube.sync(self.conn,self.profile,guard)
+        self.assertEqual(list(self.root.iterdir()),[])
+
     def test_interrupted_download_does_not_create_snapshot(self):
         data = b'a' * (nube.CHUNK + 11)
         self.drive.snapshots[self.version] = data

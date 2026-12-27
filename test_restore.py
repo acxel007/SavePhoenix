@@ -29,6 +29,16 @@ class RestoreSafety(unittest.TestCase):
         backup(self.profile)
         self.level2 = self.copies / self.profile['id']
 
+    def test_marker_during_backup(self):
+        before=self.profile.copy()
+        self.slot.write_bytes(b'new')
+        marker=restore_marker(self.save)
+        def guard():marker.write_text('{}')
+        with self.assertRaises(ValueError):backup(self.profile,guard=guard)
+        self.assertEqual(self.profile,before)
+        self.assertEqual(set(self.copies.iterdir()),{self.level1,self.level2})
+        self.assertTrue(marker.exists())
+
     def test_manual_restore_keeps_local_choice_until_a_new_save(self):
         old = restore(self.profile, self.level1, manual=True)
         profile = json.loads(json.dumps(self.profile))
@@ -223,6 +233,9 @@ class RestoreWindow(unittest.TestCase):
         self.g['exe']=str(self.exe)
         self.open_app()
         for state in (True,None):
+            # The game can open after the last closed sample, before the click.
+            self.states[str(self.exe)]=False
+            self.tick()
             self.states[str(self.exe)]=state
             self.listing.selection_set(0)
             self.buttons['Restaurar versión seleccionada'].invoke()
@@ -230,6 +243,7 @@ class RestoreWindow(unittest.TestCase):
         self.ask.assert_not_called()
         self.assertEqual(self.error.call_count,2)
         self.states[str(self.exe)]=False
+        self.tick()
         self.listing.selection_set(0)
         def reopen(*args,**kwargs):
             self.states[str(self.exe)]=True
@@ -342,6 +356,31 @@ class RestoreWindow(unittest.TestCase):
         self.unchanged()
         self.assertFalse(self.buttons['Respaldar ahora'].instate(['disabled']))
 
+    def tick(self):
+        for event in self.root.tk.call('after','info'):
+            script=self.root.tk.call('after','info',event)[0]
+            if str(script).endswith('watch_tick'):
+                self.root.tk.call(script)
+                self.root.update_idletasks()
+                return
+        self.fail('watch_tick')
+
+    def test_manual_monitor_selection(self):
+        from test_main_window import descendants
+        from tkinter import ttk
+        self.g.update(exe=str(self.exe),observe=False)
+        self.open_app()
+        self.listing.selection_set(0)
+        book=next(w for w in descendants(self.root) if isinstance(w,ttk.Notebook))
+        for state in (True,None,False,False,False):
+            self.states[str(self.exe)]=state
+            self.tick()
+            for name in ('Respaldar ahora','Restaurar versión seleccionada','Importar respaldo PG (.zip)'):
+                self.assertEqual(self.buttons[name].instate(['disabled']),state is not False)
+            self.assertEqual(book.tab(1,'state')=='disabled',state is not False)
+            self.assertEqual(self.listing.curselection(),(0,))
+        self.unchanged()
+
     def test_browse_open(self):
         self.g['exe']=str(self.exe)
         self.states[str(self.exe)]=True
@@ -384,18 +423,97 @@ class RestoreWindow(unittest.TestCase):
         old,marker=self.interrupted()
         self.open_app()
         btn=self.buttons['Recuperar operación interrumpida']
-        btn.invoke()
-        self.states[str(self.exe)]=None
-        btn.invoke()
+        for state in (True,None):
+            self.states[str(self.exe)]=state
+            self.tick()
+            self.assertTrue(btn.instate(['disabled']))
+            btn.invoke()
+            self.assertTrue(marker.exists())
+            self.error.assert_not_called()
         self.states[str(self.exe)]=False
+        self.tick()
+        self.assertFalse(btn.instate(['disabled']))
         marker.write_text('{"previous":"../Other"}')
         btn.invoke()
-        self.assertEqual(self.error.call_count,3)
+        self.error.assert_called_once()
         self.ask.assert_not_called()
         self.assertTrue(marker.exists())
         self.assertFalse(self.save.exists())
         self.assertTrue(old.exists())
         self.write.assert_not_called()
+        self.sync.assert_not_called()
+
+    def test_changed_account_and_root(self):
+        from perfil_db import ProfileDB
+        old,marker=self.interrupted()
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','one','Test')
+        self.open_app()
+        btn=self.buttons['Recuperar operación interrumpida']
+        for update in (lambda:db.save_root('A','two','Test'),lambda:db.remember_account('B')):
+            self.ask.side_effect=lambda *a,**kw:update() or True
+            btn.invoke()
+            self.assertTrue(old.exists())
+            self.assertTrue(marker.exists())
+            self.assertFalse(self.save.exists())
+        self.assertEqual(self.error.call_count,2)
+        self.write.assert_not_called()
+
+    def test_manual_sync_pending(self):
+        self.g.update(mirror=str(self.home/'mirror'),pending_upload=True)
+        self.open_app()
+        transferred=[]
+        def sync(g,session,guard,**kwargs):
+            restore_marker(self.save).write_text('{}')
+            guard()
+            transferred.append(True)
+        self.sync.side_effect=sync
+        self.buttons['Sincronizar y actualizar historial'].invoke()
+        self.sync.assert_called_once()
+        self.assertFalse(transferred)
+        self.error.assert_called_once()
+        self.write.assert_not_called()
+        self.assertTrue(self.sync.call_args.args[0]['pending_upload'])
+
+    def test_queued_upload_pending(self):
+        self.g.update(mirror=str(self.home/'mirror'),pending_upload=True)
+        self.open_app()
+        self.sync.return_value=None
+        with patch('threading.Thread.start',lambda thread:thread.run()):
+            self.tick()
+        self.sync.assert_called_once()
+        self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
+        restore_marker(self.save).write_text('{}')
+        self.tick()
+        self.write.assert_not_called()
+        self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
+        self.sync.assert_called_once()
+
+    def test_false_hash_checked_only_at_restore(self):
+        import zipfile
+        from tkinter import ttk
+        from test_main_window import descendants
+        archive=self.cache/self.g['id']
+        with zipfile.ZipFile(archive) as z:index=z.read('index.json')
+        with zipfile.ZipFile(archive,'w') as z:
+            z.writestr('index.json',index)
+            z.writestr('data/level.sav',b'not original')
+        with patch.object(zipfile.ZipFile,'open',autospec=True,side_effect=zipfile.ZipFile.open) as opened:
+            self.open_app()
+            self.assertTrue(opened.called)
+            for call in opened.call_args_list:
+                entry=call.args[1]
+                self.assertEqual(getattr(entry,'filename',entry),'index.json')
+        self.assertTrue(any(isinstance(w,ttk.Label) and 'se verifica al restaurar' in w.cget('text')
+                            for w in descendants(self.root)))
+        self.listing.selection_set(0)
+        self.ask.return_value=True
+        self.buttons['Restaurar versión seleccionada'].invoke()
+        self.error.assert_called_once()
+        self.assertEqual(self.slot.read_bytes(),b'two')
+        self.assertEqual(archive.read_bytes(),self.initial[archive])
+        self.assertFalse(list(self.home.glob('Demo.previa-*')))
         self.sync.assert_not_called()
 
     def test_browse_bad_zip(self):

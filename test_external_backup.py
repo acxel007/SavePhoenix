@@ -132,7 +132,12 @@ class ExternalBackup(unittest.TestCase):
             export = buttons['Exportar respaldo']
             buttons['Copia externa al cerrar'].invoke()
             self.assertEqual(pending(), [])
-            for running in (True,None):
+            for state in (True,None):
+                # Sample a closed game, then change it between sample and click.
+                running = False
+                tick(0)
+                self.assertFalse(buttons['Respaldar ahora'].instate(['disabled']))
+                running = state
                 buttons['Respaldar ahora'].invoke()
                 error.assert_called_once()
                 error.reset_mock()

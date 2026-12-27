@@ -162,7 +162,7 @@ def _journal_fields(pairs):
     return record
 
 
-def recovery_moves(items):
+def recovery_moves(items, *, suffix=None):
     marker = journal(items)
     pending = tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')
     check(marker)
@@ -197,7 +197,7 @@ def recovery_moves(items):
         if existed and not saved:
             continue  # Not yet moved, or already recovered on a previous attempt.
         if current:
-            interrupted = p.with_name(p.name + '.interrumpida-' + uuid.uuid4().hex[:10])
+            interrupted = p.with_name(p.name + '.interrumpida-' + (suffix or uuid.uuid4().hex[:10]))
             if _entry(interrupted) is not None:
                 raise ValueError(pending)
             moves.append((p, interrupted))
@@ -273,6 +273,12 @@ class ReviewedSwap:
                 self.paths[path] = self.state(path, kind)
             if self.paths[previous_path][1][-1] is not None:
                 raise FileExistsError()
+
+    @classmethod
+    def for_recovery(cls, guard, targets):
+        swap = cls(guard, (), (), ())
+        swap.paths = targets.copy()
+        return swap
 
     @staticmethod
     def state(path, kind):

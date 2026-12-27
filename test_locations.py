@@ -41,6 +41,71 @@ class Locations(unittest.TestCase):
             self.assertEqual(text, f.read_text())
         self.assertEqual('unrelated', self.extra.read_text())
 
+    def pending_review(self):
+        items=roots(self.g)
+        for path,_ in items:path.rename(previous(path,'1'*16))
+        self.save.mkdir()
+        self.write('A')
+        marker=journal(items)
+        marker.write_text(json.dumps(dict(token='1'*16,present=[True,True])))
+        return marker,app.recovery_plan(self.g)
+
+    def test_after_last_guard(self):
+        marker,plan=self.pending_review()
+        calls=[]
+        def guard():
+            calls.append(1)
+            if len(calls)==2:self.slot.write_text('changed after review')
+        with self.assertRaises(ValueError):app.recover_pending(self.g,plan,guard)
+        self.assertTrue(marker.exists())
+        self.assertEqual(self.slot.read_text(),'changed after review')
+        self.assertEqual(previous(self.slot,'1'*16).read_text(),'B')
+        self.assertFalse(list(self.home.glob('*.interrumpida-*')))
+
+    def test_between_moves(self):
+        marker,plan=self.pending_review()
+        rename=Path.rename
+        def replace(path,dest):
+            result=rename(path,dest)
+            if path==self.save:
+                self.slot.rename(self.home/'other')
+                self.slot.write_text('A')
+            return result
+        with patch.object(Path,'rename',replace),self.assertRaises(ValueError):
+            app.recover_pending(self.g,plan,lambda:None)
+        self.assertTrue(marker.exists())
+        self.assertFalse(self.save.exists())
+        self.assertEqual(self.slot.read_text(),'A')
+        self.assertEqual(previous(self.slot,'1'*16).read_text(),'B')
+        app.recover_pending(self.g,app.recovery_plan(self.g),lambda:None)
+        self.check('B')
+        self.assertFalse(marker.exists())
+
+    def test_reviewed_marker_replaced_after_first_move(self):
+        marker,plan=self.pending_review()
+        rename=Path.rename
+        def replace(path,dest):
+            result=rename(path,dest)
+            if path==self.save:
+                rename(marker,self.home/'saved-journal')
+                marker.write_bytes((self.home/'saved-journal').read_bytes())
+            return result
+        with patch.object(Path,'rename',replace),self.assertRaises(ValueError):
+            app.recover_pending(self.g,plan,lambda:None)
+        self.assertTrue(marker.exists())
+        self.assertFalse(self.save.exists())
+        self.assertTrue(previous(self.save,'1'*16).is_dir())
+        self.assertEqual(self.slot.read_text(),'A')
+
+    def test_occupied_displacement(self):
+        marker,plan=self.pending_review()
+        dest=plan[5][0][1]
+        def occupy():dest.write_bytes(b'other')
+        with self.assertRaises(ValueError):app.recover_pending(self.g,plan,occupy)
+        self.assertEqual(dest.read_bytes(),b'other')
+        self.assertTrue(marker.exists())
+        self.check('A')
+
     def test_invalid_later_previous_does_not_start_recovery(self):
         items = roots(self.g)
         token = '1' * 16

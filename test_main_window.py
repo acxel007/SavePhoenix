@@ -89,6 +89,22 @@ class MainWindow(unittest.TestCase):
             self.assertFalse(save.exists())
             self.assertFalse(list(cache.iterdir()))
 
+    def test_marker_before_automatic_persistence(self):
+        with self.monitor_window() as (_,backup,clock,tick,report,labels,key,cache,tmp):
+            def interrupted(g,guard):
+                Partidas.backup(g,guard=guard)
+                Partidas.restore_marker(Path(g['save'])).write_text('{}')
+            backup.side_effect=interrupted
+            with patch.object(ProfileDB,'save_games') as write:
+                tick()
+                clock.monotonic.return_value+=31
+                tick()
+                write.assert_not_called()
+            backup.assert_called_once()
+            self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+            self.assertTrue(ProfileDB().load_games()['PrivateGame']['pending_backup'])
+            self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+
     def test_monitor_persistence_retry(self):
         for error in (OSError,sqlite3.OperationalError):
             with self.subTest(error=error), self.monitor_window() as window:

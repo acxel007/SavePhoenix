@@ -2751,14 +2751,6 @@
     "zh-CN": "正在检查备份…",
     "ja": "バックアップを確認中…"
   },
-  "Versión nueva lista": {
-    "en": "New version ready",
-    "pt": "Nova versão pronta",
-    "fr": "Nouvelle version prête",
-    "de": "Neue Version bereit",
-    "zh-CN": "新版本已就绪",
-    "ja": "新しいバージョンを適用できます"
-  },
   "Vincular juego": {
     "en": "Link game",
     "pt": "Vincular jogo",
@@ -4079,12 +4071,28 @@
     "ja": "表示した保存先を以前の状態に戻します。置き換えられるファイルは別に保管します。処理中は同期しません。続けますか？",
     "zh-CN": "将列出的位置还原到之前的状态，被替换的文件会另行保留。此操作期间暂停同步。是否继续？"
   },
-  "Recuperación local terminada. Revisá la partida antes de sincronizar.": {
-    "en": "Local recovery finished. Check the save before syncing.",
-    "pt": "Recuperação local concluída. Confira o jogo salvo antes de sincronizar.",
-    "fr": "Récupération locale terminée. Vérifiez la sauvegarde avant la synchronisation.",
-    "de": "Lokale Wiederherstellung abgeschlossen. Prüfe den Spielstand vor dem Synchronisieren.",
-    "ja": "ローカルでの復旧が完了しました。同期前にセーブデータを確認してください。",
-    "zh-CN": "本地恢复已完成。同步前请检查存档。"
+  "Recuperación local terminada. Las tareas automáticas configuradas pueden reanudarse.": {
+    "en": "Local recovery complete. Configured automatic tasks may resume.",
+    "pt": "Recuperação local concluída. As tarefas automáticas configuradas podem ser retomadas.",
+    "fr": "Récupération locale terminée. Les tâches automatiques configurées peuvent reprendre.",
+    "de": "Lokale Wiederherstellung abgeschlossen. Eingerichtete automatische Aufgaben können fortgesetzt werden.",
+    "ja": "ローカルでの復旧が完了しました。設定済みの自動処理が再開する場合があります。",
+    "zh-CN": "本地恢复已完成。已配置的自动任务可能会恢复运行。"
+  },
+  "Versión nueva · se verificará al aplicar": {
+    "en": "New version · checked when applied",
+    "pt": "Nova versão · verificação ao aplicar",
+    "fr": "Nouvelle version · vérification à l’application",
+    "de": "Neue Version · Prüfung beim Anwenden",
+    "ja": "新しいバージョン · 適用時に検証",
+    "zh-CN": "新版本 · 应用时验证"
+  },
+  "Historial local · se verifica al restaurar": {
+    "en": "Local history · checked on restore",
+    "pt": "Histórico local · verificação ao restaurar",
+    "fr": "Historique local · vérification à la restauration",
+    "de": "Lokaler Verlauf · Prüfung beim Wiederherstellen",
+    "ja": "ローカル履歴 · 復元時に検証",
+    "zh-CN": "本地历史记录 · 恢复时验证"
   }
 }

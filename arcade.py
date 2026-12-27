@@ -69,9 +69,9 @@ def theme(root):
     style.map('TButton',background=[('active','#474688'),('pressed','#543ca1')],
               foreground=[('disabled','#8289a7')])
     style.configure('Action.TButton',background=AQUA,foreground='#10202b')
-    style.map('Action.TButton',background=[('active','#98ffec')],foreground=[('disabled','#536167')])
+    style.map('Action.TButton',background=[('disabled','#262e50'),('active','#98ffec')],foreground=[('disabled','#939ab8')])
     style.configure('Ready.TButton',background='#ffc96c',foreground=BG)
-    style.map('Ready.TButton',background=[('active','#ffe2aa')],foreground=[('disabled','#536167')])
+    style.map('Ready.TButton',background=[('disabled','#262e50'),('active','#ffe2aa')],foreground=[('disabled','#939ab8')])
     style.configure('TCheckbutton',indicatorbackground=EDGE, indicatormargin=6)
     style.map('TCheckbutton',background=[('active',PANEL)],indicatorbackground=[('selected',AQUA)])
     style.configure('TNotebook',borderwidth=0,tabmargins=0)
@@ -197,6 +197,7 @@ class GameLibrary:
     """One selection, independent of search text and the visible row order."""
     def __init__(self,parent,games):
         self.games=games
+        self.pending_restore=lambda g:False
         self.name=next(iter(games),'')
         self.state='normal'
         self.changed=None
@@ -289,7 +290,7 @@ class GameLibrary:
         for row,name in self.rows.items():
             g=self.games[name]
             pending=any(g.get(k) for k in ('pending_backup','pending_upload','folder_pending')) or (g.get('external') or {}).get('pending')
-            if pending:mode=tr('Pendiente')
+            if pending or (name==self.name and self.pending_restore(g)):mode=tr('Pendiente')
             elif g.get('account'):mode='Drive'
             elif g.get('mirror'):mode=tr('Espejo')
             else:mode=tr('Local')
