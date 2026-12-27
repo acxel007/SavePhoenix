@@ -350,6 +350,10 @@ class GameLibrary:
             self.tree.focus(active)
             if self.tree.selection()!=(active,):self.tree.selection_set(active)
             self.tree.see(active)
+        else:
+            self.tree.focus('')
+            selected=self.tree.selection()
+            if selected:self.tree.selection_remove(*selected)
 
     def select(self,event):
         selected=self.tree.selection()

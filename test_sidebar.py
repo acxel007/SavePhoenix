@@ -209,14 +209,14 @@ class Sidebar(unittest.TestCase):
         self.assertEqual([p.parent.name for p in self.home.glob('cache*/PG-*.zip')],['cache2'])
         self.assertEqual(labels,[tree.set(row,'game') for row in rows])
 
-    def test_removed_selection(self):
+    def lose_active(self,count):
         import arcade
         create=arcade.GameLibrary
         def capture(*args):
             self.library=create(*args)
             return self.library
         with patch.object(arcade,'GameLibrary',side_effect=capture):
-            tree=self.window(3)
+            tree=self.window(count)
         lib=self.library
         del lib.games[lib.get()]
         lib.update()
@@ -224,6 +224,17 @@ class Sidebar(unittest.TestCase):
         self.assertEqual(lib.get(),'')
         self.assertFalse(tree.selection())
         self.assertTrue(self.button('Respaldar ahora').instate(['disabled']))
+        return tree
+
+    def test_removed_selection(self):
+        tree=self.lose_active(3)
+        lib=self.library
+        lib.config(state='disabled')
+        tree.selection_set(tree.get_children()[0])
+        self.root.update()
+        self.assertFalse(tree.selection())
+        self.assertFalse(lib.get())
+        lib.config(state='normal')
         tree.selection_set(tree.get_children()[0])
         self.root.update()
         self.assertEqual(lib.get(),'Bosque')
@@ -247,3 +258,39 @@ class Sidebar(unittest.TestCase):
         self.assertEqual(len(set(labels)),4)
         self.assertEqual(labels[-1],natural)
         self.assertTrue(all(lib.font.measure(label)<=122 for label in labels))
+
+    def add_after_loss(self,count):
+        tree=self.lose_active(count)
+        save=self.home/'nuevo'
+        save.mkdir()
+        (save/'slot').write_bytes(b'new')
+        def edit():
+            win=self.root.grab_current()
+            try:
+                next(w for w in descendants(win) if type(w) is ttk.Entry).insert(0,'Nuevo')
+                self.button('+ Carpeta').invoke()
+                self.button('Guardar configuración').invoke()
+            finally:
+                if win.winfo_exists():win.destroy()
+        with patch('tkinter.filedialog.askdirectory',return_value=str(save)),patch('tkinter.messagebox.showerror') as error:
+            self.root.after(120,edit)
+            self.button('Agregar').invoke()
+            self.root.update()
+            error.assert_not_called()
+            self.assertEqual(self.library.get(),'Nuevo')
+            self.assertEqual(len(tree.get_children()),count)
+            self.assertEqual(tree.set(tree.selection()[0],'game'),'Nuevo')
+            backup=self.button('Respaldar ahora')
+            self.assertTrue(backup.winfo_viewable())
+            self.assertFalse(backup.instate(['disabled']))
+            with patch('tkinter.messagebox.askokcancel',return_value=True):
+                backup.invoke()
+            error.assert_not_called()
+        profile=self.db.load_games()['Nuevo']
+        self.assertEqual(list(self.home.rglob('PG-*.zip')),[Path(profile['cloud'])/profile['id']])
+
+    def test_replace_only_game(self):
+        self.add_after_loss(1)
+
+    def test_add_after_loss_with_other_games(self):
+        self.add_after_loss(4)

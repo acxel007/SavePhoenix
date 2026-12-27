@@ -1352,6 +1352,7 @@ def _window(cfg,marker):
     def refresh(*args,prepared=None):
         nonlocal deferred_refresh
         if pick.get():
+            if not ui.book.winfo_manager() and not present_game():return
             g=game()
             manual=manual_data(g)
             if manual:ui.book.select(ui.log)
@@ -2786,8 +2787,7 @@ def _window(cfg,marker):
             pick.choose(name)
             if not add_btn.winfo_manager():
                 add_btn.pack(fill='x',pady=3,before=game_only[0])
-            ui.intro.pack_forget()
-            ui.book.pack(fill='both',expand=True)
+            present_game()
             retry_upload.pop(name,None)
             notices.pop(name,None)
             status.config(text=tr('Configuración guardada.'))
@@ -3589,8 +3589,9 @@ def _window(cfg,marker):
         if monitor_timer is not None:root.after_cancel(monitor_timer)
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
-    def selected_game():
-        if not pick.get():
+    def present_game():
+        nonlocal deferred_refresh
+        if pick.get() not in games:
             ui.book.pack_forget()
             apply_btn.pack_forget()
             rows.clear()
@@ -3599,10 +3600,18 @@ def _window(cfg,marker):
             backup_btn.config(state='disabled')
             title.config(text=tr('Mis partidas'))
             status.config(text=tr('Elegí un juego de la lista.'))
-            return
+            return False
+        if active or zip_job or pick.cget('state')=='disabled':return False
         if not ui.book.winfo_manager():
+            if upload_job is not None:
+                deferred_refresh=True
+                return False
+            ui.intro.pack_forget()
             ui.book.pack(fill='both',expand=True)
             backup_btn.config(state='normal')
+        return True
+    def selected_game():
+        if not present_game():return
         status.config(text=tr('Perfil seleccionado.'))
         try:refresh()
         except Exception as e:status.config(text=str(e))
