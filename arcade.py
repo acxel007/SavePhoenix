@@ -232,6 +232,7 @@ class GameLibrary:
         from tkinter.font import Font
         self.font=Font(root=parent,font=FONT)
         self.rows={}
+        self.hint=ttk.Label(self.panel,foreground=GOLD,wraplength=208)
         self.matches=None
         self.last_modes={}
         self.update()
@@ -255,7 +256,7 @@ class GameLibrary:
         return 'break'
 
     def get(self):
-        return self.name
+        return self.name if self.name in self.games else ''
 
     def cget(self,key):
         return self.state
@@ -271,14 +272,18 @@ class GameLibrary:
         self.update()
 
     def update(self):
+        lost=bool(self.name and self.name not in self.games)
+        if lost:self.name=''
         self.show_matches()
         if len(self.games)>4 and not self.search.winfo_manager():
             self.search.pack(side='top',fill='x',before=self.tree,pady=(0,4))
         elif len(self.games)<=4:
             self.search.pack_forget()
+            if self.query.get():self.query.set('')
         if list(self.rows.values())!=list(self.games):
             for row in self.rows:self.tree.delete(row)
             self.rows={self.tree.insert('','end'):name for name in self.games}
+            self.titles=self.distinct_titles()
             self.last_modes.clear()
             self.filter()
         for row,name in self.rows.items():
@@ -289,19 +294,48 @@ class GameLibrary:
             elif g.get('mirror'):mode=tr('Espejo')
             else:mode=tr('Local')
             if self.last_modes.get(row)!=mode:
-                self.tree.item(row,values=(self.short_title(name),mode))
+                self.tree.item(row,values=(self.titles[name],mode))
                 self.last_modes[row]=mode
 
-    def short_title(self,name):
+        if lost and self.changed:self.changed()
+
+    def distinct_titles(self):
+        from collections import Counter
+        from unicodedata import normalize
+        def key(text):
+            return ' '.join(normalize('NFKC',text).casefold().split())
+        titles={name:self.short_title(' '.join(name.split())) for name in self.games}
+        counts=Counter(map(key,titles.values()))
+        # Reserve even natural titles that look like generated labels. Allocate
+        # over the full library, never just the current search results.
+        used=set(counts)
+        number=0
+        for name,label in titles.items():
+            if label and counts[key(label)]==1:continue
+            while True:
+                number+=1
+                prefix=f'{number} · '
+                candidate=prefix+self.short_title(label,122-self.font.measure(prefix))
+                if key(candidate) not in used:break
+            titles[name]=candidate
+            used.add(key(candidate))
+        return titles
+
+    def short_title(self,name,width=122):
         # Keep edition suffixes visible. Never use this label to identify a game.
-        if self.font.measure(name)<=122:return name
+        if self.font.measure(name)<=width:return name
         n=min(len(name)//2,14)
-        while n>1 and self.font.measure(name[:n]+'…'+name[-n:])>122:n-=1
-        return name[:n]+'…'+name[-n:]
+        while n and self.font.measure(name[:n]+'…'+name[-n:])>width:n-=1
+        return name[:n]+'…'+name[-n:] if n else '…'
 
     def show_matches(self):
         suffix='' if self.matches is None else f' · {self.matches}'
         self.caption.config(text=tr('Buscar')+suffix,foreground=GOLD if self.matches==0 else SOFT)
+
+        if self.matches==0 and self.name:
+            self.hint.config(text=tr('Sin coincidencias. Se mantiene el juego activo.'))
+            if not self.hint.winfo_manager():self.hint.pack(before=self.tree,fill='x')
+        else:self.hint.pack_forget()
 
     def filter(self,*args):
         text=self.query.get().strip().casefold()
@@ -319,7 +353,6 @@ class GameLibrary:
 
     def select(self,event):
         selected=self.tree.selection()
-        if not self.name:return
         if not selected or self.state=='disabled':
             self.filter()
             return

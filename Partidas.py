@@ -3590,6 +3590,19 @@ def _window(cfg,marker):
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
     def selected_game():
+        if not pick.get():
+            ui.book.pack_forget()
+            apply_btn.pack_forget()
+            rows.clear()
+            versions.delete(0,'end')
+            game_only[0].config(state='disabled')
+            backup_btn.config(state='disabled')
+            title.config(text=tr('Mis partidas'))
+            status.config(text=tr('Elegí un juego de la lista.'))
+            return
+        if not ui.book.winfo_manager():
+            ui.book.pack(fill='both',expand=True)
+            backup_btn.config(state='normal')
         status.config(text=tr('Perfil seleccionado.'))
         try:refresh()
         except Exception as e:status.config(text=str(e))

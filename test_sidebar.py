@@ -14,7 +14,7 @@ from test_main_window import descendants
 
 
 class Sidebar(unittest.TestCase):
-    def window(self,count):
+    def window(self,count,names=()):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
         self.addCleanup(gc.collect)
@@ -37,6 +37,7 @@ class Sidebar(unittest.TestCase):
             (home/f'cache{i}').mkdir()
             (save/'level').write_text(str(i))
             name=('Aventura','Bosque')[i] if i<2 else f'Circuito {i:02d}'
+            if i<len(names):name=names[i]
             games[name]=dict(save=str(save),cloud=str(home/f'cache{i}'),exe='',mode='manual')
         self.db=ProfileDB()
         self.addCleanup(self.db.close)
@@ -109,6 +110,8 @@ class Sidebar(unittest.TestCase):
         entry.insert(0,'unmatched')
         self.root.update()
         self.assertEqual(tree.get_children(),tree.selection())
+        self.assertTrue(any(isinstance(w,ttk.Label) and w.winfo_viewable() and 'Sin coincidencias' in w['text']
+                            for w in descendants(tree.master)))
         before=self.db.load_games()
         with patch('nube.credentials_path',return_value=Path(__file__)),patch('nube.connect') as connect,patch('drive_folders.verify_root'):
             for owner,button in [('A','Conectar con Google'),('B','Cambiar de cuenta de Google')]:
@@ -167,3 +170,80 @@ class Sidebar(unittest.TestCase):
         lib.update()
         self.root.update()
         self.assertEqual(lib.tree.get_children(),lib.tree.selection())
+
+    def test_collisions(self):
+        names=['Saga del bosque encantado edición extensa '+('Bosque '+color+' ')*3+
+               'videojuego original edición definitiva' for color in ('Azul','Rojo','緑')]
+        names+=['Saga del…finitiva','1 · Saga…tiva','星  港','星 港']
+        tree=self.window(len(names),names)
+        rows=tree.get_children()
+        labels=[tree.set(row,'game') for row in rows]
+        self.assertNotEqual(labels[0],labels[1])
+        self.assertEqual(len(set(labels)),len(names))
+        x,y,w,h=tree.bbox(rows[1],'game')
+        for event in ('<Button-1>','<ButtonRelease-1>'):
+            tree.event_generate(event,x=x+8,y=y+h//2)
+        self.root.update()
+        def heading():
+            return next(w for w in descendants(self.root) if isinstance(w,ttk.Label) and w['text'] in names)
+        self.assertEqual(heading()['text'],names[1])
+        combo=next(w for w in descendants(self.root) if isinstance(w,ttk.Combobox))
+        for i in range(len(idiomas.names)):
+            combo.current(i)
+            combo.event_generate('<<ComboboxSelected>>')
+            self.root.update()
+            self.assertEqual(labels,[tree.set(row,'game') for row in rows])
+        entry=next(w for w in descendants(tree.master) if type(w) is ttk.Entry)
+        entry.insert(0,'Rojo')
+        self.root.update()
+        self.assertEqual(tree.get_children(),(rows[1],))
+        self.assertEqual(tree.set(rows[1],'game'),labels[1])
+        entry.delete(0,'end')
+        tree.focus_force()
+        self.root.update()
+        tree.event_generate('<Down>')
+        self.root.update()
+        self.assertEqual(heading()['text'],names[2])
+        with patch('tkinter.messagebox.askokcancel',return_value=True):
+            self.button(idiomas.tr('Respaldar ahora')).invoke()
+        self.assertEqual([p.parent.name for p in self.home.glob('cache*/PG-*.zip')],['cache2'])
+        self.assertEqual(labels,[tree.set(row,'game') for row in rows])
+
+    def test_removed_selection(self):
+        import arcade
+        create=arcade.GameLibrary
+        def capture(*args):
+            self.library=create(*args)
+            return self.library
+        with patch.object(arcade,'GameLibrary',side_effect=capture):
+            tree=self.window(3)
+        lib=self.library
+        del lib.games[lib.get()]
+        lib.update()
+        self.root.update()
+        self.assertEqual(lib.get(),'')
+        self.assertFalse(tree.selection())
+        self.assertTrue(self.button('Respaldar ahora').instate(['disabled']))
+        tree.selection_set(tree.get_children()[0])
+        self.root.update()
+        self.assertEqual(lib.get(),'Bosque')
+        self.assertFalse(self.button('Respaldar ahora').instate(['disabled']))
+        lib.games.clear()
+        lib.update()
+        self.root.update()
+        self.assertFalse(lib.get())
+        self.assertFalse(tree.selection())
+
+    def test_reserved_label(self):
+        import arcade
+        self.window(0)
+        parent=tk.Toplevel(self.root)
+        games={'Bosque '+'X'*55+c+'Z'*45: {} for c in 'ABC'}
+        lib=arcade.GameLibrary(parent,games)
+        natural=lib.tree.set(lib.tree.get_children()[0],'game')
+        games[natural]={}
+        lib.update()
+        labels=[lib.tree.set(row,'game') for row in lib.tree.get_children()]
+        self.assertEqual(len(set(labels)),4)
+        self.assertEqual(labels[-1],natural)
+        self.assertTrue(all(lib.font.measure(label)<=122 for label in labels))

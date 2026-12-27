@@ -4030,5 +4030,21 @@
     "de": "Lokal",
     "ja": "ローカル",
     "zh-CN": "本地"
+  },
+  "Sin coincidencias. Se mantiene el juego activo.": {
+    "en": "No matches. The active game stays selected.",
+    "pt": "Nenhum resultado. O jogo ativo continua selecionado.",
+    "fr": "Aucun résultat. Le jeu actif reste sélectionné.",
+    "de": "Keine Treffer. Das aktuelle Spiel bleibt ausgewählt.",
+    "ja": "一致なし。現在のゲームが選択されたままです。",
+    "zh-CN": "没有匹配项。仍选中当前游戏。"
+  },
+  "Elegí un juego de la lista.": {
+    "en": "Select a game from the list.",
+    "pt": "Escolha um jogo da lista.",
+    "fr": "Choisissez un jeu dans la liste.",
+    "de": "Wähle ein Spiel aus der Liste.",
+    "ja": "一覧からゲームを選んでください。",
+    "zh-CN": "请从列表中选择游戏。"
   }
 }
