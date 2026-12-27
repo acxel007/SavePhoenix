@@ -4046,5 +4046,45 @@
     "de": "Wähle ein Spiel aus der Liste.",
     "ja": "一覧からゲームを選んでください。",
     "zh-CN": "请从列表中选择游戏。"
+  },
+  "Recuperar operación interrumpida": {
+    "en": "Recover interrupted restore",
+    "pt": "Recuperar restauração interrompida",
+    "fr": "Reprendre après interruption",
+    "de": "Abbruch beheben",
+    "ja": "中断した復元を処理",
+    "zh-CN": "处理中断的恢复"
+  },
+  "Restauración interrumpida · recuperación pendiente": {
+    "en": "Interrupted restore · recovery pending",
+    "pt": "Restauração interrompida · recuperação pendente",
+    "fr": "Restauration interrompue · récupération en attente",
+    "de": "Wiederherstellung unterbrochen · Prüfung nötig",
+    "ja": "復元が中断されました。復旧が必要です",
+    "zh-CN": "恢复已中断，等待处理"
+  },
+  "Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?": {
+    "en": "Keep the current folder or recover the previous one if it is missing? Sync is paused during recovery.",
+    "pt": "A pasta atual será mantida. Se estiver ausente, a anterior será recuperada. A sincronização ficará pausada nessa etapa. Continuar?",
+    "fr": "Le dossier actuel sera conservé. S’il manque, le précédent sera récupéré. La synchronisation sera suspendue pendant cette opération. Continuer ?",
+    "de": "Der aktuelle Ordner bleibt erhalten. Fehlt er, wird der vorherige wiederhergestellt. Die Synchronisierung pausiert währenddessen. Fortfahren?",
+    "ja": "現在のフォルダーを保持し、見つからない場合は以前のフォルダーに戻します。処理中は同期しません。続けますか？",
+    "zh-CN": "保留当前文件夹，若缺失则恢复之前的文件夹。此操作期间暂停同步。是否继续？"
+  },
+  "Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?": {
+    "en": "Return the listed locations to their previous state? Displaced files will be kept separately. Sync is paused during recovery.",
+    "pt": "Os locais indicados voltarão ao estado anterior. Os arquivos substituídos serão guardados à parte. A sincronização ficará pausada durante a operação. Continuar?",
+    "fr": "Les emplacements indiqués retrouveront leur état précédent. Les fichiers déplacés seront conservés à part. La synchronisation sera suspendue pendant cette opération. Continuer ?",
+    "de": "Die angegebenen Speicherorte werden auf den vorherigen Stand zurückgesetzt. Verdrängte Dateien bleiben separat erhalten. Die Synchronisierung pausiert währenddessen. Fortfahren?",
+    "ja": "表示した保存先を以前の状態に戻します。置き換えられるファイルは別に保管します。処理中は同期しません。続けますか？",
+    "zh-CN": "将列出的位置还原到之前的状态，被替换的文件会另行保留。此操作期间暂停同步。是否继续？"
+  },
+  "Recuperación local terminada. Revisá la partida antes de sincronizar.": {
+    "en": "Local recovery finished. Check the save before syncing.",
+    "pt": "Recuperação local concluída. Confira o jogo salvo antes de sincronizar.",
+    "fr": "Récupération locale terminée. Vérifiez la sauvegarde avant la synchronisation.",
+    "de": "Lokale Wiederherstellung abgeschlossen. Prüfe den Spielstand vor dem Synchronisieren.",
+    "ja": "ローカルでの復旧が完了しました。同期前にセーブデータを確認してください。",
+    "zh-CN": "本地恢复已完成。同步前请检查存档。"
   }
 }

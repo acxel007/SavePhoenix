@@ -8,7 +8,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 from ubicaciones import (ReviewedSwap, physical_path, cleanup_stage, check, roots, layout, source_files, fingerprints, validate_roots,
-                         recover_profile_set, restore_set, hash_file, manual_data, check_manual_tree, check_private_name)
+                         journal, location_rows, previous, recover_set, restore_set, hash_file, manual_data, check_manual_tree, check_private_name)
 
 def manual_key(category,name):
     return digest(('manual/'+category+'/'+name.casefold()).encode())
@@ -52,17 +52,23 @@ def write_restore_marker(s,old):
     finally:
         tmp.unlink(missing_ok=True)
 
+def previous_directory(s,marker):
+    check(marker)
+    try:
+        if not marker.is_file() or marker.stat().st_size>8192:raise ValueError()
+        record=json.loads(marker.read_text(encoding='utf-8'),object_pairs_hook=_unique_fields)
+        if not isinstance(record,dict) or set(record)!={'previous'}:raise ValueError()
+        name=record['previous']
+        if not isinstance(name,str) or not re.fullmatch(re.escape(s.name)+r'\.previa-[a-f0-9]{8}',name):
+            raise ValueError()
+    except (OSError,RecursionError,TypeError,ValueError) as exc:
+        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')) from exc
+    return s.with_name(name)
+
 def recover_interrupted_restore(s):
     marker=restore_marker(s)
     if not os.path.lexists(marker): return False
-    check(marker)
-    try:
-        name=json.loads(marker.read_text(encoding='utf-8'))['previous']
-        if not isinstance(name,str) or not re.fullmatch(re.escape(s.name)+r'\.previa-[a-f0-9]{8}',name):
-            raise ValueError()
-    except (OSError,KeyError,TypeError,ValueError) as exc:
-        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')) from exc
-    old=s.with_name(name)
+    old=previous_directory(s,marker)
     if not os.path.lexists(s):
         if not os.path.lexists(old):
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
@@ -82,24 +88,94 @@ def recover_interrupted_restore(s):
     marker.unlink()
     return False
 
+def recovery_records(g):
+    # Keep both the original GUI order and the later logical slot order.
+    original=[(Path(row['path']),row['kind']) for row in location_rows(g)]
+    candidates={restore_marker(Path(g['save'])):None}
+    for items in (original,roots(g)):
+        candidates[journal(items)]=items
+    found={}
+    for marker,items in candidates.items():
+        try:marker.lstat()
+        except FileNotFoundError:continue
+        found[marker]=items
+    return found
+
+def recovery_pending(g):
+    try:return bool(recovery_records(g))
+    except (OSError,RuntimeError,ValueError):return True
+
+def require_clear(g):
+    if recovery_pending(g):
+        raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+
+def recovery_plan(g,others=()):
+    """Inspect the record and pin the affected paths without replaying it."""
+    protected=set(validate_roots(g))
+    records=recovery_records(g)
+    invalid=tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')
+    if len(records)!=1:raise ValueError(invalid)
+    marker,items=next(iter(records.items()))
+    pin=physical_path(marker)
+    if not marker.is_file() or marker.stat().st_nlink!=1:raise ValueError(invalid)
+    if items is None:
+        if layout(g)!=['/']:raise ValueError(invalid)
+        save=Path(g['save'])
+        old=previous_directory(save,marker)
+        pairs=[(save,old,'folder')]
+    else:
+        if layout(g)==['/'] or marker.stat().st_size>65536:raise ValueError(invalid)
+        from ubicaciones import recovery_moves
+        token,_=recovery_moves(items)
+        pairs=[(path,previous(path,token),kind) for path,kind in items]
+    # A prior folder is outside the configured roots. It may have been
+    # assigned to another profile since the interruption.
+    for other in others:
+        protected.update(p.resolve() for p,_ in roots(other))
+        protected.update(Path(other[k]).resolve() for k in ('cloud','mirror') if other.get(k))
+    for candidate in [marker]+[old for _,old,_ in pairs]:
+        path=candidate.resolve()
+        if any(path.is_relative_to(p) or p.is_relative_to(path) for p in protected):
+            raise ValueError(tr('Separá las carpetas.'))
+    targets={}
+    for dest,old,kind in pairs:
+        for path in (dest,old):
+            pin_path=physical_path(path)
+            if pin_path[-1] is not None and not (path.is_dir() if kind=='folder' else path.is_file()):
+                raise ValueError(invalid)
+            targets[path]=ReviewedSwap.state(path,kind)
+        if items is None and targets[dest][1][-1] is None and targets[old][1][-1] is None:
+            raise ValueError(invalid)
+    return marker,items,pin,hash_file(marker),targets
+
+def recover_pending(g,expected,guard,others=()):
+    guard()
+    if recovery_plan(g,others)!=expected:raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+    guard()
+    marker,items,pin,checksum,_=expected
+    if physical_path(marker)!=pin or hash_file(marker)!=checksum:
+        raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+    if items is None:recover_interrupted_restore(Path(g['save']))
+    else:recover_set(items)
+    require_clear(g)
+
 def paths(g):
     validate_roots(g)
+    require_clear(g)
     s,b=Path(g['save']),Path(g['cloud'])
-    items=roots(g)
-    if manual_data(g):
-        from ubicaciones import journal
-        if any(os.path.lexists(p) for p in (restore_marker(s),journal(items))):
-            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
-    elif layout(g)==['/']:
-        recover_interrupted_restore(s)
-    else:
-        recover_profile_set(g)
-    if not b.is_dir() or any(not (p if k=='folder' else p.parent).is_dir() for p,k in items):
+    if not b.is_dir() or any(not (p if k=='folder' else p.parent).is_dir() for p,k in roots(g)):
         raise ValueError(tr('Elegí carpetas específicas disponibles.'))
     return s,b
 
 def history(g):
-    return listed_archives(paths(g)[1])
+    # A save directory can be missing between two renames. Only the cache
+    # needs to be available to inspect the local archive inventory.
+    validate_roots(g)
+    folder=Path(g['cloud'])
+    if not folder.is_absolute():raise ValueError(tr('Historial inválido.'))
+    for path in (*reversed(folder.parents),folder):check(path)
+    if not folder.is_dir():raise ValueError(tr('Historial inválido.'))
+    return listed_archives(folder)
 
 def listed_archives(folder):
     copies=list(folder.glob('PG-*.zip'))
@@ -275,11 +351,11 @@ def info(p):
 def graph(g):
     return archive_graph(history(g))
 
-def archive_graph(copies):
+def archive_graph(copies,metadata=info):
     # Los ZIP antiguos registran un solo padre.
     nodes={}
     for p in copies:
-        data=info(p)
+        data=metadata(p)
         parents=data.get('parents') if 'parents' in data else ([data['parent']] if data['parent'] else [])
         nodes[p.name]=set(parents)
     used=set().union(*nodes.values())
@@ -296,6 +372,21 @@ def archive_graph(copies):
             if not pending[name]: queue.append(name)
     if any(pending.values()): raise ValueError(tr('Historial circular. Revisá las copias.'))
     return heads,nodes
+
+def local_inventory(g):
+    # Read each bounded manifest once. Never retain payloads or per-file maps.
+    entries={}
+    damaged=False
+    for path in history(g):
+        try:
+            with zipfile.ZipFile(path) as archive:
+                index=verified_index(g,archive)
+            entries[path]=({k:index[k] for k in ('device','created','parent','parents') if k in index},path.stat())
+        except (OSError,ValueError,zipfile.BadZipFile,RuntimeError,EOFError):
+            damaged=True
+    try:heads=archive_graph(entries,lambda p:entries[p][0])[0]
+    except ValueError:damaged=True
+    return (None if damaged else heads),entries
 
 def candidate(g):
     if g.get('trial'): raise ValueError(tr('Prueba activa.'))
@@ -996,6 +1087,7 @@ class IncompleteLink(ValueError):
 
 
 def library_pending(g):
+    require_clear(g)
     if g.get('trial'):raise ValueError(tr('Terminá la prueba primero.'))
     if g.get('pending_backup'):raise ValueError(tr('Primero respaldá el progreso pendiente.'))
     if g.get('folder_pending'):raise ValueError(tr('Carpeta de Drive pendiente. Se conserva el historial local.'))
@@ -1031,7 +1123,7 @@ def library_link(games,item,session,guard):
     if missing:
         library_pending(g)
         # Read-only discovery rejects duplicate scopes and verifies all remote ZIP metadata.
-        # Never call paths(), history() or sync() here: they may recover or create files.
+        # Discovery must not synchronize the profile.
         remote=drive_folders.library_versions(session,item,guard)
         if not remote:raise ValueError(tr('Historial inválido.'))
         if 'id' in g:
@@ -1068,7 +1160,6 @@ def library_inventory(games,item,session,guard):
     original=[(Path(r['path']),r['kind']) for r in location_rows(g)]
     if any(os.path.lexists(p) for p in (restore_marker(Path(g['save'])),journal(roots(g)),journal(original))):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
-    # Preview must never enter paths(), which can recover an interrupted restore.
     validate_roots(g)
     check_overlap(name,g,{n:v for n,v in games.items() if n!=name})
     try:remote=drive_folders.library_versions(session,item,guard)
@@ -1333,6 +1424,7 @@ def _window(cfg,marker):
         watcher=vigilancia.Watcher(quiet_seconds=7)
     def game():
         if pick.get() not in games: raise ValueError(tr('Agregá un juego primero.'))
+        require_clear(games[pick.get()])
         return games[pick.get()]
     def observed():
         return [g['exe'] for g in games.values() if g.get('exe')]
@@ -1353,11 +1445,21 @@ def _window(cfg,marker):
         nonlocal deferred_refresh
         if pick.get():
             if not ui.book.winfo_manager() and not present_game():return
-            g=game()
+            g=games[pick.get()]
+            pending=recovery_pending(g)
             manual=manual_data(g)
-            if manual:ui.book.select(ui.log)
-            ui.book.tab(ui.settings,state='disabled' if manual else 'normal')
-            for w in game_only:w.config(state='disabled' if manual else 'normal')
+            if manual or pending:ui.book.select(ui.log)
+            ui.book.tab(ui.settings,state='disabled' if manual or pending else 'normal')
+            if not (zip_job or active):
+                for w in game_only:w.config(state='disabled' if manual or pending else 'normal')
+                for w in local_actions:
+                    if pending or str(w.cget('state'))=='disabled':w.config(state='disabled' if pending else 'normal')
+            if pending:
+                resolve_btn.pack_forget()
+                resume_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+            elif resume_btn.winfo_manager():
+                resume_btn.pack_forget()
+                resolve_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
             heading=(category_label(g['category'])+' · ' if manual else '')+pick.get()
             title.config(text=heading,wraplength=630,font=('Segoe UI',-16 if len(heading)>32 else -24,'bold'))
             auto.set(g.get('auto',False))
@@ -1372,39 +1474,32 @@ def _window(cfg,marker):
             resolve_btn.config(state='disabled')
             apply_btn.pack_forget()
             ready.pop(pick.get(),None)
-            try: guard_idle()
-            except ValueError:
-                deferred_refresh=True
-                return
-            deferred_refresh=False
-            if prepared is None:
-                copies=history(g)
-                metadata=info
-                file_stat=Path.stat
-            else:
-                if isinstance(prepared,Exception):
-                    summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
-                    return
-                heads,entries=prepared
-                copies=list(entries)
-                def metadata(p):return entries[p][0]
-                def file_stat(p):return entries[p][1]
+            try:guard_idle()
+            except (ValueError,OSError):deferred_refresh=True
+            else:deferred_refresh=False
             try:
-                if prepared is None:heads,_=graph(g)
+                if isinstance(prepared,Exception):raise prepared
+                heads,entries=local_inventory(g) if prepared is None else prepared
+            except Exception:
+                heads,entries=None,{}
+            copies=list(entries)
+            def metadata(p):return entries[p][0]
+            def file_stat(p):return entries[p][1]
+            if pending:
+                summary.config(text=tr('Restauración interrumpida · recuperación pendiente'))
+            elif heads is None:
+                diagnostico.record('error_lectura')
+                summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
+            else:
                 if len(heads)>1:diagnostico.record('conflicto')
                 summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else tr('Historial · hora local'))
-                if (not manual and len(heads)==1 and heads[0]!=g.get('id') and not g.get('manual_restore')
-                        and not g.get('trial') and g.get('mode')!='off'):
-                    check_layout(g,info(Path(g['cloud'])/heads[0]))
+                if (not deferred_refresh and not manual and len(heads)==1 and heads[0]!=g.get('id')
+                        and not g.get('manual_restore') and not g.get('trial') and g.get('mode')!='off'):
                     ready[pick.get()]=heads[0]
-                    # Keep the version list usable when the update banner needs the last row.
                     if root.winfo_screenheight()<688:offer.pack_forget()
                     apply_btn.pack(fill='x',pady=3)
                     summary.config(text=tr('Versión nueva lista'))
-            except Exception:
-                diagnostico.record('error_lectura')
-                heads=[]
-                summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
+            heads=heads or []
             def date(p):
                 try: return datetime.datetime.fromisoformat(metadata(p)['created']).timestamp()
                 except Exception:
@@ -1418,17 +1513,18 @@ def _window(cfg,marker):
                 try: device=str(metadata(p).get('device','—'))[:20]
                 except Exception: device='?'
                 versions.insert('end',f'  {stamp}    {device}    {file_stat(p).st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
-            if not manual and len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
+            if not pending and not deferred_refresh and not manual and len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
     class AuthorizationRequired(ValueError):
         pass
     def run(fn, *, standalone=False):
         if zip_job:return
-        # Library operations manage their own commit. Refresh can recover local files.
+        # Library operations manage their own commit.
         result=None
         try:
             try: result=fn()
             finally:
-                if result!='cancel' and not standalone and not zip_job:save_settings()
+                if (result!='cancel' and not standalone and not zip_job
+                        and not (pick.get() and recovery_pending(games[pick.get()]))):save_settings()
             if result=='cancel':return
         except AuthorizationRequired as e:
             diagnostico.record('sin_conexion')
@@ -1821,7 +1917,7 @@ def _window(cfg,marker):
         selected=db.root_for(owner)
         now=time.monotonic()
         for name,g in games.items():
-            if (g.get('folder_pending') and not manual_data(g) and g.get('account')==owner
+            if (g.get('folder_pending') and not recovery_pending(g) and not manual_data(g) and g.get('account')==owner
                     and not g.get('trial') and g.get('mode')!='off' and now>=retry_folder.get(name,0)
                     and (g.get('pending_default') or selected and selected['id']==g.get('drive_root'))):
                 break
@@ -1831,7 +1927,7 @@ def _window(cfg,marker):
             profile.update(drive_root=selected['id'],drive_root_name=selected['name'])
         exes=tuple(observed())
         def guard():
-            if (session is not connection or session[1]['permissionId']!=owner or active
+            if (session is not connection or session[1]['permissionId']!=owner or active or recovery_pending(g)
                     or games.get(name) is not g or db.last_account()!=owner or db.root_for(owner)!=selected
                     or not db.allows_drive(owner,profile.get('drive_root'))):
                 raise PermissionError()
@@ -2396,7 +2492,12 @@ def _window(cfg,marker):
                     if not result or result[0]!=name or not result[2] or games!=snapshot or name in inferred_keys:
                         raise ValueError(unavailable)
                     guard_idle()
-                    games[name]=db.complete_drive_link(name,snapshot[name],result[2])
+                    require_clear(games[name])
+                    # Opening the window no longer persists inferred UI defaults.
+                    raw=db.load_games()[name]
+                    if {'device':alias} | raw != snapshot[name]:raise ValueError(unavailable)
+                    db.complete_drive_link(name,raw,result[2])
+                    games[name].update(result[2])
                     reload_library(tr('Identidad vinculada.')+' ')
                 except Exception as exc:
                     retry_only(str(exc) if type(exc) is ValueError else unavailable)
@@ -2720,6 +2821,7 @@ def _window(cfg,marker):
         outcome='cancel'
         guard_idle()
         old=games.get(original,{})
+        if old:require_clear(old)
         if old.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
         if upload_job or login_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -2730,6 +2832,7 @@ def _window(cfg,marker):
             nonlocal outcome
             outcome='error'
             guard_idle()
+            if old:require_clear(old)
             g['game_key']=remote['game_id'] if remote else old.get('game_key') or g.get('key') or digest(name.strip().casefold().encode())
             g['game_name']=name
             g['game_id']=g['game_key']
@@ -2858,11 +2961,7 @@ def _window(cfg,marker):
         def completed(value=None):
             # A display error must not discard a successfully committed restore.
             try:
-                entries={}
-                for p in history(g):
-                    index=info(p)
-                    entries[p]=({k:index[k] for k in ('device','created') if k in index},p.stat())
-                return value,(graph(g)[0],entries)
+                return value,local_inventory(g)
             except Exception as exc:return value,exc.with_traceback(None)
         def prepare():
             guard()
@@ -3182,6 +3281,39 @@ def _window(cfg,marker):
             return 'pending'
         finally:
             if not started:release()
+    def resume_restore():
+        nonlocal zip_job
+        from copy import deepcopy
+        if active or upload_job is not None or login_job or zip_job:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        name=pick.get()
+        g=deepcopy(games[name])
+        stored=db.load_games()
+        normalized=deepcopy(stored)
+        for key,profile in normalized.items():
+            profile.setdefault('device',alias)
+            profile.setdefault('game_key',digest(key.strip().casefold().encode()))
+        def guard():
+            if pick.get()!=name or normalized!=games or db.load_games()!=stored:
+                raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+            guard_idle()
+            if g.get('exe'):verify_game_closed(g)
+        zip_job=True
+        try:
+            guard()
+            others={key:v for key,v in games.items() if key!=name}
+            check_overlap(name,g,others)
+            plan=recovery_plan(g,others.values())
+            prompt=name+'\n'+'\n'.join(str(p) for p,_ in roots(g))+'\n\n'
+            prompt+=(tr('Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?')
+                     if plan[1] is None else tr('Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?'))
+            if not confirm_restore(g,tr('Recuperar operación interrumpida'),prompt):return
+            recover_pending(g,plan,guard,others.values())
+            status.config(text=tr('Recuperación local terminada. Revisá la partida antes de sincronizar.'))
+        finally:
+            zip_job=False
+            refresh()
+
     def recover(done):
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
@@ -3290,9 +3422,9 @@ def _window(cfg,marker):
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     library_btn=button('Biblioteca de Drive',library,ui.side,standalone=True)
     button('Reportar fallo',report,ui.side)
-    button('Ventana media',ui.medium,ui.top)
-    button('Pantalla completa · F11',ui.toggle,ui.top)
-    button('Minimizar',root.iconify,ui.top)
+    button('Ventana media',ui.medium,ui.top,standalone=True)
+    button('Pantalla completa · F11',ui.toggle,ui.top,standalone=True)
+    button('Minimizar',root.iconify,ui.top,standalone=True)
     monitor_note=label('',bar=ui.banner)
     monitor_note.config(foreground=arcade.GOLD,wraplength=620)
     apply_btn=button('Aplicar versión nueva',measured('restore',lambda done:apply()),ui.banner,'Ready.TButton',False)
@@ -3336,8 +3468,8 @@ def _window(cfg,marker):
     launch=button('Jugar y respaldar al salir',play,ui.settings)
     game_only.extend(controls[game_start:])
     bar=line()
-    button('Exportar respaldo',transfer_zip,bar,standalone=True)
-    button('Importar respaldo PG (.zip)',measured('import',lambda done:transfer_zip(True,done=done)),bar,standalone=True)
+    export_zip=button('Exportar respaldo',transfer_zip,bar,standalone=True)
+    import_zip=button('Importar respaldo PG (.zip)',measured('import',lambda done:transfer_zip(True,done=done)),bar,standalone=True)
     bar=line()
     game_only.append(button('Importar partida existente',measured('import',existing_save),bar,standalone=True))
     game_only.append(button('Restaurar importada',measured('restore',lambda done:existing_save(done,True)),bar,standalone=True))
@@ -3356,6 +3488,8 @@ def _window(cfg,marker):
     restore_btn=button('Restaurar versión seleccionada',measured('restore',recover),actions)
     resolve_btn=button('Continuar desde esta rama',choose,actions)
     resolve_btn.config(state='disabled')
+    local_actions=(backup_btn,restore_btn,export_zip,import_zip)
+    resume_btn=button('Recuperar operación interrumpida',resume_restore,actions,'Ready.TButton',False,standalone=True)
     offer=ttk.Frame(ui.foot)
     offer.pack(fill='x')
     notice=ttk.Label(offer,text=tr('Beta · ¿Medir pasos lentos? Métricas apagadas'))
@@ -3397,7 +3531,9 @@ def _window(cfg,marker):
         g=games.get(name,{})
         exe=g.get('exe')
         notes=[]
-        if g.get('mode')=='off':
+        if g and recovery_pending(g):
+            notes.append(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+        elif g.get('mode')=='off':
             notes.append(tr('Desactivado'))
         elif g.get('trial'):
             notes.append(tr('Detección pausada durante la prueba.'))
@@ -3430,7 +3566,7 @@ def _window(cfg,marker):
             if g.get('account') and account_state=='authorize':
                 notes.append(tr('Volvé a autorizar Google Drive.'))
             elif name in notices:notes.append(notices[name])
-        if g.get('external'):
+        if g.get('external') and not recovery_pending(g):
             notes.append(tr('Copia externa pendiente') if g['external']['pending'] else tr('Copia externa activada'))
         note='  /  '.join(notes)
         if note!=last_monitor_note:
@@ -3443,11 +3579,14 @@ def _window(cfg,marker):
         session=connection
         upload_job=name
         def upload():
+            def can_sync():
+                require_clear(profile)
+                guard_idle()
             try:
-                guard_idle()
+                can_sync()
                 before=set(Path(profile['cloud']).glob('PG-*.zip'))
-                result=intercambio.exchange(profile,session,guard_idle,db=db)
-                guard_idle()
+                result=intercambio.exchange(profile,session,can_sync,db=db)
+                can_sync()
                 changed=before!=set(Path(profile['cloud']).glob('PG-*.zip'))
                 upload_outcomes.put((name,profile.get('id'),None,result,changed))
             except Exception as exc:
@@ -3475,7 +3614,7 @@ def _window(cfg,marker):
         changed=False
         for name,g in games.items():
             exe=g.get('exe')
-            if not g.get('observe') or g.get('trial') or g.get('mode')=='off':continue
+            if not g.get('observe') or g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
             if states.get(exe) is True and not g.get('pending_backup'):
                 # One small journal write per run, also covers an app crash before close.
                 g['pending_backup']=True
@@ -3517,7 +3656,7 @@ def _window(cfg,marker):
                     notices[finished]=tr('Error de sincronización. Se reintentará.')
         if deferred_refresh: refresh()
         for name,g in games.items():
-            if g.get('trial') or g.get('mode')=='off':continue
+            if g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
             exe=g.get('exe')
             if g.get('pending_backup') and g.get('observe') and states.get(exe) is False and now>=retry_backup.get(name,0):
                 try:
@@ -3540,6 +3679,7 @@ def _window(cfg,marker):
                     if pick.get()==name:refresh()
         for name,g in games.items():
             if login_job or upload_job is not None or root.grab_current() is not None:break
+            if recovery_pending(g):continue
             if (g.get('external',{}).get('pending') and g.get('mode')!='off' and not g.get('trial')
                     and states.get(g.get('exe')) is False and now>=retry_external.get(name,0)):
                 retry_external[name]=now+30
@@ -3620,7 +3760,9 @@ def _window(cfg,marker):
         db.close()
         root.destroy()
         return
-    if games:run(lambda:None)
+    if games:
+        try:refresh()
+        except Exception as exc:status.config(text=str(exc))
     (backup_btn if games else quick_add).focus_set()
     show_account()
     for name,g in games.items():

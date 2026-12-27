@@ -42,6 +42,7 @@ class Sidebar(unittest.TestCase):
         self.db=ProfileDB()
         self.addCleanup(self.db.close)
         self.db.save_games(games)
+        self.prior=games
         Partidas.main()
         root.update()
         self.root=root
@@ -55,6 +56,7 @@ class Sidebar(unittest.TestCase):
         self.assertEqual(len(tree.get_children()),31)
         self.assertGreaterEqual(tree.winfo_height(),100)
         before=self.db.load_games()
+        self.assertEqual(before,self.prior)
         def click(index):
             x,y,w,h=tree.bbox(tree.get_children()[index],'game')
             for event in ('<Button-1>','<ButtonRelease-1>'):
@@ -294,3 +296,30 @@ class Sidebar(unittest.TestCase):
 
     def test_add_after_loss_with_other_games(self):
         self.add_after_loss(4)
+
+    def test_history_navigation_never_replays_pending(self):
+        tree=self.window(31)
+        save=self.home/'save30'
+        old=save.with_name('save30.previa-01234567')
+        Partidas.write_restore_marker(save,old)
+        save.rename(old)
+        def disk():
+            return {p.relative_to(self.home):p.read_bytes() if p.is_file() else None
+                    for p in self.home.rglob('*')}
+        before=disk()
+        with (patch('intercambio.exchange') as exchange,patch('nube.connect') as connect,
+              patch.object(ProfileDB,'save_games') as write,patch('Partidas.restore') as restore,
+              patch('Partidas.backup') as backup):
+            for pos in (30,0,30):
+                row=tree.get_children()[pos]
+                tree.see(row)
+                self.root.update()
+                x,y,w,h=tree.bbox(row,'game')
+                for event in ('<Button-1>','<ButtonRelease-1>'):
+                    tree.event_generate(event,x=x+5,y=y+h//2)
+                self.root.update()
+                self.assertEqual(tree.selection(),(row,))
+                self.assertEqual(self.button('Respaldar ahora').instate(['disabled']),pos==30)
+                self.assertEqual(self.button('Recuperar operación interrumpida').winfo_viewable(),pos==30)
+                self.assertEqual(before,disk())
+            for action in (exchange,connect,write,restore,backup):action.assert_not_called()

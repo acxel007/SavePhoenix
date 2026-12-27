@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from Partidas import backup, candidate, paths, prepare_to_play, restore, restore_marker
+from Partidas import recovery_plan, recover_pending, backup, candidate, paths, prepare_to_play, restore, restore_marker
 
 
 class RestoreSafety(unittest.TestCase):
@@ -72,7 +72,8 @@ with patch.object(Path, 'rename', interrupted):
     def test_hard_exit_after_original_move_recovers_previous_version(self):
         self.hard_exit_during_restore('after-old')
         self.assertFalse(self.save.exists())
-        paths(self.profile)
+        with self.assertRaises(ValueError):paths(self.profile)
+        recover_pending(self.profile,recovery_plan(self.profile),lambda:None)
         self.assertEqual(self.slot.read_bytes(), b'Level 2')
         self.assertFalse(restore_marker(self.save).exists())
         paths(self.profile)
@@ -81,12 +82,24 @@ with patch.object(Path, 'rename', interrupted):
     def test_hard_exit_after_new_move_keeps_both_complete_versions(self):
         self.hard_exit_during_restore('after-new')
         self.assertEqual(self.slot.read_bytes(), b'Level 1')
-        paths(self.profile)
+        with self.assertRaises(ValueError):paths(self.profile)
+        recover_pending(self.profile,recovery_plan(self.profile),lambda:None)
         self.assertEqual(self.slot.read_bytes(), b'Level 1')
         previous = list(self.root.glob(self.save.name+'.previa-*'))
         self.assertEqual(len(previous), 1)
         self.assertEqual((previous[0] / self.slot.name).read_bytes(), b'Level 2')
         self.assertFalse(restore_marker(self.save).exists())
+
+    def test_previous_folder_in_use_cannot_be_moved(self):
+        import Partidas as app
+        old=self.save.with_name(self.save.name+'.previa-deadbeef')
+        marker=app.write_restore_marker(self.save,old)
+        self.save.rename(old)
+        other=dict(save=str(old),cloud=str(self.root/'other'))
+        with self.assertRaises(ValueError):recovery_plan(self.profile,[other])
+        self.assertTrue(marker.exists())
+        self.assertEqual((old/self.slot.name).read_bytes(),b'Level 2')
+        self.assertFalse(self.save.exists())
 
     def test_ordinary_rename_failure_recovers_original_before_returning(self):
         rename = Path.rename
@@ -163,6 +176,7 @@ class RestoreWindow(unittest.TestCase):
         self.error=self.enterContext(patch('tkinter.messagebox.showerror'))
         self.sync=self.enterContext(patch('intercambio.exchange'))
         self.states={str(self.exe):False}
+        self.enterContext(patch('idiomas.settings',home/'language'))
         self.enterContext(patch('vigilancia.snapshot',side_effect=lambda paths:self.states.copy()))
         for ctx in (patch.dict(os.environ,LOCALAPPDATA=str(home),HOME=str(home)),
                     patch.object(Path,'home',return_value=home),patch('idiomas.current','es'),
@@ -287,6 +301,110 @@ class RestoreWindow(unittest.TestCase):
         self.ask.assert_not_called()
         self.error.assert_not_called()
         self.assertEqual(self.slot.read_bytes(),b'one')
+
+
+    def interrupted(self):
+        import Partidas as app
+        old=self.save.with_name('Demo.previa-01234567')
+        marker=app.write_restore_marker(self.save,old)
+        self.save.rename(old)
+        return old,marker
+
+    def test_browse_pending(self):
+        import idiomas
+        from tkinter import ttk
+        from test_main_window import descendants
+        old,marker=self.interrupted()
+        snapshot=lambda:{p:p.read_bytes() if p.is_file() else None for base in (self.cache,old,self.save,marker)
+                         for p in (base,*base.rglob('*')) if p.exists()}
+        before=snapshot()
+        self.open_app()
+        self.assertEqual(snapshot(),before)
+        combo=next(w for w in descendants(self.root) if isinstance(w,ttk.Combobox))
+        for i in range(len(idiomas.names)):
+            combo.current(i)
+            combo.event_generate('<<ComboboxSelected>>')
+            self.root.update()
+            self.assertEqual(self.listing.size(),1)
+            self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
+            self.assertEqual(snapshot(),before)
+        self.write.assert_not_called()
+        self.sync.assert_not_called()
+        button=self.buttons['Recuperar operación interrumpida']
+        self.assertTrue(button.winfo_viewable())
+        button.invoke()
+        self.assertEqual(self.ask.call_args.kwargs['default'],'no')
+        self.assertEqual(snapshot(),before)
+        self.ask.return_value=True
+        button.invoke()
+        self.assertFalse(marker.exists())
+        self.assertFalse(old.exists())
+        self.unchanged()
+        self.assertFalse(self.buttons['Respaldar ahora'].instate(['disabled']))
+
+    def test_browse_open(self):
+        self.g['exe']=str(self.exe)
+        self.states[str(self.exe)]=True
+        self.open_app()
+        self.assertEqual(self.listing.size(),1)
+        self.listing.selection_set(0)
+        self.unchanged()
+
+    def test_marker_and_profile_rechecked(self):
+        from perfil_db import ProfileDB
+        old,marker=self.interrupted()
+        self.open_app()
+        db=ProfileDB()
+        stored=db.load_games()
+        raw=marker.read_bytes()
+        def change_profile(*args,**kwargs):
+            with db._connect() as conn:
+                conn.execute('UPDATE games SET profile=?',(json.dumps(dict(self.g,save=str(self.home/'another'))),))
+            return True
+        self.ask.side_effect=change_profile
+        btn=self.buttons['Recuperar operación interrumpida']
+        btn.invoke()
+        self.assertEqual(self.error.call_count,1)
+        self.assertEqual(marker.read_bytes(),raw)
+        self.assertTrue(old.exists())
+        self.assertNotEqual(db.load_games(),stored)
+        with db._connect() as conn:
+            conn.execute('UPDATE games SET profile=?',(json.dumps(stored['Demo']),))
+        self.ask.side_effect=lambda *a,**kw:bool(marker.write_text('{}'))
+        btn.invoke()
+        self.assertEqual(self.error.call_count,2)
+        self.assertEqual(marker.read_bytes(),b'{}')
+        self.assertFalse(self.save.exists())
+        self.assertEqual(db.load_games(),stored)
+        self.write.assert_not_called()
+
+    def test_pending_game_open_and_corrupt(self):
+        self.g.update(exe=str(self.exe),observe=True,pending_upload=True)
+        self.states[str(self.exe)]=True
+        old,marker=self.interrupted()
+        self.open_app()
+        btn=self.buttons['Recuperar operación interrumpida']
+        btn.invoke()
+        self.states[str(self.exe)]=None
+        btn.invoke()
+        self.states[str(self.exe)]=False
+        marker.write_text('{"previous":"../Other"}')
+        btn.invoke()
+        self.assertEqual(self.error.call_count,3)
+        self.ask.assert_not_called()
+        self.assertTrue(marker.exists())
+        self.assertFalse(self.save.exists())
+        self.assertTrue(old.exists())
+        self.write.assert_not_called()
+        self.sync.assert_not_called()
+
+    def test_browse_bad_zip(self):
+        (self.cache/'PG-invalid.zip').write_bytes(b'bad')
+        self.open_app()
+        self.assertEqual(self.listing.size(),1)
+        self.assertFalse(self.buttons['Aplicar versión nueva'].winfo_viewable())
+        self.unchanged()
+
 
 if __name__ == '__main__':
     unittest.main()

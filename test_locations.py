@@ -164,8 +164,22 @@ Partidas.restore(g,Path(sys.argv[2]))
         child = subprocess.run([sys.executable, '-c', program, json.dumps(self.g), str(self.first)],
                                cwd=Path(__file__).parent, timeout=30)
         self.assertEqual(42, child.returncode)
-        app.paths(self.g)
+        with self.assertRaises(ValueError):app.paths(self.g)
+        app.recover_pending(self.g,app.recovery_plan(self.g),lambda:None)
         self.check('B')
+
+    def test_browse_legacy_pending(self):
+        items=roots(self.g)
+        token='c'*16
+        self.save.rename(previous(self.save,token))
+        marker=journal(items)
+        marker.write_text(json.dumps(dict(token=token,present=[True,True])))
+        self.assertEqual(app.history(self.g),[self.first])
+        self.assertEqual(app.graph(self.g)[0],[self.first.name])
+        self.assertTrue(marker.exists())
+        self.assertFalse(self.save.exists())
+        with self.assertRaises(ValueError):app.backup(self.g)
+        self.assertTrue(marker.exists())
 
     def test_stale_or_dirty_apply(self):
         app.backup(self.g)
@@ -259,7 +273,8 @@ Partidas.restore(g,Path(sys.argv[2]))
         marker = journal(raw)
         self.save.rename(previous(self.save, token))
         marker.write_text(json.dumps(dict(token=token, present=[True, True])))
-        app.paths(g)
+        with self.assertRaises(ValueError):app.paths(g)
+        app.recover_pending(g,app.recovery_plan(g),lambda:None)
         self.check('B')
         self.assertFalse(marker.exists())
 

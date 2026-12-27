@@ -162,10 +162,8 @@ def _journal_fields(pairs):
     return record
 
 
-def recover_set(items):
+def recovery_moves(items):
     marker = journal(items)
-    if _entry(marker) is None:
-        return
     pending = tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')
     check(marker)
     if not marker.is_file():
@@ -205,6 +203,14 @@ def recover_set(items):
             moves.append((p, interrupted))
         if saved:
             moves.append((old, p))
+    return token, moves
+
+
+def recover_set(items):
+    marker = journal(items)
+    if _entry(marker) is None:
+        return
+    _, moves = recovery_moves(items)
     for source, dest in moves:
         source.rename(dest)
     marker.unlink()

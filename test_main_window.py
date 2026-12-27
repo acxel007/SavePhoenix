@@ -71,6 +71,24 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
 
+    def test_monitor_skips_pending_restore(self):
+        with self.monitor_window() as (snapshot,backup,clock,tick,report,labels,key,cache,tmp):
+            save=Path(tmp)/'save'
+            old=save.with_name('save.previa-12345678')
+            marker=Partidas.write_restore_marker(save,old)
+            save.rename(old)
+            with patch.object(ProfileDB,'save_games') as write,patch('intercambio.exchange') as sync:
+                for state in (True,False,False):
+                    snapshot.return_value={key:state}
+                    clock.monotonic.return_value+=15
+                    tick()
+                write.assert_not_called()
+                sync.assert_not_called()
+            backup.assert_not_called()
+            self.assertTrue(marker.is_file())
+            self.assertFalse(save.exists())
+            self.assertFalse(list(cache.iterdir()))
+
     def test_monitor_persistence_retry(self):
         for error in (OSError,sqlite3.OperationalError):
             with self.subTest(error=error), self.monitor_window() as window:
