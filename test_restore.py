@@ -1,5 +1,6 @@
 """Regression checks for ordinary saves, restore interruptions and Windows launch."""
 import json
+from test_main_window import wait_history
 import os
 import subprocess
 import sys
@@ -247,7 +248,7 @@ class RestoreWindow(unittest.TestCase):
             db.close()
             with patch('first_use.pending', return_value=(False, False)):
                 app.main()
-            self.root.update()
+            wait_history(self.root)
             self.buttons={w.cget('text'):w for w in descendants(self.root) if isinstance(w,ttk.Button)}
             self.listing=next(w for w in descendants(self.root) if isinstance(w,tk.Listbox))
             self.write=self.enterContext(patch.object(perfil_db.ProfileDB,'save_games'))
@@ -385,7 +386,7 @@ class RestoreWindow(unittest.TestCase):
         for i in range(len(idiomas.names)):
             combo.current(i)
             combo.event_generate('<<ComboboxSelected>>')
-            self.root.update()
+            wait_history(self.root)
             self.assertEqual(self.listing.size(),1)
             self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
             self.assertEqual(snapshot(),before)
@@ -407,8 +408,10 @@ class RestoreWindow(unittest.TestCase):
         for event in self.root.tk.call('after','info'):
             script=self.root.tk.call('after','info',event)[0]
             if str(script).endswith('watch_tick'):
-                self.root.tk.call(script)
-                self.root.update_idletasks()
+                # Fire once through Tcl's event queue, just as a real timer does.
+                self.root.tk.call('after','cancel',event)
+                self.root.tk.call('after',0,script)
+                wait_history(self.root)
                 return
         self.fail('watch_tick')
 
@@ -489,6 +492,29 @@ class RestoreWindow(unittest.TestCase):
         self.assertEqual(self.slot.read_bytes(),b'one')
         old,=self.home.glob('Demo.previa-*')
         self.assertEqual((old/self.slot.name).read_bytes(),b'two')
+
+    def test_stale_export_and_restore(self):
+        self.open_app()
+        self.listing.selection_set(0)
+        current=next(iter(self.initial))
+        def replace(*args,**kwargs):
+            other=current.with_suffix('.tmp')
+            other.write_bytes(current.read_bytes())
+            other.replace(current)
+            return True
+        self.ask.side_effect=replace
+        self.buttons['Restaurar versión seleccionada'].invoke()
+        self.ask.assert_called_once()
+        wait_history(self.root)
+        self.assertEqual(self.listing.curselection(),(0,))
+        self.unchanged()
+        with patch('tkinter.filedialog.askdirectory') as folder:
+            folder.side_effect=lambda **kw: str(self.home) if replace() else ''
+            with patch('Partidas.portable_zip') as transfer:
+                self.buttons['Exportar respaldo'].invoke()
+                folder.assert_called_once()
+                transfer.assert_not_called()
+        self.unchanged()
 
     def test_browse_open(self):
         self.g['exe']=str(self.exe)

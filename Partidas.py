@@ -436,6 +436,10 @@ def archive_graph(copies,metadata=info):
     if any(pending.values()): raise ValueError(tr('Historial circular. Revisá las copias.'))
     return heads,nodes
 
+def _same_archive(previous,current):
+    return all(getattr(previous,k)==getattr(current,k)
+               for k in ('st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns'))
+
 def local_inventory(g):
     # Read each bounded manifest once. Never retain payloads or per-file maps.
     entries={}
@@ -443,13 +447,21 @@ def local_inventory(g):
     for path in history(g):
         try:
             with zipfile.ZipFile(path) as archive:
+                stat=os.fstat(archive.fp.fileno())
                 index=verified_index(g,archive)
-            entries[path]=({k:index[k] for k in ('device','created','parent','parents') if k in index},path.stat())
+            if not _same_archive(stat,path.stat()):raise ValueError
+            entries[path]=({k:index[k] for k in ('device','created','parent','parents') if k in index},stat)
         except (OSError,ValueError,zipfile.BadZipFile,RuntimeError,EOFError):
             damaged=True
     try:heads=archive_graph(entries,lambda p:entries[p][0])[0]
     except ValueError:damaged=True
     return (None if damaged else heads),entries
+
+def _inventory_worker(profile,out):
+    # No widget references, callbacks or exception frames cross this boundary.
+    try:result=local_inventory(profile)
+    except Exception:result=(None,{})
+    out.put(result)
 
 def candidate(g):
     if g.get('trial'): raise ValueError(tr('Prueba activa.'))
@@ -1521,13 +1533,91 @@ def _window(cfg,marker):
             except Exception:states={}
         unsafe=active or (supported and any(states.get(exe) is not False for exe in exes))
         return recovery_pending(g),unsafe,upload_job is not None or zip_job
+    # Tk owns the generation and a single pending request. A slow reader
+    # finishes its own snapshot; superseded requests never start a thread.
+    inventory_timer=None
+    inventory_request=None
+    inventory_result=None
+    inventory_context=None
+    inventory_files={}
+    retained=None
+    closed=False
+    def inventory_key():
+        name=pick.get()
+        g=games.get(name,{})
+        fields=('key','game_id','game_key','drive_root','category','save','cloud','locations','exe','account',
+                'root','drive_folder','mirror','id','mode','trial','manual_restore')
+        owner=connection[1]['permissionId'] if connection else None
+        return (name,id(g),id(connection),owner,db.last_account(),
+                json.dumps([g.get(k) for k in fields],sort_keys=True,default=str))
+    def start_inventory():
+        nonlocal inventory_result,inventory_timer
+        request=inventory_request
+        out=queue.SimpleQueue()
+        inventory_result=(request,out)
+        try:
+            threading.Thread(target=_inventory_worker,args=(request[1],out),
+                             daemon=True,name='SavePhoenix-History').start()
+        except RuntimeError:out.put((None,{}))
+        inventory_timer=root.after(15,poll_inventory)
+    def poll_inventory():
+        nonlocal inventory_result,inventory_timer
+        inventory_timer=None
+        if closed:return
+        request,out=inventory_result
+        if out.empty() or zip_job or pick.cget('state')=='disabled':
+            inventory_timer=root.after(40,poll_inventory)
+            return
+        inventory_result=None
+        if inventory_request is None:return
+        if request is not inventory_request:
+            start_inventory()
+        else:
+            try:
+                if request[0]!=inventory_key():refresh()
+                else:refresh(prepared=out.get_nowait())
+            except sqlite3.Error:
+                inventory_files.clear()
+                versions.loading=False
+                restore_btn.config(state='disabled')
+                export_zip.config(state='disabled')
+                summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
+    class StaleHistory(ValueError):pass
+    def checked_row(g,path,context):
+        previous=inventory_files.get(path)
+        if (inventory_request is not None or g is not games.get(pick.get()) or
+                context is not inventory_context or context!=inventory_key() or previous is None):
+            raise StaleHistory(tr('Llegaron nuevas versiones. Volvé a elegir.'))
+        require_clear(g)
+        try:
+            check(path)
+            matches=_same_archive(previous,path.stat())
+        except (ValueError,OSError):
+            matches=False
+        if not matches:
+            raise StaleHistory(tr('Llegaron nuevas versiones. Volvé a elegir.'))
+        return path
+    def stop_inventory(event):
+        nonlocal closed,inventory_request
+        if event.widget is not root:return
+        closed=True
+        inventory_request=None
+        for timer in (inventory_timer,monitor_timer,login_timer):
+            if timer is not None:root.after_cancel(timer)
+    root.bind('<Destroy>',stop_inventory,add='+')
     def refresh(*args,prepared=None,lock=None):
-        nonlocal deferred_refresh,shown_game,shown_lock
+        nonlocal deferred_refresh,shown_game,shown_lock,inventory_request,inventory_context,retained
+        if closed:return
         if pick.get():
             if not ui.book.winfo_manager() and not present_game():return
             g=games[pick.get()]
             selection=versions.curselection() if shown_game is g else ()
-            selected=rows[selection[0]] if selection and selection[0]<len(rows) else None
+            if shown_game is not g or rows:
+                retained=rows[selection[0]] if selection and selection[0]<len(rows) else None
+            selected=retained
+            inventory_files.clear()
+            inventory_context=None
+            inventory_request=None
             shown_lock=lock or history_lock(g)
             pending,unsafe,transfer=shown_lock
             blocked=unsafe or transfer
@@ -1566,11 +1656,21 @@ def _window(cfg,marker):
             apply_btn.pack_forget()
             ready.pop(pick.get(),None)
             deferred_refresh=blocked
-            try:
-                if isinstance(prepared,Exception):raise prepared
-                heads,entries=local_inventory(g) if prepared is None else prepared
-            except Exception:
-                heads,entries=None,{}
+            versions.loading=prepared is None
+            if versions.loading:
+                from copy import deepcopy
+                restore_btn.config(state='disabled')
+                export_zip.config(state='disabled')
+                transfer_selection()
+                summary.config(text=tr('Restauración interrumpida · recuperación pendiente') if pending
+                               else tr('Leyendo historial local…'))
+                inventory_request=(inventory_key(),deepcopy({k:v for k,v in g.items() if k!='base'}))
+                if inventory_result is None:start_inventory()
+                return
+            inventory_context=inventory_key()
+            heads,entries=(None,{}) if isinstance(prepared,Exception) else prepared
+            inventory_files.update((p,stat) for p,(_,stat) in entries.items())
+            retained=None
             copies=list(entries)
             def metadata(p):return entries[p][0]
             def file_stat(p):return entries[p][1]
@@ -1620,6 +1720,11 @@ def _window(cfg,marker):
         result=None
         try:
             try: result=fn()
+            except StaleHistory as exc:
+                result='cancel'
+                status.config(text=str(exc))
+                if not zip_job:refresh()
+                return
             finally:
                 if (result!='cancel' and not standalone and not zip_job
                         and not (pick.get() and recovery_pending(games[pick.get()]))):save_settings()
@@ -1688,6 +1793,8 @@ def _window(cfg,marker):
         finally:
             login_job=editing_name=False
     def show_account():
+        if pick.get() in games and inventory_context and inventory_context!=inventory_key() and not zip_job:
+            refresh()
         ui.profile.render(db.avatar(db.last_account()))
         try:display_name.config(text=saved_name(db.last_account()))
         except ValueError as exc:display_name.config(text=str(exc))
@@ -3215,11 +3322,13 @@ def _window(cfg,marker):
             release('error')
             raise
     def apply():
+        context=inventory_context
         g=game()
         guard_restore(g)
         if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
         expected=ready.get(pick.get())
         if not expected:raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
+        checked_row(g,Path(g['cloud'])/expected,context)
         old=apply_ready(g,expected,lambda:guard_restore(g))
         status.config(text=tr('Carpeta anterior en ')+str(old))
         return 'ok'
@@ -3288,6 +3397,7 @@ def _window(cfg,marker):
     def transfer_zip(importing=False,*,external_name=None,done=metricas.noop):
         nonlocal zip_job
         from copy import deepcopy
+        context=inventory_context
         automatic=external_name is not None
         name=external_name if automatic else pick.get()
         g=games[name] if automatic else game()
@@ -3302,7 +3412,7 @@ def _window(cfg,marker):
             source=Path(profile['cloud'])/profile['external']['pending'][0]
         elif not importing:
             if not versions.curselection():raise ValueError(tr('Seleccioná una versión.'))
-            source=rows[versions.curselection()[0]]
+            source=checked_row(g,rows[versions.curselection()[0]],context)
         results=queue.SimpleQueue()
         def guard():
             guard_processes(executables)
@@ -3387,6 +3497,7 @@ def _window(cfg,marker):
                 if not folder:return
                 destination=Path(folder)
             if manual_data(g) and not msg.askyesno('SavePhoenix',warning()+'\n'+str(source)+' → '+str(destination),parent=root):return 'cancel'
+            if not importing and not automatic:checked_row(g,source,context)
             status.config(text=(tr('Importando…') if importing else tr('Exportando…'))+' · '+name)
             threading.Thread(target=worker,daemon=True,name='SavePhoenix-ZIP').start()
             started=True
@@ -3433,24 +3544,29 @@ def _window(cfg,marker):
             refresh()
 
     def recover(done):
+        context=inventory_context
         if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
         g=game()
         guard_restore(g)
         p=rows[versions.curselection()[0]] if versions.curselection() else None
         if not p:raise ValueError(tr('Seleccioná una versión.'))
+        checked_row(g,p,context)
         if manual_data(g):return manual_job(pick.get(),g,'restore',p,done)
         prompt=preview(g,p)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
         if confirm_restore(g,tr('Restaurar'),prompt):
+            checked_row(g,p,context)
             status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g))))
             return 'ok'
         return 'cancel'
     def choose():
+        context=inventory_context
         g=game()
         guard_restore(g)
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
-        p=rows[versions.curselection()[0]]
+        p=checked_row(g,rows[versions.curselection()[0]],context)
         if not confirm_restore(g,tr('Resolver conflicto'),preview(g,p)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)):return 'cancel'
         guard_restore(g)
+        checked_row(g,p,context)
         original=graph(g)[0]
         if intercambio.connected(g): sync()
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
@@ -3888,6 +4004,9 @@ def _window(cfg,marker):
         check_steam(now)
     def watch_tick():
         nonlocal monitor_timer,monitor_failed
+        if closed:return
+        # Tk has consumed this timer. Its wrapper releases the command on return.
+        monitor_timer=None
         try:
             if touring or library_swap:return
             monitor_frame_tick()
@@ -3900,7 +4019,8 @@ def _window(cfg,marker):
                 monitor_failed=False
                 if status.cget('text')==tr('Error del monitor. Se reintentará.'):
                     status.config(text='')
-        finally: monitor_timer=root.after(3500,watch_tick)
+        finally:
+            if not closed:monitor_timer=root.after(3500,watch_tick)
     def close():
         if zip_job:
             msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -3912,13 +4032,14 @@ def _window(cfg,marker):
             if answer:
                 root.iconify()
                 return
-        if login_timer is not None:root.after_cancel(login_timer)
-        if monitor_timer is not None:root.after_cancel(monitor_timer)
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
     def present_game():
-        nonlocal deferred_refresh
+        nonlocal deferred_refresh,inventory_request,inventory_context,retained
         if pick.get() not in games:
+            inventory_request=inventory_context=retained=None
+            inventory_files.clear()
+            versions.loading=False
             ui.book.pack_forget()
             apply_btn.pack_forget()
             rows.clear()

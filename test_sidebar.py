@@ -10,10 +10,124 @@ from unittest.mock import patch
 import Partidas
 import idiomas
 from perfil_db import ProfileDB
-from test_main_window import descendants
+from test_main_window import descendants,wait_history
 
 
 class Sidebar(unittest.TestCase):
+    def test_inventory_navigation(self):
+        import time,threading
+        tree=self.window(31)
+        wait_history(self.root)
+        real=Partidas.local_inventory
+        calls=[]
+        ticks=[]
+        def slow(g):
+            calls.append((g['cloud'],threading.get_ident()))
+            time.sleep(.4)
+            return real(g)
+        def select(i):
+            tree.selection_set(tree.get_children()[i])
+            self.root.update()
+        with patch.object(Partidas,'local_inventory',slow):
+            start=time.monotonic()
+            self.root.after(50,lambda:ticks.append(time.monotonic()-start))
+            select(1)
+            select(0)
+            select(1)
+            select(0)
+            while not ticks and time.monotonic()-start<3:self.root.update()
+            self.assertLess(ticks[0],.25)
+            self.assertTrue(self.button('Restaurar versión seleccionada').instate(['disabled']))
+            self.assertTrue(self.button('Exportar respaldo').instate(['disabled']))
+            while self.button('Restaurar versión seleccionada').instate(['disabled']) and time.monotonic()-start<4:
+                self.root.update()
+                time.sleep(.01)
+            self.assertFalse(self.button('Restaurar versión seleccionada').instate(['disabled']))
+            self.assertLessEqual(len(calls),2)
+            self.assertEqual(calls[-1][0],str(self.home/'cache0'))
+            self.assertTrue(all(t!=threading.get_ident() for _,t in calls))
+        self.assertEqual(self.db.load_games(),self.prior)
+
+    def test_inventory_changed_cache(self):
+        import arcade
+        import threading
+        create=arcade.GameLibrary
+        def capture(*args):
+            self.library=create(*args)
+            return self.library
+        with patch.object(arcade,'GameLibrary',side_effect=capture):
+            tree=self.window(2)
+        wait_history(self.root)
+        listing=next(w for w in descendants(self.root) if isinstance(w,tk.Listbox))
+        g=self.library.games['Bosque']
+        Partidas.backup(g.copy())
+        read=Partidas.local_inventory
+        seen=[]
+        staged=threading.Event()
+        release=threading.Event()
+        def slow(profile):
+            seen.append(profile['cloud'])
+            result=read(profile)
+            staged.set()
+            release.wait(3)
+            return result
+        with patch.object(Partidas,'local_inventory',slow):
+            try:
+                tree.selection_set(tree.get_children()[1])
+                self.root.update()
+                self.assertTrue(staged.wait(2))
+                other=self.home/'empty'
+                other.mkdir()
+                g['cloud']=str(other)
+            finally:release.set()
+            wait_history(self.root)
+        self.assertEqual(seen,[str(self.home/'cache1'),str(other)])
+        self.assertEqual(listing.size(),0)
+        self.assertEqual(listing.curselection(),())
+        self.assertEqual(self.db.load_games(),self.prior)
+
+    def test_inventory_account_change_error_and_close(self):
+        import threading
+        tree=self.window(2)
+        wait_history(self.root)
+        listing=next(w for w in descendants(self.root) if isinstance(w,tk.Listbox))
+        def select(i):
+            tree.selection_set(tree.get_children()[i])
+            self.root.update()
+        started=threading.Event()
+        release=threading.Event()
+        finished=threading.Event()
+        def blocked(g):
+            started.set()
+            release.wait(3)
+            finished.set()
+            return None,{}
+        with patch.object(Partidas,'local_inventory',side_effect=[(None,{}),([], {})]) as read:
+            select(1)
+            self.db.remember_account('different')
+            wait_history(self.root)
+            self.assertEqual(read.call_count,2)
+            self.assertTrue(any(isinstance(w,ttk.Label) and w['text']=='Todavía no hay copias locales.'
+                                for w in descendants(self.root)))
+        with patch.object(Partidas,'local_inventory',side_effect=OSError('private')):
+            select(0)
+            wait_history(self.root)
+            self.assertEqual(listing.size(),0)
+            self.assertTrue(any(isinstance(w,ttk.Label) and w['text'].startswith('Historial incompleto')
+                                for w in descendants(self.root)))
+        with patch.object(Partidas,'local_inventory',blocked):
+            try:
+                select(1)
+                self.assertTrue(started.wait(1))
+                self.root.tk.call(self.root.protocol('WM_DELETE_WINDOW'))
+                self.closed_by_test=True
+                self.assertFalse(finished.is_set())
+                for key in self.root.tk.call('after','info'):
+                    self.assertNotIn('poll_inventory',str(self.root.tk.call('after','info',key)))
+            finally:
+                release.set()
+                self.assertTrue(finished.wait(2))
+
     def window(self,count,names=()):
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
@@ -29,7 +143,7 @@ class Sidebar(unittest.TestCase):
                     patch.object(Partidas,'monitor_supported',return_value=False)):
             ctx.start()
             self.addCleanup(ctx.stop)
-        self.addCleanup(root.destroy)
+        self.addCleanup(lambda:root.destroy() if not getattr(self,"closed_by_test",False) else None)
         games={}
         for i in range(count):
             save=home/f'save{i}'

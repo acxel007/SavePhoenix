@@ -179,6 +179,15 @@ class Languages(unittest.TestCase):
             for index,code in enumerate(idiomas.names):
                 language.current.return_value=index
                 switch(None)
+                # This test uses a mocked Tk loop. Dispatch the real reader's poll.
+                import time
+                deadline=time.monotonic()+3
+                while history.loading and time.monotonic()<deadline:
+                    time.sleep(.005)
+                    poll=tk.Tk.return_value.after.call_args.args[1]
+                    self.assertEqual(poll.__name__,'poll_inventory')
+                    poll()
+                self.assertFalse(history.loading)
                 self.assertEqual(idiomas.current,code)
                 buttons['Respaldar ahora'][0].config.assert_called_with(text=idiomas.tr('Respaldar ahora'))
                 slot.write_bytes(b'changed')

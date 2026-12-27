@@ -325,6 +325,8 @@ class PortableZipTests(unittest.TestCase):
             buttons = {w.cget('text'): w for w in widgets(root) if isinstance(w, ttk.Button)}
             export = buttons['Exportar respaldo']
             versions = next(w for w in widgets(root) if isinstance(w, tk.Listbox))
+            from test_main_window import wait_history
+            wait_history(root)
             versions.selection_set(1)
             book=next(w for w in widgets(root) if isinstance(w,ttk.Notebook))
             book.select(2)

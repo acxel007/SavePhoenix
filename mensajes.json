@@ -4166,5 +4166,13 @@
     "de": "Starte das Spiel wie gewohnt, mit oder ohne Steam. Wähle für die Sicherung beim Beenden die Programmdatei und aktiviere die erste Option.",
     "zh-CN": "照常启动游戏即可，无需 Steam。要在退出时备份，请选择游戏的可执行文件并勾选第一项。",
     "ja": "Steam の有無に関わらず、いつもどおりゲームを起動できます。終了時にバックアップするには実行ファイルを選び、最初の項目を有効にしてください。"
+  },
+  "Leyendo historial local…": {
+    "en": "Reading local history…",
+    "pt": "Lendo histórico local…",
+    "fr": "Lecture de l’historique local…",
+    "de": "Lokaler Verlauf wird geladen…",
+    "zh-CN": "正在读取本地历史记录…",
+    "ja": "ローカル履歴を読み込んでいます…"
   }
 }

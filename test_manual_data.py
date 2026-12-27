@@ -289,6 +289,11 @@ class ManualData(unittest.TestCase):
             error.assert_called_once()
             self.assertEqual(self.doc.read_text(),'changed')
             for p in copies:p.write_bytes(p.read_bytes()[:-7])
+            # Even when the bytes are repaired, the displayed stat is stale.
+            from test_main_window import wait_history
+            for category in ('application','documents'):
+                picker.selection_set(next(i for i in picker.get_children() if picker.set(i,'game')==category))
+                wait_history(root)
             confirm.side_effect=None
             usb=self.home/'usb'
             usb.mkdir()

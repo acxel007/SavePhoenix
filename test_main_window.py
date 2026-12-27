@@ -22,6 +22,15 @@ def descendants(widget):
         yield from descendants(child)
 
 
+def wait_history(root):
+    root.update()
+    deadline=time.monotonic()+4
+    while any(getattr(w,'loading',False) for w in descendants(root) if isinstance(w,tk.Listbox)):
+        if time.monotonic()>deadline:raise AssertionError('inventory timed out')
+        time.sleep(.005)
+        root.update()
+
+
 class MainWindow(unittest.TestCase):
     @contextmanager
     def monitor_window(self):
