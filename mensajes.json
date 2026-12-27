@@ -1,4 +1,20 @@
 {
+  "No se pudo registrar el respaldo pendiente. Si salís ahora, podría perderse el aviso de cierre. ¿Salir de todas formas?": {
+    "en": "Could not record the pending backup. If you quit now, the game closing may go unnoticed. Quit anyway?",
+    "pt": "Não foi possível registrar o backup pendente. Se sair agora, o fechamento do jogo poderá passar despercebido. Sair mesmo assim?",
+    "fr": "Impossible d’enregistrer la sauvegarde en attente. La fermeture du jeu risque de passer inaperçue. Quitter quand même ?",
+    "de": "Die ausstehende Sicherung konnte nicht vorgemerkt werden. Das Spielende wird eventuell nicht erkannt. Trotzdem beenden?",
+    "ja": "バックアップの予定を記録できませんでした。今終了するとゲームの終了を検出できない場合があります。終了しますか？",
+    "zh-CN": "无法记录待备份任务。现在退出可能无法检测到游戏关闭。仍要退出吗？"
+  },
+  "Con el juego cerrado, copiá la partida y el historial a carpetas nuevas por separado. Volvé a la cuenta y las rutas originales antes de reintentar. Si falta un ZIP o está dañado, conservá todo y pedí ayuda.": {
+    "en": "Close the game and copy your save and history into separate new folders. Switch back to the original account and paths before retrying. If a ZIP is missing or damaged, keep everything and ask for help.",
+    "pt": "Feche o jogo e copie o progresso e o histórico para novas pastas separadas. Volte à conta e aos caminhos originais antes de tentar novamente. Se faltar um ZIP ou ele estiver danificado, guarde tudo e peça ajuda.",
+    "fr": "Fermez le jeu et copiez la partie et l’historique dans deux nouveaux dossiers distincts. Réessayez avec le compte et les chemins d’origine. Si un ZIP manque ou est endommagé, conservez tout et demandez de l’aide.",
+    "de": "Schließe das Spiel und kopiere Spielstand und Verlauf in getrennte neue Ordner. Versuche es erneut mit dem ursprünglichen Konto und den ursprünglichen Pfaden. Wenn eine ZIP-Datei fehlt oder beschädigt ist, behalte alles und bitte um Hilfe.",
+    "ja": "ゲームを閉じ、セーブデータと履歴を別々の新しいフォルダーにコピーしてください。元のアカウントと保存先に戻してから再試行してください。ZIP が見つからない場合や破損している場合は、すべて保管してサポートにご相談ください。",
+    "zh-CN": "退出游戏，将存档和历史记录分别复制到两个新文件夹。切换回原来的账号和路径再重试。如果 ZIP 缺失或损坏，请保留所有文件并寻求帮助。"
+  },
   "Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.": {
     "en": "Profile unavailable. Close other instances and retry the backup.",
     "pt": "Perfil indisponível. Feche outras instâncias e tente fazer o backup novamente.",

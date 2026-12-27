@@ -355,12 +355,22 @@ def _resume_backup(g,receipt,context,validate):
     pin=path.stat()
     if pin.st_nlink!=(2 if both else 1):raise PermissionError()
     original=context(target)
-    if receipt!=_receipt_text(original,path,target,closing,offline):raise PermissionError()
+    if receipt!=_receipt_text(original,path,target,closing,offline):
+        # A later observed run may have added just the scheduling bit.
+        # Check the original recorded state, keeping the current bit in the CAS.
+        previous=dict(original[2])
+        if previous.pop('pending_backup',None) is not True:raise PermissionError()
+        prior=[*original[:2],previous,*original[3:]]
+        if receipt!=_receipt_text(prior,path,target,closing,offline):raise PermissionError()
     with zipfile.ZipFile(path) as archive:
         if not _same_archive(pin,os.fstat(archive.fp.fileno())):raise PermissionError()
         index=verified_index(g,archive)
-    if (index.get('parent')!=g.get('id') or index.get('game_key')!=g.get('game_key')
-            or index['files']!=local_files(g)):raise PermissionError()
+        for member,checksum in index['files'].items():
+            with archive.open('data/'+member) as stream:
+                if hashlib.file_digest(stream,'sha256').hexdigest()!=checksum:raise PermissionError()
+    if index.get('parent')!=g.get('id') or index.get('game_key')!=g.get('game_key'):
+        raise PermissionError()
+    newer=local_files(g)!=index['files']
     validate()
     if original!=context(target) or not _same_archive(pin,path.stat()):raise PermissionError()
     if not published:_publish_local(stage,target)
@@ -368,7 +378,7 @@ def _resume_backup(g,receipt,context,validate):
     g.update(id=version,base=index['files'])
     g.pop('manual_restore',None)
     if 'account' in g or g.get('mirror'):g['pending_upload']=True
-    return closing,offline
+    return closing,offline,newer
 
 def backup_on_close(g,guard):
     backup(g,guard=guard)
@@ -1692,13 +1702,19 @@ def _window(cfg,marker):
             try:
                 if request[0]!=inventory_key():refresh()
                 else:refresh(prepared=out.get_nowait())
-            except sqlite3.Error:
-                inventory_files.clear()
-                versions.loading=False
-                restore_btn.config(state='disabled')
-                export_zip.config(state='disabled')
-                summary.config(text=tr('Historial incompleto o dañado · revisá las copias'))
-                retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+            except sqlite3.Error:inventory_failed()
+    def inventory_failed():
+        nonlocal inventory_request,inventory_context,retained
+        inventory_request=inventory_context=retained=None
+        invalidate_row()
+        inventory_files.clear()
+        rows.clear()
+        row_labels.clear()
+        versions.delete(0,'end')
+        versions.loading=False
+        transfer_selection()
+        summary.config(text=tr('Revisá el perfil y las copias pendientes.'))
+        retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
     row_epoch=threading.Event()
     selected_path=None
     branch_names=set()
@@ -1778,6 +1794,10 @@ def _window(cfg,marker):
             apply_btn.pack_forget()
             ready.pop(pick.get(),None)
             deferred_refresh=blocked
+            try:key=inventory_key()
+            except sqlite3.Error:
+                inventory_failed()
+                return
             versions.loading=prepared is None
             if versions.loading:
                 from copy import deepcopy
@@ -1786,10 +1806,10 @@ def _window(cfg,marker):
                 transfer_selection()
                 summary.config(text=tr('Restauración interrumpida · recuperación pendiente') if pending
                                else tr('Leyendo historial local…'))
-                inventory_request=(inventory_key(),deepcopy({k:v for k,v in g.items() if k!='base'}))
+                inventory_request=(key,deepcopy({k:v for k,v in g.items() if k!='base'}))
                 if inventory_result is None:start_inventory()
                 return
-            inventory_context=inventory_key()
+            inventory_context=key
             heads,entries=(None,{}) if isinstance(prepared,Exception) else prepared
             inventory_files.update((p,stat) for p,(_,stat) in entries.items())
             retained=None
@@ -1915,7 +1935,10 @@ def _window(cfg,marker):
                 status.config(text=tr('Nombre guardado.')+' '+saved_name(owner))
         finally:
             login_job=editing_name=False
+    observed_owner=db.last_account()
     def show_account():
+        nonlocal observed_owner
+        observed_owner=db.last_account()
         if pick.get() in games and inventory_context and inventory_context!=inventory_key():
             invalidate_row()
             if not zip_job:refresh()
@@ -3503,6 +3526,8 @@ def _window(cfg,marker):
             else:
                 text=notice or (str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.'))
                 status.config(text=text)
+                if receipt is not None:
+                    text+='\n\n'+tr('Con el juego cerrado, copiá la partida y el historial a carpetas nuevas por separado. Volvé a la cuenta y las rutas originales antes de reintentar. Si falta un ZIP o está dañado, conservá todo y pedí ayuda.')
                 msg.showerror('SavePhoenix',text,parent=root)
         def guard():
             if (closed or active or interrupted.is_set() or connection is not session or games.get(name) is not profile
@@ -3530,24 +3555,26 @@ def _window(cfg,marker):
         def prepare():
             nonlocal receipt
             validate()
-            was_offline=False
+            was_offline=newer=False
             receipt=db.backup_receipt(name,cache)
             if receipt is not None:
-                was_closing,was_offline=_resume_backup(work,receipt,context,validate)
+                was_closing,was_offline,newer=_resume_backup(work,receipt,context,validate)
                 if was_closing or closing:_queue_external(work)
             elif closing:backup_on_close(work,guard)
             else:backup(work,guard=guard)
             if (offline or was_offline) and 'account' in work:
                 work['pending_upload']=True
-            work.pop('pending_backup',None)
+            if not newer:work.pop('pending_backup',None)
             validate()
             path=Path(work['cloud'])/work['id']
             check(path)
-            return path.stat()
+            return path.stat(),newer
         def finish(value):
-            nonlocal zip_job,interrupted_backup,backing_up
+            nonlocal zip_job,interrupted_backup,backing_up,expected,stored,work,receipt
+            continuing=False
             try:
                 if isinstance(value,Exception):raise value
+                value,newer=value
                 if pick.get()!=selected:raise PermissionError()
                 path=Path(work['cloud'])/work['id']
                 check(path)
@@ -3556,6 +3583,15 @@ def _window(cfg,marker):
                 db.save_games({name:work},backup_expected=(name,stored,owner,cache,receipt))
                 profile.clear()
                 profile.update(work)
+                if newer:
+                    # First commit the verified parent. Keep the same lock and
+                    # selection while snapshotting the current progress separately.
+                    stored=expected=deepcopy(profile)
+                    work=deepcopy(profile)
+                    receipt=None
+                    background(prepare,finish)
+                    continuing=True
+                    return
             except Exception as exc:
                 failed(exc)
             else:
@@ -3568,14 +3604,11 @@ def _window(cfg,marker):
                 else:text=tr('Copia local verificada o sin cambios. ')
                 status.config(text=text)
             finally:
-                interrupted_backup=backing_up=None
-                zip_job=False
-                for w,state in states:w.config(state=state)
-                try:refresh()
-                except sqlite3.Error:
-                    versions.loading=False
-                    retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
-                    summary.config(text=tr('Revisá el perfil y las copias pendientes.'))
+                if not continuing:
+                    interrupted_backup=backing_up=None
+                    zip_job=False
+                    for w,state in states:w.config(state=state)
+                    refresh()
         states=[(w,w.cget('state')) for w in [*controls,versions]]
         zip_job=True
         interrupted_backup=interrupted
@@ -4155,6 +4188,22 @@ def _window(cfg,marker):
         if not g or active or zip_job or pick.cget('state')=='disabled':return
         lock=history_lock(g,states)
         if lock!=shown_lock:refresh(lock=lock)
+    observed_pending={}
+    def persist_observations():
+        for name,(g,owner) in list(observed_pending.items()):
+            if games.get(name) is not g or not g.get('observe') or g.get('mode')=='off':
+                observed_pending.pop(name)
+                continue
+            if recovery_pending(g) or g.get('trial'):continue
+            try:
+                db.mark_observed(name,g,owner,dict(device=alias,game_key=digest(name.strip().casefold().encode())))
+            except (sqlite3.Error,OSError):
+                continue
+            g['pending_backup']=True
+            observed_pending.pop(name)
+        notice=tr('Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.')
+        if observed_pending:status.config(text=notice)
+        elif status.cget('text')==notice:status.config(text='')
     def monitor_frame_tick():
         nonlocal upload_job,connection,deferred_refresh
         if failed_backups:failed_backups.intersection_update(games)
@@ -4176,20 +4225,17 @@ def _window(cfg,marker):
             interrupted_backup.set()
         closed=set(watcher.update(states))
         now=time.monotonic()
-        changed=False
         for name,g in games.items():
             exe=g.get('exe')
             if not g.get('observe') or g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
             if (states.get(exe) is True or exe in closed) and not g.get('pending_backup'):
-                # One small journal write per run, also covers an app crash before close.
-                g['pending_backup']=True
-                changed=True
+                observed_pending.setdefault(name,(g,observed_owner))
             # Closing normally finds the durable pending flag already set.
             if exe in closed:retry_backup.pop(name,None)
-        if changed:save_settings()
+        if observed_pending:persist_observations()
         monitor_history(states)
         show_monitor()
-        if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
+        if observed_pending or zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
             return
         try: finished,version,failure,session,new_files=upload_outcomes.get_nowait()
         except queue.Empty:pass
@@ -4273,6 +4319,11 @@ def _window(cfg,marker):
         if zip_job:
             msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             return
+        if observed_pending:
+            persist_observations()
+            if observed_pending:
+                if not msg.askyesno('SavePhoenix',tr('No se pudo registrar el respaldo pendiente. Si salís ahora, podría perderse el aviso de cierre. ¿Salir de todas formas?'),default='no'):
+                    return
         if active and not msg.askyesno(tr('Juego abierto'),tr('Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?')): return
         if watcher and any(g.get('observe') for g in games.values()):
             answer=msg.askyesnocancel(tr('Detección en segundo plano'),tr('¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.'))

@@ -42,7 +42,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self):
+    def monitor_window(self,pending=True):
         import diagnostico
         try:
             root=tk.Tk()
@@ -73,7 +73,7 @@ class MainWindow(unittest.TestCase):
             (save/'level').write_text('1')
             key=str(exe)
             ProfileDB().save_games({'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
-                mode='manual',observe=True,pending_backup=True)})
+                mode='manual',observe=True,**({'pending_backup':True} if pending else {}))})
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -161,6 +161,100 @@ class MainWindow(unittest.TestCase):
             self.assertEqual(db.load_games(),changed)
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
             self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+
+    def test_first_observation_locked(self):
+        for closes in (False,True):
+            with self.subTest(closes=closes),self.monitor_window(pending=False) as window:
+                snapshot,backup,clock,tick,_,labels,key,cache,tmp=window
+                root=tk.Tk()
+                wait_history(root)
+                db=ProfileDB()
+                blocker=sqlite3.connect(db.path)
+                try:
+                    blocker.execute('BEGIN EXCLUSIVE')
+                    snapshot.return_value={key:True}
+                    start=time.perf_counter()
+                    pulse=[]
+                    root.after(50,lambda:pulse.append(time.perf_counter()-start))
+                    tick()
+                    while not pulse:root.update()
+                    print('first observation ms',round(pulse[0]*1000),flush=True)
+                    self.assertLess(pulse[0],.75)
+                    if closes:
+                        snapshot.return_value={key:False}
+                        with patch('vigilancia.time') as timer:
+                            timer.monotonic.return_value=1
+                            tick()
+                            timer.monotonic.return_value=10
+                            tick()
+                    backup.assert_not_called()
+                finally:blocker.close()
+                tick()
+                if not closes:
+                    self.assertTrue(ProfileDB().load_games()['PrivateGame']['pending_backup'])
+                    snapshot.return_value={key:False}
+                    with patch('vigilancia.time') as timer:
+                        timer.monotonic.return_value=10
+                        tick()
+                        timer.monotonic.return_value=18
+                        tick()
+                clock.monotonic.return_value+=31
+                tick()
+                backup.assert_called_once()
+                self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+                self.assertFalse(db.load_games()['PrivateGame'].get('pending_backup'))
+
+    def test_observation_cas_and_normal_close(self):
+        for changed in (False,True):
+            with self.subTest(changed=changed),self.monitor_window(pending=False) as window:
+                snapshot,backup,clock,tick,_,labels,key,cache,tmp=window
+                root=tk.Tk()
+                wait_history(root)
+                db=ProfileDB()
+                data=db.load_games()
+                data['Other']={'save':'untouched'}
+                if changed:data['PrivateGame']['save']=str(Path(tmp)/'other')
+                db.save_games(data)
+                blocker=sqlite3.connect(db.path)
+                try:
+                    blocker.execute('BEGIN EXCLUSIVE')
+                    snapshot.return_value={key:True}
+                    tick()
+                finally:blocker.close()
+                with patch('tkinter.messagebox.askyesno',return_value=False),patch('tkinter.messagebox.askyesnocancel',return_value=None):
+                    root.tk.call(root.protocol('WM_DELETE_WINDOW'))
+                actual=ProfileDB().load_games()
+                if not changed:data['PrivateGame']['pending_backup']=True
+                self.assertEqual(actual,data)
+                backup.assert_not_called()
+
+    def test_retry_inventory_under_lock(self):
+        with self.monitor_window() as window:
+            root=tk.Tk()
+            wait_history(root)
+            versions=next(w for w in descendants(root) if isinstance(w,tk.Listbox) and hasattr(w,'loading'))
+            buttons={w['text']:w for w in descendants(root) if isinstance(w,ttk.Button)}
+            retry=buttons['Reintentar lectura']
+            blocker=sqlite3.connect(ProfileDB().path)
+            try:
+                blocker.execute('BEGIN EXCLUSIVE')
+                with patch('tkinter.messagebox.showerror'):
+                    buttons['Respaldar ahora'].invoke()
+                    for _ in range(2):
+                        self.assertTrue(retry.winfo_manager())
+                        retry.invoke()
+                        root.update()
+                        self.assertFalse(versions.loading)
+                        self.assertTrue(retry.winfo_manager())
+                        self.assertTrue(buttons['Restaurar versión seleccionada'].instate(['disabled']))
+            finally:blocker.close()
+            retry.invoke()
+            wait_history(root)
+            self.assertFalse(retry.winfo_manager())
+            buttons['Respaldar ahora'].invoke()
+            wait_backup(root)
+            wait_history(root)
+            self.assertEqual(versions.size(),1)
 
     def test_exclusive_at_stable_close(self):
         with self.monitor_window() as (snapshot,backup,clock,tick,_,labels,key,cache,tmp):

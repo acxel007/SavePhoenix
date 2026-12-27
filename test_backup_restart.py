@@ -100,15 +100,36 @@ class Restart(unittest.TestCase):
                 self.assertEqual(after,self.archives(base))
                 self.assertEqual((base/'save'/'level').read_bytes(),b'new')
 
+    def test_new_progress_after_crash(self):
+        import zipfile
+        for phase in ('fail','stage','crash'):
+            with self.subTest(phase=phase),tempfile.TemporaryDirectory() as tmp:
+                base=Path(tmp)
+                self.launch(base,phase)
+                before=self.archives(base)
+                (base/'save'/'level').write_bytes(b'later')
+                head=self.launch(base,'retry')
+                after=self.archives(base)
+                self.assertEqual(len(after),3)
+                self.assertTrue(before.items()<=after.items())
+                for payload in (b'later',b'new',b'old'):
+                    path=base/'history'/head
+                    with zipfile.ZipFile(path) as z:self.assertEqual(z.read('data/level'),payload)
+                    head=Partidas.info(path)['parent']
+                self.assertIsNone(head)
+                for _ in range(2):
+                    self.launch(base,'retry')
+                    self.assertEqual(self.archives(base),after)
+                    self.assertEqual((base/'save'/'level').read_bytes(),b'later')
+
     def test_refuse_changed_context(self):
-        for case in ('account','progress','corrupt','ambiguous','missing','profile'):
+        for case in ('account','corrupt','ambiguous','missing','profile'):
             with self.subTest(case=case),tempfile.TemporaryDirectory() as tmp:
                 base=Path(tmp)
                 old=self.launch(base,'fail')
                 new=base/'history'/next(iter(set(self.archives(base))-{old}))
                 db=ProfileDB(base/'SavePhoenix'/'settings.sqlite3')
                 if case=='account':db.remember_account('other')
-                if case=='progress':(base/'save'/'level').write_bytes(b'later')
                 if case=='corrupt':new.write_bytes(b'invalid')
                 if case=='ambiguous':(new.parent/'PG-unknown.zip').write_bytes(new.read_bytes())
                 if case=='missing':new.rename(base/'elsewhere')

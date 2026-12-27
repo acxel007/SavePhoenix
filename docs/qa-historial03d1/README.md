@@ -85,6 +85,42 @@ archivos manualmente. El procedimiento no atribuye copias de versiones previas
 sin comprobante ni repara divergencias automáticamente. Un cambio permanente
 puede requerir revisión manual. La protección presupone una base local fiable.
 
+## Corrección 2 · Primera detección, relectura y progreso posterior
+
+Base `48d9f998fc463fd63979004f43e90821dca4c2ef`. En una pantalla aislada,
+con directorios temporales, ejecutar estas pruebas tanto en la rama como
+en un árbol de esa base con solo los dos archivos de prueba actualizados.
+
+```sh
+python -X faulthandler -m unittest -v \
+  test_main_window.MainWindow.test_first_observation_locked \
+  test_main_window.MainWindow.test_retry_inventory_under_lock \
+  test_backup_restart.Restart.test_new_progress_after_crash
+```
+
+| Prueba | Base | Corrección |
+|---|---|---|
+| Primera observación con otra conexión en `BEGIN EXCLUSIVE` | Pulso de 50 ms en 5008–5009 ms | 50–51 ms. Se reintenta al observar otra vez, incluso si ya cerró el proceso. |
+| Dos clics en Reintentar lectura durante el bloqueo | Carga sin solicitud activa | Termina cada intento, mantiene el botón y permite releer al desbloquear. |
+| Nivel 2 sin confirmar, nivel 3 activo | El reintento da error | Se confirma el 2 y se respalda el 3. Dos reintentos conservan los tres ZIP. |
+
+El monitor mantiene en memoria la intención durante el bloqueo. Una vez
+libre SQLite, compara el perfil y la cuenta antes de registrar el pendiente
+de ese juego. Al salir intenta persistirlo de nuevo. Si todavía no puede,
+avisa antes de permitir salir. Un cierre forzado mientras la base sigue
+bloqueada puede perder esa intención. En una prueba adicional con tres
+procesos Tk consecutivos se liberó el bloqueo justo antes de pulsar X,
+se retomó el pendiente al reiniciar y se comprobó que el segundo reinicio
+mantuvo una sola copia.
+
+El comprobante permite confirmar el nivel 2 aunque se haya seguido jugando.
+Se verifican sus bytes, índice y archivos internos sin extraerlos sobre la
+partida. Si el contenido activo es diferente, la misma operación lanza el
+respaldo del nivel 3 con el 2 como padre. No hay restauración implícita.
+En caso de duda sobre la identidad o integridad se detiene el reintento.
+Conservar copias separadas de la partida y del historial, volver al perfil,
+cuenta y ubicaciones originales y solicitar revisión si persiste el problema.
+
 ## Regresión
 
 `python -X faulthandler -m unittest -v test_main_window test_external_ui test_external_backup`

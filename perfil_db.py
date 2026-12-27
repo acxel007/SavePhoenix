@@ -149,6 +149,17 @@ class ProfileDB:
             conn.execute('BEGIN')
             return self._backup_context(conn, name)
 
+    def mark_observed(self, name, expected, owner, defaults):
+        """Mark only the observed profile, without waiting for a competing writer."""
+        with self._connect(timeout=0) as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            current, account = self._backup_context(conn, name)
+            if account != owner or (current != expected and {**defaults, **current} != expected):
+                raise PermissionError()
+            current['pending_backup'] = True
+            conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
+                         (json.dumps(current, ensure_ascii=False, allow_nan=False), self.device, name))
+
     def _receipt(self, conn, name, cache):
         rows = conn.execute('SELECT name,cache,receipt FROM backup_receipts '
                             'WHERE device_id=? AND (name=? OR cache=?)',
