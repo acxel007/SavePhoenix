@@ -1310,6 +1310,7 @@ def _window(cfg,marker):
     details=label('',bar=ui.settings)
     ready={}
     notices={}
+    library_swap=False
     deferred_refresh=False
     auto=tk.BooleanVar()
     on_exit=tk.BooleanVar(value=True)
@@ -2428,9 +2429,16 @@ def _window(cfg,marker):
             note.config(text=tr('Verificando respaldos…'))
             snapshot=deepcopy(games)
             completed=[]
+            durable=None
             def guard():
+                nonlocal durable
                 identity()
                 stored=db.load_games()
+                if durable is None:
+                    # Keep the actual persisted fields separate from UI defaults.
+                    durable=deepcopy(stored)
+                elif stored!=durable:
+                    raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
                 for key,profile in stored.items():
                     profile.setdefault('device',alias)
                     profile.setdefault('game_key',digest(key.strip().casefold().encode()))
@@ -2458,7 +2466,7 @@ def _window(cfg,marker):
                     result.append(review)
                 return result
             def advance(result):
-                nonlocal examining
+                nonlocal examining,library_swap
                 if isinstance(result,Exception):return stop(result)
                 i=len(completed)
                 if i==len(chosen):
@@ -2475,24 +2483,40 @@ def _window(cfg,marker):
                     reload_library(progress())
                     return
                 def finish(value):
-                    nonlocal deferred_refresh
-                    if isinstance(value,Exception):return stop(value)
-                    profile,_=value
+                    nonlocal deferred_refresh,library_swap
+                    if isinstance(value,Exception):
+                        library_swap=False
+                        return stop(value)
+                    profile,prior=value
+                    try:
+                        guard()
+                        durable[name]=db.commit_library_restore(owner,folder,durable,name,version,profile['base'],not new)
+                    except Exception:
+                        # The filesystem commit cannot be undone by writing a stale model.
+                        # Keep the modal lock until exit, then reload durable profiles on restart.
+                        done('error')
+                        reset_list()
+                        ready.clear()
+                        text=name+' · '+tr('Aplicado, pero no se pudo guardar el perfil.')
+                        if prior:text+='\n'+tr('Carpeta anterior en ')+str(prior)
+                        text+='\n'+tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
+                        note.config(text=text)
+                        pane.protocol('WM_DELETE_WINDOW',root.destroy)
+                        pane.bind('<Escape>',lambda event:root.destroy())
+                        ttk.Button(bar,text=tr('Cerrar'),command=root.destroy).pack(side='right')
+                        return
+                    library_swap=False
                     deferred_refresh=True
                     ready.pop(name,None)
                     games[name].update(base=profile['base'],id=version)
                     if new:games[name].pop('manual_restore',None)
                     else:games[name]['manual_restore']=True
                     snapshot[name]=deepcopy(games[name])
-                    try:save_settings()
-                    except Exception:
-                        done('error')
-                        retry_only(progress()+name+' · '+tr('Aplicado, pero no se pudo guardar el perfil.'))
-                        return
                     restored[name]=version_date(version)
                     completed.append(name)
                     advance(result)
                 note.config(text=tr('Restaurando…')+' '+name)
+                library_swap=True
                 library_job(lambda:restore_library_version(snapshot,item,session,guard,name,version,review),finish)
             library_job(reviews,advance)
             return 'pending'
@@ -3535,7 +3559,7 @@ def _window(cfg,marker):
     def watch_tick():
         nonlocal monitor_timer,monitor_failed
         try:
-            if touring:return
+            if touring or library_swap:return
             monitor_frame_tick()
         except Exception:
             if not monitor_failed:diagnostico.record('error_monitor')

@@ -3990,5 +3990,13 @@
     "de": "Übernommen",
     "zh-CN": "已应用",
     "ja": "適用済み"
+  },
+  "Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.": {
+    "en": "Batch stopped. Close and reopen SavePhoenix to review your profiles.",
+    "pt": "Lote interrompido. Feche e reabra o SavePhoenix para conferir os perfis.",
+    "fr": "Restauration interrompue. Fermez et rouvrez SavePhoenix pour vérifier les profils.",
+    "de": "Vorgang gestoppt. Schließe SavePhoenix und öffne es erneut, um die Profile zu prüfen.",
+    "zh-CN": "批量恢复已停止。请关闭并重新打开 SavePhoenix 以检查配置。",
+    "ja": "一括復元を停止しました。SavePhoenix を閉じて再起動し、プロフィールを確認してください。"
   }
 }

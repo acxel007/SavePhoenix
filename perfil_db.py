@@ -129,6 +129,39 @@ class ProfileDB:
             conn.execute('BEGIN IMMEDIATE')
             self._write_games(conn, games)
 
+    def commit_library_restore(self, account, folder, expected, name, version, base, manual):
+        """Compare the raw durable snapshot under the same write lock as the update."""
+        with self._connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            identity = conn.execute(
+                'SELECT s.last_account,r.folder_id,r.name FROM settings s '
+                'JOIN drive_roots r ON r.account_id=s.last_account '
+                'WHERE s.device_id=? AND NOT EXISTS (SELECT 1 FROM drive_roots other '
+                'WHERE other.folder_id=r.folder_id AND other.account_id<>s.last_account)',
+                (self.device,)).fetchone()
+            if identity != (account, folder['id'], folder['name']):
+                raise PermissionError()
+            rows = conn.execute('SELECT name,account_id,profile FROM games WHERE device_id=? ORDER BY position',
+                                (self.device,)).fetchall()
+            if [row[0] for row in rows] != list(expected):
+                raise PermissionError()
+            for key, owner, raw in rows:
+                if owner != expected[key].get('account') or json.loads(raw) != expected[key]:
+                    raise PermissionError()
+            updated = dict(expected[name])
+            if updated.get('account') != account or updated.get('drive_root') != folder['id']:
+                raise PermissionError()
+            updated.update(id=version, base=base)
+            if manual:
+                updated['manual_restore'] = True
+            else:
+                updated.pop('manual_restore', None)
+            result = conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=? AND account_id=?',
+                                  (json.dumps(updated, ensure_ascii=False, allow_nan=False), self.device, name, account))
+            if result.rowcount != 1:
+                raise PermissionError()
+        return updated
+
     def complete_drive_link(self, name, expected, missing):
         """Only extend the unchanged profile; never recreate a removed game."""
         if not missing or not missing.keys() <= {'drive_folder','game_id'} or missing.keys() & expected.keys():

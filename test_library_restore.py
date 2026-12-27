@@ -854,6 +854,120 @@ class LibraryRestore(unittest.TestCase):
             self.assertEqual([slot.read_text(),extra.read_text()],['first','first'])
             self.assertFalse(marker.exists())
 
+    def test_library_commit_locked_and_scoped(self):
+        import sqlite3
+        from contextlib import contextmanager
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','chosen','Demo')
+        db.save_games(self.games)
+        expected=db.load_games()
+        args=('A',db.root_for('A'),expected,'A','version',{'slot':'hash'},True)
+        other=ProfileDB()
+        # A second connection wins after the caller's guard but before BEGIN.
+        other.save_games(dict(expected,B=dict(expected['B'],save='different')))
+        with self.assertRaises(PermissionError):db.commit_library_restore(*args)
+        self.assertEqual(other.load_games()['B']['save'],'different')
+        other.save_games(expected)
+        other.remember_account('B')
+        with self.assertRaises(PermissionError):db.commit_library_restore(*args)
+        other.remember_account('A')
+        other.save_root('A','other','Demo')
+        with self.assertRaises(PermissionError):db.commit_library_restore(*args)
+        other.save_root('A','chosen','Demo')
+        connect=db._connect
+        attempts=[]
+        def contender(sql):
+            if sql.startswith('UPDATE games'):
+                conn=sqlite3.connect(db.path,timeout=0)
+                try:conn.execute('BEGIN IMMEDIATE')
+                except sqlite3.OperationalError as exc:attempts.append(exc.sqlite_errorcode)
+                finally:conn.close()
+        @contextmanager
+        def racing():
+            with connect() as conn:
+                conn.set_trace_callback(contender)
+                yield conn
+        with patch.object(db,'_connect',racing):
+            updated=db.commit_library_restore(*args)
+        self.assertEqual(attempts,[sqlite3.SQLITE_BUSY])
+        self.assertEqual(updated,dict(expected['A'],id='version',base={'slot':'hash'},manual_restore=True))
+        self.assertEqual(other.load_games(),dict(expected,A=updated))
+        with self.assertRaises(PermissionError):db.commit_library_restore(*args)
+
+    def test_callback_path_race(self):
+        self.callback_race('path')
+
+    def test_callback_account_race(self):
+        self.callback_race('account')
+
+    def callback_race(self,change):
+        from test_main_window import descendants
+        import gc
+        try:root=tk.Tk()
+        except tk.TclError as exc:self.skipTest(str(exc))
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        g,slot,first=self.cached_versions()
+        slot.write_text('local')
+        db=ProfileDB()
+        db.save_games(self.games)
+        db.save_root('A','chosen','Demo')
+        db.remember_account('A')
+        db.library_seen('A',mark=True)
+        applied=[]
+        durable=[]
+        real=app.restore_library_version
+        def intercept(*args):
+            result=real(*args)
+            applied.append(args[4])
+            if len(applied)==1:
+                other=ProfileDB()
+                profiles=other.load_games()
+                if change=='path':
+                    profiles['B']['save']=str(Path.home()/'new-target')
+                    other.save_games(profiles)
+                else:other.remember_account('B')
+                durable.append(profiles)
+            return result
+        def button(title):
+            return next((w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']==title),None)
+        def wait(check):
+            deadline=time.monotonic()+8
+            while time.monotonic()<deadline:
+                root.update()
+                if check():return
+                time.sleep(.01)
+            self.fail('Timed out')
+        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+              patch('nube.credentials_path',return_value=Path(__file__)),
+              patch('nube.connect',return_value=self.conn),
+              patch.object(messagebox,'askyesno',return_value=True) as ask,
+              patch.object(app,'restore_library_version',side_effect=intercept),
+              patch.object(app,'monitor_supported',return_value=False),
+              patch('first_use.pending',return_value=(False,False))):
+            app.main()
+            wait(lambda:any(isinstance(w,ttk.Label) and 'Google Drive conectado.' in w['text'] for w in descendants(root)))
+            button('Biblioteca de Drive').invoke()
+            wait(lambda:button('Restaurar seleccionados'))
+            pane=root.grab_current()
+            boxes=[w for w in descendants(pane) if isinstance(w,ttk.Checkbutton)]
+            for box in boxes[:2]:box.invoke()
+            button('Restaurar seleccionados').invoke()
+            def failed():
+                return any(isinstance(w,ttk.Label) and 'no se pudo guardar el perfil' in w['text'] for w in descendants(pane))
+            wait(lambda:failed() or len(applied)>1 or button('Reintentar').winfo_ismapped())
+            self.assertEqual(db.load_games(),durable[0])
+            self.assertEqual(db.last_account(),'B' if change=='account' else 'A')
+            self.assertEqual(applied,['A'])
+            self.assertTrue(failed())
+            self.assertEqual(ask.call_count,1)
+            self.assertEqual(slot.read_text(),'latest')
+            self.assertFalse((Path(self.games['B']['save'])/'slot').exists())
+            self.assertFalse((Path.home()/'new-target').exists())
+            self.assertTrue(any(app.info(p)['files']=={'slot':app.digest(b'local')}
+                                for p in Path(g['cloud']).glob('Previa-*/*.zip')))
+
     def test_cached_manual_tk(self):
         from test_main_window import descendants
         import gc
@@ -985,15 +1099,15 @@ class LibraryRestore(unittest.TestCase):
                 self.assertTrue(any(app.info(p)['files']=={'slot':app.digest(before.encode())}
                                     for p in Path(g['cloud']).glob('Previa-*/*.zip')))
             select()
-            with patch.object(ProfileDB,'save_games',side_effect=OSError),patch.object(messagebox,'askyesno',return_value=True):
+            with patch.object(ProfileDB,'commit_library_restore',side_effect=OSError),patch.object(messagebox,'askyesno',return_value=True):
                 button(action).invoke()
-                wait(lambda:button('Reintentar').winfo_ismapped())
+                wait(lambda:button('Cerrar') and button('Cerrar').winfo_ismapped())
                 self.assertTrue(any(isinstance(w,ttk.Label) and 'no se pudo guardar el perfil' in w['text']
                                     for w in descendants(pane)))
                 self.assertIsNone(button(action))
                 self.assertEqual(db.load_games()[name]['id'],first)
             old.assert_not_called()
-            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
+            self.assertFalse(button('Reintentar').winfo_ismapped())
             error.assert_not_called()
         self.assertEqual(original,{p.name:p.read_bytes() for p in app.history(g)})
         self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in self.conn[0].calls))
