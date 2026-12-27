@@ -29,6 +29,53 @@ class RestoreSafety(unittest.TestCase):
         backup(self.profile)
         self.level2 = self.copies / self.profile['id']
 
+    def test_alternate_after_guard(self):
+        self.alternate_after_guard(False)
+
+    def test_alternate_after_precommit(self):
+        self.alternate_after_guard(True)
+
+    def alternate_after_guard(self,reviewed):
+        from ubicaciones import journal, roots
+        alt=journal(roots(self.profile))
+        raw=json.dumps(dict(token='a'*16,present=[True]))
+        before=self.profile.copy()
+        calls=[]
+        def guard():
+            calls.append(1)
+            if len(calls)==2:alt.write_text(raw)
+        with self.assertRaises(ValueError):
+            restore(self.profile,self.level1,manual=True,require_closed=guard,
+                    precommit=(lambda:None) if reviewed else None)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(self.profile,before)
+        self.assertEqual(self.slot.read_bytes(),b'Level 2')
+        self.assertFalse(restore_marker(self.save).exists())
+        self.assertEqual(alt.read_text(),raw)
+
+    def test_alternate_between_moves(self):
+        from ubicaciones import journal, roots
+        alt=journal(roots(self.profile))
+        before=self.profile.copy()
+        rename=Path.rename
+        moved=[]
+        def inject(src,dst):
+            rename(src,dst)
+            if src==self.save:
+                moved.append(dst)
+                alt.write_text(json.dumps(dict(token='a'*16,present=[True])))
+        with patch.object(Path,'rename',inject),self.assertRaises(ValueError):
+            restore(self.profile,self.level1,manual=True)
+        self.assertEqual(self.profile,before)
+        self.assertFalse(self.save.exists())
+        self.assertEqual((moved[0]/self.slot.name).read_bytes(),b'Level 2')
+        self.assertTrue(alt.exists())
+        self.assertTrue(restore_marker(self.save).exists())
+        with self.assertRaises(ValueError):recovery_plan(self.profile)
+        alt.unlink()
+        recover_pending(self.profile,recovery_plan(self.profile),lambda:None)
+        self.assertEqual(self.slot.read_bytes(),b'Level 2')
+
     def test_marker_during_backup(self):
         before=self.profile.copy()
         self.slot.write_bytes(b'new')

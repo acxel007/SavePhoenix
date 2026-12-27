@@ -206,17 +206,20 @@ def recovery_moves(items, *, suffix=None):
     return token, moves
 
 
-def recover_set(items):
+def recover_set(items, check_record=None):
     marker = journal(items)
     if _entry(marker) is None:
         return
+    if check_record: check_record()
     _, moves = recovery_moves(items)
     for source, dest in moves:
+        if check_record: check_record()
         source.rename(dest)
+    if check_record: check_record()
     marker.unlink()
 
 
-def _publish_journal(marker, token, present):
+def _publish_journal(marker, token, present, record=None):
     tmp = marker.with_suffix('.' + token)
     created = None
     try:
@@ -225,6 +228,8 @@ def _publish_journal(marker, token, present):
             json.dump(dict(token=token, present=present), stream)
             stream.flush()
             os.fsync(stream.fileno())
+        if record:
+            record.prepare(tmp, created, marker, dict(token=token, present=present))
         if _entry(marker) is not None:
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         tmp.rename(marker)
@@ -265,7 +270,7 @@ class ReviewedSwap:
         self.guard = guard
         self.paths = {}
         self.changed = set()
-        self.marker = None
+        self.check_record = None
         for (dest, kind), (stage, _), previous_path in zip(items, stages, old):
             if _entry(previous_path) is not None:
                 raise FileExistsError()
@@ -286,23 +291,18 @@ class ReviewedSwap:
         contents = fingerprints([(path, kind)]) if pin[-1] is not None else None
         return kind, pin, contents
 
-    def published(self, marker, expected):
-        self.marker = marker
-        self.record = self.state(marker, 'file')
-        if hash_file(marker) != hashlib.sha256(json.dumps(expected).encode()).hexdigest():
-            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
-
     def check(self, *, rollback=False):
         if not rollback:
             self.guard()
-        if self.marker and self.state(self.marker, 'file') != self.record:
-            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         for path, expected in self.paths.items():
             kind, pin, _ = expected
             if rollback and path not in self.changed and pin[-1] is not None:
                 continue
             if self.state(path, kind) != expected:
                 raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
+
+        if self.check_record:
+            self.check_record()
 
     def move(self, source, dest):
         self.check()
@@ -316,7 +316,7 @@ class ReviewedSwap:
         self.changed.update((source, dest))
 
 
-def restore_set(items, archive, files, before, guard, *, precommit=None):
+def restore_set(items, archive, files, before, guard, *, record, precommit=None):
     """Stage on each destination volume, then journal one reversible transaction."""
     stages = []
     pins = {}
@@ -371,9 +371,11 @@ def restore_set(items, archive, files, before, guard, *, precommit=None):
         present = [_entry(p) is not None for p, _ in items]
         if any(_entry(previous(p, token)) is not None for p, _ in items):
             raise FileExistsError()
-        _publish_journal(marker, token, present)
+        record.clear()
+        _publish_journal(marker, token, present, record)
+        record.check()
         if swap:
-            swap.published(marker, dict(token=token, present=present))
+            swap.check_record = record.check
         try:
             for (p, _), (stage, _), exists in zip(items, stages, present):
                 if swap:
@@ -385,16 +387,20 @@ def restore_set(items, archive, files, before, guard, *, precommit=None):
                     if guard:
                         guard()
                     if exists:
+                        record.check()
                         p.rename(previous(p, token))
                     if stage.exists():
+                        record.check()
                         stage.rename(p)
             if swap:
                 swap.check()
+            else:
+                record.check()
             marker.unlink()
         except Exception:
             if swap:
                 swap.check(rollback=True)
-            recover_set(items)
+            recover_set(items, record.check)
             raise
         return next((previous(p, token) for (p, _), exists in zip(items, present) if exists),
                     items[0][0].parent)

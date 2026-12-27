@@ -34,23 +34,30 @@ def fsync_directory(p):
         except OSError:
             pass
 
-def write_restore_marker(s,old):
+def write_restore_marker(s,old,record=None):
     marker=restore_marker(s)
     fd,name=tempfile.mkstemp(prefix='.savephoenix-journal-',dir=s.parent)
     tmp=Path(name)
+    created=None
     try:
         with os.fdopen(fd,'w',encoding='utf-8') as f:
+            created=os.fstat(f.fileno())
             json.dump({'previous':old.name},f)
             f.flush()
             os.fsync(f.fileno())
+        if record:record.prepare(tmp,created,marker,dict(previous=old.name))
         # Never silently replace an outstanding record.
         if os.path.lexists(marker):
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
-        tmp.replace(marker)
+        tmp.rename(marker)
         fsync_directory(s.parent)
         return marker
     finally:
-        tmp.unlink(missing_ok=True)
+        if created is not None:
+            try:
+                if os.path.samestat(created,tmp.lstat()):tmp.unlink()
+            except FileNotFoundError:
+                pass
 
 def previous_directory(s,marker):
     check(marker)
@@ -65,9 +72,9 @@ def previous_directory(s,marker):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')) from exc
     return s.with_name(name)
 
-def recover_interrupted_restore(s):
+def recover_interrupted_restore(s,check_record):
     marker=restore_marker(s)
-    if not os.path.lexists(marker): return False
+    check_record()
     old=previous_directory(s,marker)
     if not os.path.lexists(s):
         if not os.path.lexists(old):
@@ -76,8 +83,10 @@ def recover_interrupted_restore(s):
         if not old.is_dir():
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         # Restore the known previous directory; do not promote an incomplete staging directory.
+        check_record()
         old.rename(s)
         fsync_directory(s.parent)
+        check_record()
         marker.unlink()
         return True
     check(s)
@@ -85,6 +94,7 @@ def recover_interrupted_restore(s):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
     # The first rename never happened, or the replacement already completed.
     # Keep an existing save and any previous copy exactly as they are.
+    check_record()
     marker.unlink()
     return False
 
@@ -108,6 +118,29 @@ def recovery_pending(g):
 def require_clear(g):
     if recovery_pending(g):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
+
+class RestoreRecord:
+    """Bind a transaction to its staged record, including legacy journal aliases."""
+    def __init__(self,g):
+        self.profile=g
+
+    def clear(self):
+        require_clear(self.profile)
+
+    def prepare(self,tmp,created,marker,data):
+        self.marker=marker
+        self.pin=physical_path(tmp)
+        self.payload=json.dumps(data).encode()
+        if not os.path.samestat(created,tmp.lstat()):
+            raise ValueError(tr('Falló la verificación.'))
+        self.clear()
+
+    def check(self):
+        marker=self.marker
+        if (set(recovery_records(self.profile))!={marker} or physical_path(marker)!=self.pin
+                or marker.stat().st_nlink!=1 or marker.stat().st_size!=len(self.payload)
+                or marker.read_bytes()!=self.payload):
+            raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
 
 def recovery_plan(g,others=(),*,suffix=None):
     """Inspect the record and pin the affected paths without replaying it."""
@@ -993,6 +1026,8 @@ def import_existing(g,source,applying,others,guard,snapshot):
 
 def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
     if require_closed: require_closed()
+    require_clear(g)
+    record=RestoreRecord(g)
     if precommit:
         # Never recover a newly appeared journal during a reviewed operation.
         s=Path(g['save'])
@@ -1006,7 +1041,7 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
     with zipfile.ZipFile(p) as archive:
         files=verified_index(g,archive)['files']
         if layout(g)!=['/']:
-            old=restore_set(roots(g),archive,files,before,require_closed,precommit=precommit)
+            old=restore_set(roots(g),archive,files,before,require_closed,record=record,precommit=precommit)
             g.update(base=files,id=p.name)
             if manual:g['manual_restore']=True
             else:g.pop('manual_restore',None)
@@ -1035,20 +1070,24 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None):
             precommit()
             swap.check()
         elif require_closed:require_closed()
-        marker=write_restore_marker(s,old)
-        if swap:swap.published(marker,dict(previous=old.name))
+        record.clear()
+        marker=write_restore_marker(s,old,record)
+        record.check()
+        if swap:swap.check_record=record.check
         try:
             move=swap.move if swap else Path.rename
             move(s,old)
             fsync_directory(s.parent)
+            if not swap:record.check()
             move(stage,s)
             fsync_directory(s.parent)
             if swap:swap.check()
+            else:record.check()
         except Exception:
             # Once published, leave an unverified destination and journal untouched.
             if swap and stage in swap.changed:raise
             if swap:swap.check(rollback=True)
-            recover_interrupted_restore(s)
+            recover_interrupted_restore(s,record.check)
             raise
         marker.unlink()
         g.update(base=files,id=p.name)

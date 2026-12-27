@@ -201,6 +201,62 @@ class Locations(unittest.TestCase):
         self.assertFalse(tmp.exists())
         self.check('B')
 
+    def test_alternate_before_publish(self):
+        self.alternate_before_publish(False,False)
+
+    def test_alternate_before_precommit(self):
+        self.alternate_before_publish(False,True)
+
+    def test_legacy_before_publish(self):
+        self.alternate_before_publish(True,False)
+
+    def test_legacy_before_precommit(self):
+        self.alternate_before_publish(True,True)
+
+    def alternate_before_publish(self,legacy,reviewed):
+        g=dict(self.g)
+        if legacy:
+            g['locations']=[dict(row,label=label) for row,label in zip(g['locations'],('z','a'))]
+            self.write('A')
+            app.backup(g)
+            self.write('B')
+        alt=journal([(self.save,'folder'),(self.slot,'file')]) if legacy else app.restore_marker(self.save)
+        self.assertNotEqual(alt,journal(roots(g)))
+        raw=json.dumps(dict(token='b'*16,present=[True,True]) if legacy
+                       else dict(previous='game.previa-12345678'))
+        before=g.copy()
+        calls=[]
+        def guard():
+            calls.append(1)
+            if len(calls)==2:alt.write_text(raw)
+        with self.assertRaises(ValueError):
+            app.restore(g,self.cloud/g['id'],manual=True,require_closed=guard,
+                        precommit=(lambda:None) if reviewed else None)
+        self.assertEqual(alt.read_text(),raw)
+        self.assertFalse(journal(roots(g)).exists())
+        self.assertEqual(g,before)
+        self.check('B')
+
+    def test_replaced_journal_between_moves(self):
+        marker=journal(roots(self.g))
+        before=self.g.copy()
+        rename=Path.rename
+        saved=self.home/'original-record'
+        moved=[]
+        def inject(src,dst):
+            rename(src,dst)
+            if src==self.save:
+                moved.append(dst)
+                rename(marker,saved)
+                marker.write_bytes(saved.read_bytes())
+        with patch.object(Path,'rename',inject),self.assertRaises(ValueError):
+            app.restore(self.g,self.first,manual=True)
+        self.assertEqual(self.g,before)
+        self.assertEqual(marker.read_bytes(),saved.read_bytes())
+        self.assertFalse(self.save.exists())
+        self.assertEqual((moved[0]/'game.bin').read_text(),'B')
+        self.assertEqual(self.slot.read_text(),'B')
+
     def test_slots_and_trial(self):
         self.assertEqual('Legion', app.info(self.first)['device'])
         self.assertNotIn(str(self.home), str(app.info(self.first)))
