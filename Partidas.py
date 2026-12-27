@@ -245,6 +245,7 @@ def clear_guard(g,external):
 
 def backup(g, merge=None, guard=None):
     s,b=paths(g)
+    before_publish=getattr(guard,'before_publish',None)
     guard=clear_guard(g,guard)
     guard()
     parent=g.get('id')
@@ -261,9 +262,9 @@ def backup(g, merge=None, guard=None):
     if merge is None and files==g.get('base') and any(p.name==g.get('id') and info(p).get('layout',['/'])==layout(g) for p in history(g)):
         guard()
         return False
-    return write_snapshot(g,b,sources,files,parent,merge,guard)
+    return write_snapshot(g,b,sources,files,parent,merge,guard,before_publish)
 
-def write_snapshot(g,b,sources,files,parent,merge,guard):
+def write_snapshot(g,b,sources,files,parent,merge,guard,before_publish=None):
     stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
     target=b/('PG-'+stamp+'-'+uuid.uuid4().hex[:10]+'.zip')
     tmp=target.with_suffix('.partial')
@@ -290,6 +291,7 @@ def write_snapshot(g,b,sources,files,parent,merge,guard):
                 raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
         with tmp.open('rb+') as stream: os.fsync(stream.fileno())
         if guard:guard()
+        if before_publish:before_publish()
         tmp.rename(target)
         require_clear(g)
         g.update(base=files,id=target.name)
@@ -3398,7 +3400,118 @@ def _window(cfg,marker):
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version,metrics,profiles=games.values())
-    def save(closing=False,done=metricas.noop):
+    # Only retain an uncommitted, verified snapshot for an unchanged retry.
+    uncommitted={}
+    interrupted_backup=None
+    def local_backup(name,profile,done=metricas.noop,*,automatic=False,closing=False,offline=False):
+        nonlocal zip_job,interrupted_backup
+        from copy import deepcopy
+        if zip_job or login_job or upload_job is not None or active:
+            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        expected=deepcopy(profile)
+        session,selected=connection,pick.get()
+        interrupted=threading.Event()
+        exes=tuple(observed())
+        def failed(exc):
+            done('error')
+            if automatic:
+                if name not in failed_backups:
+                    diagnostico.record('error_respaldo_automatico')
+                    failed_backups.add(name)
+                retry_backup[name]=time.monotonic()+30
+                status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
+            else:
+                text=str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')
+                status.config(text=text)
+                msg.showerror('SavePhoenix',text,parent=root)
+        def guard():
+            if (closed or active or interrupted.is_set() or connection is not session or games.get(name) is not profile
+                    or profile!=expected):
+                raise PermissionError()
+            guard_processes(exes)
+            require_clear(expected)
+        def durable():
+            if db.backup_context(name)!=(stored,owner):
+                raise PermissionError()
+        def validate():
+            durable()
+            if any(physical_path(p)!=identity for p,identity in pins.items()):
+                raise PermissionError()
+            guard()
+        def prepare():
+            validate()
+            if closing:backup_on_close(work,guard)
+            else:backup(work,guard=guard)
+            if offline and 'account' in work:work['pending_upload']=True
+            work.pop('pending_backup',None)
+            validate()
+            path=Path(work['cloud'])/work['id']
+            check(path)
+            return path.stat()
+        def finish(value):
+            nonlocal zip_job,interrupted_backup
+            try:
+                if isinstance(value,Exception):raise value
+                if pick.get()!=selected:raise PermissionError()
+                path=Path(work['cloud'])/work['id']
+                check(path)
+                if not _same_archive(value,path.stat()):raise PermissionError()
+                validate()
+                try:
+                    db.save_games({name:work},backup_expected=(name,stored,owner))
+                except (sqlite3.Error,OSError):
+                    if work.get('id')!=expected.get('id'):
+                        uncommitted[name]=(expected,work,owner,pins,value)
+                    raise
+                profile.clear()
+                profile.update(work)
+            except Exception as exc:
+                failed(exc)
+            else:
+                uncommitted.pop(name,None)
+                retry_upload.pop(name,None)
+                failed_backups.discard(name)
+                done('ok')
+                if automatic:text=tr('Respaldo automático listo: {name}').format(name=name)
+                elif offline:text=tr('Respaldo local listo. Sincronizá cuando vuelva Google Drive.')
+                elif work.get('pending_upload'):text=tr('Copia local verificada · sincronización pendiente')
+                else:text=tr('Copia local verificada o sin cambios. ')
+                status.config(text=text)
+            finally:
+                interrupted_backup=None
+                zip_job=False
+                for w,state in states:w.config(state=state)
+                refresh()
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        zip_job=True
+        interrupted_backup=interrupted
+        try:
+            for w,_ in states:w.config(state='disabled')
+            stored,owner=db.backup_context(name)
+            normalized=dict(stored)
+            normalized.setdefault('device',alias)
+            normalized.setdefault('game_key',digest(name.strip().casefold().encode()))
+            if stored!=expected and normalized!=expected:raise PermissionError()
+            paths_to_check=[p for p,_ in roots(expected)]+[Path(expected['cloud'])]
+            if expected.get('exe'):paths_to_check.append(Path(expected['exe']))
+            pins={p:physical_path(p) for p in paths_to_check}
+            work=deepcopy(expected)
+            retry=uncommitted.get(name)
+            if retry and (retry[0],retry[2],retry[3])==(expected,owner,pins):
+                previous=Path(expected['cloud'])/retry[1]['id']
+                try:
+                    check(previous)
+                    if not _same_archive(retry[4],previous.stat()):raise PermissionError()
+                except (ValueError,OSError):
+                    uncommitted.pop(name,None)
+                    raise
+                work=deepcopy(retry[1])
+            guard.before_publish=validate
+            status.config(text=tr('Respaldando…')+' · '+name)
+            background(prepare,finish)
+        except Exception as exc:finish(exc)
+        return 'pending'
+    def save(closing=False,done=metricas.noop,offline=False):
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
             return 'error'
@@ -3409,15 +3522,8 @@ def _window(cfg,marker):
             if not msg.askokcancel(tr('Respaldar ahora'),tr('Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.')):
                 return 'cancel'
             enabled(g)
-        if closing:backup_on_close(g,guard_idle)
-        else:backup(g,guard=guard_idle)
-        require_clear(g)
-        g.pop('pending_backup',None)
-        retry_upload.pop(pick.get(),None)
-        save_settings()
-        status.config(text=tr('Copia local verificada · sincronización pendiente') if g.get('pending_upload')
-                      else tr('Copia local verificada o sin cambios. '))
-        return 'ok'
+        if game() is not g:return 'cancel'
+        return local_backup(pick.get(),g,done,closing=closing,offline=offline)
     def configure_external():
         nonlocal zip_job
         g=game()
@@ -3672,12 +3778,8 @@ def _window(cfg,marker):
                     run(lambda:None)
                 elif g.get('trial'):run(lambda:None)
                 elif g.get('on_exit',True) and mode=='offline':
-                    def save_offline():
-                        backup_on_close(g,guard_idle)
-                        if 'account' in g:g['pending_upload']=True
-                        status.config(text=tr('Respaldo local listo. Sincronizá cuando vuelva Google Drive.'))
-                    run(save_offline)
-                elif g.get('on_exit',True): run(lambda:save(closing=True))
+                    run(lambda:save(closing=True,offline=True),standalone=True)
+                elif g.get('on_exit',True): run(lambda:save(closing=True),standalone=True)
                 else:
                     status.config(text=tr('Juego cerrado. Respaldo manual seleccionado.'))
                     run(lambda:None)
@@ -3723,7 +3825,7 @@ def _window(cfg,marker):
     monitor_note=label('',bar=ui.banner)
     monitor_note.config(foreground=arcade.GOLD,wraplength=620)
     bar=line()
-    backup_btn=button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton')
+    backup_btn=button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton',standalone=True)
     sync_btn=button('Sincronizar y actualizar historial',measured('sync',lambda done:sync()),bar,pack=False)
     game_only.append(sync_btn)
     def show_paths():
@@ -3971,6 +4073,7 @@ def _window(cfg,marker):
         try:
             states=vigilancia.snapshot(exes) if exes else {}
         except Exception:
+            if interrupted_backup is not None:interrupted_backup.set()
             # A missed sample breaks the confirmed quiet interval.
             monitor_states.clear()
             monitor_states.update(dict.fromkeys(exes))
@@ -3980,6 +4083,8 @@ def _window(cfg,marker):
             raise
         monitor_states.clear()
         monitor_states.update(states)
+        if interrupted_backup is not None and any(states.get(p) is not False for p in exes):
+            interrupted_backup.set()
         closed=set(watcher.update(states))
         now=time.monotonic()
         changed=False
@@ -4033,25 +4138,9 @@ def _window(cfg,marker):
             if g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
             exe=g.get('exe')
             if g.get('pending_backup') and g.get('observe') and states.get(exe) is False and now>=retry_backup.get(name,0):
-                try:
-                    guard_closed(g)
-                    backup_on_close(g,guard_idle)
-                    require_clear(g)
-                    g.pop('pending_backup',None)
-                    save_settings()
-                except (OSError,sqlite3.DatabaseError,ValueError,RuntimeError,zipfile.BadZipFile):
-                    # Keep the verified id/base so an unchanged retry reuses the ZIP.
-                    g['pending_backup']=True
-                    if name not in failed_backups:
-                        diagnostico.record('error_respaldo_automatico')
-                        failed_backups.add(name)
-                    retry_backup[name]=now+30
-                    status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
-                else:
-                    retry_upload.pop(name,None)
-                    failed_backups.discard(name)
-                    status.config(text=tr('Respaldo automático listo: {name}').format(name=name))
-                    if pick.get()==name:refresh()
+                if not login_job and upload_job is None and root.grab_current() is None:
+                    local_backup(name,g,automatic=True,closing=True)
+                return
         for name,g in games.items():
             if login_job or upload_job is not None or root.grab_current() is not None:break
             if recovery_pending(g):continue
@@ -4100,7 +4189,7 @@ def _window(cfg,marker):
         if active and not msg.askyesno(tr('Juego abierto'),tr('Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?')): return
         if watcher and any(g.get('observe') for g in games.values()):
             answer=msg.askyesnocancel(tr('Detección en segundo plano'),tr('¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.'))
-            if answer is None:return
+            if answer is None or zip_job:return
             if answer:
                 root.iconify()
                 return

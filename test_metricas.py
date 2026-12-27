@@ -12,7 +12,7 @@ import idiomas
 import metricas
 import Partidas
 from perfil_db import ProfileDB
-from test_main_window import descendants
+from test_main_window import descendants,wait_backup
 
 
 class MetricsTests(unittest.TestCase):
@@ -175,6 +175,7 @@ class MetricsTests(unittest.TestCase):
             action='Continuar sin activar'
             button(root,'Configuración').invoke()
             button(root,'Respaldar ahora').invoke()
+            wait_backup(root)
             self.assertEqual(s.preview(),'')
             for i in range(len(idiomas.names)):
                 language.current(i)
@@ -190,14 +191,17 @@ class MetricsTests(unittest.TestCase):
                 self.assertTrue(s.enabled)
                 proceed.return_value=False
                 button(root,'Respaldar ahora').invoke()
+                wait_backup(root)
                 proceed.return_value=True
                 button(root,'Respaldar ahora').invoke()
+                wait_backup(root)
                 self.assertNotIn('private',s.preview())
                 self.assertEqual({r['result'] for r in json.loads(s.preview())['totals']},{'ok','cancel'})
                 if i==0:
                     with patch.object(s,'start',side_effect=RuntimeError):
                         (save/'private-slot').write_bytes(b'changed')
                         button(root,'Respaldar ahora').invoke()
+                        wait_backup(root)
                     self.assertEqual(len(list(cache.glob('PG-*.zip'))),2)
                     with patch('arcade.editor'),patch('metricas.time') as clock:
                         clock.monotonic.side_effect=[10,17,25,66]

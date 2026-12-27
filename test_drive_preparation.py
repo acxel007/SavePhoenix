@@ -13,6 +13,7 @@ import drive_folders as folders
 import intercambio
 from perfil_db import ProfileDB
 from test_drive_folders import Drive
+from test_main_window import wait_backup
 
 
 class Preparation(unittest.TestCase):
@@ -192,6 +193,7 @@ class Preparation(unittest.TestCase):
                 failure=Offline() if phase=='offline' else HTTPError(response=MagicMock(status_code=403))
                 with patch.object(self.drive,'get',side_effect=failure) as attempts:
                     click('Respaldar ahora')
+                    wait_backup(root)
                     wait(lambda:shown('Error de sincronización. Se reintentará.'))
                     elapsed=[]
                     after(350,lambda:elapsed.append(True))
@@ -209,6 +211,7 @@ class Preparation(unittest.TestCase):
                 with patch.object(self.drive,'get',side_effect=expired if phase=='manual' else
                                   HTTPError(response=MagicMock(status_code=401))):
                     click('Respaldar ahora')
+                    wait_backup(root)
                     if phase=='manual':click(sync)
                     if phase=='library':click('Biblioteca de Drive')
                     wait(lambda:shown(authorize))
@@ -444,6 +447,7 @@ class Preparation(unittest.TestCase):
             (paths[2]/'level').write_text('demo')
             with patch.object(messagebox,'askokcancel',return_value=True):
                 button('Respaldar ahora').invoke()
+                wait_backup(root)
             saved=db.load_games()['Offline']
             self.assertEqual(saved['mode'],'manual')
             self.assertTrue(saved['pending_upload'])

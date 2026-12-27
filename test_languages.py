@@ -175,6 +175,14 @@ class Languages(unittest.TestCase):
             with patch('arcade.editor',side_effect=add_game):
                 buttons['Agregar'][1]()
             buttons['Respaldar ahora'][1]()
+            import time
+            deadline=time.monotonic()+3
+            while tk.Tk.return_value.after.call_args.args[1].__name__=='poll':
+                calls=tk.Tk.return_value.after.call_count
+                self.assertLess(time.monotonic(),deadline)
+                time.sleep(.005)
+                tk.Tk.return_value.after.call_args.args[1]()
+                if tk.Tk.return_value.after.call_count==calls:break
             switch = language.bind.call_args.args[1]
             for index,code in enumerate(idiomas.names):
                 language.current.return_value=index
@@ -184,7 +192,7 @@ class Languages(unittest.TestCase):
                 deadline=time.monotonic()+3
                 while history.loading and time.monotonic()<deadline:
                     time.sleep(.005)
-                    poll=tk.Tk.return_value.after.call_args.args[1]
+                    poll=next(call.args[1] for call in reversed(tk.Tk.return_value.after.call_args_list) if call.args[1].__name__=='poll_inventory')
                     self.assertEqual(poll.__name__,'poll_inventory')
                     poll()
                 self.assertFalse(history.loading)

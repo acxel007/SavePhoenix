@@ -22,6 +22,15 @@ def descendants(widget):
         yield from descendants(child)
 
 
+def wait_backup(root):
+    deadline=time.perf_counter()+5
+    add=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']==idiomas.tr('Agregar'))
+    while add.instate(['disabled']):
+        if time.perf_counter()>deadline:raise AssertionError('backup timed out')
+        root.update()
+        time.sleep(.005)
+
+
 def wait_history(root):
     root.update()
     deadline=time.monotonic()+4
@@ -73,12 +82,85 @@ class MainWindow(unittest.TestCase):
                 return [w.cget('text') for w in descendants(root) if isinstance(w,ttk.Label)]
             def report():
                 return diagnostico.report_text('Test')
-            def tick():
+            def tick(wait=True):
                 ticks.pop()()
+                if wait:wait_backup(root)
                 root.update_idletasks()
             with patch.object(Partidas,'time') as clock:
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
+
+    def test_worker_responsive_exclusive_and_close(self):
+        import threading
+        for auto in (False,True):
+            with self.subTest(auto=auto),self.monitor_window() as window:
+                _,backup,_,tick,_,labels,key,cache,tmp=window
+                root=tk.Tk()
+                btn=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']=='Respaldar ahora')
+                release=threading.Event()
+                threads=[]
+                original=Partidas.hash_file
+                def slow(p):
+                    threads.append(threading.get_ident())
+                    if not release.wait(3):raise TimeoutError()
+                    return original(p)
+                with patch.object(Partidas,'hash_file',slow),patch('tkinter.messagebox.showinfo') as info:
+                    root.after(50,release.set)
+                    if auto:tick(False)
+                    else:btn.invoke()
+                    self.assertTrue(btn.instate(['disabled']))
+                    btn.invoke()
+                    tick(False)
+                    root.tk.call(root.protocol('WM_DELETE_WINDOW'))
+                    info.assert_called_once()
+                    wait_backup(root)
+                self.assertTrue(release.is_set())
+                self.assertTrue(threads)
+                self.assertNotIn(threading.get_ident(),threads)
+                self.assertEqual(backup.call_count,int(auto))
+                self.assertEqual([p.name for p in cache.iterdir()],[ProfileDB().load_games()['PrivateGame']['id']])
+
+    def test_worker_rechecks_before_publication(self):
+        for change in ('profile','account','route','reopened'):
+            with self.subTest(change=change),self.monitor_window() as window:
+                snapshot,_,_,tick,_,labels,key,cache,tmp=window
+                db=ProfileDB()
+                def intervene(fd):
+                    if change=='profile':
+                        profiles=db.load_games()
+                        profiles['PrivateGame']['save']=str(Path(tmp)/'new')
+                        db.save_games(profiles)
+                    elif change=='account':db.remember_account('other')
+                    elif change=='route':
+                        save=Path(tmp)/'save'
+                        save.rename(save.with_name('original'))
+                        save.mkdir()
+                        (save/'level').write_text('1')
+                    else:snapshot.return_value={key:True}
+                with patch('Partidas.os.fsync',side_effect=intervene) as event:
+                    tick()
+                event.assert_called_once()
+                self.assertFalse(list(cache.iterdir()))
+                stored=db.load_games()['PrivateGame']
+                self.assertTrue(stored['pending_backup'])
+                if change=='profile':self.assertEqual(stored['save'],str(Path(tmp)/'new'))
+                if change=='account':self.assertEqual(db.last_account(),'other')
+                self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+
+    def test_worker_commit_race(self):
+        with self.monitor_window() as window:
+            _,_,_,tick,_,labels,key,cache,tmp=window
+            db=ProfileDB()
+            original=ProfileDB.save_games
+            changed=db.load_games()
+            changed['PrivateGame']['observe']=False
+            def race(instance,games,**kw):
+                original(db,changed)
+                original(instance,games,**kw)
+            with patch.object(ProfileDB,'save_games',race):tick()
+            self.assertEqual(db.load_games(),changed)
+            self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+            self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
 
     def test_monitor_skips_pending_restore(self):
         with self.monitor_window() as (snapshot,backup,clock,tick,report,labels,key,cache,tmp):
@@ -246,6 +328,7 @@ class MainWindow(unittest.TestCase):
                 settle()
                 self.assertEqual(idiomas.current,code)
                 controls['Respaldar ahora'].invoke()
+                wait_backup(root)
                 status=next(w for w in descendants(root) if isinstance(w,ttk.Label)
                             and w.cget('text')==idiomas.tr('Copia local verificada o sin cambios. '))
                 for action in (None,'Pantalla completa · F11','Ventana media'):

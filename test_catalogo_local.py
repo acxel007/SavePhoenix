@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 import catalogo_local as catalog
 import Partidas
 from perfil_db import ProfileDB
+from test_main_window import wait_backup
 
 
 class KnownFolders(unittest.TestCase):
@@ -477,8 +478,10 @@ class CatalogTests(unittest.TestCase):
             self.assertFalse(list(self.home.rglob('*.zip')))
             with patch('tkinter.messagebox.askokcancel',side_effect=[False,True]) as confirm:
                 click('Respaldar ahora')
+                wait_backup(root)
                 self.assertFalse(list(self.home.rglob('*.zip')))
                 click('Respaldar ahora')
+                wait_backup(root)
                 self.assertIn(tr('Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.'),confirm.call_args.args[1])
             self.assertFalse({'mirror','external','account'} & db.load_games()['Manual'].keys())
             self.assertEqual(len(list(Path(db.load_games()['Manual']['cloud']).glob('PG-*.zip'))),1)

@@ -10,7 +10,7 @@ from unittest.mock import patch
 import Partidas
 import idiomas
 from perfil_db import ProfileDB
-from test_main_window import descendants,wait_history
+from test_main_window import descendants,wait_history,wait_backup
 
 
 class Sidebar(unittest.TestCase):
@@ -180,6 +180,7 @@ class Sidebar(unittest.TestCase):
         self.assertEqual(before,self.db.load_games())
         with patch('tkinter.messagebox.askokcancel',return_value=True),patch('tkinter.messagebox.showerror',side_effect=AssertionError):
             self.button('Respaldar ahora').invoke()
+            wait_backup(self.root)
         self.assertEqual(len(list((self.home/'cache1').glob('PG-*.zip'))),1)
         self.assertFalse(list((self.home/'cache0').glob('PG-*.zip')))
         self.assertTrue(self.db.load_games()['Bosque']['id'])
@@ -321,6 +322,7 @@ class Sidebar(unittest.TestCase):
         self.assertEqual(heading()['text'],names[2])
         with patch('tkinter.messagebox.askokcancel',return_value=True):
             self.button(idiomas.tr('Respaldar ahora')).invoke()
+            wait_backup(self.root)
         self.assertEqual([p.parent.name for p in self.home.glob('cache*/PG-*.zip')],['cache2'])
         self.assertEqual(labels,[tree.set(row,'game') for row in rows])
 
@@ -400,6 +402,7 @@ class Sidebar(unittest.TestCase):
             self.assertFalse(backup.instate(['disabled']))
             with patch('tkinter.messagebox.askokcancel',return_value=True):
                 backup.invoke()
+                wait_backup(self.root)
             error.assert_not_called()
         profile=self.db.load_games()['Nuevo']
         self.assertEqual(list(self.home.rglob('PG-*.zip')),[Path(profile['cloud'])/profile['id']])

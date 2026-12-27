@@ -124,9 +124,36 @@ class ProfileDB:
                                 (self.device,)).fetchall()
         return {name: json.loads(profile) for name, profile in rows}
 
-    def save_games(self, games):
+    def _backup_context(self, conn, name):
+        row = conn.execute('SELECT profile,account_id FROM games WHERE device_id=? AND name=?',
+                           (self.device, name)).fetchone()
+        if not row:
+            raise PermissionError()
+        profile = json.loads(row[0])
+        if profile.get('account') != row[1]:
+            raise PermissionError()
+        current = conn.execute('SELECT last_account FROM settings WHERE device_id=?',
+                               (self.device,)).fetchone()
+        return profile, current[0] if current else None
+
+    def backup_context(self, name):
         with self._connect() as conn:
+            conn.execute('BEGIN')
+            return self._backup_context(conn, name)
+
+    def save_games(self, games, *, backup_expected=None):
+        with self._connect() as conn:
+            if backup_expected is not None:
+                # A busy database should trigger a retry, not stall Tk for five seconds.
+                conn.execute('PRAGMA busy_timeout=0')
             conn.execute('BEGIN IMMEDIATE')
+            if backup_expected is not None:
+                name, previous, owner = backup_expected
+                if self._backup_context(conn, name) != (previous, owner):
+                    raise PermissionError()
+                data=json.dumps(_private_fields_removed(games[name]),ensure_ascii=False,allow_nan=False)
+                conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',(data,self.device,name))
+                return
             self._write_games(conn, games)
 
     def commit_library_restore(self, account, folder, expected, name, version, base, manual):

@@ -1,4 +1,5 @@
 import json
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,6 +46,8 @@ class ExternalLaunchUI(unittest.TestCase):
                 return {p:running[0] for p in paths}
             def after(delay,callback):
                 if delay in (500,3500):callbacks.append(callback)
+                if delay==100 and callback.__name__=='poll':results.append(callback)
+            results=[]
             callbacks=[]
             window.after.side_effect=after
             with patch.dict('os.environ',LOCALAPPDATA=str(home)), patch.object(idiomas,'current','es'), patch.object(Path,'home',return_value=home), \
@@ -83,6 +86,12 @@ class ExternalLaunchUI(unittest.TestCase):
                 self.assertEqual(len(list(copies.glob('*.zip'))),1)
                 now[0]=12
                 callbacks[-1]()
+                deadline=time.perf_counter()+3
+                self.assertTrue(results)
+                while results:
+                    self.assertLess(time.perf_counter(),deadline)
+                    time.sleep(.005)
+                    results.pop(0)()
                 self.assertEqual(len(list(copies.glob('*.zip'))),2)
                 self.assertEqual(slot.read_bytes(),b'new')
                 self.assertTrue(ProfileDB(legacy_path=cfg).load_games()['Demo']['pending_upload'])
