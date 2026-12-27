@@ -1,4 +1,20 @@
 {
+  "Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.": {
+    "en": "Profile unavailable. Close other instances and retry the backup.",
+    "pt": "Perfil indisponível. Feche outras instâncias e tente fazer o backup novamente.",
+    "fr": "Profil indisponible. Fermez les autres instances et relancez la sauvegarde.",
+    "de": "Profil nicht verfügbar. Schließe andere Instanzen und versuche die Sicherung erneut.",
+    "ja": "プロフィールにアクセスできません。他のウィンドウで起動中の SavePhoenix を閉じ、もう一度バックアップしてください。",
+    "zh-CN": "无法访问配置。请关闭其他正在运行的 SavePhoenix 窗口，然后重试备份。"
+  },
+  "Copia sin confirmar. Revisá el historial y el perfil original antes de reintentar.": {
+    "en": "Backup unconfirmed. Check the history and original profile before retrying.",
+    "pt": "Backup não confirmado. Confira o histórico e o perfil original antes de tentar novamente.",
+    "fr": "Sauvegarde non confirmée. Vérifiez l’historique et le profil d’origine avant de réessayer.",
+    "de": "Sicherung nicht bestätigt. Prüfe vor dem nächsten Versuch den Verlauf und das ursprüngliche Profil.",
+    "ja": "バックアップは未確定です。履歴と元のプロフィールを確認してから再試行してください。",
+    "zh-CN": "备份尚未确认。请先检查历史记录和原来的配置，再重试。"
+  },
   "El cliente OAuth anterior no es válido. No se sustituyó. Revisalo antes de reintentar.": {
     "en": "The previous OAuth client is invalid. It was not replaced. Review it before retrying.",
     "pt": "O cliente OAuth anterior é inválido e não foi substituído. Verifique-o antes de tentar novamente.",

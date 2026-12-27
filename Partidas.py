@@ -268,8 +268,10 @@ def write_snapshot(g,b,sources,files,parent,merge,guard,before_publish=None):
     stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
     target=b/('PG-'+stamp+'-'+uuid.uuid4().hex[:10]+'.zip')
     tmp=target.with_suffix('.partial')
+    cleanup=False
     try:
         with zipfile.ZipFile(tmp,'x',zipfile.ZIP_DEFLATED) as z:
+            cleanup=True
             index=dict(files=files,parent=parent,created=datetime.datetime.now(datetime.timezone.utc).isoformat())
             index.update(device=g.get('device') or 'PC',layout=layout(g))
             if g.get('game_key'): index['game_key']=g['game_key']
@@ -291,18 +293,89 @@ def write_snapshot(g,b,sources,files,parent,merge,guard,before_publish=None):
                 raise ValueError(tr('La partida cambió durante la copia. Reintentá.'))
         with tmp.open('rb+') as stream: os.fsync(stream.fileno())
         if guard:guard()
-        if before_publish:before_publish()
-        tmp.rename(target)
+        if before_publish:
+            stage_stat=tmp.stat()
+            recheck=before_publish(tmp,target)
+            cleanup=False
+            recheck()
+            if not _same_archive(stage_stat,tmp.stat()):raise PermissionError()
+            _publish_local(tmp,target)
+        else:tmp.rename(target)
         require_clear(g)
         g.update(base=files,id=target.name)
         g.pop('manual_restore',None)
         if 'account' in g or g.get('mirror'): g['pending_upload']=True
         return True
-    finally: tmp.unlink(missing_ok=True)
+    finally:
+        if cleanup:tmp.unlink(missing_ok=True)
+
+def _publish_local(tmp,target):
+    # The receipt is already durable. A crash leaves the verified stage, the
+    # final ZIP or (between link and unlink on POSIX) both names of one inode.
+    if os.name=='nt':
+        tmp.rename(target)
+    else:
+        os.link(tmp,target,follow_symlinks=False)
+        tmp.unlink()
+    fsync_directory(target.parent)
+
+def _backup_inventory(g,exclude=None):
+    rows=[]
+    for p in history(g):
+        if p==exclude:continue
+        st=p.stat()
+        rows.append((p.name,st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns))
+    return rows
+
+def _receipt_text(context,path,target,closing,offline):
+    check(path)
+    before=path.stat()
+    with path.open('rb') as stream:
+        if not _same_archive(before,os.fstat(stream.fileno())):raise PermissionError()
+        checksum=hashlib.file_digest(stream,'sha256').hexdigest()
+    if not _same_archive(before,path.stat()):raise PermissionError()
+    # Rename changes ctime. Bind stable identity plus the full verified bytes.
+    data=[context,target.name,closing,offline,before.st_dev,before.st_ino,checksum]
+    signature=digest(json.dumps(data,sort_keys=True,allow_nan=False).encode())
+    return json.dumps([target.name,closing,offline,signature])
+
+def _resume_backup(g,receipt,context,validate):
+    version,closing,offline,_=json.loads(receipt)
+    if (not isinstance(version,str) or not re.fullmatch(r'PG-[0-9]{8}-[0-9]{6}-[a-f0-9]{10}\.zip',version)
+            or type(closing)!=bool or type(offline)!=bool):raise PermissionError()
+    target=Path(g['cloud'])/version
+    stage=target.with_suffix('.partial')
+    published=os.path.lexists(target)
+    path=target if published else stage
+    both=published and os.path.lexists(stage)
+    if both:
+        check(stage)
+        if not stage.samefile(target):raise PermissionError()
+    check(path)
+    pin=path.stat()
+    if pin.st_nlink!=(2 if both else 1):raise PermissionError()
+    original=context(target)
+    if receipt!=_receipt_text(original,path,target,closing,offline):raise PermissionError()
+    with zipfile.ZipFile(path) as archive:
+        if not _same_archive(pin,os.fstat(archive.fp.fileno())):raise PermissionError()
+        index=verified_index(g,archive)
+    if (index.get('parent')!=g.get('id') or index.get('game_key')!=g.get('game_key')
+            or index['files']!=local_files(g)):raise PermissionError()
+    validate()
+    if original!=context(target) or not _same_archive(pin,path.stat()):raise PermissionError()
+    if not published:_publish_local(stage,target)
+    elif both:stage.unlink()
+    g.update(id=version,base=index['files'])
+    g.pop('manual_restore',None)
+    if 'account' in g or g.get('mirror'):g['pending_upload']=True
+    return closing,offline
 
 def backup_on_close(g,guard):
     backup(g,guard=guard)
     require_clear(g)
+    _queue_external(g)
+
+def _queue_external(g):
     external=g.get('external')
     if external and g['id']!=external.get('last') and g['id'] not in external['pending']:
         external['pending'].append(g['id'])
@@ -1591,7 +1664,7 @@ def _window(cfg,marker):
         name=pick.get()
         g=games.get(name,{})
         owner=connection[1]['permissionId'] if connection else None
-        return (name,id(g),id(connection),owner,db.last_account(),
+        return (name,id(g),id(connection),owner,db.last_account(timeout=0),
                 _history_profile(g))
     def start_inventory():
         nonlocal inventory_result,inventory_timer
@@ -3400,28 +3473,35 @@ def _window(cfg,marker):
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version,metrics,profiles=games.values())
-    # Only retain an uncommitted, verified snapshot for an unchanged retry.
-    uncommitted={}
+    backing_up=None
     interrupted_backup=None
     def local_backup(name,profile,done=metricas.noop,*,automatic=False,closing=False,offline=False):
-        nonlocal zip_job,interrupted_backup
+        nonlocal zip_job,interrupted_backup,backing_up
         from copy import deepcopy
         if zip_job or login_job or upload_job is not None or active:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         expected=deepcopy(profile)
         session,selected=connection,pick.get()
         interrupted=threading.Event()
+        receipt=None
         exes=tuple(observed())
         def failed(exc):
             done('error')
+            notice=None
+            if isinstance(exc,sqlite3.OperationalError):
+                notice=tr('Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.')
+            elif receipt is not None:
+                notice=tr('Copia sin confirmar. Revisá el historial y el perfil original antes de reintentar.')
+
             if automatic:
                 if name not in failed_backups:
                     diagnostico.record('error_respaldo_automatico')
                     failed_backups.add(name)
                 retry_backup[name]=time.monotonic()+30
-                status.config(text=tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name))
+                status.config(text=(name+' · '+notice if notice else
+                    tr('Respaldo pendiente para {name}. Se reintentará al cerrar el juego.').format(name=name)))
             else:
-                text=str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')
+                text=notice or (str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.'))
                 status.config(text=text)
                 msg.showerror('SavePhoenix',text,parent=root)
         def guard():
@@ -3438,18 +3518,34 @@ def _window(cfg,marker):
             if any(physical_path(p)!=identity for p,identity in pins.items()):
                 raise PermissionError()
             guard()
-        def prepare():
+        def context(target):
+            return [db.device,name,stored,owner,list(pins.values()),_backup_inventory(work,target)]
+        def reserve(tmp,target):
+            nonlocal receipt
+            pending=_receipt_text(context(target),tmp,target,closing,offline)
             validate()
-            if closing:backup_on_close(work,guard)
+            db.reserve_backup(name,stored,owner,cache,pending)
+            receipt=pending
+            return validate
+        def prepare():
+            nonlocal receipt
+            validate()
+            was_offline=False
+            receipt=db.backup_receipt(name,cache)
+            if receipt is not None:
+                was_closing,was_offline=_resume_backup(work,receipt,context,validate)
+                if was_closing or closing:_queue_external(work)
+            elif closing:backup_on_close(work,guard)
             else:backup(work,guard=guard)
-            if offline and 'account' in work:work['pending_upload']=True
+            if (offline or was_offline) and 'account' in work:
+                work['pending_upload']=True
             work.pop('pending_backup',None)
             validate()
             path=Path(work['cloud'])/work['id']
             check(path)
             return path.stat()
         def finish(value):
-            nonlocal zip_job,interrupted_backup
+            nonlocal zip_job,interrupted_backup,backing_up
             try:
                 if isinstance(value,Exception):raise value
                 if pick.get()!=selected:raise PermissionError()
@@ -3457,18 +3553,12 @@ def _window(cfg,marker):
                 check(path)
                 if not _same_archive(value,path.stat()):raise PermissionError()
                 validate()
-                try:
-                    db.save_games({name:work},backup_expected=(name,stored,owner))
-                except (sqlite3.Error,OSError):
-                    if work.get('id')!=expected.get('id'):
-                        uncommitted[name]=(expected,work,owner,pins,value)
-                    raise
+                db.save_games({name:work},backup_expected=(name,stored,owner,cache,receipt))
                 profile.clear()
                 profile.update(work)
             except Exception as exc:
                 failed(exc)
             else:
-                uncommitted.pop(name,None)
                 retry_upload.pop(name,None)
                 failed_backups.discard(name)
                 done('ok')
@@ -3478,10 +3568,14 @@ def _window(cfg,marker):
                 else:text=tr('Copia local verificada o sin cambios. ')
                 status.config(text=text)
             finally:
-                interrupted_backup=None
+                interrupted_backup=backing_up=None
                 zip_job=False
                 for w,state in states:w.config(state=state)
-                refresh()
+                try:refresh()
+                except sqlite3.Error:
+                    versions.loading=False
+                    retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+                    summary.config(text=tr('Revisá el perfil y las copias pendientes.'))
         states=[(w,w.cget('state')) for w in [*controls,versions]]
         zip_job=True
         interrupted_backup=interrupted
@@ -3496,17 +3590,10 @@ def _window(cfg,marker):
             if expected.get('exe'):paths_to_check.append(Path(expected['exe']))
             pins={p:physical_path(p) for p in paths_to_check}
             work=deepcopy(expected)
-            retry=uncommitted.get(name)
-            if retry and (retry[0],retry[2],retry[3])==(expected,owner,pins):
-                previous=Path(expected['cloud'])/retry[1]['id']
-                try:
-                    check(previous)
-                    if not _same_archive(retry[4],previous.stat()):raise PermissionError()
-                except (ValueError,OSError):
-                    uncommitted.pop(name,None)
-                    raise
-                work=deepcopy(retry[1])
-            guard.before_publish=validate
+            cache=digest(os.fsencode(os.path.normcase(str(Path(work['cloud'])))))
+            guard.before_publish=reserve
+            backing_up=name
+            show_monitor()
             status.config(text=tr('Respaldando…')+' · '+name)
             background(prepare,finish)
         except Exception as exc:finish(exc)
@@ -3992,6 +4079,8 @@ def _window(cfg,marker):
             notes.append(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         elif notes:
             pass  # Do not suggest a manual action while the game is running.
+        elif backing_up==name:
+            notes.append(tr('Respaldando…'))
         elif g.get('mode')=='off':
             notes.append(tr('Desactivado'))
         elif g.get('trial'):
@@ -4091,14 +4180,12 @@ def _window(cfg,marker):
         for name,g in games.items():
             exe=g.get('exe')
             if not g.get('observe') or g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
-            if states.get(exe) is True and not g.get('pending_backup'):
+            if (states.get(exe) is True or exe in closed) and not g.get('pending_backup'):
                 # One small journal write per run, also covers an app crash before close.
                 g['pending_backup']=True
                 changed=True
-            if exe in closed:
-                g['pending_backup']=True
-                retry_backup.pop(name,None)
-                changed=True
+            # Closing normally finds the durable pending flag already set.
+            if exe in closed:retry_backup.pop(name,None)
         if changed:save_settings()
         monitor_history(states)
         show_monitor()

@@ -72,6 +72,14 @@ class ProfileDB:
                     PRIMARY KEY (device_id, name)
                 );
                 CREATE INDEX IF NOT EXISTS games_by_account ON games (device_id, account_id);
+                CREATE TABLE IF NOT EXISTS backup_receipts (
+                    device_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    cache TEXT NOT NULL,
+                    receipt TEXT NOT NULL,
+                    PRIMARY KEY (device_id, name),
+                    UNIQUE (device_id, cache)
+                );
                 CREATE TABLE IF NOT EXISTS drive_roots (
                     account_id TEXT PRIMARY KEY,
                     folder_id TEXT NOT NULL,
@@ -87,8 +95,8 @@ class ProfileDB:
                 conn.execute('INSERT INTO meta VALUES (?,?)', (migrated, '1'))
 
     @contextmanager
-    def _connect(self):
-        conn = sqlite3.connect(self.path, timeout=5)
+    def _connect(self, timeout=5):
+        conn = sqlite3.connect(self.path, timeout=timeout)
         try:
             with conn:
                 yield conn
@@ -137,20 +145,45 @@ class ProfileDB:
         return profile, current[0] if current else None
 
     def backup_context(self, name):
-        with self._connect() as conn:
+        with self._connect(timeout=0) as conn:
             conn.execute('BEGIN')
             return self._backup_context(conn, name)
 
+    def _receipt(self, conn, name, cache):
+        rows = conn.execute('SELECT name,cache,receipt FROM backup_receipts '
+                            'WHERE device_id=? AND (name=? OR cache=?)',
+                            (self.device, name, cache)).fetchall()
+        if not rows:
+            return None
+        if len(rows) != 1 or rows[0][:2] != (name, cache):
+            raise PermissionError()
+        return rows[0][2]
+
+    def backup_receipt(self, name, cache):
+        with self._connect(timeout=0) as conn:
+            return self._receipt(conn, name, cache)
+
+    def reserve_backup(self, name, previous, owner, cache, receipt):
+        # Commit the intent before exposing the ZIP to the local inventory.
+        with self._connect(timeout=0) as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            if self._backup_context(conn, name) != (previous, owner):
+                raise PermissionError()
+            conn.execute('INSERT INTO backup_receipts VALUES (?,?,?,?)',
+                         (self.device, name, cache, receipt))
+
     def save_games(self, games, *, backup_expected=None):
-        with self._connect() as conn:
-            if backup_expected is not None:
-                # A busy database should trigger a retry, not stall Tk for five seconds.
-                conn.execute('PRAGMA busy_timeout=0')
+        with self._connect(timeout=0 if backup_expected is not None else 5) as conn:
             conn.execute('BEGIN IMMEDIATE')
             if backup_expected is not None:
-                name, previous, owner = backup_expected
-                if self._backup_context(conn, name) != (previous, owner):
+                name, previous, owner, cache, receipt = backup_expected
+                if (self._backup_context(conn, name) != (previous, owner)
+                        or self._receipt(conn, name, cache) != receipt):
                     raise PermissionError()
+                if receipt is not None:
+                    # A failed commit rolls back both the profile and this deletion.
+                    conn.execute('DELETE FROM backup_receipts WHERE device_id=? AND name=?',
+                                 (self.device, name))
                 data=json.dumps(_private_fields_removed(games[name]),ensure_ascii=False,allow_nan=False)
                 conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',(data,self.device,name))
                 return
@@ -311,8 +344,8 @@ class ProfileDB:
                 return False
         return True
 
-    def last_account(self):
-        with self._connect() as conn:
+    def last_account(self, *, timeout=5):
+        with self._connect(timeout=timeout) as conn:
             row = conn.execute('SELECT last_account FROM settings WHERE device_id=?', (self.device,)).fetchone()
         return row[0] if row is not None else None
 

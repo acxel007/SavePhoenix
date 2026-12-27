@@ -162,6 +162,36 @@ class MainWindow(unittest.TestCase):
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
             self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
 
+    def test_exclusive_at_stable_close(self):
+        with self.monitor_window() as (snapshot,backup,clock,tick,_,labels,key,cache,tmp):
+            root=tk.Tk()
+            db=ProfileDB()
+            with patch('vigilancia.time') as sampled:
+                sampled.monotonic.return_value=1
+                snapshot.return_value={key:True}
+                tick()
+                sampled.monotonic.return_value=2
+                snapshot.return_value={key:False}
+                tick()
+                wait_history(root)
+                blocker=sqlite3.connect(db.path)
+                try:
+                    blocker.execute('BEGIN EXCLUSIVE')
+                    sampled.monotonic.return_value=10
+                    start=time.perf_counter()
+                    elapsed=[]
+                    root.after(50,lambda:elapsed.append(time.perf_counter()-start))
+                    tick()
+                    while not elapsed:root.update()
+                    print('stable close 50ms timer',round(elapsed[0]*1000),'ms',flush=True)
+                    self.assertLess(elapsed[0],.75)
+                    self.assertFalse(list(cache.iterdir()))
+                finally:blocker.close()
+            clock.monotonic.return_value+=31
+            tick()
+            backup.assert_called_once()
+            self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+
     def test_monitor_skips_pending_restore(self):
         with self.monitor_window() as (snapshot,backup,clock,tick,report,labels,key,cache,tmp):
             save=Path(tmp)/'save'

@@ -38,12 +38,52 @@ del disco ni un límite garantizado de latencia en Windows.
 | 1024×576 | [Manual](manual-1024.png) | [Cierre](monitor-1024.png) |
 | 1280×800 | [Manual](manual-1280.png) | [Cierre](monitor-1280.png) |
 
-En las capturas manuales aún no ocurrió el primer muestreo periódico.
-El trabajador comprueba el proceso por separado. La X durante la tarea pide
-esperar, sin interrumpir una escritura. Sin ejecutable se conserva la
-confirmación de cierre antes de iniciar. Un fallo al registrar la copia
-puede dejar el ZIP verificado en disco. El reintento en la misma sesión
-puede reutilizarlo si sigue intacto y el contexto coincide.
+Las capturas se repitieron tras la corrección 1. El botón y el monitor
+muestran el mismo estado «Respaldando…» mientras el trabajador está activo.
+Cada disparo se capturó por separado. La X pide esperar sin interrumpir una
+escritura. Sin ejecutable se conserva la confirmación de cierre.
+
+## Corrección 1 · Persistencia y contención de SQLite
+
+Base de la corrección: `78b4065ab4af65bd6564bf98cb5c66a360a482ad`.
+Desde la raíz, en pantalla aislada:
+
+```sh
+python -X faulthandler -m unittest -v test_backup_restart test_main_window
+```
+
+Para repetir los fallos, copiar solo los dos archivos de prueba a un árbol
+limpio de esa base. Usar las fases «fail» y «crash» para comparar duplicación.
+La fase «stage» usa un punto de interrupción que solo existe en la corrección.
+El proceso hijo usa un directorio temporal propio y pulsa el botón real de Tk.
+La prueba detiene procesos de prueba con `os._exit(37)`. No ejecutar sobre
+un directorio de trabajo personal.
+
+| Comprobación | Base | Corrección |
+|---|---|---|
+| Progreso antiguo, luego nuevo, fallo al confirmar y reinicio | 3 ZIP | 2 ZIP, sin cambiar los bytes publicados |
+| Bloqueo exclusivo al pulsar el botón, temporizador de 50 ms | 10 038 ms, dos errores | 50 ms, un aviso y reintento |
+| Bloqueo al confirmar | Error no capturado en el refresco | 51 ms, copia conservada |
+| Bloqueo al cerrar tras el intervalo estable | 5041 ms | 50 ms, una copia tras liberar SQLite |
+
+Los intervalos se midieron en Linux con Xvfb y una segunda conexión SQLite
+real. Los tiempos son muestras de laboratorio. El pase de 100 MiB durante
+esta corrección dio primeros pulsos de 51–55 ms entre ambos tamaños.
+La comprobación del ZIP añade una lectura para SHA-256 en el trabajador.
+
+SQLite registra la intención antes de publicar. El comprobante local liga
+la identidad física y SHA-256 del archivo al contexto del perfil, cuenta,
+ubicaciones e inventario. Al reintentar, la aplicación comprueba también el
+índice y los hashes del progreso activo. El cambio del perfil y la retirada
+del comprobante comparten una transacción. El reinicio por sí solo no
+restaura partidas. Una copia interrumpida antes de registrar la intención
+puede dejar un temporal sin publicar que no se adopta.
+
+Si el contexto cambió o falta el archivo, se conserva el comprobante. Revisar
+el perfil original y el historial antes de reintentar. No eliminar registros ni
+archivos manualmente. El procedimiento no atribuye copias de versiones previas
+sin comprobante ni repara divergencias automáticamente. Un cambio permanente
+puede requerir revisión manual. La protección presupone una base local fiable.
 
 ## Regresión
 
