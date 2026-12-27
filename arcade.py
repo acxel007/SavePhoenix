@@ -410,8 +410,11 @@ def shell(root):
         log.configure(padding=(12, 4))
     book.add(log,text=tr('Historial'))
     book.add(settings,text=tr('Automatización'))
+    transfers=ttk.Frame(book,padding=(12,4 if compact else 12))
+    book.add(transfers,text=tr('Recuperación y USB'))
+    if compact:settings.configure(padding=(12,4))
     intro=welcome(right)
-    return SimpleNamespace(side=side, top=top, profile=profile_menu(root,top), log=log, settings=settings, banner=banner,
+    return SimpleNamespace(side=side, top=top, profile=profile_menu(root,top), log=log, settings=settings, transfers=transfers, banner=banner,
                            book=book, intro=intro, foot=foot, toggle=toggle, medium=medium)
 
 

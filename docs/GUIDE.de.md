@@ -38,7 +38,7 @@ Bestehende Profile für Anwendungen und Dokumente bleiben verfügbar. **Hinzufü
 
 ## USB und ZIP
 
-- **Verlauf → Sicherung exportieren** kopiert die gewählte Version auf ein Laufwerk. Das ZIP ist unverschlüsselt. Richte auf dem Zielgerät ein gleichnamiges manuelles lokales Profil mit leerem Verlauf, denselben Speicherort-IDs und den dortigen Pfaden ein. Wähle **PG-Sicherung importieren (.zip)**. Prüfe danach den Verlauf und stelle die gewünschte Version ausdrücklich wieder her.
+- Wähle im Verlauf eine Version. **Wiederherstellung und USB → Sicherung exportieren** kopiert die gewählte Version auf ein Laufwerk. Das ZIP ist unverschlüsselt. Richte auf dem Zielgerät ein gleichnamiges manuelles lokales Profil mit leerem Verlauf, denselben Speicherort-IDs und den dortigen Pfaden ein. Wähle **SavePhoenix-ZIP importieren**. Prüfe danach den Verlauf und stelle die gewünschte Version ausdrücklich wieder her.
 - Für ältere Spielstände ohne SavePhoenix-Archiv nutze **Spielstand importieren**. Das Spiel darf nur einen Speicherort haben. Prüfe Quelle und Ziel. Die lokale Kopie bleibt separat. Mit **Import wiederherstellen** kannst du sie bei beendetem Spiel übernehmen.
 - Für eine automatische Kopie aktiviere **Automatik → Externe Sicherung beim Beenden**. Bei ausstehender Sicherung schließe das ursprünglich gewählte Laufwerk an. Derselbe Laufwerksbuchstabe reicht nicht. Warte vor dem Entfernen auf die Bestätigung.
 

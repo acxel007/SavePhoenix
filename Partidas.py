@@ -889,21 +889,21 @@ def check_save_name(name):
     for part in name.split('/'):check_private_name(part)
     if Path(name).suffix.lower() in {'.exe','.dll','.msi','.com','.bat','.cmd','.ps1','.vbs',
             '.js','.jar','.lnk','.url','.scr','.sys','.hta','.reg','.sh','.py','.rar','.7z'}:
-        raise ValueError(tr('Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP PG usá Importar respaldo.'))
+        raise ValueError(tr('Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP de SavePhoenix usá Importar ZIP de SavePhoenix.'))
 
 
 def check_save_payload(name,stream):
     check_save_name(name)
     header=stream.read(4)
     if header.startswith((b'MZ',b'\x7fELF',b'#!')):
-        raise ValueError(tr('Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP PG usá Importar respaldo.'))
+        raise ValueError(tr('Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP de SavePhoenix usá Importar ZIP de SavePhoenix.'))
     if not (name.lower().endswith('.zip') or header in (b'PK\x03\x04',b'PK\x05\x06')):return False
     # Inspect directory metadata only. Never unpack the game's ZIP.
     try:
         with zipfile.ZipFile(stream) as native:
             if (Path(name).name.upper().startswith('PG-')
                     or 'index.json' in native.namelist()):
-                raise ValueError(tr('Para respaldos de SavePhoenix usá Importar respaldo PG (.zip).'))
+                raise ValueError(tr('Para respaldos de SavePhoenix usá Importar ZIP de SavePhoenix.'))
             for member in native.infolist():
                 key=member.filename.rstrip('/')
                 if (not key or any(x in ('','.','..') or x.endswith((' ','.')) for x in key.split('/'))
@@ -1467,7 +1467,7 @@ def _window(cfg,marker):
     title=label('',24,ui.banner)
     title.config(text='SavePhoenix')
     title.config(foreground=arcade.AQUA)
-    details=label('',bar=ui.settings)
+
     ready={}
     notices={}
     library_swap=False
@@ -1476,6 +1476,7 @@ def _window(cfg,marker):
     on_exit=tk.BooleanVar(value=True)
     observe=tk.BooleanVar()
     rows=[]
+    row_labels=[]
     active=False
     supported=monitor_supported()
     watcher=None
@@ -1527,35 +1528,40 @@ def _window(cfg,marker):
             g=games[pick.get()]
             selection=versions.curselection() if shown_game is g else ()
             selected=rows[selection[0]] if selection and selection[0]<len(rows) else None
-            shown_game=g
             shown_lock=lock or history_lock(g)
             pending,unsafe,transfer=shown_lock
             blocked=unsafe or transfer
             manual=manual_data(g)
-            if manual or pending or blocked:ui.book.select(ui.log)
+            if (pending or unsafe or (manual and ui.book.select()==str(ui.settings)) or
+                    (shown_game is not g and not transfer)):ui.book.select(ui.log)
+            ui.book.tab(ui.transfers,state='disabled' if pending or unsafe else 'normal')
+            shown_game=g
+            if intercambio.connected(g) and not manual:
+                if not sync_btn.winfo_manager():sync_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+            else:sync_btn.pack_forget()
+            if manual:raw_bar.pack_forget()
+            elif not raw_bar.winfo_manager():raw_bar.pack(fill='x')
             ui.book.tab(ui.settings,state='disabled' if manual or pending or blocked else 'normal')
             for w in game_only:w.config(state='disabled' if manual or pending or blocked else 'normal')
             for w in local_actions:
                 if blocked or pending or str(w.cget('state'))=='disabled':
                     w.config(state='disabled' if pending or blocked else 'normal')
             resume_btn.config(state='disabled' if blocked else 'normal')
+            resolve_btn.pack_forget()
             if pending:
-                resolve_btn.pack_forget()
                 resume_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
-            elif resume_btn.winfo_manager():
-                resume_btn.pack_forget()
-                resolve_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+            else:resume_btn.pack_forget()
             heading=(category_label(g['category'])+' · ' if manual else '')+pick.get()
             title.config(text=heading,wraplength=630,font=('Segoe UI',-16 if len(heading)>32 else -24,'bold'))
             auto.set(g.get('auto',False))
             trial_button.config(text=tr('Terminar prueba · volver o conservar') if g.get('trial') else tr('Crear respaldo e iniciar modo de prueba'))
-            details.config(text=tr('Local   {save}\nCopias   {cloud}').format(**g)+'\n'+tr('Ejecutable: {name}').format(name=g.get('exe') or '—')+(('\n'+tr('Restauración manual activa: al jugar se conserva tu elección.')) if g.get('manual_restore') else ''))
             on_exit.set(g.get('on_exit',True))
             observe.set(g.get('observe',False))
             show_monitor()
             launch.config(text=tr('Jugar en modo de prueba') if g.get('trial') else (tr('Jugar y respaldar al salir') if on_exit.get() else tr('Jugar sin respaldo al salir')))
             versions.delete(0,'end')
             rows.clear()
+            row_labels.clear()
             resolve_btn.config(state='disabled')
             apply_btn.pack_forget()
             ready.pop(pick.get(),None)
@@ -1576,11 +1582,11 @@ def _window(cfg,marker):
             else:
                 if len(heads)>1:diagnostico.record('conflicto')
                 summary.config(text=tr('Conflicto · elegí una rama') if len(heads)>1 else tr('Historial local · se verifica al restaurar'))
+                if not entries:summary.config(text=tr('Todavía no hay copias locales.'))
                 if (not deferred_refresh and not manual and len(heads)==1 and heads[0]!=g.get('id')
                         and not g.get('manual_restore') and not g.get('trial') and g.get('mode')!='off'):
                     ready[pick.get()]=heads[0]
-                    if root.winfo_screenheight()<688:offer.pack_forget()
-                    apply_btn.pack(fill='x',pady=3)
+                    apply_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
                     summary.config(text=tr('Versión nueva · se verificará al aplicar'))
             heads=heads or []
             def date(p):
@@ -1589,19 +1595,23 @@ def _window(cfg,marker):
                     try: return datetime.datetime.strptime(p.name[3:18],'%Y%m%d-%H%M%S').replace(tzinfo=datetime.timezone.utc).timestamp()
                     except ValueError: return file_stat(p).st_mtime
             rows.extend(sorted(copies,key=date,reverse=True))
-            for p in rows:
+            for number,p in enumerate(rows):
                 stamp=_history_stamp(date(p))
                 tag=tr('   • Rama') if len(heads)>1 and p.name in heads else ''
                 if p.name==g.get('id'): tag+=tr('   • Base local')
                 try: device=str(metadata(p).get('device','—'))[:20]
                 except Exception: device='?'
-                versions.insert('end',f'  {stamp}    {device}    {file_stat(p).st_size/1024:.1f} KB    {p.stem[-6:]}{tag}')
+                row_labels.append(f'#{len(rows)-number:02d}   {stamp}')
+                versions.insert('end',f'  {row_labels[-1]}    {device[:14]}    {file_stat(p).st_size/1024:.1f} KB{tag}')
             if selected in rows:
                 index=rows.index(selected)
                 versions.selection_set(index)
                 versions.activate(index)
                 versions.see(index)
-            if not pending and not deferred_refresh and not manual and len(heads)>1 and not g.get('trial') and not active: resolve_btn.config(state='normal')
+            transfer_selection()
+            if not pending and not manual and len(heads)>1 and not g.get('trial'):
+                resolve_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+                if not blocked:resolve_btn.config(state='normal')
     class AuthorizationRequired(ValueError):
         pass
     def run(fn, *, standalone=False):
@@ -3522,7 +3532,7 @@ def _window(cfg,marker):
     switch_drive=button('Cambiar de cuenta de Google',login,ui.profile.panel,pack=False,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
-    add_btn=button('Agregar',edit,ui.side,'Action.TButton')
+    add_btn=button('Agregar',edit,ui.side)
     if not games:add_btn.pack_forget()
     quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
     quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
@@ -3535,15 +3545,26 @@ def _window(cfg,marker):
     button('Minimizar',root.iconify,ui.top,standalone=True)
     monitor_note=label('',bar=ui.banner)
     monitor_note.config(foreground=arcade.GOLD,wraplength=620)
-    apply_btn=button('Aplicar versión nueva',measured('restore',lambda done:apply()),ui.banner,'Ready.TButton',False)
     bar=line()
     backup_btn=button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton')
-    game_only.append(button('Sincronizar y actualizar historial',measured('sync',lambda done:sync()),bar))
+    sync_btn=button('Sincronizar y actualizar historial',measured('sync',lambda done:sync()),bar,pack=False)
+    game_only.append(sync_btn)
+    def show_paths():
+        g=games.get(pick.get())
+        if not g or touring or zip_job or active:return
+        data=dict(g,save='\n'.join(str(p) for p,_ in roots(g)))
+        text=tr('Local   {save}\nCopias   {cloud}').format(**data)
+        if g.get('account'):text+='\nGoogle Drive'
+        elif g.get('mirror'):text+='\n'+tr('Carpeta sincronizada')+'   '+g['mirror']
+        text+='\n'+tr('Ejecutable: {name}').format(name=g.get('exe') or '—')
+        if g.get('manual_restore'):text+='\n'+tr('Restauración manual activa: al jugar se conserva tu elección.')
+        msg.showinfo(pick.get(),text,parent=root)
     game_start=len(controls)
+    label('Iniciá el juego como siempre, con o sin Steam. Para respaldar al cerrar, elegí el ejecutable y activá la primera opción.',bar=ui.settings).config(wraplength=625)
     settings_bar=line(ui.settings)
+    button('Ver rutas',show_paths,settings_bar,standalone=True)
     button('Elegir ejecutable del juego',configure_exe,settings_bar)
     button('Copia externa al cerrar',configure_external,settings_bar)
-    trial_button=button('Crear respaldo e iniciar modo de prueba',trial,ui.settings)
     def option(title,key,var):
         def update():
             g=game()
@@ -3573,28 +3594,61 @@ def _window(cfg,marker):
     option('Respaldar al cerrar, incluso desde Steam u otro acceso','observe',observe)
     option('Restaurar antes de jugar desde aquí si no hay conflicto','auto',auto)
     option('Respaldar al cerrar si inicio desde aquí sin detección','on_exit',on_exit)
-    launch=button('Jugar y respaldar al salir',play,ui.settings)
+    advanced=line(ui.settings)
+    trial_button=button('Crear respaldo e iniciar modo de prueba',trial,advanced)
+    launch=button('Jugar y respaldar al salir',play,advanced)
     game_only.extend(controls[game_start:])
-    bar=line()
-    export_zip=button('Exportar respaldo',transfer_zip,bar,standalone=True)
-    import_zip=button('Importar respaldo PG (.zip)',measured('import',lambda done:transfer_zip(True,done=done)),bar,standalone=True)
-    bar=line()
-    game_only.append(button('Importar partida existente',measured('import',existing_save),bar,standalone=True))
-    game_only.append(button('Restaurar importada',measured('restore',lambda done:existing_save(done,True)),bar,standalone=True))
+    # Keep one selection in History. This tab never chooses a version implicitly.
+    def transfer_row(parent):
+        row=line(parent)
+        row.columnconfigure(1,weight=1)
+        return row
+    def transfer_action(row,key,fn):
+        w=button(key,fn,row,pack=False,standalone=True)
+        w.grid(row=0,column=0,sticky='ew',padx=(0,12),pady=5)
+        row.columnconfigure(0,minsize=298)
+        return w
+    def hint(row,key):
+        w=ttk.Label(row,text=tr(key),wraplength=330)
+        w.grid(row=0,column=1,sticky='w',pady=3)
+        if key:fixed.append((w,key))
+        return w
+    def transfer_selection(*args):
+        choice=versions.curselection()
+        if choice and choice[0]<len(rows):
+            export_hint.config(text=tr('Copiar a una carpeta o USB')+'\n'+row_labels[choice[0]])
+        else:export_hint.config(text=tr('Elegí una versión en Historial para copiarla a una carpeta o USB.'))
+    out=transfer_row(ui.transfers)
+    export_zip=transfer_action(out,'Exportar respaldo',transfer_zip)
+    export_hint=hint(out,'')
+    incoming=transfer_row(ui.transfers)
+    import_zip=transfer_action(incoming,'Importar ZIP de SavePhoenix',measured('import',lambda done:transfer_zip(True,done=done)))
+    hint(incoming,'Agrega una copia al historial vacío. Para aplicarla, volvé a Historial.')
+    raw_bar=line(ui.transfers)
+    ttk.Separator(raw_bar).pack(fill='x',pady=4)
+    incoming=transfer_row(raw_bar)
+    game_only.append(transfer_action(incoming,'Importar partida existente',measured('import',existing_save)))
+    hint(incoming,'Guardá una copia de un archivo o carpeta del juego sin reemplazar tu progreso.')
+    apply_import=transfer_row(raw_bar)
+    game_only.append(transfer_action(apply_import,'Restaurar importada',measured('restore',lambda done:existing_save(done,True))))
+    hint(apply_import,'Revisá la copia importada o la anterior y confirmá antes de reemplazar la partida en esta PC.')
     summary=label('Historial · hora local',17)
     summary.config(foreground=arcade.TEXT)
     actions=line()
     actions.pack(side='bottom')
+    apply_btn=button('Aplicar versión nueva',measured('restore',lambda done:apply()),actions,'TButton',False)
     bar=ttk.Frame(frame)
     bar.pack(fill='both',expand=True,pady=6)
     versions=tk.Listbox(bar,height=4,width=45,exportselection=False,bg=arcade.PANEL,fg=arcade.TEXT,
-                        highlightthickness=0,bd=0,selectbackground='#584fa8',font=('Consolas',-14))
+                        highlightthickness=0,bd=0,selectbackground='#584fa8',selectforeground='white',activestyle='underline',font=('Consolas',-15))
     scroll=ttk.Scrollbar(bar,orient='vertical',command=versions.yview)
     scroll.pack(side='right',fill='y')
     versions.config(yscrollcommand=scroll.set)
     versions.pack(fill='both',expand=True)
+    versions.bind('<<ListboxSelect>>',transfer_selection)
+    ui.book.bind('<<NotebookTabChanged>>',transfer_selection)
     restore_btn=button('Restaurar versión seleccionada',measured('restore',recover),actions)
-    resolve_btn=button('Continuar desde esta rama',choose,actions)
+    resolve_btn=button('Usar esta versión y resolver conflicto',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
     local_actions=(backup_btn,restore_btn,export_zip,import_zip)
     resume_btn=button('Recuperar operación interrumpida',resume_restore,actions,'Ready.TButton',False,standalone=True)
@@ -3624,6 +3678,7 @@ def _window(cfg,marker):
             return
         ui.book.tab(ui.log,text=tr('Historial'))
         ui.book.tab(ui.settings,text=tr('Automatización'))
+        ui.book.tab(ui.transfers,text=tr('Recuperación y USB'))
         empty_hint()
         for widget,key in fixed:
             if widget is summary and not games: continue
@@ -3652,6 +3707,9 @@ def _window(cfg,marker):
         elif g.get('trial'):
             notes.append(tr('Detección pausada durante la prueba.'))
         else:
+            if g and not (g.get('observe') and monitor_states.get(exe) is None):
+                notes.append(tr('En esta PC + Google Drive') if g.get('account') else
+                             tr('Carpeta sincronizada') if g.get('mirror') else tr('Solo en esta PC'))
             if g.get('observe'):
                 if not exe or not Path(exe).is_file():
                     notes.append(tr('No encuentro el ejecutable. Elegilo de nuevo.'))
@@ -3665,7 +3723,7 @@ def _window(cfg,marker):
                     notes.append(tr('Automático al cerrar'))
             elif manual_data(g):notes.append(tr('Solo manual'))
             elif g:
-                notes.append(tr('Al pulsar Respaldar ahora') if not g.get('on_exit',True) else tr('Perfil seleccionado.'))
+                notes.append(tr('Al pulsar Respaldar ahora') if not exe or not g.get('on_exit',True) else tr('Respaldar al cerrar si inicio desde aquí sin detección'))
             if g.get('folder_pending'):
                 notes.append(tr('Carpeta de Drive pendiente. Se conserva el historial local.'))
             elif g.get('drive_folder') and not g.get('id'):
@@ -3680,6 +3738,8 @@ def _window(cfg,marker):
             if g.get('account') and account_state=='authorize':
                 notes.append(tr('Volvé a autorizar Google Drive.'))
             elif name in notices:notes.append(notices[name])
+            elif g.get('account') and (not connection or connection[1]['permissionId']!=g['account']):
+                notes.append(tr('Conectá la cuenta de Google original.'))
         if g.get('external') and not recovery_pending(g):
             notes.append(tr('Copia externa pendiente') if g['external']['pending'] else tr('Copia externa activada'))
         note='  /  '.join(notes)

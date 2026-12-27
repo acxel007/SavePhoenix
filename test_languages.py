@@ -28,6 +28,9 @@ class Languages(unittest.TestCase):
         for name in ['Partidas.py', 'first_use.py', 'Demo.py', 'arcade.py', 'intercambio.py', 'ubicaciones.py', 'nube.py', 'drive_folders.py', 'report_ui.py', 'metricas.py', 'diagnostico.py']:
             tree = ast.parse(Path(__file__).with_name(name).read_text(encoding='utf-8'))
             for n in ast.walk(tree):
+                if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('transfer_action','hint'):
+                    if len(n.args)>1 and isinstance(n.args[1],ast.Constant) and n.args[1].value:
+                        used.add(n.args[1].value)
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') in ('tr','label','option','button'):
                     if n.args and isinstance(n.args[0], ast.Constant) and n.args[0].value:
                         used.add(n.args[0].value)

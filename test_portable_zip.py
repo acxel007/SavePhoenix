@@ -326,6 +326,9 @@ class PortableZipTests(unittest.TestCase):
             export = buttons['Exportar respaldo']
             versions = next(w for w in widgets(root) if isinstance(w, tk.Listbox))
             versions.selection_set(1)
+            book=next(w for w in widgets(root) if isinstance(w,ttk.Notebook))
+            book.select(2)
+            root.update()
             export.invoke()
             self.assertFalse(export.instate(['disabled']))
             folder.return_value = str(self.usb)
@@ -345,9 +348,11 @@ class PortableZipTests(unittest.TestCase):
 
                 with patch.object(app, 'portable_zip', side_effect=slow):
                     root.after(100, tick.set)
-                    button.invoke()
+                    self.assertTrue(button.winfo_viewable())
+                    for event in ('<Enter>','<ButtonPress-1>','<ButtonRelease-1>'):
+                        button.event_generate(event,x=button.winfo_width()//2,y=button.winfo_height()//2)
                     for label in ('Restaurar versión seleccionada', 'Cambiar de cuenta de Google',
-                                  'Importar respaldo PG (.zip)', 'Exportar respaldo'):
+                                  'Importar ZIP de SavePhoenix', 'Exportar respaldo'):
                         self.assertTrue(buttons[label].instate(['disabled']))
                     self.assertTrue(picker.instate(['disabled']))
                     selected=picker.selection()
@@ -360,9 +365,11 @@ class PortableZipTests(unittest.TestCase):
                     wait_idle()
                     self.assertEqual(responsive, [True])
 
-            import_zip=buttons['Importar respaldo PG (.zip)']
+            import_zip=buttons['Importar ZIP de SavePhoenix']
             exercise(export)
             picker.selection_set(next(i for i in picker.get_children() if picker.set(i,'game')=='Destino'))
+            root.update()
+            book.select(2)
             root.update()
             with patch.object(filedialog,'askopenfilename',return_value='') as choose:
                 import_zip.invoke()

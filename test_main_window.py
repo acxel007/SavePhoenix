@@ -248,14 +248,30 @@ class MainWindow(unittest.TestCase):
                     else:
                         self.assertEqual(root.winfo_height(),min(690,height-88))
                         self.assertLessEqual(root.winfo_rooty()+root.winfo_height(),height)
-                    for label in ('Agregar','Configuración','Respaldar ahora','Restaurar versión seleccionada',
-                                  'Importar partida existente','Restaurar importada','Importar respaldo PG (.zip)'):
+                    for label in ('Agregar','Configuración','Respaldar ahora','Restaurar versión seleccionada'):
                         visible(controls[label])
                         self.assertGreaterEqual(controls[label].winfo_width(),controls[label].winfo_reqwidth())
                     history=next(w for w in descendants(root) if isinstance(w,tk.Listbox))
                     self.assertTrue(history.winfo_viewable())
                     self.assertGreaterEqual(history.winfo_height(),40)
                     visible(status)
+                    book=next(w for w in descendants(root) if isinstance(w,ttk.Notebook))
+                    for tab,labels in [(2,('Importar partida existente','Restaurar importada',
+                                            'Importar ZIP de SavePhoenix','Exportar respaldo')),
+                                       (1,('Ver rutas','Copia externa al cerrar','Elegir ejecutable del juego',
+                                            'Crear respaldo e iniciar modo de prueba','Jugar sin respaldo al salir'))]:
+                        book.select(tab)
+                        root.update()
+                        for label in labels:
+                            w=controls[label]
+                            visible(w)
+                            self.assertGreaterEqual(w.winfo_width(),w.winfo_reqwidth(),(code,label))
+                        for w in descendants(book.nametowidget(book.select())):
+                            if isinstance(w,(ttk.Label,ttk.Checkbutton)) and w.winfo_manager():
+                                visible(w)
+                                self.assertGreaterEqual(w.winfo_width(),w.winfo_reqwidth(),(code,w['text']))
+                    book.select(0)
+                    root.update()
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
             for code,label,closed in [('fr','Sauvegarder','jeu est fermé'),('de','Jetzt sichern','Spiel beendet'),('zh-CN','立即备份','游戏已退出'),('ja','今すぐバックアップ','ゲームは終了')]:
                 language.current(list(idiomas.names).index(code))

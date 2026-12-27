@@ -247,7 +247,7 @@ class ManualData(unittest.TestCase):
                         observations.append((threading.current_thread()!=threading.main_thread(),tick.wait(2)))
                     return original(*args,**kwargs)
                 def heartbeat():
-                    if button('Agregar').instate(['disabled']) and button('Importar respaldo PG (.zip)').instate(['disabled']):
+                    if button('Agregar').instate(['disabled']) and button('Importar ZIP de SavePhoenix').instate(['disabled']):
                         tick.set()
                 with patch.object(app,operation,side_effect=slow):
                     def schedule():
@@ -294,7 +294,10 @@ class ManualData(unittest.TestCase):
             usb.mkdir()
             folder.return_value=str(usb)
             versions.selection_set(1)
+            next(w for w in tree(root) if isinstance(w,ttk.Notebook)).select(2)
+            root.update()
             export=button('Exportar respaldo')
+            self.assertTrue(export.winfo_viewable())
             export.invoke()
             deadline=time.monotonic()+4
             while export.instate(['disabled']) and time.monotonic()<deadline:

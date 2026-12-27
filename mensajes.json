@@ -135,14 +135,6 @@
     "zh-CN": "查看副本",
     "ja": "コピーを確認"
   },
-  "Para respaldos de SavePhoenix usá Importar respaldo PG (.zip).": {
-    "en": "For SavePhoenix backups use Import PG backup (.zip).",
-    "pt": "Para backups do SavePhoenix use Importar backup PG (.zip).",
-    "fr": "Pour une sauvegarde SavePhoenix, utilisez « Importer une sauvegarde PG (.zip) ».",
-    "de": "Für SavePhoenix-Sicherungen wähle „PG-Sicherung importieren (.zip)“.",
-    "zh-CN": "对于 SavePhoenix 备份，请使用“导入 PG 备份 (.zip)”。",
-    "ja": "SavePhoenix のバックアップには「PG バックアップを取り込む (.zip)」を使ってください。"
-  },
   "El ZIP no es una partida reconocible. Elegí la ubicación específica del juego.": {
     "en": "Unrecognized ZIP. Choose the specific game save location.",
     "pt": "ZIP não reconhecido. Escolha o local específico da partida.",
@@ -166,14 +158,6 @@
     "de": "ZIP-Daten gefunden. Fahre nur fort, wenn du bestätigen kannst, dass das Spiel selbst diese Spielstände so speichert. Sie bleiben unverändert und werden nicht entpackt.",
     "zh-CN": "检测到 ZIP 数据。请确认这是游戏原生存档后再继续。文件将原样保留，不会解压。",
     "ja": "ZIP 形式のデータがあります。ゲーム自体が保存したセーブデータであることを確認してから続けてください。展開せずそのまま扱います。"
-  },
-  "Importar respaldo PG (.zip)": {
-    "en": "Import PG backup (.zip)",
-    "pt": "Importar backup PG (.zip)",
-    "fr": "Importer une sauvegarde PG (.zip)",
-    "de": "PG-Sicherung importieren (.zip)",
-    "zh-CN": "导入 PG 备份 (.zip)",
-    "ja": "PG バックアップを取り込む (.zip)"
   },
   "Importar partida existente": {
     "en": "Import existing save",
@@ -214,14 +198,6 @@
     "de": "Nur Spiele mit genau einem Speicherort werden unterstützt.",
     "zh-CN": "仅支持只有一个存档位置的游戏。",
     "ja": "セーブデータの保存場所が 1 か所のゲームのみ対応しています。"
-  },
-  "Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP PG usá Importar respaldo.": {
-    "en": "Choose save data without programs or archives. For PG ZIPs use Import PG backup.",
-    "pt": "Escolha dados sem programas nem arquivos compactados. Para ZIP PG use Importar backup PG.",
-    "fr": "Choisissez des données de jeu sans programmes ni archives. Pour un ZIP PG, utilisez « Importer une sauvegarde PG ».",
-    "de": "Wähle Spielstände ohne Programme oder Archive. Für PG-ZIPs nutze „PG-Sicherung importieren“.",
-    "zh-CN": "请选择不含程序或压缩包的存档数据。PG 格式的 ZIP 请用“导入 PG 备份”。",
-    "ja": "プログラムや圧縮ファイルを含まないセーブデータを選んでください。PG 形式の ZIP には「PG バックアップを取り込む」を使ってください。"
   },
   "{count} archivos · {add} nuevos · {change} cambios · {remove} retirados": {
     "en": "{count} files · {add} new · {change} changed · {remove} removed",
@@ -838,14 +814,6 @@
     "de": "Konflikt · Zweig wählen",
     "zh-CN": "存在冲突 · 请选择分支",
     "ja": "競合あり · 分岐を選択"
-  },
-  "Continuar desde esta rama": {
-    "en": "Continue from this branch",
-    "pt": "Continuar a partir deste ramo",
-    "fr": "Continuer depuis cette branche",
-    "de": "Mit diesem Zweig fortfahren",
-    "zh-CN": "从此分支继续",
-    "ja": "この分岐から続ける"
   },
   "Control": {
     "en": "Gamepad",
@@ -4094,5 +4062,109 @@
     "de": "Lokaler Verlauf · Prüfung beim Wiederherstellen",
     "ja": "ローカル履歴 · 復元時に検証",
     "zh-CN": "本地历史记录 · 恢复时验证"
+  },
+  "Importar ZIP de SavePhoenix": {
+    "en": "Import SavePhoenix ZIP",
+    "pt": "Importar ZIP do SavePhoenix",
+    "fr": "Importer un ZIP SavePhoenix",
+    "de": "SavePhoenix-ZIP importieren",
+    "zh-CN": "导入 SavePhoenix ZIP",
+    "ja": "SavePhoenix ZIP を取り込む"
+  },
+  "Para respaldos de SavePhoenix usá Importar ZIP de SavePhoenix.": {
+    "en": "For SavePhoenix backups, choose Import SavePhoenix ZIP.",
+    "pt": "Para backups do SavePhoenix, escolha Importar ZIP do SavePhoenix.",
+    "fr": "Pour les sauvegardes SavePhoenix, choisissez « Importer un ZIP SavePhoenix ».",
+    "de": "Für SavePhoenix-Sicherungen wähle „SavePhoenix-ZIP importieren“.",
+    "zh-CN": "请用“导入 SavePhoenix ZIP”导入 SavePhoenix 备份。",
+    "ja": "SavePhoenix のバックアップには「SavePhoenix ZIP を取り込む」を使ってください。"
+  },
+  "Elegí datos de partida sin programas ni archivos comprimidos. Para ZIP de SavePhoenix usá Importar ZIP de SavePhoenix.": {
+    "en": "Choose save data without programs or archives. For SavePhoenix ZIPs, choose Import SavePhoenix ZIP.",
+    "pt": "Escolha dados do jogo sem programas ou arquivos compactados. Para ZIPs do SavePhoenix, escolha Importar ZIP do SavePhoenix.",
+    "fr": "Choisissez des données de jeu sans programmes ni archives. Pour les ZIP SavePhoenix, choisissez « Importer un ZIP SavePhoenix ».",
+    "de": "Wähle Spielstände ohne Programme oder Archive. Für SavePhoenix-ZIPs wähle „SavePhoenix-ZIP importieren“.",
+    "zh-CN": "请选择不含程序或压缩包的存档数据。SavePhoenix 备份请用“导入 SavePhoenix ZIP”。",
+    "ja": "プログラムや圧縮ファイルを含まないセーブデータを選んでください。SavePhoenix の ZIP には「SavePhoenix ZIP を取り込む」を使ってください。"
+  },
+  "Ver rutas": {
+    "en": "View paths",
+    "pt": "Ver caminhos",
+    "fr": "Voir les chemins",
+    "de": "Pfade anzeigen",
+    "zh-CN": "查看路径",
+    "ja": "保存先を表示"
+  },
+  "Usar esta versión y resolver conflicto": {
+    "en": "Use this version to resolve conflict",
+    "pt": "Usar esta versão e resolver conflito",
+    "fr": "Résoudre le conflit avec cette version",
+    "de": "Konflikt mit dieser Version lösen",
+    "zh-CN": "使用此版本解决冲突",
+    "ja": "このバージョンで競合を解決"
+  },
+  "Recuperación y USB": {
+    "en": "Recovery & USB",
+    "pt": "Recuperação e USB",
+    "fr": "Récupération et USB",
+    "de": "Wiederherstellung und USB",
+    "zh-CN": "恢复与 USB",
+    "ja": "復旧と USB"
+  },
+  "Todavía no hay copias locales.": {
+    "en": "No local backups yet.",
+    "pt": "Ainda não há backups locais.",
+    "fr": "Aucune sauvegarde locale pour le moment.",
+    "de": "Noch keine lokalen Sicherungen.",
+    "zh-CN": "暂无本地备份。",
+    "ja": "ローカルバックアップはまだありません。"
+  },
+  "Copiar a una carpeta o USB": {
+    "en": "Copy to a folder or USB drive",
+    "pt": "Copiar para uma pasta ou unidade USB",
+    "fr": "Copier vers un dossier ou une clé USB",
+    "de": "In Ordner oder auf USB-Laufwerk kopieren",
+    "zh-CN": "复制到文件夹或 USB 设备",
+    "ja": "フォルダーまたは USB にコピー"
+  },
+  "Elegí una versión en Historial para copiarla a una carpeta o USB.": {
+    "en": "Select a version in History to copy it to a folder or USB drive.",
+    "pt": "Selecione uma versão no Histórico para copiar para uma pasta ou unidade USB.",
+    "fr": "Dans l’historique, choisissez la version à copier dans un dossier ou sur une clé USB.",
+    "de": "Wähle im Verlauf eine Version zum Kopieren in einen Ordner oder auf ein USB-Laufwerk.",
+    "zh-CN": "在历史记录中选择一个版本，复制到文件夹或 USB 设备。",
+    "ja": "履歴でバージョンを選び、フォルダーや USB にコピーします。"
+  },
+  "Agrega una copia al historial vacío. Para aplicarla, volvé a Historial.": {
+    "en": "Adds a backup to an empty history. Return to History to restore it.",
+    "pt": "Adiciona um backup ao histórico vazio. Volte ao Histórico para restaurá-lo.",
+    "fr": "Ajoute une sauvegarde à un historique vide. Revenez à l’historique pour la restaurer.",
+    "de": "Fügt dem leeren Verlauf eine Sicherung hinzu. Zum Wiederherstellen zum Verlauf zurückkehren.",
+    "zh-CN": "将备份添加到空的历史记录。要恢复存档，请返回历史记录。",
+    "ja": "空の履歴にバックアップを追加します。復元するには履歴に戻ってください。"
+  },
+  "Guardá una copia de un archivo o carpeta del juego sin reemplazar tu progreso.": {
+    "en": "Copy a save file or folder without replacing your progress.",
+    "pt": "Copie um arquivo ou uma pasta do jogo sem substituir seu progresso.",
+    "fr": "Copiez un fichier ou dossier de sauvegarde sans remplacer votre progression.",
+    "de": "Kopiere eine Speicherdatei oder einen Ordner, ohne deinen Spielstand zu ersetzen.",
+    "zh-CN": "复制存档文件或文件夹，不覆盖当前进度。",
+    "ja": "現在の進行状況を上書きせず、セーブファイルやフォルダーをコピーします。"
+  },
+  "Revisá la copia importada o la anterior y confirmá antes de reemplazar la partida en esta PC.": {
+    "en": "Review the imported or previous copy and confirm before replacing the save on this PC.",
+    "pt": "Revise a cópia importada ou a anterior e confirme antes de substituir o progresso neste PC.",
+    "fr": "Vérifiez la copie importée ou précédente et confirmez avant de remplacer la sauvegarde sur ce PC.",
+    "de": "Prüfe die importierte oder vorherige Kopie und bestätige das Ersetzen des Spielstands auf diesem PC.",
+    "zh-CN": "先检查导入的备份或之前的副本，确认后再替换本机存档。",
+    "ja": "取り込んだコピーまたは以前のコピーを確認し、この PC のセーブデータを置き換えるかどうかを選びます。"
+  },
+  "Iniciá el juego como siempre, con o sin Steam. Para respaldar al cerrar, elegí el ejecutable y activá la primera opción.": {
+    "en": "Start the game as usual, with or without Steam. To back up on exit, choose the executable and enable the first option.",
+    "pt": "Abra o jogo normalmente, com ou sem Steam. Para fazer backup ao sair, escolha o executável e ative a primeira opção.",
+    "fr": "Lancez le jeu comme d’habitude, avec ou sans Steam. Pour sauvegarder à la fermeture, choisissez l’exécutable et activez la première option.",
+    "de": "Starte das Spiel wie gewohnt, mit oder ohne Steam. Wähle für die Sicherung beim Beenden die Programmdatei und aktiviere die erste Option.",
+    "zh-CN": "照常启动游戏即可，无需 Steam。要在退出时备份，请选择游戏的可执行文件并勾选第一项。",
+    "ja": "Steam の有無に関わらず、いつもどおりゲームを起動できます。終了時にバックアップするには実行ファイルを選び、最初の項目を有効にしてください。"
   }
 }

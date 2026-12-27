@@ -8,6 +8,8 @@
 
 Leia as minutas da beta privada (beta-2) antes de aceitar. Você pode relê-las nas configurações. Feche o tutorial antes de jogar, pois a detecção e a sincronização ficam pausadas. O backup manual dispensa o executável. O histórico local é criado automaticamente. Se já houver cópias, a importação PG avisa antes de abrir o seletor de arquivos. Para recuperar uma delas, use **Restaurar versão selecionada**. Nunca apague o histórico para importar.
 
+Selecione uma versão no histórico para exportar. Em **Recuperação e USB**, copie a versão para outra pasta ou use **Importar ZIP do SavePhoenix** em um histórico vazio. A restauração exige confirmação separada.
+
 Os ZIPs de backup PG aceitam somente entradas sem criptografia do tipo STORED ou DEFLATED. Essa verificação preserva as cópias existentes e não impõe novos limites de tamanho aos dados salvos.
 
 **Proteção das partidas.** Antes de importar ou restaurar, o SavePhoenix rejeita índices PG corrompidos ou duplicados e caminhos ambíguos. O limite de 16 MiB vale apenas para `index.json`. Se uma restauração em vários locais for interrompida, a recuperação verifica o registro, os destinos e as cópias anteriores antes de mover arquivos. Se a verificação falhar, mantenha o jogo fechado, preserve os arquivos e o registro e recupere o acesso a todos os locais antes de tentar novamente.

@@ -63,7 +63,7 @@ Mientras un juego detectado está abierto, SavePhoenix solo comprueba de vez en 
 ## De la PC a la Legion Go
 
 - **Carpeta sincronizada:** podés usar una carpeta de Google Drive para escritorio disponible sin conexión. Indicá la carpeta compartida en **Carpeta sincronizada**. Usá una distinta por juego y mantené el historial local en otra ubicación. Esperá a que Drive termine antes de cambiar de equipo.
-- **Conflictos:** si avanzaste en los dos equipos, sincronizá ambos historiales con los juegos cerrados. Elegí **Continuar desde esta rama** en un solo equipo. Se conserva el historial de ambas ramas, pero los avances no se mezclan dentro del juego.
+- **Conflictos:** si avanzaste en los dos equipos, sincronizá ambos historiales con los juegos cerrados. Elegí **Usar esta versión y resolver conflicto** en un solo equipo. Se conserva el historial de ambas ramas, pero los avances no se mezclan dentro del juego.
 
 ### Google Drive directo (opcional)
 

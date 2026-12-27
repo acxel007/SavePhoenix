@@ -38,7 +38,7 @@ Les profils d’applications et de documents existants restent accessibles. **Aj
 
 ## USB et archives
 
-Dans **Historique**, utilisez **Exporter la sauvegarde** pour copier une version sur une clé. Les ZIP ne sont pas chiffrés. Sur l’autre PC, créez un profil local manuel du même nom avec un historique vide. Utilisez les mêmes identifiants d’emplacement et les chemins locaux. Utilisez **Importer une sauvegarde PG (.zip)** puis choisissez explicitement la version à restaurer.
+Sélectionnez une version dans **Historique**. Dans **Récupération et USB**, utilisez **Exporter la sauvegarde** pour copier une version sur une clé. Les ZIP ne sont pas chiffrés. Sur l’autre PC, créez un profil local manuel du même nom avec un historique vide. Utilisez les mêmes identifiants d’emplacement et les chemins locaux. Utilisez **Importer un ZIP SavePhoenix** puis choisissez explicitement la version à restaurer.
 
 Pour une ancienne partie sans archive SavePhoenix, **Importer une partie existante** accepte un seul emplacement configuré. Vérifiez la source et la destination. La copie reste à part jusqu’à votre intervention. **Restaurer une partie importée** permet de choisir la copie, jeu fermé.
 

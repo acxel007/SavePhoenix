@@ -123,7 +123,11 @@ class ExistingSave(unittest.TestCase):
                 yield child
                 yield from tree(child)
         def click(button):
-            button.invoke()
+            next(w for w in tree(root) if isinstance(w,ttk.Notebook)).select(2)
+            root.update()
+            self.assertTrue(button.winfo_viewable())
+            for event in ('<Enter>','<ButtonPress-1>','<ButtonRelease-1>'):
+                button.event_generate(event,x=button.winfo_width()//2,y=button.winfo_height()//2)
             deadline=time.monotonic()+5
             while button.instate(['disabled']) and time.monotonic()<deadline:
                 root.update()

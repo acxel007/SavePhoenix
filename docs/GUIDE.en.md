@@ -220,7 +220,7 @@ Select **Sync and refresh history** to fetch the archives into the local cache. 
 
 ## Recover an older save from USB or a local drive
 
-1. Configure the game with **one save location** and close it. Under **History → Import existing save**, choose the exact old save folder or a file for a single-file profile. Avoid the entire drive and installation directory. Use **Import PG backup (.zip)** for a SavePhoenix ZIP.
+1. Configure the game with **one save location** and close it. Under **Recovery & USB → Import existing save**, choose the exact old save folder or a file for a single-file profile. Avoid the entire drive and installation directory. Use **Recovery & USB → Import SavePhoenix ZIP** for a SavePhoenix ZIP.
 2. Check the game, source, destination and counts of new, changed and removed files. Confirm and wait for **Local copy verified** before unplugging USB. The original stays intact. The unencrypted copy goes under `.savephoenix-imports` in your home directory, outside normal history, Drive and automatic transfers.
 3. Under **Restore imported save**, select an **Imported save** by local date, time and size. Click **Review copy** and confirm only if you want to replace the **entire** save at that location. To recover previous progress, choose **Pre-restore backup** from the same list.
 4. Check your progress. **Back up now** adds a normal version if anything changed. After restoration, backup on exit and syncing follow the profile settings.
@@ -233,18 +233,20 @@ Only use trusted saves. Links, recognizable programs and sensitive data are reje
 
 ## Transfer one backup as a ZIP without Google
 
-Close the game, choose its profile and select **one row** in **History**. Select **Export backup** and choose an existing folder on the PC or a USB drive outside save and history folders. Wait for verification to finish before unplugging the drive.
+Row numbers indicate position in local history. Check the date before copying. **Automation → View paths** shows the source and destination. Sync appears only for profiles configured with Drive or a synced folder.
+
+Close the game, choose its profile and select **one row** in **History**. Select **Recovery & USB → Export backup** and choose an existing folder on the PC or a USB drive outside save and history folders. Wait for verification to finish before unplugging the drive.
 
 ![Spanish History tab showing the second of three versions selected and the Export backup and Import backup buttons](portable-zip.png)
 
-*Actual Linux interface with three fictional saves.*
+*Earlier interface with fictional saves. Import and export are now under Recovery & USB.*
 
 The `PG-*.zip` file contains one independent version. It needs no earlier ZIPs. Relative save paths, the timestamp, checksums, game ID and location IDs are retained for compatibility checks. The device alias, Google account and configured absolute paths are omitted. **The ZIP is unencrypted.** Check what the game stores in its own files before sharing. Android can store or transport the ZIP. Restore PC saves on a PC.
 
 ### Recover the backup on another PC
 
 1. Keep the ZIP filename unchanged. Create a local profile for the same game using its original profile name, **Only on this PC**, an empty history and no sync. Paths may differ. Match the original location types and IDs.
-2. Under **History**, select **Import PG backup (.zip)** and choose a trusted ZIP. Confirm the import. This only adds the version to history. If game, location or integrity checks fail, verify the source. Older ZIPs without a game ID cannot use this transfer.
+2. Select **Recovery & USB → Import SavePhoenix ZIP** and choose a trusted ZIP. Confirm the import. This only adds the version to history. If game, location or integrity checks fail, verify the source. Older ZIPs without a game ID cannot use this transfer.
 3. Review the imported version. To replace local saves, choose **Restore selected version**, review the paths and changes, then confirm. SavePhoenix keeps the previous state.
 
 If the history already contains versions, use a separate local profile on a clean PC. Keep your existing backups. Export is manual and requires temporary space on the PC and free space at the destination.
@@ -258,7 +260,7 @@ If the history already contains versions, use a separate local profile on a clea
 
 The portable app uses the Windows volume ID. The drive letter can change. Another drive assigned the old letter will not receive backups. Configure the destination again if formatting changes its ID. Choose a local volume with a drive letter. Running from source requires Python 3.12 or later. Missing folders are never created. Avoid links and network shares.
 
-ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and keeps existing versions. Sudden removal may leave a `.partial` file, which cannot be used for recovery. If a local version is damaged or contains restricted filenames, check it with **Export backup**. Drive and manual export work independently. Use **Import PG backup (.zip)** as described above to recover progress.
+ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and keeps existing versions. Sudden removal may leave a `.partial` file, which cannot be used for recovery. If a local version is damaged or contains restricted filenames, check it with **Recovery & USB → Export backup**. Drive and manual export work independently. Use **Recovery & USB → Import SavePhoenix ZIP** as described above to recover progress.
 
 ## Play and switch devices
 
@@ -266,7 +268,7 @@ ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and ke
 2. Close all instances. The monitor checks every 3.5 seconds and waits at least seven seconds after confirmed absence. It saves locally first and retries pending transfers while idle.
 3. Wait for upload confirmation before switching. On the other device, check SavePhoenix **before** opening the game. Automatic mode checks for versions while idle, normally every 90 seconds. Use the sync button to check sooner.
 4. When **New version ready** appears, select **Apply new version**. This checks the local baseline again. If local progress changed, make a backup first. Starting the game externally never triggers a live replacement.
-5. If both devices advanced, back up and sync both with games closed. Select the desired branch and continue from it on one device only. Both histories survive. Files from different saves are never combined.
+5. If both devices advanced, back up and sync both with games closed. Select the desired branch and choose **Use this version to resolve conflict** on one device only. Both histories survive. Files from different saves are never combined.
 
 ## Recovery and support
 

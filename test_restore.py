@@ -341,7 +341,7 @@ class RestoreWindow(unittest.TestCase):
         (self.home/'mirror').mkdir()
         self.open_app()
         self.listing.selection_set(0)
-        self.buttons['Continuar desde esta rama'].invoke()
+        self.buttons['Usar esta versión y resolver conflicto'].invoke()
         self.ask.assert_called_once()
         self.assertIn('juego está cerrado',self.ask.call_args.args[1])
         self.unchanged()
@@ -422,11 +422,73 @@ class RestoreWindow(unittest.TestCase):
         for state in (True,None,False,False,False):
             self.states[str(self.exe)]=state
             self.tick()
-            for name in ('Respaldar ahora','Restaurar versión seleccionada','Importar respaldo PG (.zip)'):
+            for name in ('Respaldar ahora','Restaurar versión seleccionada','Importar ZIP de SavePhoenix'):
                 self.assertEqual(self.buttons[name].instate(['disabled']),state is not False)
-            self.assertEqual(book.tab(1,'state')=='disabled',state is not False)
+            for tab in (1,2):
+                self.assertEqual(book.tab(tab,'state')=='disabled',state is not False)
             self.assertEqual(self.listing.curselection(),(0,))
         self.unchanged()
+
+    def test_disconnected_history(self):
+        from tkinter import ttk
+        from test_main_window import descendants
+        self.g.update(account='demo',synced_id=self.g['id'])
+        self.open_app()
+        self.assertTrue(self.buttons['Sincronizar y actualizar historial'].winfo_viewable())
+        text=' '.join(str(w.cget('text')) for w in descendants(self.root)
+                      if isinstance(w,ttk.Label) and w.winfo_viewable())
+        self.assertIn('Conectá la cuenta de Google original.',text)
+        self.assertNotIn('Copias sincronizadas con Google Drive.',text)
+        self.unchanged()
+
+    def test_recovery_tab_clicks(self):
+        from tkinter import ttk
+        from test_main_window import descendants
+        self.open_app()
+        def click(w,x=None,y=None):
+            self.assertTrue(w.winfo_viewable())
+            coords=dict(x=x or w.winfo_width()//2,y=y or w.winfo_height()//2)
+            for event in ('<Enter>','<ButtonPress-1>','<ButtonRelease-1>'):
+                w.event_generate(event,**coords)
+                self.root.update()
+        book=next(w for w in descendants(self.root) if isinstance(w,ttk.Notebook))
+        def tab(index):
+            x=next(i for i in range(book.winfo_width()) if book.identify(i,10) and book.index('@%d,10'%i)==index)
+            click(book,x+8,10)
+            self.assertEqual(book.index('current'),index)
+        self.assertTrue(self.buttons['Respaldar ahora'].winfo_viewable())
+        self.assertFalse(self.buttons['Exportar respaldo'].winfo_viewable())
+        self.assertFalse(self.buttons['Sincronizar y actualizar historial'].winfo_viewable())
+        self.assertEqual(book.tab(2,'text'),'Recuperación y USB')
+        click(self.listing,24,8)
+        tab(2)
+        with patch('tkinter.filedialog.askdirectory',return_value='') as folder:
+            click(self.buttons['Exportar respaldo'])
+            folder.assert_called_once()
+            folder.reset_mock()
+            click(self.buttons['Importar partida existente'])
+            folder.assert_called_once()
+        self.assertEqual(self.listing.curselection(),(0,))
+        self.unchanged()
+        tab(1)
+        with patch('tkinter.messagebox.showinfo') as info:
+            paths=self.buttons['Ver rutas']
+            paths.focus_force()
+            self.root.update()
+            paths.event_generate('<space>')
+            self.root.update()
+            self.assertIn(str(self.save),info.call_args.args[1])
+        self.unchanged()
+        tab(0)
+        click(self.buttons['Restaurar versión seleccionada'])
+        self.assertIn(str(self.save),self.ask.call_args.args[1])
+        self.assertEqual(self.ask.call_args.kwargs['default'],'no')
+        self.unchanged()
+        self.ask.return_value=True
+        click(self.buttons['Restaurar versión seleccionada'])
+        self.assertEqual(self.slot.read_bytes(),b'one')
+        old,=self.home.glob('Demo.previa-*')
+        self.assertEqual((old/self.slot.name).read_bytes(),b'two')
 
     def test_browse_open(self):
         self.g['exe']=str(self.exe)
