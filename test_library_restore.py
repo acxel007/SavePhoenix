@@ -304,12 +304,17 @@ class LibraryRestore(unittest.TestCase):
             root.update_idletasks()
             self.assertIsNone(button(app.tr('Activar avisos de Steam')))
             for w in descendants(pane):
+                if w is button(app.tr('Reintentar')):
+                    self.assertFalse(w.winfo_ismapped())
+                    continue
                 if isinstance(w,(ttk.Button,ttk.Label)):
                     self.assertGreaterEqual(w.winfo_width(),w.winfo_reqwidth(),w.cget('text'))
                     self.assertLessEqual(w.winfo_rootx()+w.winfo_width(),pane.winfo_rootx()+pane.winfo_width())
+            labels=[w['text'] for w in descendants(pane) if isinstance(w,ttk.Label)]
             for name in 'AB':
-                self.assertTrue(any(isinstance(w,ttk.Label) and self.items[name]['game_id'][:12] in w['text']
-                                    for w in descendants(pane)))
+                self.assertIn(name,labels)
+                self.assertTrue(any(Path(self.games[name]['save']).name in t for t in labels))
+                self.assertFalse(any(self.items[name]['game_id'][:12] in t for t in labels))
             boxes=[w for w in descendants(pane) if isinstance(w,ttk.Checkbutton)]
             self.assertEqual(len(boxes),5)
             self.assertTrue(all(w.instate(['!selected']) for w in boxes))
@@ -326,7 +331,8 @@ class LibraryRestore(unittest.TestCase):
                 export.invoke()
                 warn.assert_called_once()
                 ask.assert_not_called()
-            self.assertFalse(any(isinstance(w,ttk.Entry) for w in descendants(pane)))
+            self.assertFalse(any(isinstance(w,ttk.Entry) and not (
+                isinstance(w,ttk.Combobox) and w.instate(['readonly'])) for w in descendants(pane)))
             tick=[]
             def slow(*args):
                 time.sleep(.25)
@@ -401,7 +407,7 @@ class LibraryRestore(unittest.TestCase):
             return var
 
         def finish():
-            wait(lambda:any(isinstance(w,ttk.Label) and str(w.cget('text')).startswith('Revisá el resultado')
+            wait(lambda:any(isinstance(w,ttk.Label) and str(w.cget('text')).startswith('Aplicados:') and (button('Reintentar').winfo_ismapped() or button(action))
                             for w in widgets(root)))
             pane=root.grab_current()
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
@@ -430,26 +436,29 @@ class LibraryRestore(unittest.TestCase):
             self.assertTrue(all(not w.instate(['selected']) for w in boxes()))
             self.assertTrue(boxes()[3].instate(['disabled']))
             boxes()[0].invoke()
+            self.assertFalse(button('Reintentar').winfo_ismapped())
             with patch.object(self.conn[0],'get',side_effect=ConnectionError):
-                button('Actualizar').invoke()
+                button(action).invoke()
+                wait(lambda:button('Reintentar').winfo_ismapped())
                 self.assertFalse(boxes())
-                wait(lambda:button('Actualizar').instate(['!disabled']))
                 self.assertIsNone(button(action))
             with patch.object(folders,'discover',return_value=[]):
-                button('Actualizar').invoke()
-                wait(lambda:button('Actualizar').instate(['!disabled']))
+                button('Reintentar').invoke()
+                wait(lambda:button('Reintentar').winfo_ismapped())
                 self.assertFalse(boxes())
                 self.assertIsNone(button(action))
-            button('Actualizar').invoke()
+            button('Reintentar').invoke()
             wait(lambda:button(action))
             self.assertEqual(len(boxes()),5)
             self.assertFalse(any(box.instate(['selected']) for box in boxes()))
             boxes()[0].invoke()
             with patch.object(messagebox,'askyesno',return_value=False) as decline:
                 button(action).invoke()
+                wait(lambda:decline.called and button(action) and button(action).instate(['disabled']))
                 decline.assert_called_once()
                 self.assertIn(self.games['A']['save'],decline.call_args.args[1])
-                self.assertTrue(boxes()[0].instate(['selected']))
+                self.assertFalse(boxes()[0].instate(['selected']))
+                boxes()[0].invoke()
                 self.assertFalse(slot('A').exists())
             button(action).invoke()
             finish()
@@ -481,7 +490,8 @@ class LibraryRestore(unittest.TestCase):
                         root.after(50,tick.set)
                         button(action).invoke()
                         finish()
-                    self.assertEqual(responsive,[True,True])
+                    self.assertGreaterEqual(len(responsive),3)
+                    self.assertTrue(all(responsive))
                 else:
                     button(action).invoke()
                     finish()
@@ -495,11 +505,26 @@ class LibraryRestore(unittest.TestCase):
                     self.running.clear()
                 if scenario=='corrupt':
                     self.assertFalse(slot('B').exists())
-                    self.assertEqual(slot('C').read_text(),'C')
+                    self.assertFalse(slot('C').exists())
                     archive.write_bytes(original)
             self.assertEqual(slot('B').read_text(),'B')
             self.assertEqual(slot('E').read_text(),'E')
-            self.assertEqual(confirm.call_count,6)
+            self.assertEqual(confirm.call_count,5)
+            original=folders.discover
+            def many(*args,**kw):
+                if kw.get('game_id'):return original(*args,**kw)
+                return [dict(self.items['D'],game_id=app.digest(str(i).encode()),drive_folder='new'+str(i),name='Demo '+str(i)) for i in range(30)]
+            with patch.object(folders,'discover',side_effect=many):
+                button('Biblioteca de Drive').invoke()
+                wait(lambda:button(action))
+                self.assertEqual(len(boxes()),30)
+                self.assertTrue(button(action).instate(['disabled']))
+                links=[w for w in widgets(root.grab_current()) if isinstance(w,ttk.Button) and w['text']=='Vincular juego']
+                links[-1].focus_force()
+                root.update()
+                self.assertLess(links[-1].winfo_rooty(),button(action).winfo_rooty())
+                pane=root.grab_current()
+                pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
             error.assert_not_called()
             self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in self.conn[0].calls))
 
@@ -607,6 +632,22 @@ class LibraryRestore(unittest.TestCase):
         archive.write_bytes(b'invalid')
         with self.assertRaises(zipfile.BadZipFile):app.restore_library_version(*args,review)
         self.assertEqual(slot.read_text(),'unsaved')
+
+    def test_receiver_accepts_only_empty_head(self):
+        g,slot,first=self.cached_versions()
+        head=g.pop('id')
+        g.pop('base')
+        args=(self.games,self.items['A'],self.conn,lambda:None,'A')
+        with self.assertRaises(ValueError):app.review_library_version(*args,head)
+        slot.unlink()
+        with self.assertRaises(ValueError):app.review_library_version(*args,first)
+        review=app.review_library_version(*args,head)
+        slot.write_text('late')
+        with self.assertRaises(ValueError):app.restore_library_version(*args,head,review)
+        self.assertEqual(slot.read_text(),'late')
+        slot.unlink()
+        app.restore_library_version(*args,head,review)
+        self.assertEqual(slot.read_text(),'latest')
 
     def test_cached_payload_and_conflict(self):
         import zipfile
@@ -821,6 +862,8 @@ class LibraryRestore(unittest.TestCase):
         self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         g,slot,first=self.cached_versions()
+        for key in 'BCDE':
+            self.conn[0].entries[self.items[key]['drive_folder']]['trashed']=True
         latest=g['id']
         self.assertNotIn('steam_id',g)
         original={p.name:p.read_bytes() for p in app.history(g)}
@@ -839,8 +882,21 @@ class LibraryRestore(unittest.TestCase):
                 if predicate():return
                 time.sleep(.01)
             self.fail([w['text'] for w in descendants(root) if isinstance(w,ttk.Label)])
-        action='Restaurar esta versión'
-        with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
+        action='Restaurar seleccionados'
+        def select(index=0):
+            pane=root.grab_current()
+            picker=next(w for w in descendants(pane) if isinstance(w,ttk.Combobox))
+            self.assertEqual(len(picker['values']),2)
+            picker.current(index)
+            picker.event_generate('<<ComboboxSelected>>')
+            box=next(w for w in descendants(pane) if isinstance(w,ttk.Checkbutton))
+            root.update_idletasks()
+            for event in ('<Enter>','<ButtonPress-1>','<ButtonRelease-1>'):
+                box.event_generate(event,x=6,y=10)
+            self.assertTrue(box.instate(['selected']))
+            self.assertTrue(button(action).instate(['!disabled']))
+        with (patch.object(app,'apply_ready',side_effect=AssertionError) as old,
+              patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch('nube.connect',return_value=self.conn),
               patch.object(messagebox,'askyesno',side_effect=[False,True,True]) as ask,
@@ -851,40 +907,73 @@ class LibraryRestore(unittest.TestCase):
             wait(lambda:any(isinstance(w,ttk.Label) and 'Google Drive conectado.' in w['text'] for w in descendants(root)))
             button('Biblioteca de Drive').invoke()
             wait(lambda:button(action))
+            self.assertEqual(len([w for w in descendants(root.grab_current()) if isinstance(w,ttk.Checkbutton)]),1)
+            for scenario in ('account','path','game','archive'):
+                state=db.load_games()
+                expected=slot.read_bytes()
+                path=Path(g['cloud'])/latest
+                def race(*args,**kw):
+                    if scenario=='account':db.remember_account('B')
+                    if scenario=='path':db.save_games({name:dict(state[name],save=str(Path.home()/'unapproved'))})
+                    if scenario=='game':self.running.add(g['exe'])
+                    if scenario=='archive':path.write_bytes(b'changed')
+                    return True
+                select()
+                with patch.object(messagebox,'askyesno',side_effect=race) as question:
+                    button(action).invoke()
+                    wait(lambda:button('Reintentar').winfo_ismapped())
+                    question.assert_called_once()
+                self.assertEqual(slot.read_bytes(),expected)
+                self.assertFalse(list(Path(g['cloud']).glob('Previa-*')))
+                self.assertFalse((Path.home()/'unapproved').exists())
+                self.running.clear()
+                db.remember_account('A')
+                db.save_games(state)
+                if scenario=='archive':path.write_bytes(original[latest])
+                button('Reintentar').invoke()
+                wait(lambda:button(action))
             self.assertTrue(button('Seleccionar todos los listos').instate(['disabled']))
-            self.assertTrue(button('Restaurar seleccionados').instate(['disabled']))
+            self.assertTrue(button(action).instate(['disabled']))
+            self.assertIsNone(button('Restaurar esta versión'))
             self.assertTrue(button(action).winfo_viewable())
-            self.assertTrue(any(isinstance(w,ttk.Label) and w['text']==app.tr('Se verifica antes de confirmar.')
-                                for w in descendants(root)))
+            select()
+            picker=next(w for w in descendants(root.grab_current()) if isinstance(w,ttk.Combobox))
+            picker.set('')
+            button(action).invoke()
+            ask.assert_not_called()
+            picker.current(1)
+            picker.event_generate('<<ComboboxSelected>>')
+            self.assertTrue(button(action).instate(['disabled']))
+            select()
             latest_zip=Path(g['cloud'])/latest
             latest_zip.write_bytes(b'invalid')
             button(action).invoke()
-            wait(lambda:button('Actualizar').instate(['!disabled']))
+            wait(lambda:button('Reintentar').winfo_ismapped())
             ask.assert_not_called()
             latest_zip.write_bytes(original[latest])
-            button('Actualizar').invoke()
+            button('Reintentar').invoke()
             wait(lambda:button(action))
             slot.write_text('different')
+            saved_before=db.load_games()
+            select()
             button(action).invoke()
             pane=root.grab_current()
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
             self.assertTrue(pane.winfo_exists())
             self.assertTrue(any(isinstance(w,ttk.Label) and 'transferencia en curso' in w['text']
                                 for w in descendants(pane)))
-            wait(lambda:ask.called and button(action))
+            wait(lambda:ask.called and button(action) and not button(action).instate(['!disabled']))
+            self.assertEqual(db.load_games(),saved_before)
             self.assertEqual(slot.read_text(),'different')
             self.assertFalse(list(Path(g['cloud']).glob('Previa-*')))
             for i,version,expected in [(0,latest,'latest'),(1,first,'A')]:
-                if i:
-                    button('Actualizar').invoke()
-                    wait(lambda:button(action))
-                picker=next(w for w in descendants(root.grab_current()) if isinstance(w,ttk.Combobox))
-                self.assertEqual(len(picker['values']),2)
-                picker.current(i)
+                select(i)
                 before=slot.read_text()
+                previous=button(action)
                 button(action).invoke()
-                wait(lambda:button('Actualizar').instate(['!disabled']))
-                self.assertIn(version,ask.call_args.args[1])
+                wait(lambda:button(action) and button(action) is not previous)
+                self.assertNotIn(version,ask.call_args.args[1])
+                self.assertIn('UTC',ask.call_args.args[1])
                 self.assertIn(g['save'],ask.call_args.args[1])
                 self.assertEqual(ask.call_args.kwargs['default'],'no')
                 self.assertEqual(slot.read_text(),expected)
@@ -895,7 +984,16 @@ class LibraryRestore(unittest.TestCase):
                 self.assertNotIn('pending_upload',saved)
                 self.assertTrue(any(app.info(p)['files']=={'slot':app.digest(before.encode())}
                                     for p in Path(g['cloud']).glob('Previa-*/*.zip')))
-            button('Cerrar').invoke()
+            select()
+            with patch.object(ProfileDB,'save_games',side_effect=OSError),patch.object(messagebox,'askyesno',return_value=True):
+                button(action).invoke()
+                wait(lambda:button('Reintentar').winfo_ismapped())
+                self.assertTrue(any(isinstance(w,ttk.Label) and 'no se pudo guardar el perfil' in w['text']
+                                    for w in descendants(pane)))
+                self.assertIsNone(button(action))
+                self.assertEqual(db.load_games()[name]['id'],first)
+            old.assert_not_called()
+            pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
             error.assert_not_called()
         self.assertEqual(original,{p.name:p.read_bytes() for p in app.history(g)})
         self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in self.conn[0].calls))
@@ -983,14 +1081,20 @@ class LibraryRestore(unittest.TestCase):
             pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
         def verify_row():
             wait(lambda:button('Seleccionar todos los listos') and
-                 (label('Listo para restaurar') if newer else label('Sin versión nueva elegible')))
+                 (label('Listo para restaurar') if newer else label('Ya está en el historial')))
             self.assertIsNone(button('Reparar vínculo'))
             self.assertEqual(button('Seleccionar todos los listos').instate(['disabled']),not newer)
             if newer:
-                self.assertTrue(label(g['save']))
+                self.assertTrue(label('Listo para restaurar'))
                 button('Seleccionar todos los listos').invoke()
                 boxes=[w for w in tree(root.grab_current()) if isinstance(w,ttk.Checkbutton)]
                 self.assertEqual([w.instate(['selected']) for w in boxes],[True,False,False,False,False])
+                picker=next(w for w in tree(root.grab_current()) if isinstance(w,ttk.Combobox))
+                picker.current(1)
+                picker.event_generate('<<ComboboxSelected>>')
+                button('Seleccionar todos los listos').invoke()
+                self.assertFalse(any(w.instate(['selected']) for w in boxes))
+                self.assertTrue(button('Restaurar seleccionados').instate(['disabled']))
         with (patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=Path(__file__)),
               patch('nube.connect',return_value=self.conn) as login,
@@ -1014,8 +1118,8 @@ class LibraryRestore(unittest.TestCase):
                     wait(lambda:label('No se pudo verificar la biblioteca'))
                     self.assertEqual(db.load_games()['Example'],g)
                     db.remember_account('A')
-                    self.assertIsNotNone(button('Actualizar'))
-                    button('Actualizar').invoke()
+                    self.assertIsNotNone(button('Reintentar'))
+                    button('Reintentar').invoke()
                 else:
                     # Verification succeeds; the follow-up full catalog read fails.
                     discover=folders.discover
@@ -1026,9 +1130,9 @@ class LibraryRestore(unittest.TestCase):
                         button('Reparar vínculo').invoke()
                         wait(lambda:label('No se pudo verificar la biblioteca'))
                     self.assertIsNone(button('Reparar vínculo'))
-                    self.assertFalse(button('Actualizar').instate(['disabled']))
+                    self.assertFalse(button('Reintentar').instate(['disabled']))
                     self.assertTrue(label('Identidad vinculada'))
-                    button('Actualizar').invoke()
+                    button('Reintentar').invoke()
                     wait(lambda:db.load_games()['Example'].get('drive_folder'))
                     verify_row()
                     saved=ProfileDB().load_games()['Example']

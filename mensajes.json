@@ -471,14 +471,6 @@
     "zh-CN": "应用",
     "ja": "アプリ"
   },
-  "Aplicado": {
-    "en": "Applied",
-    "pt": "Aplicado",
-    "fr": "Appliqué",
-    "de": "Übernommen",
-    "zh-CN": "已应用",
-    "ja": "適用済み"
-  },
   "Aplicado, pero no se pudo guardar el perfil.": {
     "en": "Applied, but the profile could not be saved.",
     "pt": "Aplicado, mas não foi possível salvar o perfil.",
@@ -2087,14 +2079,6 @@
     "zh-CN": "游戏名称",
     "ja": "ゲーム名"
   },
-  "Omitido": {
-    "en": "Skipped",
-    "pt": "Ignorado",
-    "fr": "Ignoré",
-    "de": "Übersprungen",
-    "zh-CN": "已跳过",
-    "ja": "スキップ"
-  },
   "Opcional": {
     "en": "Optional",
     "pt": "Opcional",
@@ -2830,14 +2814,6 @@
     "de": "Beide Geräte synchronisiert? {copy} auf die Speicherorte ab {folder} anwenden? Beide Zweige und der vorherige Zustand bleiben erhalten.",
     "zh-CN": "两台设备都已同步吗？要将备份 {copy} 应用到已配置的位置（首个位置：{folder}）吗？两个分支及应用前的状态都会保留。",
     "ja": "両方のデバイスは同期済みですか？設定済みの保存場所（先頭：{folder}）にバックアップ {copy} を適用しますか？両方の分岐と適用前の状態は保持されます。"
-  },
-  "¿Aplicar estas versiones con los juegos cerrados?": {
-    "en": "Apply these versions with the games closed?",
-    "pt": "Aplicar estas versões com os jogos fechados?",
-    "fr": "Appliquer ces versions une fois les jeux fermés ?",
-    "de": "Sind die Spiele beendet und möchtest du diese Versionen übernehmen?",
-    "zh-CN": "请确认游戏均已退出。要应用这些版本吗？",
-    "ja": "ゲームをすべて終了した状態で、これらのバージョンを適用しますか？"
   },
   "¿Cambiar la sincronización? Los historiales anteriores se conservan en sus destinos.": {
     "en": "Change sync settings? Existing histories stay in their original locations.",
@@ -3647,14 +3623,6 @@
     "ja": "プライバシー保護で除外：{private} 件 · 無効または重複：{invalid} 件",
     "zh-CN": "因隐私保护跳过：{private} 项 · 无效或重复：{invalid} 项"
   },
-  "Solo se pueden marcar versiones nuevas verificadas. Steam solo sirve para avisos.": {
-    "en": "Only verified new versions can be selected. Steam is only for alerts.",
-    "pt": "Só é possível marcar versões novas verificadas. O Steam serve apenas para avisos.",
-    "fr": "Seules les nouvelles versions vérifiées sont sélectionnables. Steam sert uniquement aux alertes.",
-    "de": "Nur geprüfte neue Versionen sind auswählbar. Steam dient nur für Hinweise.",
-    "ja": "検証済みの新しいバージョンだけを選択できます。Steam は通知専用です。",
-    "zh-CN": "只能选择已验证的新版本。Steam 仅用于提醒。"
-  },
   "Identidad vinculada.": {
     "en": "Profile linked.",
     "pt": "Perfil vinculado.",
@@ -3726,30 +3694,6 @@
     "de": "Schließe die Bibliothek und verbinde Google Drive erneut.",
     "ja": "ライブラリを閉じて Google ドライブに再接続してください。",
     "zh-CN": "请关闭备份库并重新连接 Google 云端硬盘。"
-  },
-  "Asociación actualizada. Pulsá Actualizar.": {
-    "en": "Association updated. Click Refresh.",
-    "pt": "Associação atualizada. Clique em Atualizar.",
-    "fr": "Association mise à jour. Cliquez sur Actualiser.",
-    "de": "Zuordnung geändert. Klicke auf „Aktualisieren“.",
-    "ja": "関連付けを変更しました。「更新」を押してください。",
-    "zh-CN": "已更改关联。请点击“刷新”。"
-  },
-  "Revisá el resultado de cada juego. Pulsá Actualizar para volver a verificar.": {
-    "en": "Review each game's result. Click Refresh to check again.",
-    "pt": "Confira o resultado de cada jogo. Clique em Atualizar para verificar novamente.",
-    "fr": "Vérifiez le résultat de chaque jeu. Cliquez sur Actualiser pour relancer la vérification.",
-    "de": "Prüfe das Ergebnis für jedes Spiel. Klicke für eine erneute Prüfung auf „Aktualisieren“.",
-    "ja": "各ゲームの結果を確認してください。「更新」で再確認できます。",
-    "zh-CN": "请查看每款游戏的结果。点击“刷新”可重新检查。"
-  },
-  "Actualizar": {
-    "en": "Refresh",
-    "pt": "Atualizar",
-    "fr": "Actualiser",
-    "de": "Aktualisieren",
-    "ja": "更新",
-    "zh-CN": "刷新"
   },
   "Restaurar en esta PC": {
     "en": "Restore on this PC",
@@ -3870,14 +3814,6 @@
     "de": "Schließe das Spiel. Daten an diesen Speicherorten ersetzen? Eine Sicherung des vorhandenen Spielstands wird vorher geprüft. Die Wiederherstellung erfolgt manuell.",
     "ja": "ゲームを終了してください。指定した場所のデータを置き換えますか？現在のセーブデータがあれば、先にバックアップを作成して検証します。手動復元になります。",
     "zh-CN": "请先关闭游戏。要替换这些位置的数据吗？如有当前进度，会先备份并验证。本次为手动恢复。"
-  },
-  "Se verifica antes de confirmar.": {
-    "en": "Verified before you confirm.",
-    "pt": "Verificação antes da confirmação.",
-    "fr": "Vérification avant confirmation.",
-    "de": "Prüfung vor der Bestätigung.",
-    "ja": "確認画面の前に検証します。",
-    "zh-CN": "确认前会先验证备份。"
   },
   "Inicio con Windows": {
     "en": "Windows startup",
@@ -4014,5 +3950,45 @@
     "de": "Ja zum Reparieren, Nein zum Entfernen des alten Eintrags oder Abbrechen zum Beibehalten.",
     "zh-CN": "选“是”修复，选“否”移除旧启动项，选“取消”保留原设置。",
     "ja": "「はい」で修復、「いいえ」で古い項目を削除、「キャンセル」で変更せずに戻ります。"
+  },
+  "Reintentar": {
+    "en": "Retry",
+    "pt": "Tentar novamente",
+    "fr": "Réessayer",
+    "de": "Erneut versuchen",
+    "zh-CN": "重试",
+    "ja": "再試行"
+  },
+  "Selección: {n} · Revisá cada destino antes de confirmar.": {
+    "en": "Selected: {n} · Review each destination before confirming.",
+    "pt": "Seleção: {n} · Confira cada destino antes de confirmar.",
+    "fr": "Sélection : {n} · Vérifiez chaque destination avant de confirmer.",
+    "de": "Auswahl: {n} · Vor dem Bestätigen jedes Ziel prüfen.",
+    "zh-CN": "已选 {n} 个游戏 · 确认前请检查每个目标位置。",
+    "ja": "選択中：{n} 件 · 確定前に各復元先を確認してください。"
+  },
+  "Aplicados: {n}": {
+    "en": "Restored: {n}",
+    "pt": "Restaurados: {n}",
+    "fr": "Restaurations : {n}",
+    "de": "Wiederhergestellt: {n}",
+    "zh-CN": "已恢复：{n}",
+    "ja": "復元済み：{n} 件"
+  },
+  "Ya está en el historial": {
+    "en": "Already in history",
+    "pt": "Já está no histórico",
+    "fr": "Déjà dans l’historique",
+    "de": "Bereits im Verlauf",
+    "zh-CN": "已在历史记录中",
+    "ja": "履歴にあります"
+  },
+  "Aplicado": {
+    "en": "Applied",
+    "pt": "Aplicado",
+    "fr": "Appliqué",
+    "de": "Übernommen",
+    "zh-CN": "已应用",
+    "ja": "適用済み"
   }
 }

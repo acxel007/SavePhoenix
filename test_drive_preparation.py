@@ -215,7 +215,7 @@ class Preparation(unittest.TestCase):
                     if phase=='library':
                         pane=root.grab_current()
                         self.assertTrue(shown('Cerrá la biblioteca y volvé a conectar Google Drive.'))
-                        self.assertTrue(next(w for w in descendants(pane) if isinstance(w,ttk.Button) and w['text']=='Actualizar').instate(['disabled']))
+                        self.assertFalse(any(isinstance(w,ttk.Button) and w['text']=='Reintentar' and w.winfo_ismapped() for w in descendants(pane)))
                         pane.tk.call(pane.protocol('WM_DELETE_WINDOW'))
                         self.assertFalse(pane.winfo_exists())
                 session.return_value.close.assert_called_once()
