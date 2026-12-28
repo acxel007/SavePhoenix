@@ -3074,7 +3074,7 @@ def _window(cfg,marker):
                             tx.reflect(games[name])
                             library_swap=busy=False
                             deferred_refresh=True
-                            note.config(text=text+'\n'+tr('Recuperar operación interrumpida'))
+                            note.config(text=text+'\n'+tr('Revisar recuperación'))
                             ttk.Button(bar,text=tr('Cerrar'),command=leave).pack(side='right')
                             return
                         text+='\n'+tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
@@ -3802,30 +3802,30 @@ def _window(cfg,marker):
             return (owner,db.allows_drive(),db.root_for(owner) if owner else None,
                     db.root_for(g['account']) if g.get('account') else None)
         reviewed=context()
-        def guard():
-            if pick.get()!=name or normalized!=games or db.load_games()!=stored or context()!=reviewed:
-                raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
-            guard_idle()
+        import rescate_ui
+        session=connection
+        def current():
+            # GameLibrary.name is plain model state, never query the Treeview here.
+            return pick.name==name and connection is session and normalized==games and not active
+        def profiles():
+            # No Tk calls here: fresh complete SQLite map on each worker check.
+            fresh=db.load_games()
+            if not current() or fresh!=stored or context()!=reviewed or not recovery_pending(g):
+                raise ValueError('changed')
             if g.get('exe'):verify_game_closed(g)
-        zip_job=True
-        try:
-            guard()
-            others={key:v for key,v in games.items() if key!=name}
-            check_overlap(name,g,others)
-            tx=RestoreCommit(db,name,g)
-            tx.keep_active=True
-            plan=recovery_plan(g,others.values(),transaction=tx)
-            prompt=name+'\n'+'\n'.join(str(p) for p,_ in roots(g))+'\n\n'
-            prompt+=(tr('El perfil ya se guardó. ¿Retirar solo el aviso sin cambiar tus partidas?') if tx.cleanup_only else
-                     tr('Se conservarán las partidas actuales. Solo se recuperarán ubicaciones faltantes desde copias verificadas. El historial no cambiará. ¿Continuar?') if tx.preserve else
-                     tr('Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?')
-                     if plan[1] is None and not plan[5] else tr('Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?'))
-            if not confirm_restore(g,tr('Recuperar operación interrumpida'),prompt):return
-            recover_pending(g,plan,guard,others.values(),transaction=tx)
-            status.config(text=tr('Recuperación local terminada. Las tareas automáticas configuradas pueden reanudarse.'))
-        finally:
+            return fresh
+        def finished():
+            nonlocal zip_job
             zip_job=False
             refresh()
+        zip_job=True
+        try:
+            guard_idle()
+            if not current():raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+            rescate_ui.show(root,name,g,profiles,current,finished)
+        except Exception:
+            finished()
+            raise
 
     def recover(done):
         context=inventory_context
@@ -4066,7 +4066,7 @@ def _window(cfg,marker):
     resolve_btn.config(state='disabled')
     retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)
     local_actions=(backup_btn,restore_btn,export_zip,import_zip)
-    resume_btn=button('Recuperar operación interrumpida',resume_restore,actions,'Ready.TButton',False,standalone=True)
+    resume_btn=button('Revisar recuperación',resume_restore,actions,'Ready.TButton',False,standalone=True)
     offer=ttk.Frame(ui.foot)
     offer.pack(fill='x')
     notice=ttk.Label(offer,text=tr('Beta · ¿Medir pasos lentos? Métricas apagadas'))

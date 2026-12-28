@@ -433,6 +433,6 @@ class Sidebar(unittest.TestCase):
                 self.root.update()
                 self.assertEqual(tree.selection(),(row,))
                 self.assertEqual(self.button('Respaldar ahora').instate(['disabled']),pos==30)
-                self.assertEqual(self.button('Recuperar operación interrumpida').winfo_viewable(),pos==30)
+                self.assertEqual(self.button('Revisar recuperación').winfo_viewable(),pos==30)
                 self.assertEqual(before,disk())
             for action in (exchange,connect,write,restore,backup):action.assert_not_called()

@@ -23,14 +23,6 @@
     "ja": "分岐を復元しました。競合は未解決です。統合は無効です。",
     "zh-CN": "已恢复分支。冲突尚未解决，合并功能已停用。"
   },
-  "El perfil ya se guardó. ¿Retirar solo el aviso sin cambiar tus partidas?": {
-    "en": "Profile already saved. Clear only the notice and leave your saves untouched?",
-    "pt": "O perfil já foi salvo. Remover apenas o aviso sem alterar os jogos salvos?",
-    "fr": "Profil déjà enregistré. Retirer uniquement l’avis sans modifier les sauvegardes de jeu ?",
-    "de": "Profil bereits gespeichert. Nur den Hinweis entfernen und die Spielstände unverändert lassen?",
-    "ja": "プロフィールは保存済みです。セーブデータを変更せずに通知だけを消しますか？",
-    "zh-CN": "配置已保存。仅清除此提示并保持存档不变吗？"
-  },
   "El cliente OAuth anterior no es válido. No se sustituyó. Revisalo antes de reintentar.": {
     "en": "The previous OAuth client is invalid. It was not replaced. Review it before retrying.",
     "pt": "O cliente OAuth anterior é inválido e não foi substituído. Verifique-o antes de tentar novamente.",
@@ -4015,14 +4007,6 @@
     "ja": "一覧からゲームを選んでください。",
     "zh-CN": "请从列表中选择游戏。"
   },
-  "Recuperar operación interrumpida": {
-    "en": "Recover interrupted restore",
-    "pt": "Recuperar restauração interrompida",
-    "fr": "Reprendre après interruption",
-    "de": "Abbruch beheben",
-    "ja": "中断した復元を処理",
-    "zh-CN": "处理中断的恢复"
-  },
   "Restauración interrumpida · recuperación pendiente": {
     "en": "Interrupted restore · recovery pending",
     "pt": "Restauração interrompida · recuperação pendente",
@@ -4030,30 +4014,6 @@
     "de": "Wiederherstellung unterbrochen · Prüfung nötig",
     "ja": "復元が中断されました。復旧が必要です",
     "zh-CN": "恢复已中断，等待处理"
-  },
-  "Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?": {
-    "en": "Keep the current folder or recover the previous one if it is missing? Sync is paused during recovery.",
-    "pt": "A pasta atual será mantida. Se estiver ausente, a anterior será recuperada. A sincronização ficará pausada nessa etapa. Continuar?",
-    "fr": "Le dossier actuel sera conservé. S’il manque, le précédent sera récupéré. La synchronisation sera suspendue pendant cette opération. Continuer ?",
-    "de": "Der aktuelle Ordner bleibt erhalten. Fehlt er, wird der vorherige wiederhergestellt. Die Synchronisierung pausiert währenddessen. Fortfahren?",
-    "ja": "現在のフォルダーを保持し、見つからない場合は以前のフォルダーに戻します。処理中は同期しません。続けますか？",
-    "zh-CN": "保留当前文件夹，若缺失则恢复之前的文件夹。此操作期间暂停同步。是否继续？"
-  },
-  "Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?": {
-    "en": "Return the listed locations to their previous state? Displaced files will be kept separately. Sync is paused during recovery.",
-    "pt": "Os locais indicados voltarão ao estado anterior. Os arquivos substituídos serão guardados à parte. A sincronização ficará pausada durante a operação. Continuar?",
-    "fr": "Les emplacements indiqués retrouveront leur état précédent. Les fichiers déplacés seront conservés à part. La synchronisation sera suspendue pendant cette opération. Continuer ?",
-    "de": "Die angegebenen Speicherorte werden auf den vorherigen Stand zurückgesetzt. Verdrängte Dateien bleiben separat erhalten. Die Synchronisierung pausiert währenddessen. Fortfahren?",
-    "ja": "表示した保存先を以前の状態に戻します。置き換えられるファイルは別に保管します。処理中は同期しません。続けますか？",
-    "zh-CN": "将列出的位置还原到之前的状态，被替换的文件会另行保留。此操作期间暂停同步。是否继续？"
-  },
-  "Recuperación local terminada. Las tareas automáticas configuradas pueden reanudarse.": {
-    "en": "Local recovery complete. Configured automatic tasks may resume.",
-    "pt": "Recuperação local concluída. As tarefas automáticas configuradas podem ser retomadas.",
-    "fr": "Récupération locale terminée. Les tâches automatiques configurées peuvent reprendre.",
-    "de": "Lokale Wiederherstellung abgeschlossen. Eingerichtete automatische Aufgaben können fortgesetzt werden.",
-    "ja": "ローカルでの復旧が完了しました。設定済みの自動処理が再開する場合があります。",
-    "zh-CN": "本地恢复已完成。已配置的自动任务可能会恢复运行。"
   },
   "Versión nueva · se verificará al aplicar": {
     "en": "New version · checked when applied",
@@ -4183,12 +4143,172 @@
     "zh-CN": "重新读取",
     "ja": "再読み込み"
   },
-  "Se conservarán las partidas actuales. Solo se recuperarán ubicaciones faltantes desde copias verificadas. El historial no cambiará. ¿Continuar?": {
-    "en": "Current saves will be kept. Only missing locations will be restored from verified copies. History will not change. Continue?",
-    "pt": "As partidas atuais serão mantidas. Somente locais ausentes serão recuperados de cópias verificadas. O histórico não mudará. Continuar?",
-    "fr": "Les sauvegardes actuelles seront conservées. Seuls les emplacements manquants seront restaurés depuis des copies vérifiées. L’historique restera intact. Continuer ?",
-    "de": "Aktuelle Spielstände bleiben erhalten. Nur fehlende Speicherorte werden aus geprüften Kopien wiederhergestellt. Der Verlauf bleibt unverändert. Fortfahren?",
-    "ja": "現在のセーブデータを保持し、存在しない保存先だけを検証済みのバックアップから復元します。履歴は変更されません。続行しますか？",
-    "zh-CN": "保留当前存档，仅从已验证的备份恢复缺失的保存位置。历史记录不会改变。继续吗？"
+  "Revisar recuperación": {
+    "en": "Review recovery",
+    "pt": "Revisar recuperação",
+    "fr": "Examiner la récupération",
+    "de": "Wiederherstellung prüfen",
+    "zh-CN": "检查恢复",
+    "ja": "復旧内容を確認"
+  },
+  "Guardar copia de rescate": {
+    "en": "Save rescue copy",
+    "pt": "Salvar cópia de resgate",
+    "fr": "Créer une copie de secours",
+    "de": "Rettungskopie erstellen",
+    "zh-CN": "保存应急副本",
+    "ja": "救出コピーを保存"
+  },
+  "Guardá una copia local. Tus partidas e historial no cambiarán. La recuperación seguirá pendiente y la automatización pausada.": {
+    "en": "Save a local copy. Saves and history stay unchanged. Recovery remains pending and automation stays paused.",
+    "pt": "Salve uma cópia local. Seus jogos salvos e histórico não mudarão. A recuperação continuará pendente e a automação pausada.",
+    "fr": "Créez une copie locale. Les sauvegardes et l’historique resteront intacts. La récupération restera en attente et les tâches automatiques en pause.",
+    "de": "Erstelle eine lokale Kopie. Spielstände und Verlauf bleiben unverändert. Die Wiederherstellung bleibt ausstehend, die Automatik pausiert.",
+    "zh-CN": "保存本地副本。存档和历史记录不会改变。恢复仍待处理，自动任务仍将暂停。",
+    "ja": "ローカルにコピーします。セーブデータと履歴は変更されません。復旧は保留、自動処理は停止のままです。"
+  },
+  "Opcional: elegí previas o desplazadas junto al original. El nombre no prueba su origen. Solo se copiará lo listado.": {
+    "en": "Optional: choose previous or displaced copies next to the original. Names do not prove origin. Only listed items will be copied.",
+    "pt": "Opcional: escolha cópias anteriores ou movidas ao lado do original. O nome não comprova a origem. Só os itens listados serão copiados.",
+    "fr": "Facultatif : choisissez les copies antérieures ou déplacées à côté de l’original. Le nom ne garantit pas l’origine. Seule la sélection sera copiée.",
+    "de": "Optional: Frühere oder verschobene Kopien neben dem Original wählen. Namen belegen keine Herkunft. Nur gelistete Einträge werden kopiert.",
+    "zh-CN": "可选：选择原件旁的旧副本或移出的副本。名称不能证明来源。仅复制列出的项目。",
+    "ja": "任意で元データと同じ場所にある以前のコピーや退避分を選べます。名前だけでは出所は確認できません。一覧の項目だけをコピーします。"
+  },
+  "Actual": {
+    "en": "Current",
+    "pt": "Atual",
+    "fr": "Actuelle",
+    "de": "Aktuell",
+    "zh-CN": "当前",
+    "ja": "現在"
+  },
+  "Previa": {
+    "en": "Previous",
+    "pt": "Anterior",
+    "fr": "Antérieure",
+    "de": "Vorherig",
+    "zh-CN": "之前",
+    "ja": "以前"
+  },
+  "Desplazada": {
+    "en": "Displaced",
+    "pt": "Movida",
+    "fr": "Déplacée",
+    "de": "Verschoben",
+    "zh-CN": "已移出",
+    "ja": "退避済み"
+  },
+  "Faltante": {
+    "en": "Missing",
+    "pt": "Ausente",
+    "fr": "Absente",
+    "de": "Fehlt",
+    "zh-CN": "缺失",
+    "ja": "見つかりません"
+  },
+  "Elegir destino local": {
+    "en": "Choose local folder",
+    "pt": "Escolher pasta local",
+    "fr": "Dossier local",
+    "de": "Lokales Ziel",
+    "zh-CN": "选择本地目录",
+    "ja": "保存先を選択"
+  },
+  "+ Archivo": {
+    "en": "+ File",
+    "pt": "+ Arquivo",
+    "fr": "+ Fichier",
+    "de": "+ Datei",
+    "zh-CN": "+ 文件",
+    "ja": "+ ファイル"
+  },
+  "Quitar extras": {
+    "en": "Clear extras",
+    "pt": "Remover extras",
+    "fr": "Retirer les ajouts",
+    "de": "Extras abwählen",
+    "zh-CN": "清除额外选择",
+    "ja": "追加選択を解除"
+  },
+  "Revisar archivos": {
+    "en": "Review files",
+    "pt": "Revisar arquivos",
+    "fr": "Examiner les fichiers",
+    "de": "Dateien prüfen",
+    "zh-CN": "检查文件",
+    "ja": "ファイルを確認"
+  },
+  "Elegí una carpeta local fuera de partidas, respaldos y sincronización.": {
+    "en": "Choose a local folder outside save, backup and sync folders.",
+    "pt": "Escolha uma pasta local fora das pastas de jogos salvos, backup e sincronização.",
+    "fr": "Choisissez un dossier local hors des sauvegardes, copies et dossiers synchronisés.",
+    "de": "Wähle einen lokalen Ordner außerhalb der Spielstand-, Sicherungs- und Sync-Ordner.",
+    "zh-CN": "请选择存档、备份和同步目录以外的本地文件夹。",
+    "ja": "セーブデータ、バックアップ、同期先以外のローカルフォルダーを選択してください。"
+  },
+  "¿Está cerrado el juego y querés copiar solo lo revisado?": {
+    "en": "Is the game closed and do you want to copy only the reviewed items?",
+    "pt": "O jogo está fechado e você quer copiar apenas os itens revisados?",
+    "fr": "Le jeu est-il fermé et voulez-vous copier uniquement les éléments examinés ?",
+    "de": "Ist das Spiel geschlossen und möchtest du nur die geprüften Einträge kopieren?",
+    "zh-CN": "游戏已关闭，并且只复制已检查的项目吗？",
+    "ja": "ゲームを終了し、確認した項目のみをコピーしますか？"
+  },
+  "Copiando la selección…": {
+    "en": "Copying selection…",
+    "pt": "Copiando seleção…",
+    "fr": "Copie de la sélection…",
+    "de": "Auswahl wird kopiert…",
+    "zh-CN": "正在复制所选项目…",
+    "ja": "選択した項目をコピー中…"
+  },
+  "Verificando, ya no se puede cancelar.": {
+    "en": "Verifying. Cancellation is no longer possible.",
+    "pt": "Verificando. Não é mais possível cancelar.",
+    "fr": "Vérification en cours. Annulation impossible désormais.",
+    "de": "Prüfung läuft. Abbrechen ist nicht mehr möglich.",
+    "zh-CN": "正在验证，无法再取消。",
+    "ja": "検証中です。もうキャンセルできません。"
+  },
+  "Copia verificada de la selección": {
+    "en": "Verified copy of the selection",
+    "pt": "Cópia verificada da seleção",
+    "fr": "Copie vérifiée de la sélection",
+    "de": "Geprüfte Kopie der Auswahl",
+    "zh-CN": "已验证所选项目的副本",
+    "ja": "選択した項目のコピーを検証しました"
+  },
+  "Salida sin verificar. No la uses ni la borres.": {
+    "en": "Unverified output. Do not use or delete it.",
+    "pt": "Saída não verificada. Não use nem exclua.",
+    "fr": "Copie non vérifiée. Ne pas utiliser ni supprimer.",
+    "de": "Ungeprüfte Ausgabe. Nicht verwenden oder löschen.",
+    "zh-CN": "输出未经验证。请勿使用或删除。",
+    "ja": "出力は未検証です。使用や削除はしないでください。"
+  },
+  "No se pudo verificar. Cerrá el juego, revisá el perfil, las ubicaciones, el espacio y los permisos. No uses carpetas parciales.": {
+    "en": "Verification failed. Close the game and check the profile, folders, space and permissions. Do not use partial copies.",
+    "pt": "Falha na verificação. Feche o jogo e confira perfil, locais, espaço e permissões. Não use cópias parciais.",
+    "fr": "Échec de la vérification. Fermez le jeu et vérifiez profil, emplacements, espace et droits. N’utilisez pas de copie partielle.",
+    "de": "Prüfung fehlgeschlagen. Spiel schließen, Profil, Pfade, Speicherplatz und Rechte prüfen. Teilkopien nicht verwenden.",
+    "zh-CN": "验证失败。请关闭游戏并检查配置、位置、空间和权限。请勿使用不完整的副本。",
+    "ja": "検証できません。ゲームを終了し、プロフィール、場所、空き容量、権限を確認してください。不完全なコピーは使わないでください。"
+  },
+  "{count} archivos · {size} bytes": {
+    "en": "{count} files · {size} bytes",
+    "pt": "{count} arquivos · {size} bytes",
+    "fr": "{count} fichiers · {size} octets",
+    "de": "{count} Dateien · {size} Bytes",
+    "zh-CN": "{count} 个文件 · {size} 字节",
+    "ja": "{count} ファイル · {size} バイト"
+  },
+  "Sin archivos para copiar. Revisá las ubicaciones y agregá una previa o desplazada si existe.": {
+    "en": "No files to copy. Check the locations and add a previous or displaced copy if available.",
+    "pt": "Sem arquivos para copiar. Confira os locais e adicione uma cópia anterior ou movida, se houver.",
+    "fr": "Aucun fichier à copier. Vérifiez les emplacements et ajoutez une copie antérieure ou déplacée si disponible.",
+    "de": "Keine Dateien zum Kopieren. Orte prüfen und ggf. frühere oder verschobene Kopie hinzufügen.",
+    "zh-CN": "没有可复制的文件。请检查位置，并添加已有的旧副本或移出的副本。",
+    "ja": "コピーするファイルがありません。場所を確認し、以前のコピーや退避分があれば追加してください。"
   }
 }

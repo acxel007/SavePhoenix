@@ -547,7 +547,161 @@ class RestoreWindow(unittest.TestCase):
         self.save.rename(old)
         return old,marker
 
-    def test_durable_cleanup_after_unlink_error(self):
+    def wait_rescue(self, condition):
+        import time
+        limit=time.monotonic()+6
+        while time.monotonic()<limit:
+            self.root.update()
+            if condition():return
+            time.sleep(.01)
+        self.fail(str(self.error.call_args))
+
+    def rescue_dialog(self,*extras):
+        import tkinter as tk
+        from tkinter import ttk
+        from test_main_window import descendants
+        from idiomas import tr
+        self.dest=self.home/'output'
+        self.dest.mkdir(exist_ok=True)
+        self.buttons['Revisar recuperación'].invoke()
+        self.root.update()
+        self.win=next(w for w in self.root.winfo_children() if isinstance(w,tk.Toplevel) and w.title()==tr('Revisar recuperación'))
+        self.widgets=list(descendants(self.win))
+        self.view=next(w for w in self.widgets if isinstance(w,tk.Text))
+        self.tools={w.cget('text'):w for w in self.widgets if isinstance(w,ttk.Button)}
+        self.action=self.tools[tr('Revisar archivos')]
+        self.cancel=self.tools[tr('Cancelar')]
+        with patch('tkinter.filedialog.askdirectory',return_value=str(self.dest)):
+            self.tools[tr('Elegir destino local')].invoke()
+        for extra in extras:
+            with patch('tkinter.filedialog.askdirectory',return_value=str(extra)):
+                self.tools[tr('+ Carpeta')].invoke()
+        for w in self.tools.values():
+            self.assertTrue(w.winfo_viewable())
+            self.assertLessEqual(w.winfo_rootx()+w.winfo_width(),self.win.winfo_rootx()+self.win.winfo_width())
+
+    def review_rescue(self,*extras):
+        from idiomas import tr
+        self.rescue_dialog(*extras)
+        self.action.invoke()
+        self.wait_rescue(lambda:self.action.cget('text')==tr('Guardar copia de rescate'))
+        self.assertIn(str(self.dest),self.view.get('1.0','end'))
+
+    def finish_rescue(self):
+        from idiomas import tr
+        self.ask.return_value=True
+        self.action.invoke()
+        self.wait_rescue(lambda:self.cancel.cget('text')==tr('Cerrar'))
+        self.cancel.invoke()
+        wait_history(self.root)
+
+    def test_rescue_multiroot_cancel_and_copy(self):
+        import Partidas as app
+        from perfil_db import ProfileDB
+        from ubicaciones import journal
+        extra=self.home/'absent'/'Alpha'
+        self.g['locations']=[dict(path=str(p),kind='folder') for p in (self.save,extra)]
+        marker=journal([(self.save,'folder'),(extra,'folder')])
+        marker.write_bytes(b'corrupt legacy alias')
+        old=self.home/'Demo.previa-01234567'
+        displaced=self.home/'Demo.interrumpida-0123456789'
+        for p in (old,displaced):
+            p.mkdir()
+            (p/'slot').write_bytes(p.name.encode())
+        self.open_app()
+        db=ProfileDB()
+        before=db.path.read_bytes()
+        self.review_rescue(old,displaced)
+        text=self.view.get('1.0','end')
+        for v in ['Faltante','Desplazada','Previa',str(extra),str(old),str(displaced)]:self.assertIn(v,text)
+        self.action.invoke()
+        self.assertEqual(self.ask.call_args.kwargs['default'],'no')
+        self.assertFalse(list(self.dest.iterdir()))
+        self.finish_rescue()
+        self.assertEqual(sorted(p.read_bytes() for p in self.dest.rglob('slot')),sorted([old.name.encode(),displaced.name.encode()]))
+        self.assertEqual(self.slot.read_bytes(),b'two')
+        self.assertEqual(db.path.read_bytes(),before)
+        self.assertEqual(marker.read_bytes(),b'corrupt legacy alias')
+        self.assertTrue(app.recovery_pending(self.g))
+        self.assertFalse(extra.exists())
+        self.sync.assert_not_called()
+        self.write.assert_not_called()
+
+    def test_rescue_frozen_final_check(self):
+        import rescate_local as local, threading
+        old,marker=self.interrupted()
+        self.open_app()
+        self.review_rescue(old)
+        start=threading.Event()
+        release=threading.Event()
+        publish=local._publish
+        def paused(*args):
+            start.set()
+            if not release.wait(4):raise RuntimeError()
+            publish(*args)
+        with patch.object(local,'_publish',paused):
+            self.ask.return_value=True
+            self.action.invoke()
+            try:
+                self.wait_rescue(start.is_set)
+                self.assertTrue(self.cancel.instate(['disabled']))
+                self.assertTrue(any('ya no se puede cancelar' in str(w.cget('text'))
+                                    for w in self.widgets if 'text' in w.keys()))
+                self.win.tk.call(self.win.protocol('WM_DELETE_WINDOW'))
+                self.assertTrue(self.win.winfo_exists())
+            finally:release.set()
+            self.wait_rescue(lambda:self.cancel.cget('text')=='Cerrar')
+        self.cancel.invoke()
+        self.assertEqual(next(self.dest.rglob('level.sav')).read_bytes(),b'two')
+        self.assertTrue(old.exists() and marker.exists())
+
+    def test_rescue_cancel_busy(self):
+        import rescate_local as local,threading
+        old,marker=self.interrupted()
+        self.open_app()
+        self.rescue_dialog(old)
+        started=threading.Event()
+        release=threading.Event()
+        orig=local.preview
+        def slow(*a,**kw):
+            started.set()
+            release.wait(3)
+            return orig(*a,**kw)
+        with patch.object(local,'preview',slow):
+            self.action.invoke()
+            self.wait_rescue(started.is_set)
+            self.assertTrue(self.action.instate(['disabled']))
+            self.cancel.invoke()
+            release.set()
+            self.wait_rescue(lambda:not self.win.winfo_exists())
+        self.assertTrue(old.exists() and marker.exists())
+        self.assertFalse(list(self.dest.iterdir()))
+
+    def test_rescue_retry_and_unverified(self):
+        import rescate_local as local
+        old,marker=self.interrupted()
+        self.open_app()
+        self.rescue_dialog()
+        self.action.invoke()
+        self.wait_rescue(lambda:self.error.called)
+        with patch('tkinter.filedialog.askdirectory',return_value=str(old)):
+            self.tools['+ Carpeta'].invoke()
+        self.action.invoke()
+        self.wait_rescue(lambda:self.action.cget('text')=='Guardar copia de rescate')
+        publish=local._publish
+        def change(stage,path):
+            publish(stage,path)
+            (path/'extra').touch()
+        with patch.object(local,'_publish',change):
+            self.ask.return_value=True
+            self.action.invoke()
+            self.wait_rescue(lambda:self.cancel.cget('text')=='Cerrar')
+        self.assertIn(str(next(self.dest.iterdir())),self.view.get('1.0','end'))
+        self.assertTrue(any('Salida sin verificar' in str(w.cget('text')) for w in self.widgets if 'text' in w.keys()))
+        self.cancel.invoke()
+        self.assertTrue(old.exists() and marker.exists())
+
+    def test_rescue_after_unlink_error(self):
         import Partidas as app
         from perfil_db import ProfileDB
         self.open_app()
@@ -568,13 +722,10 @@ class RestoreWindow(unittest.TestCase):
         wait_history(self.root)
         self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
         self.ask.return_value=False
-        button=self.buttons['Recuperar operación interrumpida']
-        button.invoke()
-        self.assertIn('solo el aviso',self.ask.call_args.args[1])
+        self.review_rescue()
+        self.finish_rescue()
         self.assertTrue(marker.exists())
-        self.ask.return_value=True
-        button.invoke()
-        self.assertFalse(marker.exists())
+        self.assertEqual(next(self.dest.rglob('level.sav')).read_bytes(),b'later')
         self.assertEqual(self.slot.read_bytes(),b'later')
         self.assertEqual(next(self.home.glob('Demo.previa-*/level.sav')).read_bytes(),b'two')
         self.write.assert_not_called()
@@ -590,15 +741,13 @@ class RestoreWindow(unittest.TestCase):
         self.assertTrue(app.recovery_pending(self.g))
         self.slot.write_bytes(b'external')
         wait_history(self.root)
-        button=self.buttons['Recuperar operación interrumpida']
         self.ask.return_value=False
-        button.invoke()
+        self.review_rescue()
+        self.action.invoke()
         self.assertEqual(self.ask.call_args.kwargs['default'],'no')
-        self.assertIn('Se conservarán las partidas actuales',self.ask.call_args.args[1])
         self.assertTrue(app.recovery_pending(self.g))
-        self.ask.return_value=True
-        button.invoke()
-        self.assertFalse(app.recovery_pending(self.g))
+        self.finish_rescue()
+        self.assertTrue(app.recovery_pending(self.g))
         self.assertEqual(self.slot.read_bytes(),b'external')
         self.assertEqual(next(self.home.glob('Demo.previa-*/level.sav')).read_bytes(),b'two')
         self.write.assert_not_called()
@@ -623,17 +772,19 @@ class RestoreWindow(unittest.TestCase):
             self.assertEqual(snapshot(),before)
         self.write.assert_not_called()
         self.sync.assert_not_called()
-        button=self.buttons['Recuperar operación interrumpida']
-        self.assertTrue(button.winfo_viewable())
-        button.invoke()
-        self.assertEqual(self.ask.call_args.kwargs['default'],'no')
+        import idiomas
+        for code in idiomas.names:
+            with patch.object(idiomas,'current',code):
+                self.review_rescue(old)
+                self.action.invoke()
+                self.assertEqual(self.ask.call_args.kwargs['default'],'no')
+                self.cancel.invoke()
+                wait_history(self.root)
+                self.assertEqual(snapshot(),before)
+        self.review_rescue(old)
+        self.finish_rescue()
         self.assertEqual(snapshot(),before)
-        self.ask.return_value=True
-        button.invoke()
-        self.assertFalse(marker.exists())
-        self.assertFalse(old.exists())
-        self.unchanged()
-        self.assertFalse(self.buttons['Respaldar ahora'].instate(['disabled']))
+        self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
 
     def tick(self):
         for event in self.root.tk.call('after','info'):
@@ -767,8 +918,10 @@ class RestoreWindow(unittest.TestCase):
                 conn.execute('UPDATE games SET profile=?',(json.dumps(dict(self.g,save=str(self.home/'another'))),))
             return True
         self.ask.side_effect=change_profile
-        btn=self.buttons['Recuperar operación interrumpida']
-        btn.invoke()
+        self.review_rescue(old)
+        self.action.invoke()
+        self.wait_rescue(lambda:self.error.called)
+        self.cancel.invoke()
         self.assertEqual(self.error.call_count,1)
         self.assertEqual(marker.read_bytes(),raw)
         self.assertTrue(old.exists())
@@ -776,8 +929,9 @@ class RestoreWindow(unittest.TestCase):
         with db._connect() as conn:
             conn.execute('UPDATE games SET profile=?',(json.dumps(stored['Demo']),))
         self.ask.side_effect=lambda *a,**kw:bool(marker.write_text('{}'))
-        btn.invoke()
-        self.assertEqual(self.error.call_count,2)
+        self.review_rescue(old)
+        self.finish_rescue()
+        self.assertEqual(self.error.call_count,1)
         self.assertEqual(marker.read_bytes(),b'{}')
         self.assertFalse(self.save.exists())
         self.assertEqual(db.load_games(),stored)
@@ -788,7 +942,7 @@ class RestoreWindow(unittest.TestCase):
         self.states[str(self.exe)]=True
         old,marker=self.interrupted()
         self.open_app()
-        btn=self.buttons['Recuperar operación interrumpida']
+        btn=self.buttons['Revisar recuperación']
         for state in (True,None):
             self.states[str(self.exe)]=state
             self.tick()
@@ -800,7 +954,10 @@ class RestoreWindow(unittest.TestCase):
         self.tick()
         self.assertFalse(btn.instate(['disabled']))
         marker.write_text('{"previous":"../Other"}')
-        btn.invoke()
+        self.rescue_dialog()
+        self.action.invoke()
+        self.wait_rescue(lambda:self.error.called)
+        self.cancel.invoke()
         self.error.assert_called_once()
         self.ask.assert_not_called()
         self.assertTrue(marker.exists())
@@ -816,10 +973,14 @@ class RestoreWindow(unittest.TestCase):
         db.remember_account('A')
         db.save_root('A','one','Test')
         self.open_app()
-        btn=self.buttons['Recuperar operación interrumpida']
+        btn=self.buttons['Revisar recuperación']
         for update in (lambda:db.save_root('A','two','Test'),lambda:db.remember_account('B')):
+            count=self.error.call_count+1
             self.ask.side_effect=lambda *a,**kw:update() or True
-            btn.invoke()
+            self.review_rescue(old)
+            self.action.invoke()
+            self.wait_rescue(lambda:self.error.call_count==count)
+            self.cancel.invoke()
             self.assertTrue(old.exists())
             self.assertTrue(marker.exists())
             self.assertFalse(self.save.exists())

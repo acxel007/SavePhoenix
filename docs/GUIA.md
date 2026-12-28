@@ -16,7 +16,7 @@ Al volver, usá **Agregar juego** si empezás de cero o **Respaldar ahora** con 
 
 Español · English · Português (Brasil) · Français · Deutsch · 简体中文 · 日本語
 
-**Conservación de partidas.** Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración con varias ubicaciones, se comprueban el registro, los destinos y las copias previas antes de mover archivos durante la recuperación. Si falla esa comprobación, mantené el juego cerrado, conservá los archivos y el registro y restablecé el acceso a todas las ubicaciones antes de reintentar.
+**Conservación de partidas.** Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración, cerrá el juego y elegí **Historial → Revisar recuperación**. Elegí un destino local independiente. Agregá una por una las previas o desplazadas que quieras incluir y revisá rutas, faltantes y tamaños. **Guardar copia de rescate** solo copia la selección. Conservá también los originales y el marcador. El aviso sigue pendiente y las tareas automáticas del perfil siguen pausadas.
 
 En Linux, con un juego simulado activo, el promedio fue de 0,29–0,72 % de un núcleo según la cantidad de perfiles y unos 33 MiB de memoria residente. Con el juego activo o su estado incierto no hubo operaciones de ZIP, respaldo, copia, sincronización ni red. Falta medir en Windows y Legion Go. [Método y resultados](PRUEBAS.md). Las capturas pueden mostrar versiones anteriores.
 

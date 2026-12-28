@@ -212,7 +212,7 @@ def _publish(stage,target):
     else:raise OSError(errno.ENOTSUP,'exclusive rename unavailable')
 
 
-def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
+def rescue(review,current_profiles,*,confirmed,guard=lambda:None,finalizing=lambda:None):
     """Recheck the immutable preview, copy, independently verify, publish once."""
     if confirmed is not True:raise PermissionError('confirmation-required')
     dest=review.destination
@@ -283,6 +283,7 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
 
     first=verify(stage,guard)
     guard()
+    finalizing()
     # The final verification phase no longer calls the progress guard.
     validate(lambda:None)
     context()

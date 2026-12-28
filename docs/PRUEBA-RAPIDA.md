@@ -145,7 +145,7 @@ Anotá versión del paquete, rótulo de ventana, Windows, equipo, paso, resultad
 
 ## Conservación de partidas
 
-Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración con varias ubicaciones, se comprueban el registro, los destinos y las copias previas antes de mover archivos durante la recuperación. Si falla esa comprobación, mantené el juego cerrado, conservá los archivos y el registro y restablecé el acceso a todas las ubicaciones antes de reintentar.
+Antes de importar o restaurar, SavePhoenix rechaza índices PG dañados o duplicados y rutas ambiguas. El límite de 16 MiB se aplica solo a `index.json`. Si se interrumpe una restauración, cerrá el juego y elegí **Historial → Revisar recuperación**. Elegí un destino local independiente. Agregá una por una las previas o desplazadas que quieras incluir y revisá rutas, faltantes y tamaños. **Guardar copia de rescate** solo copia la selección. Conservá también los originales y el marcador. El aviso sigue pendiente y las tareas automáticas del perfil siguen pausadas.
 
 ## Si conservás un portable anterior
 
