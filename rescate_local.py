@@ -17,6 +17,13 @@ from ubicaciones import (check_private_name, physical_path, roots,
                          validate_feedback_path, validate_manual_path)
 
 
+class UnverifiedRescue(OSError):
+    """The name was published, but its contents or context cannot be certified."""
+    def __init__(self,path):
+        self.path=path
+        super().__init__('unverified-rescue')
+
+
 class Entry(NamedTuple):
     relative: Path
     pin: tuple
@@ -30,6 +37,7 @@ class Source(NamedTuple):
     path: Path
     kind: str
     entries: tuple
+    pin: tuple
 
 
 class Review(NamedTuple):
@@ -40,14 +48,29 @@ class Review(NamedTuple):
     sources: tuple
 
 
-def _check(path):
-    validate_manual_path(path, removable=True)
+def _check(path, *, allow_missing=False):
+    try:
+        validate_manual_path(path, removable=True)
+        pin=physical_path(path)
+    except FileNotFoundError:
+        if not allow_missing:raise
+        # Pin through the first absent component. Never probe descendants
+        # of that component. Drive roots must themselves be accessible.
+        for ancestor in reversed(path.parents):
+            prefix=physical_path(ancestor)
+            if prefix[-1] is None:
+                if ancestor==Path(path.anchor):raise
+                validate_manual_path(ancestor,removable=True)
+                pin=prefix+(None,)*(len(path.parts)-len(ancestor.parts))
+                break
+        else:raise
     for part in path.parts[1:]:
+        check_private_name(part)
         if (part.casefold() in {'google drive','googledrive','my drive','mi unidad',
                                 'dropbox','.savephoenix-imports','icloud drive'}
                 or ':' in part or '\\' in part or part.endswith((' ','.'))):
             raise ValueError('unsafe-path')
-    return physical_path(path)
+    return pin
 
 
 def _role(root, path):
@@ -76,6 +99,9 @@ def _file(path, pin, guard, out=None):
         if (not stat.S_ISREG(before.st_mode) or before.st_nlink!=1 or
                 (before.st_dev,before.st_ino)!=pin[-1]):
             raise ValueError('unsafe-file')
+        from Partidas import check_save_payload
+        check_save_payload(path.name,f)
+        f.seek(0)
         while True:
             guard()
             chunk=f.read(1024*1024)
@@ -102,7 +128,7 @@ def _tree(root,guard):
                 check_private_name(child.name)
                 key=child.name.casefold()
                 if (key in seen or ':' in key or '\\' in key or key.endswith((' ','.'))
-                        or key.startswith('.savephoenix-') or key.endswith(('.exe','.dll','.cmd','.bat','.ps1','.lnk'))):
+                        or key.startswith('.savephoenix-')):
                     raise ValueError('unsafe-entry')
                 seen.add(key)
                 yield from walk(child)
@@ -142,7 +168,10 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
         match=[(i,_role(p,path),kind) for i,(p,kind) in enumerate(locations) if _role(p,path)]
         if len(match)!=1:raise ValueError('unrelated')
         slot,role,kind=match[0]
-        source_pin=_check(path)
+        source_pin=_check(path,allow_missing=role=='active')
+        if kind=='file':
+            from Partidas import check_save_name
+            check_save_name(locations[slot][0].name)
         if any(_role(p,a) for p in blocked for a in (path,*path.parents)):
             raise ValueError('protected-source')
         if (any(_overlap(path,p) for p in blocked+[destination]) or
@@ -155,10 +184,13 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
             if not (path.is_dir() if kind=='folder' else kind=='file' and path.is_file()):
                 raise ValueError('wrong-type')
             entries=_tree(path,guard)
-        sources.append(Source(slot,role,path,kind,entries))
+        sources.append(Source(slot,role,path,kind,entries,source_pin))
     if not any(e.sha256 for s in sources for e in s.entries):raise ValueError('no-files')
-    context=hashlib.sha256(json.dumps(profiles,sort_keys=True,default=str).encode()).hexdigest()
-    return Review(name,context,destination,pin,tuple(sources))
+    return Review(name,_context(profiles),destination,pin,tuple(sources))
+
+
+def _context(profiles):
+    return hashlib.sha256(json.dumps(profiles,sort_keys=True,default=str).encode()).hexdigest()
 
 
 def _publish(stage,target):
@@ -225,13 +257,35 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
     expected[Path('manifest.json')]=(len(data),hashlib.sha256(data).hexdigest())
     safe()
     guard()
-    validate(guard)
-    safe()
-    if {e.relative:(e.size,e.sha256) for e in _tree(stage,guard)[1:]}!=expected:
-        raise ValueError('verification-failed')
+
+    def context():
+        profiles=current_profiles()
+        if _context(profiles)!=review.context or _check(dest)!=review.pin:
+            raise ValueError('review-changed')
+        validate_feedback_path(dest,profiles.values(),removable=True)
+
+    def verify(folder,check):
+        if physical_path(folder)!=pin:raise ValueError('destination-changed')
+        actual=_tree(folder,check)
+        if {e.relative:(e.size,e.sha256) for e in actual[1:]}!=expected:
+            raise ValueError('verification-failed')
+        return actual
+
+    first=verify(stage,guard)
     guard()
+    # The final bounded verification phase no longer calls the progress guard.
+    validate(lambda:None)
+    context()
+    if verify(stage,lambda:None)!=first:raise ValueError('stage-changed')
+    context()
     safe()
     target=dest/('SavePhoenix-Rescue-'+uuid.uuid4().hex)
     _publish(stage,target)
-    if physical_path(target)!=pin:raise ValueError('destination-changed')
+    try:
+        context()
+        if verify(target,lambda:None)!=first:raise ValueError('output-changed')
+        context()
+        if physical_path(target)!=pin:raise ValueError('destination-changed')
+    except Exception as exc:
+        raise UnverifiedRescue(target) from exc
     return target

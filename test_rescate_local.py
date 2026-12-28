@@ -159,3 +159,89 @@ r.rescue(plan,db.load_games,confirmed=True)
         self.dest.symlink_to(self.other,target_is_directory=True)
         with self.assertRaises((ValueError,PermissionError)):self.copy(plan)
         self.assertEqual(list(self.other.iterdir()),[self.other/'slot'])
+
+    def test_after_stage(self):
+        for mode in ('write','profile'):
+            with self.subTest(mode=mode):
+                plan=self.plan()
+                real=r._tree
+                staged=[]
+                def tree(path,*args):
+                    result=real(path,*args)
+                    if path.name.startswith('.rescue-partial-'):staged.append(path)
+                    return result
+                def guard():
+                    if not staged:return
+                    folder=staged.pop()
+                    if mode=='write':
+                        (folder/'set-0000'/self.active.name).write_bytes(b'edited')
+                    else:
+                        other=ProfileDB(self.db.path)
+                        profiles=other.load_games()
+                        profiles['B']['save']=str(self.dest)
+                        other.save_games(profiles)
+                with patch.object(r,'_tree',tree),self.assertRaises((PermissionError,ValueError)):
+                    self.copy(plan,guard=guard)
+                self.assertFalse(list(self.dest.glob('SavePhoenix-*')))
+
+    def test_file_policy(self):
+        profiles=self.db.load_games()
+        for name,data in [('foo.exe',b'x'),('masked.sav',b'MZfoo'),('foo.msi',b'x'),('foo.zip',b'bad')]:
+            with self.subTest(name=name):
+                f=self.save/name
+                f.write_bytes(data)
+                with self.assertRaises(ValueError):self.plan()
+                profiles['A'].update(save=str(f),locations=[dict(path=str(f),kind='file')])
+                with self.assertRaises(ValueError):r.preview(profiles,'A',self.dest)
+                f.unlink()
+
+    def test_missing_ancestor(self):
+        profiles=self.db.load_games()
+        missing=self.root/'removed'/'game'
+        profiles['A']['locations']=[dict(path=str(self.save),kind='folder'),dict(path=str(missing),kind='folder',label='second')]
+        self.db.save_games(profiles)
+        plan=self.plan()
+        self.assertTrue(self.copy(plan).is_dir())
+        missing.parent.mkdir()
+        with self.assertRaises(ValueError):self.copy(plan)
+
+    def test_after_rename(self):
+        plan=self.plan()
+        publish=r._publish
+        def changed(stage,target):
+            publish(stage,target)
+            (target/'set-0000'/self.active.name).write_bytes(b'edited')
+        with patch.object(r,'_publish',changed),self.assertRaises(r.UnverifiedRescue) as caught:
+            self.copy(plan)
+        self.assertTrue(caught.exception.path.exists())
+        self.assertEqual(self.active.read_bytes(),b'active')
+
+    def test_archive_and_secret_policy(self):
+        import zipfile
+        native=self.save/'level.zip'
+        with zipfile.ZipFile(native,'w') as z:z.writestr('level/data',b'save')
+        folder=self.copy(self.plan())
+        self.assertEqual((folder/'set-0000/level.zip').read_bytes(),native.read_bytes())
+        for member in ('index.json','installer.msi','credentials.json','nested.zip','../slot'):
+            with zipfile.ZipFile(native,'w') as z:z.writestr(member,b'x')
+            with self.assertRaises(ValueError):self.plan()
+
+    def test_external_unavailable(self):
+        profiles=self.db.load_games()
+        profiles['B']['external']=dict(volume='missing',parts=['folder'])
+        with patch.object(os,'listvolumes',return_value=[],create=True),self.assertRaises(OSError):
+            r.preview(profiles,'A',self.dest)
+        self.assertFalse(list(self.dest.iterdir()))
+
+    def test_after_rename_profile_change(self):
+        plan=self.plan()
+        publish=r._publish
+        def changed(stage,target):
+            publish(stage,target)
+            other=ProfileDB(self.db.path)
+            profiles=other.load_games()
+            profiles['B']['save']=str(self.dest)
+            other.save_games(profiles)
+        with patch.object(r,'_publish',changed),self.assertRaises(r.UnverifiedRescue) as caught:
+            self.copy(plan)
+        self.assertTrue(caught.exception.path.is_dir())

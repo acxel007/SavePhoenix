@@ -12,3 +12,11 @@ Cada set numérico conserva el árbol original o los bytes del archivo individua
 La validación rechaza enlaces, archivos especiales, enlaces duros de archivos, rutas protegidas y destinos conocidos de sincronización. No reconoce sincronizadores arbitrarios. No hay instantánea atómica entre volúmenes ni garantía ante un proceso hostil que intercambie rutas entre llamadas al sistema. El guard cubre copia y verificación hasta el comienzo de la publicación exclusiva. Windows usa rename sin reemplazo y Linux renameat2 con RENAME_NOREPLACE. Un corte tras publicar puede dejar una carpeta final aunque el llamador no reciba el resultado. Verificarla antes de confiar en ella.
 
 Pruebas locales con `python -B -m unittest test_rescate_local test_restore_commit test_locations`. Pendientes Windows físico, desconexión real, integración y revisión de interfaz.
+
+## Revalidación de la salida
+
+El proveedor debe volver a leer el mapa completo y vigente de perfiles en cada llamada. El guard controla interrupciones y no sustituye esa lectura. Si falta una carpeta intermedia de una activa, se registra el prefijo físico comprobado y el tramo ausente. Un cambio exige otra revisión. Si una unidad externa configurada no puede comprobarse, conectala y repetí la vista previa. No se interpreta una denegación de acceso como ausencia.
+
+Se aplica la política compartida de nombres y contenido de partidas al flujo abierto antes de calcular su hash o copiarlo. Los ZIP nativos permitidos se conservan opacos. El filtro no determina todo el contenido sensible posible.
+
+Tras el último guard comienza una fase acotada sin cancelación en la que se releen orígenes, perfiles y carpeta temporal. Tras el cambio de nombre se comprueban de nuevo los perfiles y la salida completa, incluido el manifiesto. No se bloquean SQLite ni los programas externos. Si falla esta última comprobación, capturar primero **UnverifiedRescue** y mostrar su atributo **path** como salida no verificada. No mover, borrar, importar ni dar por completada esa carpeta. El nombre y la presencia del manifiesto por sí solos nunca certifican éxito. No hay garantía contra una escritura simultánea posterior a la lectura de cada archivo. Un corte de proceso durante la verificación final también exige revisión independiente.
