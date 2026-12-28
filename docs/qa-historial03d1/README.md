@@ -135,3 +135,31 @@ La sincronización manual, las restauraciones y el modo de prueba avanzado
 no forman parte de la medición. La interfaz todavía realiza comprobaciones
 de estado y la confirmación breve de metadatos. No se simularon fallos
 de alimentación ni se usaron cuentas reales.
+
+# Intenciones de cierre por juego
+
+En c81ce2b, Tk 8.6 y SQLite temporal, test_edit_during_observation_lock cambió save por replacement tras observar apertura y cierre con BEGIN EXCLUSIVE. test_observation_logout_other_game dejó cero ZIP en B (se esperaba uno) al salir de A antes de la siguiente muestra.
+
+Invariantes antes de modificar el monitor:
+
+* El nombre localiza una fila, nunca autoriza por sí solo. Congelar instalación, cuenta de la sesión, vínculo, rutas, configuración y versión observadas. No conservar referencias al diccionario mutable.
+* Espera en memoria durante contención. Un cierre normal vuelve a intentar y pide permiso explícito si no puede guardar. Un cierre forzado antes de liberar SQLite puede perder el aviso.
+* En una transacción sin espera, comparar la fila y el dueño. Solo la coincidencia habilita el respaldo. Conservar por separado el conflicto, incluso al reiniciar. Resolver desde Configurar juego, nunca reasignar.
+* Una intención bloquea únicamente su juego. Las barreras de proceso abierto y transferencia se mantienen. Consumir el pendiente con el commit del respaldo, no al iniciar la compresión.
+
+## Revisión 3D1-R
+
+La tabla local observations se crea al abrir perfiles, después de la aceptación. Guarda la clave de instalación y el nombre del juego ya presentes en games, dos huellas de contexto y el estado. No incluye rutas en claro, credenciales ni datos de partidas. El alias visual del dispositivo puede regenerarse en perfiles antiguos y no es la identidad. Las marcas de transferencia no identifican el juego. El comprobante de publicación del ZIP sigue siendo independiente.
+
+* WAITING permanece en memoria mientras SQLite no admite la transacción. Se vuelve a intentar en la muestra siguiente y al salir. La salida voluntaria con pérdida del aviso requiere confirmación.
+* READY y pending_backup se escriben juntos con BEGIN IMMEDIATE sin esperar un bloqueo. El cierre estable y las protecciones del respaldo siguen siendo necesarios. Si se confirma primero un ZIP anterior, la intención se actualiza al nuevo padre hasta confirmar el progreso actual.
+* REVIEW queda en SQLite sin modificar el juego sustituido. Al volver al contexto original, seleccionar el juego y abrir Configurar juego para confirmar la reanudación. Si se sustituyó el perfil, reabrir la aplicación para cargar la configuración durable. Solo la cuenta original puede descartar explícitamente el aviso desvinculado, sin tocar el perfil nuevo. No se descartan comprobantes ni pendientes durables de otro perfil.
+
+Reproducción con perfiles temporales, Tk y gestor de ventanas en Xvfb:
+
+    python -X faulthandler -m unittest -v test_observations test_main_window test_languages test_external_ui
+    python -X faulthandler -m unittest discover -v
+
+Se simulan el proceso de juego, el cambio de sesión y la transferencia Drive. SQLite, archivos, ZIP y controles Tk son reales. El cierre bajo bloqueo comprueba la llamada a destroy mediante un doble y vuelve a abrir la base. test_backup_restart verifica por separado la recuperación del comprobante entre procesos. No se evaluaron Windows, Legion Go ni una cuenta real.
+
+Resultado Linux/Xvfb con datos ficticios: 29/29 focalizadas a 1280×800 y 335/335 en la suite a 1024×576 (228,739 s). El pulso programado a 50 ms con 13 observaciones bajo bloqueo llegó en 50 ms en ambos tamaños. Una primera corrida detectó que se omitía el aviso de juego abierto al pedir restauración. Se restableció la comprobación del proceso antes de informar del pendiente y se repitió la suite. Siguen siete avisos Tcl de callbacks diferidos al destruir ventanas en la suite, sin fallos de pruebas.

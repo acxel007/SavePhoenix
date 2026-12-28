@@ -1,5 +1,8 @@
 """Private local SavePhoenix settings. OAuth belongs in the system vault."""
 
+import hashlib
+from dataclasses import dataclass, replace
+from enum import Enum
 import json
 import os
 import sqlite3
@@ -27,6 +30,42 @@ def _private_fields_removed(value):
     if isinstance(value, (list, tuple)):
         return [_private_fields_removed(v) for v in value]
     return value
+
+
+class Phase(str, Enum):
+    WAITING = 'waiting'
+    REVIEW = 'review'
+    READY = 'ready'
+
+
+def _fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Observation:
+    owner: str
+    identity: str
+    phase: Phase = Phase.WAITING
+
+    @classmethod
+    def capture(cls, device, name, game, account):
+        # Exclude the generated display alias and volatile transfer flags.
+        profile = {k:v for k,v in game.items() if k not in
+                   ('device','pending_backup','pending_upload','synced_id')}
+        profile.setdefault('game_key', hashlib.sha256(name.strip().casefold().encode()).hexdigest())
+        return cls(_fingerprint(account), _fingerprint([device, name, profile]))
+
+    def owned_by(self, account):
+        return self.owner == _fingerprint(account)
+
+    def matches(self, device, name, game, account):
+        return bool(game) and self.capture(device, name, game, account) == replace(self, phase=Phase.WAITING)
+
+    def transition(self, matches, *, confirmed=False):
+        if not matches or (self.phase == Phase.REVIEW and not confirmed):
+            return replace(self, phase=Phase.REVIEW)
+        return replace(self, phase=Phase.READY)
 
 
 class ProfileDB:
@@ -72,6 +111,11 @@ class ProfileDB:
                     PRIMARY KEY (device_id, name)
                 );
                 CREATE INDEX IF NOT EXISTS games_by_account ON games (device_id, account_id);
+                CREATE TABLE IF NOT EXISTS observations (
+                    device_id TEXT NOT NULL, name TEXT NOT NULL,
+                    owner TEXT NOT NULL, identity TEXT NOT NULL, phase TEXT NOT NULL,
+                    PRIMARY KEY (device_id, name)
+                );
                 CREATE TABLE IF NOT EXISTS backup_receipts (
                     device_id TEXT NOT NULL,
                     name TEXT NOT NULL,
@@ -109,7 +153,7 @@ class ProfileDB:
             raise ValueError(f'Invalid {field}')
         return value
 
-    def _write_games(self, conn, games):
+    def _write_games(self, conn, games, preserve=()):
         if not isinstance(games, dict):
             raise ValueError('Invalid SavePhoenix profile collection')
         rows = []
@@ -123,7 +167,15 @@ class ProfileDB:
                 self._text(account, 'account ID')
             rows.append((self.device, name, account, position,
                          json.dumps(safe, ensure_ascii=False, allow_nan=False, separators=(',', ':'))))
-        conn.execute('DELETE FROM games WHERE device_id=?', (self.device,))
+        # Never replace a protected row via an unrelated whole-library save.
+        protected = set(preserve).union(self._observations(conn))
+        if protected:
+            rows = [row for row in rows if row[1] not in protected]
+            existing = conn.execute('SELECT name FROM games WHERE device_id=?',(self.device,)).fetchall()
+            conn.executemany('DELETE FROM games WHERE device_id=? AND name=?',
+                             ((self.device,n) for n, in existing if n not in protected))
+        else:
+            conn.execute('DELETE FROM games WHERE device_id=?', (self.device,))
         conn.executemany('INSERT INTO games VALUES (?,?,?,?,?)', rows)
 
     def load_games(self):
@@ -149,16 +201,64 @@ class ProfileDB:
             conn.execute('BEGIN')
             return self._backup_context(conn, name)
 
-    def mark_observed(self, name, expected, owner, defaults):
-        """Mark only the observed profile, without waiting for a competing writer."""
+    def _observations(self, conn):
+        return {name:Observation(owner, identity, Phase(phase))
+                for name,owner,identity,phase in conn.execute(
+                    'SELECT name,owner,identity,phase FROM observations WHERE device_id=?',(self.device,))}
+
+    def observations(self):
+        with self._connect(timeout=0) as conn:
+            return self._observations(conn)
+
+    def mark_observed(self, name, intent, game, owner, *, confirmed=False):
         with self._connect(timeout=0) as conn:
             conn.execute('BEGIN IMMEDIATE')
-            current, account = self._backup_context(conn, name)
-            if account != owner or (current != expected and {**defaults, **current} != expected):
+            existing = self._observations(conn).get(name)
+            if existing != (None if intent.phase == Phase.WAITING else intent):
+                if existing is None:
+                    raise PermissionError()
+                # Another instance already owns this slot. Keep its evidence,
+                # never turn a different observation into a ready backup.
+                if existing != replace(intent,phase=existing.phase):
+                    return existing
+                intent = existing
+            try:
+                current, account = self._backup_context(conn, name)
+            except PermissionError:
+                current, account = None, None
+            match = (intent.matches(self.device,name,current,account)
+                     and intent.matches(self.device,name,game,owner))
+            result = intent.transition(match, confirmed=confirmed)
+            if result.phase == Phase.READY:
+                current['pending_backup'] = True
+                conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
+                             (json.dumps(current, ensure_ascii=False, allow_nan=False), self.device, name))
+            conn.execute('INSERT OR REPLACE INTO observations VALUES (?,?,?,?,?)',
+                         (self.device,name,result.owner,result.identity,result.phase.value))
+            return result
+
+    def discard_observation(self, name, intent, game):
+        # Only a detached notice can be discarded. Never edit a replacement
+        # profile, clear its pending flag, or consume an unpublished receipt.
+        with self._connect(timeout=0) as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            current, account = self._backup_context(conn,name)
+            if (intent.phase != Phase.REVIEW or not intent.owned_by(account) or current.get('pending_backup')
+                    or self._observations(conn).get(name) != intent
+                    or intent.matches(self.device,name,current,account)
+                    or not Observation.capture(self.device,name,current,account).matches(
+                        self.device,name,game,account)
+                    or conn.execute('SELECT 1 FROM backup_receipts WHERE device_id=? AND name=?',
+                                    (self.device,name)).fetchone()):
                 raise PermissionError()
-            current['pending_backup'] = True
-            conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
-                         (json.dumps(current, ensure_ascii=False, allow_nan=False), self.device, name))
+            conn.execute('DELETE FROM observations WHERE device_id=? AND name=?',(self.device,name))
+
+    def _check_observation(self, conn, name, previous, owner):
+        intent = self._observations(conn).get(name)
+        if intent and (intent.phase != Phase.READY or not previous.get('pending_backup')
+                       or not intent.matches(self.device,name,previous,owner)):
+            raise PermissionError()
+        return intent
 
     def _receipt(self, conn, name, cache):
         rows = conn.execute('SELECT name,cache,receipt FROM backup_receipts '
@@ -180,10 +280,11 @@ class ProfileDB:
             conn.execute('BEGIN IMMEDIATE')
             if self._backup_context(conn, name) != (previous, owner):
                 raise PermissionError()
+            self._check_observation(conn,name,previous,owner)
             conn.execute('INSERT INTO backup_receipts VALUES (?,?,?,?)',
                          (self.device, name, cache, receipt))
 
-    def save_games(self, games, *, backup_expected=None):
+    def save_games(self, games, *, backup_expected=None, preserve=()):
         with self._connect(timeout=0 if backup_expected is not None else 5) as conn:
             conn.execute('BEGIN IMMEDIATE')
             if backup_expected is not None:
@@ -191,6 +292,14 @@ class ProfileDB:
                 if (self._backup_context(conn, name) != (previous, owner)
                         or self._receipt(conn, name, cache) != receipt):
                     raise PermissionError()
+                intent = self._check_observation(conn,name,previous,owner)
+                if intent:
+                    if games[name].get('pending_backup'):
+                        updated = Observation.capture(self.device,name,games[name],owner)
+                        conn.execute('UPDATE observations SET identity=? WHERE device_id=? AND name=?',
+                                     (updated.identity,self.device,name))
+                    else:
+                        conn.execute('DELETE FROM observations WHERE device_id=? AND name=?',(self.device,name))
                 if receipt is not None:
                     # A failed commit rolls back both the profile and this deletion.
                     conn.execute('DELETE FROM backup_receipts WHERE device_id=? AND name=?',
@@ -198,7 +307,7 @@ class ProfileDB:
                 data=json.dumps(_private_fields_removed(games[name]),ensure_ascii=False,allow_nan=False)
                 conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',(data,self.device,name))
                 return
-            self._write_games(conn, games)
+            self._write_games(conn, games, preserve)
 
     def commit_library_restore(self, account, folder, expected, name, version, base, manual):
         """Compare the raw durable snapshot under the same write lock as the update."""
@@ -343,9 +452,9 @@ class ProfileDB:
             conn.execute('INSERT INTO settings VALUES (?,?) ON CONFLICT(device_id) DO UPDATE SET '
                          'last_account=excluded.last_account', (self.device, account_id))
 
-    def allows_drive(self, account_id=None, root_id=None):
+    def allows_drive(self, account_id=None, root_id=None, *, timeout=5):
         """No row permits first-time legacy migration. An explicit NULL means signed out."""
-        with self._connect() as conn:
+        with self._connect(timeout=timeout) as conn:
             row = conn.execute('SELECT last_account FROM settings WHERE device_id=?',
                                (self.device,)).fetchone()
             if row is not None and (row[0] is None or account_id not in (None, row[0])):

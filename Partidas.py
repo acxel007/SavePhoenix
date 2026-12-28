@@ -1547,7 +1547,7 @@ def _window(cfg,marker):
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
     import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
-    from perfil_db import ProfileDB
+    from perfil_db import ProfileDB, Observation, Phase
     root=tk.Tk()
     import metricas
     app_version=metricas.VERSION
@@ -1582,10 +1582,17 @@ def _window(cfg,marker):
             return
     db.open_profiles()
     games=db.load_games()
+    intents=db.observations()
+    def held(name):
+        intent=intents.get(name)
+        return intent and (intent.phase!=Phase.READY or
+            not intent.matches(db.device,name,games.get(name),observed_owner))
+    def attention(name):
+        return name+' · '+tr('Respaldo en pausa. Volvé a la cuenta y rutas originales y revisá Configurar juego.')
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
     def save_settings():
-        db.save_games(games)
+        db.save_games(games,preserve=intents)
     alias=next((g['device'] for g in games.values() if g.get('device')),'PC-'+uuid.uuid4().hex[:5].upper())
     for n,g in games.items():
         g.setdefault('device',alias)
@@ -1633,8 +1640,12 @@ def _window(cfg,marker):
     last_monitor_note=None
     if supported:
         watcher=vigilancia.Watcher(quiet_seconds=7)
-    def game():
+    def game(*,backup_action=False):
         if pick.get() not in games: raise ValueError(tr('Agregá un juego primero.'))
+        if held(pick.get()):raise StaleHistory(attention(pick.get()))
+        if not backup_action and pick.get() in intents:
+            guard_idle()
+            raise StaleHistory(tr('Primero respaldá el progreso pendiente.'))
         require_clear(games[pick.get()])
         return games[pick.get()]
     def observed():
@@ -1939,6 +1950,7 @@ def _window(cfg,marker):
     def show_account():
         nonlocal observed_owner
         observed_owner=db.last_account()
+        if intents:persist_observations()
         if pick.get() in games and inventory_context and inventory_context!=inventory_key():
             invalidate_row()
             if not zip_job:refresh()
@@ -2269,7 +2281,7 @@ def _window(cfg,marker):
         selected=db.root_for(owner)
         now=time.monotonic()
         for name,g in games.items():
-            if (g.get('folder_pending') and not recovery_pending(g) and not manual_data(g) and g.get('account')==owner
+            if (name not in intents and g.get('folder_pending') and not recovery_pending(g) and not manual_data(g) and g.get('account')==owner
                     and not g.get('trial') and g.get('mode')!='off' and now>=retry_folder.get(name,0)
                     and (g.get('pending_default') or selected and selected['id']==g.get('drive_root'))):
                 break
@@ -2280,7 +2292,7 @@ def _window(cfg,marker):
         exes=tuple(observed())
         def guard():
             if (session is not connection or session[1]['permissionId']!=owner or active or recovery_pending(g)
-                    or games.get(name) is not g or db.last_account()!=owner or db.root_for(owner)!=selected
+                    or name in intents or games.get(name) is not g or db.last_account()!=owner or db.root_for(owner)!=selected
                     or not db.allows_drive(owner,profile.get('drive_root'))):
                 raise PermissionError()
             guard_processes(exes)
@@ -2298,7 +2310,7 @@ def _window(cfg,marker):
                              drive_folder=child['id'],drive_linked=False)
                 updated.pop('folder_pending',None)
                 updated.pop('pending_default',None)
-                db.save_games(dict(games,**{name:updated}))
+                db.save_games(dict(games,**{name:updated}),preserve=intents)
                 games[name]=updated
                 retry_folder.pop(name,None)
                 show_account()
@@ -3177,6 +3189,26 @@ def _window(cfg,marker):
     def edit_game(original,remote):
         outcome='cancel'
         guard_idle()
+        if original in intents:
+            persist_observations()
+            intent=intents[original]
+            if intent.phase==Phase.REVIEW and intent.matches(db.device,original,games.get(original),observed_owner):
+                if not msg.askyesno('SavePhoenix',original+' · '+tr('¿Retomar el respaldo pendiente con esta cuenta y las rutas originales?'),default='no'):
+                    return 'cancel'
+                persist_observations(confirm=original)
+            elif intent.phase==Phase.REVIEW and intent.owned_by(observed_owner):
+                if msg.askyesno('SavePhoenix',original+' · '+tr('Cambió el perfil. ¿Descartar solo el aviso anterior sin borrar partidas ni copias?'),default='no'):
+                    try:db.discard_observation(original,intent,games[original])
+                    except (OSError,sqlite3.Error):
+                        status.config(text=tr('Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.'))
+                        return 'cancel'
+                    intents.pop(original)
+                    status.config(text=tr('Perfil seleccionado.'))
+                    show_monitor()
+                return 'cancel'
+            status.config(text=attention(original) if held(original) else tr('Primero respaldá el progreso pendiente.'))
+            show_monitor()
+            return 'cancel'
         old=games.get(original,{})
         if old:require_clear(old)
         if old.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
@@ -3240,8 +3272,9 @@ def _window(cfg,marker):
             if old.get('pending_backup') and (g['save']!=old['save'] or roots(g)!=roots(old) or g['cloud']!=old['cloud']):
                 raise ValueError(tr('Primero respaldá el progreso pendiente.'))
             if not g.get('observe'):g.pop('pending_backup',None)
+            if original in intents or name in intents:raise ValueError(attention(original or name))
             validate_profile(name,g,{k:v for k,v in games.items() if k!=original})
-            db.save_games(dict(games,**{name:g}))
+            db.save_games(dict(games,**{name:g}),preserve=intents)
             games[name]=g
             outcome='ok'
             pick.choose(name)
@@ -3516,6 +3549,9 @@ def _window(cfg,marker):
             elif receipt is not None:
                 notice=tr('Copia sin confirmar. Revisá el historial y el perfil original antes de reintentar.')
 
+            if isinstance(exc,PermissionError) and name in intents:
+                persist_observations(recheck=name)
+                if held(name):notice=attention(name)
             if automatic:
                 if name not in failed_backups:
                     diagnostico.record('error_respaldo_automatico')
@@ -3581,6 +3617,10 @@ def _window(cfg,marker):
                 if not _same_archive(value,path.stat()):raise PermissionError()
                 validate()
                 db.save_games({name:work},backup_expected=(name,stored,owner,cache,receipt))
+                if name in intents:
+                    if newer:
+                        intents[name]=Observation.capture(db.device,name,work,owner).transition(True)
+                    else:intents.pop(name)
                 profile.clear()
                 profile.update(work)
                 if newer:
@@ -3615,6 +3655,7 @@ def _window(cfg,marker):
         try:
             for w,_ in states:w.config(state='disabled')
             stored,owner=db.backup_context(name)
+            if held(name) or owner!=observed_owner:raise PermissionError()
             normalized=dict(stored)
             normalized.setdefault('device',alias)
             normalized.setdefault('game_key',digest(name.strip().casefold().encode()))
@@ -3632,17 +3673,17 @@ def _window(cfg,marker):
         except Exception as exc:finish(exc)
         return 'pending'
     def save(closing=False,done=metricas.noop,offline=False):
-        if game().get('trial'):
+        if game(backup_action=True).get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
             return 'error'
-        g=game()
+        g=game(backup_action=True)
         enabled(g)
         if manual_data(g):return manual_job(pick.get(),g,'save',done=done)
         if not closing and not g.get('exe'):
             if not msg.askokcancel(tr('Respaldar ahora'),tr('Sin ejecutable no se puede comprobar el cierre. Cerrá el juego antes de continuar.')):
                 return 'cancel'
             enabled(g)
-        if game() is not g:return 'cancel'
+        if game(backup_action=True) is not g:return 'cancel'
         return local_backup(pick.get(),g,done,closing=closing,offline=offline)
     def configure_external():
         nonlocal zip_job
@@ -4112,6 +4153,10 @@ def _window(cfg,marker):
             notes.append(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         elif notes:
             pass  # Do not suggest a manual action while the game is running.
+        elif held(name):
+            if intents[name].phase==Phase.WAITING:
+                notes.append(name+' · '+tr('Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.'))
+            else:notes.append(attention(name))
         elif backing_up==name:
             notes.append(tr('Respaldando…'))
         elif g.get('mode')=='off':
@@ -4188,22 +4233,22 @@ def _window(cfg,marker):
         if not g or active or zip_job or pick.cget('state')=='disabled':return
         lock=history_lock(g,states)
         if lock!=shown_lock:refresh(lock=lock)
-    observed_pending={}
-    def persist_observations():
-        for name,(g,owner) in list(observed_pending.items()):
-            if games.get(name) is not g or not g.get('observe') or g.get('mode')=='off':
-                observed_pending.pop(name)
-                continue
-            if recovery_pending(g) or g.get('trial'):continue
+    def waiting():
+        return any(item.phase==Phase.WAITING for item in intents.values())
+
+    def persist_observations(confirm=None,recheck=None):
+        for name,intent in list(intents.items()):
+            g=games.get(name)
+            if g and (recovery_pending(g) or g.get('trial')):continue
+            if intent.phase!=Phase.WAITING and name not in (confirm,recheck):
+                if intent.phase==Phase.REVIEW or not held(name):continue
             try:
-                db.mark_observed(name,g,owner,dict(device=alias,game_key=digest(name.strip().casefold().encode())))
+                result=db.mark_observed(name,intent,g,observed_owner,confirmed=name==confirm)
             except (sqlite3.Error,OSError):
-                continue
-            g['pending_backup']=True
-            observed_pending.pop(name)
-        notice=tr('Perfil no disponible. Cerrá otras instancias y reintentá el respaldo.')
-        if observed_pending:status.config(text=notice)
-        elif status.cget('text')==notice:status.config(text='')
+                continue  # no commit: keep the original immutable observation
+            intents[name]=result
+            if result.phase==Phase.READY and not held(name):g['pending_backup']=True
+
     def monitor_frame_tick():
         nonlocal upload_job,connection,deferred_refresh
         if failed_backups:failed_backups.intersection_update(games)
@@ -4228,21 +4273,21 @@ def _window(cfg,marker):
         for name,g in games.items():
             exe=g.get('exe')
             if not g.get('observe') or g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
-            if (states.get(exe) is True or exe in closed) and not g.get('pending_backup'):
-                observed_pending.setdefault(name,(g,observed_owner))
+            if name not in intents and not g.get('pending_backup') and (states.get(exe) is True or exe in closed):
+                intents[name]=Observation.capture(db.device,name,g,observed_owner)
             # Closing normally finds the durable pending flag already set.
             if exe in closed:retry_backup.pop(name,None)
-        if observed_pending:persist_observations()
+        if waiting():persist_observations()
         monitor_history(states)
         show_monitor()
-        if observed_pending or zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
+        if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
             return
         try: finished,version,failure,session,new_files=upload_outcomes.get_nowait()
         except queue.Empty:pass
         else:
             upload_job=None
             profile=games.get(finished)
-            if not profile or profile.get('id')!=version or recovery_pending(profile):
+            if not profile or held(finished) or profile.get('id')!=version or recovery_pending(profile):
                 deferred_refresh=True
             elif failure is None:
                 notices.pop(finished,None)
@@ -4270,20 +4315,24 @@ def _window(cfg,marker):
         for name,g in games.items():
             if g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
             exe=g.get('exe')
-            if g.get('pending_backup') and g.get('observe') and states.get(exe) is False and now>=retry_backup.get(name,0):
+            if not held(name) and g.get('pending_backup') and g.get('observe') and states.get(exe) is False and now>=retry_backup.get(name,0):
                 if not login_job and upload_job is None and root.grab_current() is None:
                     local_backup(name,g,automatic=True,closing=True)
                 return
         for name,g in games.items():
             if login_job or upload_job is not None or root.grab_current() is not None:break
-            if recovery_pending(g):continue
+            if name in intents or recovery_pending(g):continue
             if (g.get('external',{}).get('pending') and g.get('mode')!='off' and not g.get('trial')
                     and states.get(g.get('exe')) is False and now>=retry_external.get(name,0)):
                 retry_external[name]=now+30
                 transfer_zip(external_name=name)
                 break
-            if g.get('account') and (account_state=='authorize' or not db.allows_drive(g['account'],g.get('drive_root'))):
-                continue
+            if g.get('account'):
+                try:
+                    if account_state=='authorize' or not db.allows_drive(g['account'],g.get('drive_root'),timeout=0):
+                        continue
+                except sqlite3.OperationalError:
+                    continue
             if intercambio.due(g,now,retry_upload.get(name,0)):
                 guard_idle()
                 retry_upload[name]=now+90
@@ -4319,9 +4368,9 @@ def _window(cfg,marker):
         if zip_job:
             msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             return
-        if observed_pending:
+        if waiting():
             persist_observations()
-            if observed_pending:
+            if waiting():
                 if not msg.askyesno('SavePhoenix',tr('No se pudo registrar el respaldo pendiente. Si salís ahora, podría perderse el aviso de cierre. ¿Salir de todas formas?'),default='no'):
                     return
         if active and not msg.askyesno(tr('Juego abierto'),tr('Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?')): return

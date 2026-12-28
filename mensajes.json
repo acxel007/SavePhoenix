@@ -1,4 +1,28 @@
 {
+  "Cambió el perfil. ¿Descartar solo el aviso anterior sin borrar partidas ni copias?": {
+    "en": "Profile changed. Dismiss only the previous reminder and keep all saves and backups?",
+    "pt": "O perfil mudou. Descartar apenas o aviso anterior e manter todos os dados e backups?",
+    "fr": "Profil modifié. Ignorer uniquement le rappel précédent et conserver les parties et les sauvegardes ?",
+    "de": "Profil geändert. Nur den alten Hinweis verwerfen und alle Spielstände und Sicherungen behalten?",
+    "ja": "プロフィールが変更されました。セーブデータとバックアップを残し、以前の通知だけを破棄しますか？",
+    "zh-CN": "配置已更改。是否仅忽略之前的提醒，保留所有存档和备份？"
+  },
+  "Respaldo en pausa. Volvé a la cuenta y rutas originales y revisá Configurar juego.": {
+    "en": "Backup paused. Return to the original account and paths, then open game settings.",
+    "pt": "Backup pausado. Volte à conta e aos caminhos originais e abra as configurações do jogo.",
+    "fr": "Sauvegarde en pause. Rétablissez le compte et les chemins d’origine puis ouvrez les paramètres du jeu.",
+    "de": "Sicherung pausiert. Ursprüngliches Konto und Pfade wiederherstellen und Spieleinstellungen öffnen.",
+    "zh-CN": "备份已暂停。请切回原账号和原路径，然后打开游戏设置。",
+    "ja": "バックアップを一時停止しました。元のアカウントとパスに戻し、ゲーム設定を開いてください。"
+  },
+  "¿Retomar el respaldo pendiente con esta cuenta y las rutas originales?": {
+    "en": "Resume the pending backup with this account and the original paths?",
+    "pt": "Retomar o backup pendente com esta conta e os caminhos originais?",
+    "fr": "Reprendre la sauvegarde en attente avec ce compte et les chemins d’origine ?",
+    "de": "Ausstehende Sicherung mit diesem Konto und den ursprünglichen Pfaden fortsetzen?",
+    "zh-CN": "使用此账号和原路径继续待处理的备份吗？",
+    "ja": "このアカウントと元のパスで保留中のバックアップを再開しますか？"
+  },
   "No se pudo registrar el respaldo pendiente. Si salís ahora, podría perderse el aviso de cierre. ¿Salir de todas formas?": {
     "en": "Could not record the pending backup. If you quit now, the game closing may go unnoticed. Quit anyway?",
     "pt": "Não foi possível registrar o backup pendente. Se sair agora, o fechamento do jogo poderá passar despercebido. Sair mesmo assim?",

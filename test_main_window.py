@@ -42,7 +42,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True):
+    def monitor_window(self,pending=True,setup=None):
         import diagnostico
         try:
             root=tk.Tk()
@@ -74,6 +74,7 @@ class MainWindow(unittest.TestCase):
             key=str(exe)
             ProfileDB().save_games({'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
                 mode='manual',observe=True,**({'pending_backup':True} if pending else {}))})
+            if setup:setup(Path(tmp),ProfileDB())
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -161,6 +162,158 @@ class MainWindow(unittest.TestCase):
             self.assertEqual(db.load_games(),changed)
             self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
             self.assertNotIn('Respaldo automático listo: PrivateGame',labels())
+
+    def test_observation_logout_other_game(self):
+        from unittest.mock import MagicMock
+        def setup(home,db):
+            db.remember_account('A')
+            for account in ('A','B'):
+                db.profile_name(account,'Demo')
+                db.save_root(account,'root'+account,'Demo')
+            profiles=db.load_games()
+            for folder in ('saveB','historyB'):(home/folder).mkdir()
+            (home/'saveB'/'level').write_text('B')
+            (home/'other.exe').touch()
+            profiles['Other']=dict(save=str(home/'saveB'),cloud=str(home/'historyB'),
+                exe=str(home/'other.exe'),mode='manual',observe=True,pending_backup=True,account='B')
+            db.save_games(profiles)
+        with self.monitor_window(pending=False,setup=setup) as window:
+            snapshot,backup,clock,tick,_,labels,key,cache,tmp=window
+            root=tk.Tk()
+            wait_history(root)
+            db=ProfileDB()
+            buttons={w['text']:w for w in descendants(root) if isinstance(w,ttk.Button)}
+            def login(owner):
+                with patch('nube.credentials_path',return_value=Path(key)),patch('nube.connect',return_value=(MagicMock(),{'permissionId':owner})),patch('drive_folders.verify_root') as verified:
+                    buttons['Conectar con Google'].invoke()
+                    deadline=time.perf_counter()+3
+                    while not verified.called:
+                        root.update()
+                        self.assertLess(time.perf_counter(),deadline)
+                    time.sleep(.14)
+                    root.update()
+                self.assertEqual(db.last_account(),owner)
+            def states(opened):
+                snapshot.return_value={key:opened,str(Path(tmp)/'other.exe'):False}
+            states(True)
+            blocker=sqlite3.connect(db.path)
+            try:
+                blocker.execute('BEGIN EXCLUSIVE')
+                tick()
+            finally:blocker.close()
+            states(False)
+            with patch('nube.forget_account'),patch('tkinter.messagebox.askyesno',return_value=True):
+                buttons['Cerrar sesión'].invoke()
+                self.assertIsNone(db.last_account())
+                login('B')
+                with patch('vigilancia.time') as sampled:
+                    sampled.monotonic.return_value=1
+                    tick()
+                    sampled.monotonic.return_value=10
+                    tick()
+                self.assertEqual(len(list((Path(tmp)/'historyB').glob('PG-*.zip'))),1)
+                self.assertFalse(list(cache.iterdir()))
+                self.assertTrue(any('PrivateGame · Respaldo en pausa' in x for x in labels()))
+                # A's conflict must not suppress the upload or its completion for B.
+                with patch('intercambio.exchange',return_value=None) as exchange:
+                    deadline=time.perf_counter()+2
+                    while db.load_games()['Other'].get('pending_upload'):
+                        self.assertLess(time.perf_counter(),deadline)
+                        tick()
+                        time.sleep(.01)
+                    exchange.assert_called_once()
+                    self.assertEqual(exchange.call_args.args[0]['account'],'B')
+                prior=db.load_games()['Other']
+                self.assertEqual(prior['synced_id'],prior['id'])
+                buttons['Cerrar sesión'].invoke()
+                login('A')
+                with patch('tkinter.messagebox.askyesno',return_value=False) as decline:
+                    buttons['Configurar juego'].invoke()
+                    self.assertEqual(decline.call_args.kwargs['default'],'no')
+                tick()
+                self.assertFalse(list(cache.iterdir()))
+                buttons['Configurar juego'].invoke()
+                tick()
+                tick()
+                self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+                self.assertEqual(db.load_games()['Other'],prior)
+
+    def test_edit_during_observation_lock(self):
+        with self.monitor_window(pending=False) as window:
+            snapshot,backup,clock,tick,_,labels,key,cache,tmp=window
+            root=tk.Tk()
+            wait_history(root)
+            db=ProfileDB()
+            blocker=sqlite3.connect(db.path)
+            snapshot.return_value={key:True}
+            try:
+                blocker.execute('BEGIN EXCLUSIVE')
+                tick()
+                snapshot.return_value={key:False}
+                tick()
+            finally:blocker.close()
+            snapshot.return_value={key:False}
+            new=Path(tmp)/'replacement'
+            new.mkdir()
+            def editor(parent,name,profile,session,accept,*args):
+                accept(name,dict(profile,save=str(new)))
+            with patch('arcade.editor',side_effect=editor),patch('tkinter.messagebox.askyesno',return_value=False),patch('tkinter.messagebox.showerror'):
+                next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']=='Configurar juego').invoke()
+            self.assertEqual(db.load_games()['PrivateGame']['save'],str(Path(tmp)/'save'))
+            tick()
+            self.assertTrue(db.load_games()['PrivateGame']['pending_backup'])
+            self.assertFalse(list(new.iterdir()))
+
+    def test_exit_cannot_silently_drop_locked_observation(self):
+        with self.monitor_window(pending=False) as window:
+            snapshot,backup,clock,tick,_,labels,key,cache,tmp=window
+            root=tk.Tk()
+            wait_history(root)
+            db=ProfileDB()
+            blocker=sqlite3.connect(db.path)
+            try:
+                blocker.execute('BEGIN EXCLUSIVE')
+                snapshot.return_value={key:True}
+                tick()
+                with patch('tkinter.messagebox.askyesno',return_value=False) as decline:
+                    root.tk.call(root.protocol('WM_DELETE_WINDOW'))
+                    self.assertEqual(decline.call_args.kwargs['default'],'no')
+                    self.assertTrue(root.winfo_exists())
+            finally:blocker.close()
+            with patch('tkinter.messagebox.askyesnocancel',return_value=False),patch.object(root,'destroy') as exit_app:
+                root.tk.call(root.protocol('WM_DELETE_WINDOW'))
+                exit_app.assert_called_once()
+            reopened=ProfileDB()
+            self.assertTrue(reopened.load_games()['PrivateGame']['pending_backup'])
+            self.assertIn('PrivateGame',reopened.observations())
+            backup.assert_not_called()
+
+    def test_many_observations_heartbeat(self):
+        def setup(home,db):
+            profiles=db.load_games()
+            for n in range(12):
+                profiles[str(n)]=dict(profiles['PrivateGame'],save=str(home/str(n)))
+            db.save_games(profiles)
+        with self.monitor_window(pending=False,setup=setup) as window:
+            snapshot,backup,clock,tick,_,labels,key,cache,tmp=window
+            root=tk.Tk()
+            wait_history(root)
+            db=ProfileDB()
+            snapshot.return_value={key:True}
+            blocker=sqlite3.connect(db.path)
+            try:
+                blocker.execute('BEGIN EXCLUSIVE')
+                pulse=[]
+                start=time.perf_counter()
+                root.after(50,lambda:pulse.append(time.perf_counter()-start))
+                tick()
+                while not pulse:root.update()
+                print('13 observations ms',round(pulse[0]*1000),flush=True)
+                self.assertLess(pulse[0],.75)
+            finally:blocker.close()
+            tick()
+            self.assertEqual(len(db.observations()),13)
+            backup.assert_not_called()
 
     def test_first_observation_locked(self):
         for closes in (False,True):
