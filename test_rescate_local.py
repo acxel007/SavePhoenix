@@ -245,3 +245,42 @@ r.rescue(plan,db.load_games,confirmed=True)
         with patch.object(r,'_publish',changed),self.assertRaises(r.UnverifiedRescue) as caught:
             self.copy(plan)
         self.assertTrue(caught.exception.path.is_dir())
+
+    def direct(self,name):
+        path=self.root/name
+        games=self.db.load_games()
+        games['A'].update(save=str(path),locations=[dict(path=str(path),kind='file')])
+        self.db.save_games(games)
+        return path,games
+
+    def test_logical_archive_rejections(self):
+        import zipfile
+        for name in ('snapshot.zip','snapshot.sav'):
+            root,games=self.direct(name)
+            for suffix in ('.previa-01234567','.interrumpida-0123456789'):
+                old=root.with_name(name+suffix)
+                for member in ('installer.msi','credentials.json','../escape'):
+                    old.write_bytes(b'prefix')
+                    with zipfile.ZipFile(old,'a') as z:z.writestr(member,b'x')
+                    with self.subTest(name=name,suffix=suffix,member=member),self.assertRaises(ValueError):
+                        r.preview(games,'A',self.dest,[old])
+                for data in [b'MZ',b'#!',b'\x7fELF']+([b'not a ZIP'] if name.endswith('.zip') else []):
+                    old.write_bytes(data)
+                    with self.subTest(data=data),self.assertRaises(ValueError):
+                        r.preview(games,'A',self.dest,[old])
+        self.assertEqual(list(self.dest.iterdir()),[])
+
+    def test_direct_logical_name_through_publication(self):
+        import Partidas,zipfile
+        root,games=self.direct('snapshot.zip')
+        paths=[root,root.with_name(root.name+'.previa-01234567'),root.with_name(root.name+'.interrumpida-0123456789')]
+        for p in paths:
+            p.write_bytes(b'prefix')
+            with zipfile.ZipFile(p,'a') as z:z.writestr('slot.sav',b'x')
+        with patch.object(Partidas,'check_save_payload',wraps=Partidas.check_save_payload) as check:
+            result=self.copy(r.preview(games,'A',self.dest,paths[1:]))
+        for i,p in enumerate(paths):
+            dest=result/f'set-{i:04}'
+            self.assertEqual(dest.read_bytes(),p.read_bytes())
+            self.assertTrue(any(c.args[0]==root.name and Path(c.args[1].name)==dest for c in check.call_args_list))
+        self.assertEqual({c.args[0] for c in check.call_args_list},{root.name,'manifest.json'})

@@ -12,6 +12,7 @@ import sys
 import tempfile
 from typing import NamedTuple
 import uuid
+import zipfile
 
 from ubicaciones import (check_private_name, physical_path, roots,
                          validate_feedback_path, validate_manual_path)
@@ -36,6 +37,7 @@ class Source(NamedTuple):
     role: str
     path: Path
     kind: str
+    logical_name: str | None
     entries: tuple
     pin: tuple
 
@@ -90,7 +92,7 @@ def _overlap(a,b):
     return a.is_relative_to(b) or b.is_relative_to(a)
 
 
-def _file(path, pin, guard, out=None):
+def _file(path, pin, guard, out=None, logical_name=None):
     digest=hashlib.sha256()
     if physical_path(path)!=pin:
         raise ValueError('source-changed')
@@ -100,7 +102,12 @@ def _file(path, pin, guard, out=None):
                 (before.st_dev,before.st_ino)!=pin[-1]):
             raise ValueError('unsafe-file')
         from Partidas import check_save_payload
-        check_save_payload(path.name,f)
+        name=logical_name or path.name
+        # Check the original suffix first. A prefixed native ZIP can also
+        # have an opaque extension and no PK signature at offset zero.
+        if not check_save_payload(name,f) and zipfile.is_zipfile(f):
+            f.seek(0)
+            check_save_payload(name+'.zip',f)
         f.seek(0)
         while True:
             guard()
@@ -115,7 +122,7 @@ def _file(path, pin, guard, out=None):
     return before.st_size,digest.hexdigest()
 
 
-def _tree(root,guard):
+def _tree(root,guard,names=None):
     def walk(path):
         guard()
         pin=physical_path(path)
@@ -133,7 +140,7 @@ def _tree(root,guard):
                 seen.add(key)
                 yield from walk(child)
         elif stat.S_ISREG(info.st_mode) and info.st_nlink==1:
-            yield Entry(relative,pin,*_file(path,pin,guard))
+            yield Entry(relative,pin,*_file(path,pin,guard,logical_name=(names or {}).get(relative)))
         else:
             raise ValueError('unsafe-entry')
         if physical_path(path)!=pin:raise ValueError('source-changed')
@@ -169,9 +176,10 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
         if len(match)!=1:raise ValueError('unrelated')
         slot,role,kind=match[0]
         source_pin=_check(path,allow_missing=role=='active')
+        logical=locations[slot][0].name if kind=='file' else None
         if kind=='file':
             from Partidas import check_save_name
-            check_save_name(locations[slot][0].name)
+            check_save_name(logical)
         if any(_role(p,a) for p in blocked for a in (path,*path.parents)):
             raise ValueError('protected-source')
         if (any(_overlap(path,p) for p in blocked+[destination]) or
@@ -183,8 +191,8 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
         else:
             if not (path.is_dir() if kind=='folder' else kind=='file' and path.is_file()):
                 raise ValueError('wrong-type')
-            entries=_tree(path,guard)
-        sources.append(Source(slot,role,path,kind,entries,source_pin))
+            entries=_tree(path,guard,{Path("."):logical})
+        sources.append(Source(slot,role,path,kind,logical,entries,source_pin))
     if not any(e.sha256 for s in sources for e in s.entries):raise ValueError('no-files')
     return Review(name,_context(profiles),destination,pin,tuple(sources))
 
@@ -223,9 +231,11 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
     directories={stage:pin}
     expected={}
     manifest=[]
+    names={}
     # Private partial directories are intentionally never recursively removed.
     for i,source in enumerate(review.sources):
         group=f'set-{i:04}'
+        if source.logical_name:names[Path(group)]=source.logical_name
         files=[]
         for entry in source.entries:
             guard()
@@ -239,7 +249,7 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
                 directories[target]=physical_path(target)
             else:
                 with target.open('xb') as out:
-                    result=_file(source.path/entry.relative,entry.pin,guard,out)
+                    result=_file(source.path/entry.relative,entry.pin,guard,out,source.logical_name)
                     if result!=(entry.size,entry.sha256):raise ValueError('source-changed')
                     out.flush()
                     os.fsync(out.fileno())
@@ -266,14 +276,14 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
 
     def verify(folder,check):
         if physical_path(folder)!=pin:raise ValueError('destination-changed')
-        actual=_tree(folder,check)
+        actual=_tree(folder,check,names)
         if {e.relative:(e.size,e.sha256) for e in actual[1:]}!=expected:
             raise ValueError('verification-failed')
         return actual
 
     first=verify(stage,guard)
     guard()
-    # The final bounded verification phase no longer calls the progress guard.
+    # The final verification phase no longer calls the progress guard.
     validate(lambda:None)
     context()
     if verify(stage,lambda:None)!=first:raise ValueError('stage-changed')
