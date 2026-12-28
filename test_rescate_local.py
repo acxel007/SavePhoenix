@@ -284,3 +284,141 @@ r.rescue(plan,db.load_games,confirmed=True)
             self.assertEqual(dest.read_bytes(),p.read_bytes())
             self.assertTrue(any(c.args[0]==root.name and Path(c.args[1].name)==dest for c in check.call_args_list))
         self.assertEqual({c.args[0] for c in check.call_args_list},{root.name,'manifest.json'})
+
+    def v2(self,*extras,name='A',dest=None):
+        return r.preview(self.db.load_games(),name,dest or self.dest,extras,v2=True)
+
+    def test_v2_exact_and_repeat(self):
+        from recovery_protocol import classifier as c
+        marker,(old,)=c.paths([(self.save,'folder')])
+        self.old.rename(old)
+        marker.write_text('{"previous":"B"}')
+        self.assertEqual(len(self.v2().sources),1)
+        with self.assertRaises(ValueError):r.preview(self.db.load_games(),'A',self.dest,[old])
+        plan=self.v2(old)
+        self.assertEqual(plan.sources[-1].role,'previous')
+        with self.assertRaises(PermissionError):r.rescue(plan,self.db.load_games,confirmed=False)
+        def stop():
+            if list(self.dest.iterdir()):raise InterruptedError()
+        with self.assertRaises(InterruptedError):self.copy(plan,guard=stop)
+        self.assertFalse(list(self.dest.glob('SavePhoenix-*')))
+        for _ in range(2):
+            target=self.copy(plan)
+            self.assertEqual((target/'set-0001/slot').read_bytes(),b'old')
+            manifest=(target/'manifest.json').read_text()
+            self.assertNotIn(old.name,manifest)
+            self.assertEqual(json.loads(manifest)['sets'][1]['files'][0]['sha256'],
+                             r.hashlib.sha256(b'old').hexdigest())
+        self.assertEqual(marker.read_text(),'{"previous":"B"}')
+        self.assertEqual(self.active.read_bytes(),b'active')
+        self.assertEqual((old/'slot').read_bytes(),b'old')
+        self.assertEqual(self.db.path.read_bytes(),self.before)
+
+    def test_v2_multiroot_logical_file(self):
+        import zipfile
+        from recovery_protocol import classifier as c
+        file=self.root/'snapshot.zip'
+        profiles=self.db.load_games()
+        profiles['A']['locations']=[dict(path=str(self.save),kind='folder'),
+                                    dict(path=str(file),kind='file')]
+        self.db.save_games(profiles)
+        _,(folder,old)=c.paths(r.roots(profiles['A']))
+        self.old.rename(folder)
+        with self.assertRaises((ValueError,OSError)):self.v2(folder,old)
+        for data in (b'MZtest',b'not zip'):
+            old.write_bytes(data)
+            with self.assertRaises(ValueError):self.v2(folder,old)
+        for member in ('installer.msi','credentials.json','../escape','slot.sav'):
+            old.write_bytes(b'prefix')
+            with zipfile.ZipFile(old,'a') as z:z.writestr(member,b'bytes')
+            if member!='slot.sav':
+                with self.assertRaises(ValueError):self.v2(folder,old)
+        plan=self.v2(folder,old)
+        self.assertEqual(plan.sources[-1].logical_name,'snapshot.zip')
+        output=self.copy(plan)
+        self.assertEqual((output/'set-0003').read_bytes(),old.read_bytes())
+        self.assertEqual((output/'set-0002/slot').read_bytes(),b'old')
+        self.assertFalse(file.exists())
+
+    def test_v2_reservations(self):
+        from recovery_protocol import classifier as c
+        marker,(old,)=c.paths([(self.save,'folder')])
+        self.old.rename(old)
+        orphan=self.root/'.SavePhoenix-V2-Future'/'nested'
+        orphan.mkdir(parents=True)
+        other=c.paths([(self.other,'folder')])[1][0]
+        for path in (marker,other,self.root/'.savephoenix-v2-stage-123'):
+            path.mkdir()
+            (path/'slot').write_bytes(b'wrong')
+        for path in (marker,other,orphan,self.root/'.savephoenix-v2-stage-123',old/'slot'):
+            with self.assertRaises(ValueError):self.v2(path)
+        for dest in (old,orphan,self.root,marker,other):
+            with self.assertRaises((ValueError,PermissionError)):self.v2(old,dest=dest)
+        profiles=self.db.load_games()
+        third=self.root/'third'
+        third.mkdir()
+        (third/'slot').write_bytes(b'C')
+        profiles['C']=dict(save=str(third),cloud=str(self.root/'C-cache'))
+        for path in (old,old/'slot'):
+            profiles['B']['save']=str(path)
+            self.db.save_games(profiles)
+            with patch.object(r,'_file',side_effect=AssertionError) as read:
+                with self.assertRaises((PermissionError,ValueError)):self.v2(old)
+                with self.assertRaises((PermissionError,ValueError)):self.v2(name='B')
+                read.assert_not_called()
+            self.assertEqual(len(self.v2(name='C').sources),1)
+
+    def test_v2_alias_and_changes(self):
+        from recovery_protocol import classifier as c
+        _,(old,)=c.paths([(self.save,'folder')])
+        old.symlink_to(self.other,target_is_directory=True)
+        with self.assertRaises(ValueError):self.v2(old)
+        old.unlink()
+        self.old.rename(old)
+        plan=self.v2(old)
+        (old/'slot').write_bytes(b'changed')
+        with self.assertRaises(ValueError):self.copy(plan)
+        plan=self.v2(old)
+        self.dest.rename(self.root/'prior-output')
+        self.dest.mkdir()
+        with self.assertRaises(ValueError):self.copy(plan)
+        plan=self.v2(old)
+        publish=r._publish
+        def changed(stage,target):
+            publish(stage,target)
+            (old/'slot').write_bytes(b'later')
+        with patch.object(r,'_publish',changed),self.assertRaises(r.UnverifiedRescue) as error:
+            self.copy(plan)
+        self.assertEqual((error.exception.path/'set-0001/slot').read_bytes(),b'changed')
+        self.assertEqual((old/'slot').read_bytes(),b'later')
+
+    def test_v2_stale_save_and_profile_race(self):
+        from recovery_protocol import classifier as c
+        _,(old,)=c.paths([(self.save,'folder')])
+        self.old.rename(old)
+        profiles=self.db.load_games()
+        plan=self.v2(old)
+        profiles['B'].update(save=str(old),locations=[dict(path=str(self.other),kind='folder')])
+        self.db.save_games(profiles)
+        with patch.object(r,'_tree',side_effect=AssertionError):
+            with self.assertRaises(ValueError):self.v2(old)
+            with self.assertRaises(ValueError):self.copy(plan)
+        self.assertFalse(list(self.dest.iterdir()))
+        self.assertEqual((old/'slot').read_bytes(),b'old')
+
+    def test_v2_single_file_missing_and_logical_policy(self):
+        from recovery_protocol import classifier as c
+        for name in ('snapshot.exe','credentials.json','snapshot.sav'):
+            path,profiles=self.direct(name)
+            _,(old,)=c.paths(r.roots(profiles['A']))
+            old.write_bytes(b'data')
+            if name!='snapshot.sav':
+                with self.assertRaises(ValueError):self.v2(old)
+                continue
+            plan=self.v2(old)
+            self.assertFalse(plan.sources[0].entries)
+            self.assertEqual((self.copy(plan)/'set-0001').read_bytes(),b'data')
+            self.assertFalse(path.exists())
+            old.unlink()
+            old.hardlink_to(self.other/'slot')
+            with self.assertRaises(ValueError):self.v2(old)

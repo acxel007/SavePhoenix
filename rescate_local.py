@@ -48,6 +48,7 @@ class Review(NamedTuple):
     destination: Path
     pin: tuple
     sources: tuple
+    v2: bool = False
 
 
 def _check(path, *, allow_missing=False):
@@ -147,14 +148,42 @@ def _tree(root,guard,names=None):
     return tuple(walk(root))
 
 
-def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
+def _reserved(path):
+    return any(part.casefold().startswith('.savephoenix-v2-') for part in path.parts)
+
+
+def _v2_previous(profiles,name,destination,locations):
+    # Standalone opt-in only. No journal parsing or registry access.
+    from recovery_protocol import classifier as c
+    from ubicaciones import validate_roots
+    c.isolated(profiles,name)
+    validate_roots(profiles[name])
+    dest=c.footprint(destination)
+    _,previous=c.paths(locations)
+    pins=[c.footprint(p) for p in previous]
+    for key,profile in profiles.items():
+        data,reserved=c.namespace(profile,foreign=key!=name)
+        # A stale legacy save field must still exclude a foreign path.
+        if key!=name:
+            legacy=c.footprint(Path(profile['save']))
+            if any(pin[-1] in legacy or legacy[-1] in pin for pin in pins):
+                raise ValueError('protected-source')
+            data.append(legacy)
+        if any(dest[-1] in chain or chain[-1] in dest for chain in data+reserved):
+            raise ValueError('protected-destination')
+    return previous
+
+
+def preview(profiles,name,destination,extras=(),*,guard=lambda:None,v2=False):
     """Profiles is a complete current mapping. Extras are exact user picks."""
     guard()
     destination=Path(destination)
+    if _reserved(destination):raise ValueError('protected-destination')
     pin=_check(destination)
     if not destination.is_dir():raise ValueError('choose-existing-folder')
-    validate_feedback_path(destination,profiles.values(),removable=True)
     locations=roots(profiles[name])
+    previous=_v2_previous(profiles,name,destination,locations) if v2 else ()
+    validate_feedback_path(destination,profiles.values(),removable=True)
     protected=[p for profile in profiles.values() for p,_ in roots(profile)]
     for base in protected:
         if any(_role(base,p) for p in (destination,*destination.parents)):
@@ -172,7 +201,11 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
     if len(set(selected))!=len(selected):raise ValueError('duplicate')
     sources=[]
     for path in selected:
-        match=[(i,_role(p,path),kind) for i,(p,kind) in enumerate(locations) if _role(p,path)]
+        if _reserved(path):
+            # Only the exact sibling of this slot can be an explicit extra.
+            match=[(i,'previous',locations[i][1]) for i,p in enumerate(previous) if p==path]
+        else:
+            match=[(i,_role(p,path),kind) for i,(p,kind) in enumerate(locations) if _role(p,path)]
         if len(match)!=1:raise ValueError('unrelated')
         slot,role,kind=match[0]
         source_pin=_check(path,allow_missing=role=='active')
@@ -194,7 +227,7 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
             entries=_tree(path,guard,{Path("."):logical})
         sources.append(Source(slot,role,path,kind,logical,entries,source_pin))
     if not any(e.sha256 for s in sources for e in s.entries):raise ValueError('no-files')
-    return Review(name,_context(profiles),destination,pin,tuple(sources))
+    return Review(name,_context(profiles),destination,pin,tuple(sources),v2)
 
 
 def _context(profiles):
@@ -218,7 +251,7 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None,finalizing=lamb
     dest=review.destination
     extras=[s.path for s in review.sources if s.role!='active']
     def validate(check):
-        if preview(current_profiles(),review.profile,dest,extras,guard=check)!=review:
+        if preview(current_profiles(),review.profile,dest,extras,guard=check,v2=review.v2)!=review:
             raise ValueError('review-changed')
     validate(guard)
     if sum(e.size for s in review.sources for e in s.entries)>shutil.disk_usage(dest).free:
@@ -294,6 +327,7 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None,finalizing=lamb
     _publish(stage,target)
     try:
         context()
+        if review.v2:validate(lambda:None)
         if verify(target,lambda:None)!=first:raise ValueError('output-changed')
         context()
         if physical_path(target)!=pin:raise ValueError('destination-changed')
