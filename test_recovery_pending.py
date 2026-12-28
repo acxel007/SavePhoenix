@@ -136,3 +136,60 @@ class Pending(unittest.TestCase):
     def test_deleted_profile_reservations_still_excluded(self):
         candidate = {'C':dict(save=str(self.home))}
         self.assertTrue(inspect(self.db,proposed=candidate).rejected)
+
+    def _old_roots(self):
+        self.games = self.db.load_games()
+        stale = self.home/'stale-root'
+        self.games['A']['save'] = str(stale)
+        self.db.save_games(self.games)
+        self.repaired = dict(self.games,A=self.g)
+        notice, previous = c.paths([(stale,'folder')])
+        return {notice:'notice', previous[0]:'previous',
+                **{c.journal([(p,k)]):'legacy-marker'
+                   for p in [stale, *(p for p,_ in self.items)] for k in ('file','folder')}}
+
+    def test_old_root_names_and_safe_repair(self):
+        names = self._old_roots()
+        self.assertFalse(inspect(self.db,proposed=self.repaired).rejected)
+        before = self.db.path.read_bytes()
+        for path, reason in names.items():
+            with self.subTest(path=path):
+                path.write_bytes(b'opaque')
+                try:
+                    with patch.object(Path,'open',side_effect=AssertionError), \
+                         patch.object(Path,'iterdir',side_effect=AssertionError), \
+                         patch.object(c,'state',side_effect=AssertionError):
+                        result = inspect(self.db,proposed=self.repaired)
+                    self.assertEqual(result.reasons['A'],{reason})
+                    self.assertTrue(result.rejected)
+                    self.assertFalse(result.blocked('B'))
+                    edit = dict(self.games,B=dict(save=str(self.home/'elsewhere')))
+                    self.assertFalse(inspect(self.db,proposed=edit).rejected)
+                finally:
+                    path.unlink()
+        self.assertEqual(before,self.db.path.read_bytes())
+
+    def test_old_journal_evidence_without_files(self):
+        for path, reason in self._old_roots().items():
+            if reason == 'legacy-marker':
+                self.db.marker_evidence(c.app._marker_key(path),prepare='proof')
+                result = inspect(self.db,proposed=self.repaired)
+                self.assertFalse(result.blocked('B'))
+                self.assertEqual(result.reasons['A'],{'legacy-proof'})
+                self.assertTrue(result.rejected)
+
+    def test_old_root_physical_reservations(self):
+        for path in self._old_roots():
+            with self.subTest(path=path):
+                path.touch()
+                link = self.home/'innocent'
+                link.hardlink_to(path)
+                try:
+                    candidate = dict(self.repaired,B=dict(save=str(link)))
+                    self.assertTrue(inspect(self.db,proposed=candidate).rejected)
+                    self.db.save_games(dict(self.games,B=candidate['B']))
+                    self.assertIn('overlap',inspect(self.db).reasons['B'])
+                finally:
+                    self.db.save_games(self.games)
+                    link.unlink()
+                    path.unlink()

@@ -70,12 +70,28 @@ def _map(device, games, rows, keys, prior=()):
         items = c.roots(g)
         c.require(all(k in ("file","folder") for _,k in items))
         data, reserved = c.namespace(g, foreign=True)
-        # A stale save outside locations still occupies its physical path.
+        # namespace already reserves both current orders, individual markers
+        # and V2 siblings. Extend that set without counting a path twice.
         save = Path(g['save'])
-        stale = save not in [p for p,_ in items]
-        if stale:
-            data.append(c.footprint(c.foreign_location(save)))
-            reserved.append(c.footprint(c.app.restore_marker(c.foreign_location(save))))
+        known = {c.foreign_location(p) for p,_ in items}
+        stale = c.foreign_location(save)
+        if stale not in known:
+            data.append(c.footprint(stale))
+        aliases = c.aliases(g,items)
+        _, previous = c.paths([(p,'folder') for p in known])
+        notices = {c.paths([(p,'folder')])[0] for p in known}
+        existing = aliases | set(previous) | notices
+        if stale not in known:
+            notice, old = c.paths([(stale,'folder')])
+            notices.add(notice)
+            previous.extend(old)
+            aliases.add(c.app.restore_marker(stale))
+        # journal resolves its input, so only derive it after footprint().
+        for root in known | {stale}:
+            for kind in ('folder','file'):
+                aliases.add(c.journal([(root,kind)]))
+        for path in (aliases | set(previous) | notices) - existing:
+            reserved.append(c.footprint(path))
         reservations.extend(reserved)
         if any(chain[-1] in old_nodes or old_leaves.intersection(chain) for chain in data):
             flags[name].add('existing-reservation')
@@ -91,12 +107,10 @@ def _map(device, games, rows, keys, prior=()):
         profile, slots = c.keys((device,name), items)
         by_profile[profile] = name
         by_slots[slots].add(name)
-        _, previous = c.paths(items)
-        aliases = c.aliases(g,items) | {c.app.restore_marker(save)}
         for p in aliases:
             legacy[c.app._marker_key(p)].add(name)
         for reason, candidates in [('legacy-marker',aliases), ('previous',previous),
-                                   ('notice',[c.paths([item])[0] for item in items])]:
+                                   ('notice',notices)]:
             for p in candidates:
                 try:
                     p.lstat()

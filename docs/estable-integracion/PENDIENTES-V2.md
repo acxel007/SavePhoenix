@@ -35,7 +35,13 @@ No construir ProfileDB para sondear una ruta desconocida.
 ## Alcance
 
 Solo se consultan columnas de metadatos y nombres derivados de ubicaciones
-configuradas, incluidos ambos órdenes del journal y avisos individuales.
+configuradas, incluidos ambos órdenes del journal. Cada raíz conocida, incluso
+un save anterior distinto de locations, reserva su aviso y previa V2, marcador
+individual y los dos journals de una ubicación (archivo y carpeta). Se comprueban
+también las claves durables de esos marcadores y journals. Se reutiliza la misma
+consulta de claves para todas las raíces. Las reservas físicas vigentes siguen
+excluidas al evaluar el mapa propuesto. Una ruta anterior canónica sin evidencia
+ni conflictos puede corregirse. Normalizar un alias solo sirve para excluirlo.
 Las claves restore-marker/ bloquean aunque falte el aviso. Las constancias
 históricas restore/ por sí solas sobreviven al retiro y no son operaciones.
 No se leen avisos, ZIP ni partidas. Se calculan claves de nombres, sin recorrer
