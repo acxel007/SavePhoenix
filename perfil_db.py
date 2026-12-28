@@ -146,6 +146,21 @@ class ProfileDB:
             conn.execute('BEGIN')
             return self._restore_context(conn,name)
 
+    def marker_evidence(self,key,*,prepare=None,context=None,retire=None):
+        """One fingerprint per marker path. No game data or absolute paths."""
+        with self._connect() as conn:
+            conn.execute('PRAGMA busy_timeout=50')
+            if context:
+                conn.execute('BEGIN IMMEDIATE')
+                name,expected=context
+                if self._restore_context(conn,name)!=expected:raise PermissionError()
+            if prepare is not None:
+                conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',(key,prepare))
+            if retire is not None:
+                conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,retire))
+            row=conn.execute('SELECT value FROM meta WHERE key=?',(key,)).fetchone()
+            return row[0] if row else None
+
     def restore_proof(self,name):
         with self._connect() as conn:
             row=conn.execute('SELECT value FROM meta WHERE key=?',

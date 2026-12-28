@@ -579,6 +579,30 @@ class RestoreWindow(unittest.TestCase):
         self.assertEqual(next(self.home.glob('Demo.previa-*/level.sav')).read_bytes(),b'two')
         self.write.assert_not_called()
 
+    def test_review_keeps_external_progress(self):
+        import Partidas as app
+        from perfil_db import ProfileDB
+        self.open_app()
+        self.select()
+        self.ask.return_value=True
+        with patch.object(ProfileDB,'commit_restore',side_effect=PermissionError):
+            self.buttons['Restaurar versión seleccionada'].invoke()
+        self.assertTrue(app.recovery_pending(self.g))
+        self.slot.write_bytes(b'external')
+        wait_history(self.root)
+        button=self.buttons['Recuperar operación interrumpida']
+        self.ask.return_value=False
+        button.invoke()
+        self.assertEqual(self.ask.call_args.kwargs['default'],'no')
+        self.assertIn('Se conservarán las partidas actuales',self.ask.call_args.args[1])
+        self.assertTrue(app.recovery_pending(self.g))
+        self.ask.return_value=True
+        button.invoke()
+        self.assertFalse(app.recovery_pending(self.g))
+        self.assertEqual(self.slot.read_bytes(),b'external')
+        self.assertEqual(next(self.home.glob('Demo.previa-*/level.sav')).read_bytes(),b'two')
+        self.write.assert_not_called()
+
     def test_browse_pending(self):
         import idiomas
         from tkinter import ttk

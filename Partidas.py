@@ -125,6 +125,9 @@ def require_clear(g):
 def _seal(value):
     return digest(json.dumps(value,sort_keys=True,allow_nan=False).encode())
 
+def _marker_key(marker):
+    return 'restore-marker/'+digest(os.fsencode(os.path.normcase(str(marker))))
+
 class RestoreCommit:
     """One reviewed profile. Only the marker fingerprint is retained with the DB commit."""
     def __init__(self,db,name,g,kind='history',defer=False):
@@ -162,6 +165,11 @@ class RestoreCommit:
         self.path=path
         self.versions=self.inventory()
         self.original=_seal(before)
+        self.preserve=False
+        self.slots=[]
+        for slot,kind in roots(self.before):
+            self.slots.append(_seal(ReviewedSwap.state(slot,kind)))
+        if fingerprints(roots(self.before))!=before:raise ValueError(tr('Falló la verificación.'))
         self.updated=dict(self.before,**self.operational)
         if self.operational:self.updated.pop('pending_upload',None)
         if self.kind=='trial':
@@ -203,6 +211,13 @@ class RestoreCommit:
         self.record.check_marker()
         self.record.marker.unlink()
         fsync_directory(self.record.marker.parent)
+        self.retire(self.record.marker)
+
+    def retire(self,marker):
+        # An interrupted cleanup is harmless. Only retire this exact proof.
+        import sqlite3
+        try:self.db.marker_evidence(_marker_key(marker),retire=self.evidence)
+        except sqlite3.Error:pass
 
     def committed(self,marker,checksum):
         return self.db.restore_proof(self.name)==_seal([checksum,physical_path(marker)])
@@ -221,6 +236,7 @@ class RestoreRecord:
     def bind(self,data,created):
         if self.transaction:
             before,after,original=self.transaction.binding
+            data['format']='SavePhoenix-R1'
             data['r1']=[before,after,_seal([original,data,created.st_dev,created.st_ino])]
 
     def finish(self,swap):
@@ -240,6 +256,11 @@ class RestoreRecord:
         if not os.path.samestat(created,tmp.lstat()):
             raise ValueError(tr('Falló la verificación.'))
         self.clear()
+        tx=self.transaction
+        if tx:
+            tx.evidence=json.dumps([_seal([digest(self.payload),self.pin]),tx.slots])
+            tx.db.marker_evidence(_marker_key(marker),prepare=tx.evidence,context=(tx.name,tx.expected))
+            self.clear()
 
     def check(self):
         if self.source_pin:self.source_pin.verify(profile=self.profile)
@@ -265,8 +286,14 @@ def recovery_plan(g,others=(),*,suffix=None,transaction=None):
     checksum=hash_file(marker)
     data=json.loads(marker.read_text(encoding='utf8'),object_pairs_hook=_unique_fields)
     link=restore_binding(data)
+    if transaction:
+        transaction.preserve=False
+        transaction.evidence=transaction.db.marker_evidence(_marker_key(marker))
+        if transaction.evidence is not None:
+            proof,slots=json.loads(transaction.evidence)
+            if not link or proof!=_seal([checksum,pin]):raise ValueError(invalid)
     if link:
-        if not transaction or transaction.db.restore_context(transaction.name)!=transaction.expected:
+        if not transaction or not transaction.evidence or transaction.db.restore_context(transaction.name)!=transaction.expected:
             raise ValueError(invalid)
         committed=transaction.committed(marker,checksum)
         if transaction.state(transaction.before)!=link[int(committed)]:raise ValueError(invalid)
@@ -311,11 +338,23 @@ def recovery_plan(g,others=(),*,suffix=None,transaction=None):
             raise ValueError(invalid)
     if items is None and targets[save][1][-1] is None:moves.append((old,save))
     if link:
-        prior=[]
+        if len(slots)!=len(pairs):raise ValueError(invalid)
+        missing=[]
         for i,(dest,old,kind) in enumerate(pairs):
-            exists=items is None or data['present'][i]
-            prior.append((old if not exists or os.path.lexists(old) else dest,kind))
-        if _seal([_seal(fingerprints(prior)),data,*pin[-1]])!=link[2]:raise ValueError(invalid)
+            existed=items is None or data['present'][i]
+            saved=targets[old][1][-1] is not None
+            active=targets[dest][1][-1] is not None
+            if saved and _seal(targets[old])!=slots[i]:raise ValueError(invalid)
+            if existed and not active:
+                if not saved:raise ValueError(invalid)
+                missing.append((old,dest))
+            if existed and not saved and _seal(targets[dest])!=slots[i]:
+                transaction.preserve=True
+        # A location already recovered or never moved may have advanced.
+        # Do not rewind the other active locations in that case.
+        if transaction.preserve or getattr(transaction,'keep_active',False):
+            transaction.preserve=True
+            moves=missing
     if physical_path(marker)!=pin or hash_file(marker)!=checksum:raise ValueError(invalid)
     for src,dest in moves:
         if dest in displaced:
@@ -332,6 +371,9 @@ def recover_pending(g,expected,guard,others=(),*,transaction=None):
     if recovery_plan(g,others,suffix=suffix,transaction=transaction)!=expected:raise ValueError(changed)
     def check_context():
         guard()
+        if transaction and transaction.evidence:
+            if transaction.db.marker_evidence(_marker_key(marker),context=(transaction.name,transaction.expected))!=transaction.evidence:
+                raise ValueError(changed)
         if (recovery_records(g)!={marker:items} or physical_path(marker)!=pin
                 or marker.stat().st_nlink!=1 or marker.stat().st_size>65536 or hash_file(marker)!=checksum):
             raise ValueError(changed)
@@ -341,6 +383,7 @@ def recover_pending(g,expected,guard,others=(),*,transaction=None):
         fsync_directory(dest.parent)
     swap.check()
     marker.unlink()
+    if transaction and transaction.evidence:transaction.retire(marker)
     require_clear(g)
 
 def paths(g):
@@ -3770,9 +3813,11 @@ def _window(cfg,marker):
             others={key:v for key,v in games.items() if key!=name}
             check_overlap(name,g,others)
             tx=RestoreCommit(db,name,g)
+            tx.keep_active=True
             plan=recovery_plan(g,others.values(),transaction=tx)
             prompt=name+'\n'+'\n'.join(str(p) for p,_ in roots(g))+'\n\n'
             prompt+=(tr('El perfil ya se guardó. ¿Retirar solo el aviso sin cambiar tus partidas?') if tx.cleanup_only else
+                     tr('Se conservarán las partidas actuales. Solo se recuperarán ubicaciones faltantes desde copias verificadas. El historial no cambiará. ¿Continuar?') if tx.preserve else
                      tr('Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?')
                      if plan[1] is None and not plan[5] else tr('Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?'))
             if not confirm_restore(g,tr('Recuperar operación interrumpida'),prompt):return

@@ -185,3 +185,86 @@ class RestoreCommitTest(unittest.TestCase):
                     self.assertFalse(app.recovery_pending(self.g))
                     self.assertEqual(self.db.load_games()['A'],work)
                 self.assertEqual(self.db.load_games()['B'],stored['B'])
+
+    def test_external_before_first_move(self):
+        for multi in (False,True):
+            self.fixture(multi)
+            self.interrupted('after_marker')
+            self.write('played')
+            self.resume()
+            self.assertEqual([f.read_text() for f in self.files],['played']*len(self.files))
+
+    def test_downgrade(self):
+        import json
+        for multi in (False,True):
+            self.fixture(multi)
+            self.interrupted('committed' if multi else 'before_commit')
+            if multi:self.write('played')
+            marker=next(iter(app.recovery_records(self.g)))
+            data=json.loads(marker.read_text())
+            del data['r1']
+            marker.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):self.resume()
+            self.assertTrue(marker.exists())
+            self.assertEqual(self.files[0].read_text(),'played' if multi else 'first')
+
+    def test_rollback_unlink(self):
+        self.fixture()
+        self.interrupted('before_commit')
+        marker=next(iter(app.recovery_records(self.g)))
+        unlink=Path.unlink
+        def fail(p,*args,**kw):
+            if p==marker:raise PermissionError()
+            return unlink(p,*args,**kw)
+        with patch.object(Path,'unlink',fail),self.assertRaises(PermissionError):self.resume()
+        self.assertEqual(self.files[0].read_text(),'unrecorded')
+        self.write('played')
+        self.db=ProfileDB(self.db.path)
+        self.resume()
+        self.assertEqual(self.files[0].read_text(),'played')
+
+    def test_partial_rollback(self):
+        self.fixture(True)
+        self.interrupted('before_commit')
+        code="""
+from test_restore_commit import *
+db=ProfileDB()
+g=db.load_games()['A']
+tx=app.RestoreCommit(db,'A',g)
+plan=app.recovery_plan(g,transaction=tx)
+rename=Path.rename
+def move(p,d):
+    rename(p,d)
+    if '.previa-' in p.name:os._exit(79)
+with patch.object(Path,'rename',move):
+    app.recover_pending(g,plan,lambda:None,transaction=tx)
+"""
+        self.assertEqual(subprocess.run([sys.executable,'-c',code],env=self.env,cwd=Path(__file__).parent).returncode,79)
+        next(f for f in self.files if f.read_text()=='unrecorded').write_text('played')
+        before=[f.read_bytes() for f in self.files]
+        self.resume()
+        self.assertEqual(before,[f.read_bytes() for f in self.files])
+
+    def test_keep_active_only_fills_verified_missing(self):
+        self.fixture(True)
+        self.interrupted('before_commit')
+        self.files[0].write_text('external')
+        displaced=self.home/'separate'
+        self.files[1].rename(displaced)
+        tx=app.RestoreCommit(self.db,'A',self.g)
+        tx.keep_active=True
+        plan=app.recovery_plan(self.g,transaction=tx)
+        self.assertEqual(len(plan[5]),1)
+        old,dest=plan[5][0]
+        self.assertEqual(dest,self.files[1])
+        old.write_text('tampered')
+        with self.assertRaises(ValueError):
+            app.recover_pending(self.g,plan,lambda:None,transaction=tx)
+        self.assertFalse(dest.exists())
+        old.write_text('unrecorded')
+        plan=app.recovery_plan(self.g,transaction=tx)
+        app.recover_pending(self.g,plan,lambda:None,transaction=tx)
+        self.assertEqual(self.files[0].read_text(),'external')
+        self.assertEqual(dest.read_text(),'unrecorded')
+        self.assertEqual(displaced.read_text(),'first')
+        self.assertEqual(self.db.load_games()['A'],self.original)

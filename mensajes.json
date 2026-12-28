@@ -4182,5 +4182,13 @@
     "de": "Erneut einlesen",
     "zh-CN": "重新读取",
     "ja": "再読み込み"
+  },
+  "Se conservarán las partidas actuales. Solo se recuperarán ubicaciones faltantes desde copias verificadas. El historial no cambiará. ¿Continuar?": {
+    "en": "Current saves will be kept. Only missing locations will be restored from verified copies. History will not change. Continue?",
+    "pt": "As partidas atuais serão mantidas. Somente locais ausentes serão recuperados de cópias verificadas. O histórico não mudará. Continuar?",
+    "fr": "Les sauvegardes actuelles seront conservées. Seuls les emplacements manquants seront restaurés depuis des copies vérifiées. L’historique restera intact. Continuer ?",
+    "de": "Aktuelle Spielstände bleiben erhalten. Nur fehlende Speicherorte werden aus geprüften Kopien wiederhergestellt. Der Verlauf bleibt unverändert. Fortfahren?",
+    "ja": "現在のセーブデータを保持し、存在しない保存先だけを検証済みのバックアップから復元します。履歴は変更されません。続行しますか？",
+    "zh-CN": "保留当前存档，仅从已验证的备份恢复缺失的保存位置。历史记录不会改变。继续吗？"
   }
 }

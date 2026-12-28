@@ -165,6 +165,7 @@ def _journal_fields(pairs):
 def restore_binding(data):
     if not isinstance(data,dict):raise ValueError(tr('Falló la verificación.'))
     if 'r1' not in data:return None
+    if data.pop('format',None)!='SavePhoenix-R1':raise ValueError(tr('Falló la verificación.'))
     link=data.pop('r1')
     if (not isinstance(link,list) or len(link)!=3 or
             not all(isinstance(h,str) and re.fullmatch('[0-9a-f]{64}',h) for h in link)):
