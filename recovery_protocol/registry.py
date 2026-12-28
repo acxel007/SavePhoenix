@@ -10,15 +10,49 @@ from .classifier import require
 from ubicaciones import fingerprints, physical_path, roots
 
 
+# Expected (column, declared type, NOT NULL, primary key position).
+_PROFILE_TABLES = {
+    'meta': [('key','TEXT',0,1), ('value','TEXT',1,0)],
+    'settings': [('device_id','TEXT',0,1), ('last_account','TEXT',0,0)],
+    'games': [('device_id','TEXT',1,1), ('name','TEXT',1,2), ('account_id','TEXT',0,0),
+              ('position','INTEGER',1,0), ('profile','TEXT',1,0)],
+    'drive_roots': [('account_id','TEXT',0,1), ('folder_id','TEXT',1,0), ('name','TEXT',1,0)],
+}
+
+
+def _profile_store(conn, device):
+    for table, expected in _PROFILE_TABLES.items():
+        require(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                             (table,)).fetchone())
+        columns = conn.execute(f'PRAGMA main.table_xinfo({table})')
+        require([(row[1],row[2],row[3],row[5]) for row in columns] == expected)
+
+    def initialized(key):
+        require(isinstance(key, str) and key.strip())
+        require(conn.execute('SELECT value FROM meta WHERE key=?',
+                             ('legacy_imported/'+key,)).fetchone() == ('1',))
+
+    # Explicit devices can share a store or have no default ID at all.
+    initialized(device)
+    default = conn.execute("SELECT value FROM meta WHERE key='device_id'").fetchone()
+    if default and default[0] != device:
+        initialized(default[0])
+
+
 @contextmanager
 def _write(db, *, install=False):
     path = Path(db.path).absolute()
     pin = physical_path(path)
     require(pin[-1] and path.is_file() and path.stat().st_nlink == 1)
     with closing(sqlite3.connect(path.as_uri()+'?mode=rw', uri=True, timeout=.05)) as conn:
+        # Reject unrelated files before even reserving a writer. Repeat under
+        # BEGIN IMMEDIATE so a concurrent schema change cannot pass the check.
+        _profile_store(conn, db.device)
         conn.execute('PRAGMA synchronous=FULL')
         with conn:
             conn.execute('BEGIN IMMEDIATE')
+            require(physical_path(path) == pin)
+            _profile_store(conn, db.device)
             if install:
                 conn.execute(c.SCHEMA.replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS '))
             # The table name carries the version. Never repair an unknown shape.

@@ -1,5 +1,5 @@
 """Only these fixtures publish or rename files. No production database."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -265,3 +265,71 @@ class Registry(unittest.TestCase):
         self.assertEqual(self.row()[0][3],'prepared')
         self.assertEqual(self.db.load_games()['A'],self.g)
         self.assertEqual(self.marker.read_bytes(),b'changed')
+
+    def test_replaced_database(self):
+        for replacement in ('foreign','empty','other-device','metadata'):
+            with self.subTest(replacement=replacement), tempfile.TemporaryDirectory() as d:
+                path=Path(d)/'db'
+                legacy=Path(d)/'absent'
+                db=ProfileDB(path,legacy)
+                path.rename(Path(d)/'original.db')
+                if replacement=='foreign':
+                    with closing(sqlite3.connect(path)) as conn, conn:
+                        conn.execute('CREATE TABLE unrelated(value TEXT)')
+                        conn.execute("INSERT INTO unrelated VALUES ('keep')")
+                elif replacement=='empty':
+                    path.touch()
+                else:
+                    ProfileDB(path,legacy,metadata_only=replacement=='metadata')
+                self.assert_install_rejected(db)
+
+    def assert_install_rejected(self,db):
+        def snapshot():
+            return {p.name:p.read_bytes() for p in db.path.parent.iterdir()}
+        before=snapshot()
+        statements=[]
+        connect=sqlite3.connect
+        def traced(*args,**kwargs):
+            conn=connect(*args,**kwargs)
+            conn.set_trace_callback(statements.append)
+            return conn
+        with patch.object(sqlite3,'connect',traced), self.assertRaises(ValueError):
+            r.install_schema(db)
+        self.assertEqual(snapshot(),before)
+        self.assertTrue(statements)
+        self.assertTrue(all(sql.lstrip().upper().startswith(('SELECT','PRAGMA MAIN.TABLE_XINFO'))
+                            for sql in statements),statements)
+
+    def test_incomplete_profile(self):
+        for change in (None,'DROP TABLE drive_roots',
+                       'ALTER TABLE games RENAME COLUMN position TO other',
+                       'CREATE TABLE settings_copy AS SELECT * FROM settings; '
+                       'DROP TABLE settings; ALTER TABLE settings_copy RENAME TO settings',
+                       "DELETE FROM meta WHERE key LIKE 'legacy_imported/%'",
+                       "UPDATE meta SET value='other' WHERE key='device_id'"):
+            with self.subTest(change=change),tempfile.TemporaryDirectory() as d:
+                db=ProfileDB(Path(d)/'db',Path(d)/'absent',metadata_only=change is None)
+                if change:
+                    with db._connect() as conn:conn.executescript(change)
+                self.assert_install_rejected(db)
+
+    def test_explicit_devices_and_empty_profiles(self):
+        with tempfile.TemporaryDirectory() as d:
+            args=Path(d)/'db',Path(d)/'absent'
+            explicit=ProfileDB(*args,device='PC')
+            r.install_schema(explicit)
+            default=ProfileDB(*args)
+            second=ProfileDB(*args,device='Go')
+            for db in (default,explicit,second):
+                before=db.path.read_bytes()
+                r.install_schema(db)
+                self.assertEqual(db.path.read_bytes(),before)
+                self.assertEqual(db.load_games(),{})
+
+    def test_ordinary_writer_checks_profile(self):
+        self.setup_operation()
+        with self.db._connect() as conn:
+            conn.execute("DELETE FROM meta WHERE key LIKE 'legacy_imported/%'")
+        before=self.db.path.read_bytes()
+        with self.assertRaises(ValueError):r.prepare(self.db,*self.args)
+        self.assertEqual(before,self.db.path.read_bytes())
