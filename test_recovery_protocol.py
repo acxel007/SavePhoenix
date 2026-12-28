@@ -205,3 +205,69 @@ class Classifier(unittest.TestCase):
         self.old[0].mkdir()
         self.check(c.REVIEW)
         self.check(c.NONE,'B')
+
+    def test_reserved_overlap_before_read(self):
+        from unittest.mock import patch
+        for committed in (False, True):
+            self.fixture(True)
+            self.install(committed)
+            games=self.db.load_games()
+            tmp=tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            games['C']=dict(save=str(Path(tmp.name)/'independent'),cloud=str(Path(tmp.name)/'third'))
+            for key,path in [('save',self.old[0]), ('save',self.marker),
+                             ('cloud',self.old[1]/'nested'), ('mirror',self.old[1]),
+                             ('save',app.journal(self.items)), ('cloud',self.home),
+                             ('external',self.old[1])]:
+                with self.subTest(key=key,path=path,committed=committed):
+                    games['B']=dict(save=str(self.home/'other'),cloud=str(self.home/'other-cache'))
+                    games['B'][key]={} if key=='external' else str(path)
+                    self.db.save_games(games)
+                    with patch('intercambio.external_folder',return_value=path), \
+                         patch.object(app,'hash_file',side_effect=AssertionError) as hashed, \
+                         patch.object(c,'check_notice',side_effect=AssertionError) as opened:
+                        self.check(c.REVIEW)
+                        self.check(c.REVIEW,'B')
+                        self.check(c.NONE,'C')
+                        hashed.assert_not_called()
+                        opened.assert_not_called()
+
+    def test_renamed_parent_alias(self):
+        self.fixture()
+        self.install()
+        games=self.db.load_games()
+        games['New']=games.pop('A')
+        games['New']['save']=str(self.home/'cache'/'..'/'save')
+        self.db.save_games(games)
+        self.check(c.REVIEW,'New')
+        self.check(c.NONE,'B')
+
+    def test_parent_link_and_physical_alias(self):
+        from unittest.mock import patch
+        self.fixture(True)
+        self.install()
+        games=self.db.load_games()
+        link=self.home/'linked'
+        link.symlink_to(self.home,target_is_directory=True)
+        games['B']['save']=str(link/self.old[1].name)
+        self.db.save_games(games)
+        with patch.object(app,'hash_file') as hashed:
+            self.check(c.REVIEW)
+            self.check(c.REVIEW,'B')
+            hashed.assert_not_called()
+        same=self.home/'same'
+        same.hardlink_to(self.old[0])
+        games['B']['save']=str(same)
+        self.db.save_games(games)
+        self.check(c.REVIEW)
+        self.check(c.REVIEW,'B')
+
+    def test_own_reserved_and_order(self):
+        self.fixture(True)
+        self.assertEqual(c.paths(self.items)[0],c.paths(self.items[::-1])[0])
+        self.assertEqual(c.keys(self.owner,self.items),c.keys(self.owner,self.items[::-1]))
+        games=self.db.load_games()
+        games['A']['mirror']=str(self.old[1]/'missing')
+        self.db.save_games(games)
+        self.check(c.REVIEW)
+        self.check(c.NONE,'B')

@@ -36,17 +36,88 @@ def require(ok):
         raise ValueError('unverified')
 
 
+def canonical(path):
+    require(path.is_absolute() and '..' not in path.parts and path.name)
+    if os.name == 'nt':
+        require(re.fullmatch(r'[a-zA-Z]:\\', path.anchor))
+        require(all(not part.endswith((' ', '.')) and ':' not in part for part in path.parts[1:]))
+    return os.path.normcase(str(path))
+
+
+def footprint(path):
+    """Identity of each prefix, including absent leaves under aliased parents."""
+    require(path.is_absolute() and '..' not in path.parts)
+    chain = []
+    for prefix in (*reversed(path.parents), path):
+        try:
+            st = prefix.lstat()
+        except FileNotFoundError:
+            require(chain)
+            chain.append((chain[-1], os.path.normcase(prefix.name)))
+        else:
+            require(st.st_ino and not stat.S_ISLNK(st.st_mode)
+                    and not getattr(st, 'st_file_attributes', 0) & 1024)
+            chain.append((st.st_dev, st.st_ino))
+    return chain
+
+
+def namespace(g, *, foreign=False):
+    def location(p):
+        # A foreign spelling can only exclude paths, never authorize them.
+        if foreign and '..' in p.parts:
+            prefix = Path(p.anchor)
+            for part in p.parts[1:]:
+                if part == '..':
+                    require(physical_path(prefix)[-1] is not None and prefix.is_dir())
+                    prefix = prefix.parent
+                else:
+                    prefix /= part
+            return prefix
+        return p
+
+    items = [(location(p), kind) for p, kind in roots(g)]
+    data = [p for p, _ in items] + [location(Path(g[k])) for k in ('cloud','mirror') if g.get(k)]
+    for p in data:
+        canonical(p)
+    if g.get('external') is not None:
+        from intercambio import external_folder
+        data.append(external_folder(g['external']))
+    # Check every ancestor before journal() or check_overlap() resolves paths.
+    occupied = [footprint(p) for p in data]
+    for p, _ in items:
+        if os.name == 'nt':
+            # Reject ambiguous drive mounts, SUBST and short-name aliases.
+            mounts = [m for m in map(os.listmounts, os.listvolumes())
+                      if any(Path(a) == Path(p.anchor) for a in m)]
+            require(len(mounts) == 1 and len(mounts[0]) == 1)
+            require(p.resolve() == p)
+    _, previous = paths(items)
+    reserved = aliases(g, items) | set(previous) | {paths([item])[0] for item in items}
+    return occupied, [footprint(location(p)) for p in reserved]
+
+
+def isolated(games, name):
+    def separate(left, right):
+        require(all(a[-1] not in b and b[-1] not in a for a in left for b in right))
+    data, reserved = namespace(games[name])
+    separate(data, reserved)
+    for key, profile in games.items():
+        if key != name:
+            other, theirs = namespace(profile, foreign=True)
+            separate(data + reserved, other + theirs)
+
+
 def keys(owner, items):
     # Slot lookup survives GUI order, profile title and layout label changes.
-    slots = sorted(os.path.normcase(str(p)) for p, _ in items)
+    slots = sorted(canonical(p) for p, _ in items)
     return digest(owner[:2]), digest(slots)
 
 
 def paths(items):
     def sibling(p, role):
-        key = digest(os.path.normcase(str(p)))
+        key = digest(canonical(p))
         return p.with_name(f'.savephoenix-v2-{role}-{key}')
-    ordered = sorted((p for p, _ in items), key=lambda p: os.path.normcase(str(p)))
+    ordered = sorted((p for p, _ in items), key=lambda p: canonical(p))
     return sibling(ordered[0], 'notice'), [sibling(p, 'previous') for p, _ in items]
 
 
@@ -107,6 +178,8 @@ def read(db, name):
         games, owner = db._restore_context(conn, name)
         g = games[name]
         items = roots(g)
+        for p, _ in items:
+            footprint(p)
         identity = keys(owner, items)
         rows = conn.execute('SELECT profile,slots,operation,phase,case when length(record)<=65536 then record end,seal FROM recovery_v2 '
                             'WHERE profile=? OR slots=? LIMIT 2', identity).fetchall()
@@ -129,6 +202,7 @@ def check_notice(marker, pin, op, record):
 def assess(snapshot, name):
     games, owner, rows, old = snapshot
     g = games[name]
+    isolated(games, name)
     validate_roots(g)
     app.check_overlap(name, g, {n:v for n,v in games.items() if n != name})
     items = roots(g)
