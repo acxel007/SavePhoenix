@@ -268,7 +268,7 @@ ZIPs are unencrypted. SavePhoenix verifies each file before publishing it and ke
 2. Close all instances. The monitor checks every 3.5 seconds and waits at least seven seconds after confirmed absence. It saves locally first and retries pending transfers while idle.
 3. Wait for upload confirmation before switching. On the other device, check SavePhoenix **before** opening the game. Automatic mode checks for versions while idle, normally every 90 seconds. Use the sync button to check sooner.
 4. When **New version ready** appears, select **Apply new version**. This checks the local baseline again. If local progress changed, make a backup first. Starting the game externally never triggers a live replacement.
-5. If both devices advanced, back up and sync both with games closed. Select the desired branch and choose **Use this version to resolve conflict** on one device only. Both histories survive. Files from different saves are never combined.
+5. If both devices advanced, back up and sync both with games closed. Select the desired branch and choose **Restore this branch**. Review the destination and confirm. Both branches and the previous save are retained. The conflict remains unresolved. Merging is disabled in this revision.
 
 ## Recovery and support
 

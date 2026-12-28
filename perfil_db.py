@@ -129,9 +129,49 @@ class ProfileDB:
             conn.execute('BEGIN IMMEDIATE')
             self._write_games(conn, games)
 
-    def commit_library_restore(self, account, folder, expected, name, version, base, manual):
+    def _restore_context(self,conn,name):
+        owner=conn.execute('SELECT last_account FROM settings WHERE device_id=?',(self.device,)).fetchone()
+        rows=conn.execute('SELECT name,account_id,profile FROM games WHERE device_id=? ORDER BY position',
+                          (self.device,)).fetchall()
+        games={n:json.loads(raw) for n,_,raw in rows}
+        if name not in games or any(games[n].get('account')!=a for n,a,_ in rows):
+            raise PermissionError()
+        roots=[]
+        for a in sorted({games[name].get('account'),owner[0] if owner else None}-{None}):
+            roots.append((a,conn.execute('SELECT folder_id,name FROM drive_roots WHERE account_id=?',(a,)).fetchone()))
+        return games,(self.device,name,owner,roots)
+
+    def restore_context(self,name):
+        with self._connect() as conn:
+            conn.execute('BEGIN')
+            return self._restore_context(conn,name)
+
+    def restore_proof(self,name):
+        with self._connect() as conn:
+            row=conn.execute('SELECT value FROM meta WHERE key=?',
+                ('restore/'+json.dumps([self.device,name]),)).fetchone()
+            return row[0] if row else None
+
+    def _prove(self,conn,name,record):
+        record.check_marker()
+        conn.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
+            ('restore/'+json.dumps([self.device,name]),record.proof))
+
+    def commit_restore(self,name,expected,updated,record):
+        # Only compare durable state and write this row under the writer lock.
+        with self._connect() as conn:
+            conn.execute('PRAGMA busy_timeout=50')
+            conn.execute('BEGIN IMMEDIATE')
+            if self._restore_context(conn,name)!=expected:raise PermissionError()
+            self._prove(conn,name,record)
+            result=conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
+                (json.dumps(updated,ensure_ascii=False,allow_nan=False),self.device,name))
+            if result.rowcount!=1:raise PermissionError()
+
+    def commit_library_restore(self, account, folder, expected, name, version, base, manual, *, transaction=None):
         """Compare the raw durable snapshot under the same write lock as the update."""
         with self._connect() as conn:
+            conn.execute('PRAGMA busy_timeout=50')
             conn.execute('BEGIN IMMEDIATE')
             identity = conn.execute(
                 'SELECT s.last_account,r.folder_id,r.name FROM settings s '
@@ -156,6 +196,9 @@ class ProfileDB:
                 updated['manual_restore'] = True
             else:
                 updated.pop('manual_restore', None)
+            if transaction:
+                if updated!=transaction.updated:raise PermissionError()
+                self._prove(conn,name,transaction.record)
             result = conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=? AND account_id=?',
                                   (json.dumps(updated, ensure_ascii=False, allow_nan=False), self.device, name, account))
             if result.rowcount != 1:

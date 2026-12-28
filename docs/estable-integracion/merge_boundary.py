@@ -1,4 +1,4 @@
-"""Run from clean 2915ec5 checkout. Only synthetic temporary data."""
+"""Run from R1 checkout. Only synthetic temporary data."""
 import os, sys, multiprocessing, tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -10,12 +10,9 @@ def run(selected=None):
     db=ProfileDB()
     if selected is not None:
         g=db.load_games()['Demo']
-        def stop_before_merge(*args,**kwargs):
-            assert kwargs.get('merge')
-            os._exit(42)
-        with patch.object(app,'backup',stop_before_merge):
-            app.resolve(g,Path(g['cloud'])/selected)
-        raise AssertionError()
+        with patch.object(app,'backup',side_effect=AssertionError('unexpected merge')):
+            app.resolve(g,Path(g['cloud'])/selected,transaction=app.RestoreCommit(db,'Demo',g))
+        os._exit(42)
     s=root/'save'; s.mkdir()
     c=root/'history'; c.mkdir()
     f=s/'slot'
@@ -32,16 +29,16 @@ def run(selected=None):
     proc.join(15)
     assert proc.exitcode==42
     fresh=ProfileDB().load_games()['Demo']
-    assert fresh==g and f.read_bytes()==b'other'
+    assert fresh['id']==remote['id'] and fresh['manual_restore'] and f.read_bytes()==b'other'
     assert not app.recovery_pending(fresh)
     assert original=={z.name:z.read_bytes() for z in c.glob('*.zip')}
     assert [p.read_bytes() for p in root.glob('save.previa-*/slot')]==[b'local']
-    print('after exit: DB=local active=other previous=local marker=False heads=2 ZIP=3 unchanged')
+    print('after exit: DB=other active=other previous=local marker=False heads=2 ZIP=3 unchanged')
     f.write_bytes(b'next')
     app.backup(fresh)
     parent=app.info(c/fresh['id'])['parent']
     print('next backup parent:', 'local' if parent==g['id'] else 'other')
-    assert parent==g['id']
+    assert parent==remote['id']
 
 if __name__=='__main__':
     sys.path.insert(0,str(Path.cwd()))

@@ -1109,6 +1109,10 @@ class LibraryRestore(unittest.TestCase):
             old.assert_not_called()
             self.assertFalse(button('Reintentar').winfo_ismapped())
             error.assert_not_called()
+            self.assertTrue(app.recovery_pending(g))
+            button('Cerrar').invoke()
+            wait(lambda:root.grab_current() is None)
+            self.assertTrue(root.winfo_exists())
         self.assertEqual(original,{p.name:p.read_bytes() for p in app.history(g)})
         self.assertTrue(all(c[0]=='get' and c[2].get('alt')!='media' for c in self.conn[0].calls))
 

@@ -262,7 +262,7 @@ class RestoreWindow(unittest.TestCase):
                     return real(g,p,*args,**kwargs)
             replace(p)
             return real(g,p,*args,**kwargs)
-        label={'apply':'Aplicar versión nueva','branch':'Usar esta versión y resolver conflicto',
+        label={'apply':'Aplicar versión nueva','branch':'Restaurar esta rama',
                'export':'Exportar respaldo','export_stage':'Exportar respaldo'}.get(action,'Restaurar versión seleccionada')
         with patch.object(app,operation,swap),patch('tkinter.filedialog.askdirectory',return_value=str(target)):
             self.buttons[label].invoke()
@@ -307,7 +307,7 @@ class RestoreWindow(unittest.TestCase):
             tmp.replace(second)
         self.sync.side_effect=exchange
         with patch('Partidas.resolve') as resolve:
-            self.buttons['Usar esta versión y resolver conflicto'].invoke()
+            self.buttons['Restaurar esta rama'].invoke()
             resolve.assert_not_called()
         self.sync.assert_called_once()
         self.write.assert_not_called()
@@ -491,6 +491,25 @@ class RestoreWindow(unittest.TestCase):
         self.ask.assert_not_called()
         self.assertEqual(self.slot.read_bytes(),b'two')
 
+    def test_branch_restores_without_join(self):
+        import Partidas as app
+        from perfil_db import ProfileDB
+        other={k:v for k,v in self.g.items() if k not in ('base','id')}
+        backup(other)
+        self.open_app()
+        self.select()
+        self.ask.return_value=True
+        with patch.object(app,'backup',side_effect=AssertionError('implicit merge')):
+            self.buttons['Restaurar esta rama'].invoke()
+        self.error.assert_not_called()
+        profile=ProfileDB().load_games()['Demo']
+        self.assertTrue(profile['manual_restore'])
+        self.assertEqual(profile['base'],app.local_files(profile))
+        self.assertEqual(app.info(self.cache/profile['id'])['files'],profile['base'])
+        self.assertEqual(len(app.graph(profile)[0]),2)
+        self.assertEqual({p:p.read_bytes() for p in self.cache.glob('*.zip')},self.initial)
+        self.write.assert_not_called()
+
     def test_conflict_cancel_before_sync(self):
         other={k:v for k,v in self.g.items() if k not in ('base','id')}
         backup(other)
@@ -498,7 +517,7 @@ class RestoreWindow(unittest.TestCase):
         (self.home/'mirror').mkdir()
         self.open_app()
         self.select()
-        self.buttons['Usar esta versión y resolver conflicto'].invoke()
+        self.buttons['Restaurar esta rama'].invoke()
         self.ask.assert_called_once()
         self.assertIn('juego está cerrado',self.ask.call_args.args[1])
         self.unchanged()
@@ -527,6 +546,38 @@ class RestoreWindow(unittest.TestCase):
         marker=app.write_restore_marker(self.save,old)
         self.save.rename(old)
         return old,marker
+
+    def test_durable_cleanup_after_unlink_error(self):
+        import Partidas as app
+        from perfil_db import ProfileDB
+        self.open_app()
+        self.select()
+        self.ask.return_value=True
+        marker=app.restore_marker(self.save)
+        unlink=Path.unlink
+        def fail(path,*args,**kwargs):
+            if path==marker:raise PermissionError()
+            return unlink(path,*args,**kwargs)
+        with patch.object(Path,'unlink',fail):
+            self.buttons['Restaurar versión seleccionada'].invoke()
+        self.error.assert_called_once()
+        self.assertTrue(marker.exists())
+        self.assertEqual(self.slot.read_bytes(),b'one')
+        self.assertTrue(ProfileDB().load_games()['Demo']['manual_restore'])
+        self.slot.write_bytes(b'later')
+        wait_history(self.root)
+        self.assertTrue(self.buttons['Respaldar ahora'].instate(['disabled']))
+        self.ask.return_value=False
+        button=self.buttons['Recuperar operación interrumpida']
+        button.invoke()
+        self.assertIn('solo el aviso',self.ask.call_args.args[1])
+        self.assertTrue(marker.exists())
+        self.ask.return_value=True
+        button.invoke()
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.slot.read_bytes(),b'later')
+        self.assertEqual(next(self.home.glob('Demo.previa-*/level.sav')).read_bytes(),b'two')
+        self.write.assert_not_called()
 
     def test_browse_pending(self):
         import idiomas

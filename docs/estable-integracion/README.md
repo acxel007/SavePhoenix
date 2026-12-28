@@ -1,27 +1,26 @@
-# Límite de la preparación de un respaldo en 3C
+# R1 · Restaurar y confirmar el perfil
 
-Base de código `2915ec5b16920794a4dd428545f4ffdb2ce18acd`. Solo diagnóstico. Desde la raíz del repositorio en Linux, con Python 3.11 o posterior, ejecutar
+La base 3C aplicaba la rama elegida y retiraba el marcador antes de guardar el perfil. El ejemplo de [892ff26](https://github.com/acxel007/SavePhoenix/tree/892ff26130dfcc49675600f121b4350d22606f7a/docs/estable-integracion) terminaba con la versión local en SQLite y la otra versión en disco. El respaldo siguiente tenía el padre equivocado.
+
+## Reproducción offline
+
+Desde la raíz del repositorio, con Python 3.11 o posterior, ejecutar
 
 ```sh
 python -B docs/estable-integracion/merge_boundary.py
+python -B -X faulthandler -m unittest -v test_restore_commit
 ```
 
-El programa usa perfiles, SQLite y archivos temporales. El hijo invoca la resolución real y termina con código 42 al entrar a la copia de unión, antes de generar su ZIP. El padre abre SQLite de nuevo y comprueba los bytes. No hace falta iniciar sesión ni abrir la interfaz.
+El primer ejemplo termina abruptamente el proceso hijo tras restaurar la rama elegida y comprueba que SQLite y los archivos indican esa misma rama. Comprueba también las dos ramas intactas, los tres ZIP idénticos y el padre del respaldo siguiente. No se publica una unión. La acción de unir queda desactivada en esta revisión.
 
-## Resultado observado
+El segundo usa SQLite y archivos temporales. Para una y varias ubicaciones, interrumpe el proceso antes y después de publicar el marcador, tras desplazar la partida anterior, tras instalar una ubicación, antes y después de confirmar SQLite y al terminar. Incluye fallo de escritura mediante trigger, error al retirar el marcador, cambios de cuenta y rutas solapadas. Las pruebas con interfaz usan Tk y Drive simulado.
 
-- Dos ramas, local y other, con el mismo padre. Se elige other.
-- Al interrumpir, la partida activa contiene other, la carpeta previa contiene local y SQLite conserva local. Siguen los tres ZIP originales byte por byte. No hay marcador pendiente.
-- Tras escribir next en la partida activa y respaldar, el padre registrado es local. El trabajo nuevo parte de other. La unión seleccionada no quedó registrada.
+## Decisión al reiniciar
 
-## Por qué un registro de publicación aislado no cubre este caso
+- El registro local de restauración incluye tres huellas en el campo R1 (`r1`). Vinculan el contexto anterior, el objetivo y el contenido previo con los datos e identidad del marcador. No incluye credenciales ni rutas absolutas nuevas.
+- La transacción SQLite compara el contexto leído y actualiza solo el perfil correspondiente. En la misma transacción guarda en `meta` la huella del último marcador confirmado para ese perfil. El cálculo de hashes de partidas y archivos ZIP queda fuera del bloqueo de escritura.
+- Si falta la confirmación, **Recuperar operación interrumpida** propone volver al estado anterior verificable. Los datos desplazados se conservan aparte. Si la confirmación ya existe, solo se ofrece retirar el aviso correspondiente. En ambos casos se pide confirmación. Si no coinciden el contexto o los datos exigidos, se detiene la operación. Volvé a la cuenta y las rutas originales y conservá los archivos para revisión.
+- Los registros antiguos siguen su procedimiento previo. No prueban que se haya confirmado una versión. Las huellas ayudan a comprobar coherencia local, no autentican archivos frente a quien pueda reescribir la base y el disco.
+- Los auxiliares sin perfil SQLite, usados con diccionarios de prueba, no pueden confirmar datos durables. Las rutas de la aplicación aportan el contexto desde la ventana o el trabajador.
 
-En Partidas.py, choose llama a resolve, que llama a restore antes de backup(merge=heads). Restore retira el marcador y cambia id/base en RAM. El proceso puede morir antes incluso de preparar el ZIP. El mismo problema de orden existe si se intenta iniciar la preparación después del retorno de restore con varias ubicaciones. Solo se ejecutó la variante de carpeta única.
-
-Adelantar PREPARED sin acoplarlo al resultado de la restauración tampoco basta. Si el proceso muere antes de restaurar, la publicación automática de una unión preconstruida daría por aplicada una elección que no se completó. El contenido activo puede haber cambiado al reiniciar. No permite deducir qué ocurrió. Mantener una transacción SQLite abierta durante toda la operación incumpliría el límite de bloqueo y su rollback tampoco revierte los renombres del sistema de archivos.
-
-## Alternativa para revisar antes de implementar
-
-Separar en este flujo la restauración explícita de la confirmación de la unión. Mantener el marcador de restauración existente hasta confirmar por CAS el perfil y la versión elegida. Si hay interrupción con marcador, exigir la recuperación explícita antes de continuar. Solo después de confirmar la restauración y retirar el marcador iniciar el respaldo de unión con el PREPARED propuesto. Si falta la unión, conservar las ramas y pedir nueva confirmación, sin deducir ni publicar una unión a partir de datos activos cambiados. Requiere revisar el orden de confirmación y recuperación tanto de carpeta única como de varias ubicaciones, fuera de un cambio limitado al publicador ZIP.
-
-No se implementó esa alternativa. Siguen pendientes los fallos de publicación/SQLite, escritura global desactualizada y reintento de monitor de 3C.
+Estas pruebas cubren cortes de proceso en Linux. Quedan pendientes Windows, Legion Go, cortes eléctricos reales y Google Drive real. La publicación transaccional de ZIP y el reintento del monitor quedan para R2.

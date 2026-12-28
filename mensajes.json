@@ -1,4 +1,36 @@
 {
+  "Restaurar esta rama": {
+    "en": "Restore this branch",
+    "pt": "Restaurar este ramo",
+    "fr": "Restaurer cette branche",
+    "de": "Diesen Zweig wiederherstellen",
+    "ja": "この分岐を復元",
+    "zh-CN": "恢复此分支"
+  },
+  "¿Restaurar esta rama sin unir las versiones? Se conservarán ambas ramas y el estado anterior.": {
+    "en": "Restore this branch without merging versions? Both branches and the previous state will be kept.",
+    "pt": "Restaurar este ramo sem unir as versões? Os dois ramos e o estado anterior serão mantidos.",
+    "fr": "Restaurer cette branche sans fusionner les versions ? Les deux branches et l’état précédent seront conservés.",
+    "de": "Diesen Zweig ohne Zusammenführen wiederherstellen? Beide Zweige und der vorherige Zustand bleiben erhalten.",
+    "ja": "バージョンを統合せずにこの分岐を復元しますか？ 両方の分岐と復元前の状態は保持されます。",
+    "zh-CN": "恢复此分支但不合并版本吗？两个分支和恢复前的状态都会保留。"
+  },
+  "Rama restaurada. El conflicto sigue pendiente. La unión está desactivada.": {
+    "en": "Branch restored. Conflict unresolved. Merging is disabled.",
+    "pt": "Ramo restaurado. O conflito continua pendente. A união está desativada.",
+    "fr": "Branche restaurée. Le conflit persiste. La fusion est désactivée.",
+    "de": "Zweig wiederhergestellt. Konflikt noch offen. Zusammenführen ist deaktiviert.",
+    "ja": "分岐を復元しました。競合は未解決です。統合は無効です。",
+    "zh-CN": "已恢复分支。冲突尚未解决，合并功能已停用。"
+  },
+  "El perfil ya se guardó. ¿Retirar solo el aviso sin cambiar tus partidas?": {
+    "en": "Profile already saved. Clear only the notice and leave your saves untouched?",
+    "pt": "O perfil já foi salvo. Remover apenas o aviso sem alterar os jogos salvos?",
+    "fr": "Profil déjà enregistré. Retirer uniquement l’avis sans modifier les sauvegardes de jeu ?",
+    "de": "Profil bereits gespeichert. Nur den Hinweis entfernen und die Spielstände unverändert lassen?",
+    "ja": "プロフィールは保存済みです。セーブデータを変更せずに通知だけを消しますか？",
+    "zh-CN": "配置已保存。仅清除此提示并保持存档不变吗？"
+  },
   "El cliente OAuth anterior no es válido. No se sustituyó. Revisalo antes de reintentar.": {
     "en": "The previous OAuth client is invalid. It was not replaced. Review it before retrying.",
     "pt": "O cliente OAuth anterior é inválido e não foi substituído. Verifique-o antes de tentar novamente.",
@@ -798,14 +830,6 @@
     "de": "Erstellung bestätigen",
     "zh-CN": "确认创建",
     "ja": "作成を確認"
-  },
-  "Conflicto resuelto. Carpeta anterior en ": {
-    "en": "Conflict resolved. Previous folder saved in ",
-    "pt": "Conflito resolvido. Pasta anterior em ",
-    "fr": "Conflit résolu. Ancien dossier dans ",
-    "de": "Konflikt gelöst. Bisheriger Ordner gesichert unter ",
-    "zh-CN": "冲突已解决。原文件夹已保存在 ",
-    "ja": "競合を解決しました。以前のフォルダーの保存先："
   },
   "Conflicto · elegí una rama": {
     "en": "Conflict · choose a branch",
@@ -2215,14 +2239,6 @@
     "zh-CN": "必填",
     "ja": "必須"
   },
-  "Resolver conflicto": {
-    "en": "Resolve conflict",
-    "pt": "Resolver conflito",
-    "fr": "Résoudre le conflit",
-    "de": "Konflikt lösen",
-    "zh-CN": "解决冲突",
-    "ja": "競合を解決"
-  },
   "Respaldando…": {
     "en": "Backing up…",
     "pt": "Fazendo backup…",
@@ -2766,14 +2782,6 @@
     "de": "Diesen Ordner zum Profil hinzufügen? Prüfe vor dem Speichern den Pfad.",
     "zh-CN": "将此文件夹添加到配置中吗？保存前请核对路径。",
     "ja": "このフォルダーをプロファイルに追加しますか？保存前にパスを確認してください。"
-  },
-  "¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.": {
-    "en": "Both devices synced? Apply {copy} to the set starting at {folder}. Both branches and the previous state will be kept.",
-    "pt": "Ambos sincronizados? Aplicar {copy} ao conjunto a partir de {folder}. Ambos os ramos e o estado anterior serão mantidos.",
-    "fr": "Les deux appareils sont-ils synchronisés ? La copie {copy} de {folder} sera appliquée. Les deux branches et l’état précédent seront conservés.",
-    "de": "Beide Geräte synchronisiert? {copy} auf die Speicherorte ab {folder} anwenden? Beide Zweige und der vorherige Zustand bleiben erhalten.",
-    "zh-CN": "两台设备都已同步吗？要将备份 {copy} 应用到已配置的位置（首个位置：{folder}）吗？两个分支及应用前的状态都会保留。",
-    "ja": "両方のデバイスは同期済みですか？設定済みの保存場所（先頭：{folder}）にバックアップ {copy} を適用しますか？両方の分岐と適用前の状態は保持されます。"
   },
   "¿Cambiar la sincronización? Los historiales anteriores se conservan en sus destinos.": {
     "en": "Change sync settings? Existing histories stay in their original locations.",
@@ -4094,14 +4102,6 @@
     "de": "Pfade anzeigen",
     "zh-CN": "查看路径",
     "ja": "保存先を表示"
-  },
-  "Usar esta versión y resolver conflicto": {
-    "en": "Use this version to resolve conflict",
-    "pt": "Usar esta versão e resolver conflito",
-    "fr": "Résoudre le conflit avec cette version",
-    "de": "Konflikt mit dieser Version lösen",
-    "zh-CN": "使用此版本解决冲突",
-    "ja": "このバージョンで競合を解決"
   },
   "Recuperación y USB": {
     "en": "Recovery & USB",

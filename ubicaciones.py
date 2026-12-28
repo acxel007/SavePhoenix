@@ -162,6 +162,16 @@ def _journal_fields(pairs):
     return record
 
 
+def restore_binding(data):
+    if not isinstance(data,dict):raise ValueError(tr('Falló la verificación.'))
+    if 'r1' not in data:return None
+    link=data.pop('r1')
+    if (not isinstance(link,list) or len(link)!=3 or
+            not all(isinstance(h,str) and re.fullmatch('[0-9a-f]{64}',h) for h in link)):
+        raise ValueError(tr('Falló la verificación.'))
+    return link
+
+
 def recovery_moves(items, *, suffix=None):
     marker = journal(items)
     pending = tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')
@@ -172,7 +182,8 @@ def recovery_moves(items, *, suffix=None):
         record = json.loads(marker.read_text(encoding='utf-8'), object_pairs_hook=_journal_fields)
     except (ValueError, RecursionError) as exc:
         raise ValueError(pending) from exc
-    if not isinstance(record, dict) or set(record) != {'token', 'present'}:
+    restore_binding(record)
+    if set(record) != {'token', 'present'}:
         raise ValueError(pending)
     token, present = record['token'], record['present']
     if (not isinstance(token, str) or not re.fullmatch('[a-f0-9]{16}', token)
@@ -225,11 +236,13 @@ def _publish_journal(marker, token, present, record=None):
     try:
         with tmp.open('x', encoding='utf-8') as stream:
             created = os.fstat(stream.fileno())
-            json.dump(dict(token=token, present=present), stream)
+            data=dict(token=token,present=present)
+            if record:record.bind(data,created)
+            json.dump(data, stream)
             stream.flush()
             os.fsync(stream.fileno())
         if record:
-            record.prepare(tmp, created, marker, dict(token=token, present=present))
+            record.prepare(tmp, created, marker, data)
         if _entry(marker) is not None:
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         tmp.rename(marker)
@@ -396,12 +409,19 @@ def restore_set(items, archive, files, before, guard, *, record, precommit=None)
                 swap.check()
             else:
                 record.check()
-            marker.unlink()
         except Exception:
+            if record.transaction:raise
             if swap:
                 swap.check(rollback=True)
             recover_set(items, record.check)
             raise
+        # After the last complete check, only the empty staging paths are
+        # retired. Their temporary parents disappear before the Drive callback.
+        if record.transaction and record.transaction.defer:
+            for stage,_ in stages:
+                if swap.paths[stage][1][-1] is not None:raise ValueError(tr('Falló la verificación.'))
+                del swap.paths[stage]
+        record.finish(swap)
         return next((previous(p, token) for (p, _), exists in zip(items, present) if exists),
                     items[0][0].parent)
     finally:

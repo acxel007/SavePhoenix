@@ -285,7 +285,7 @@ Los ZIP no están cifrados. Se verifican antes de publicarse, sin reemplazar ver
 | --- | --- |
 | Avanzaste sin conexión | Mantené la copia local. Cuando vuelva la conexión, esperá el reintento o sincronizá. |
 | Hay cambios locales sin respaldar | Primero respaldá en ese dispositivo. Sincronizá los dos. No fuerces una restauración para ocultar el aviso. |
-| Hay dos ramas | Cerrá ambos juegos y terminá las dos sincronizaciones. Seleccioná una fila marcada **Rama** y pulsá **Usar esta versión y resolver conflicto** en un solo equipo. Se conserva el historial de ambas y se crea una versión de continuación. No se combinan archivos. |
+| Hay dos ramas | Cerrá ambos juegos y terminá las dos sincronizaciones. Seleccioná una fila marcada **Rama** y pulsá **Restaurar esta rama**. Revisá el destino y confirmá. Se conservan ambas ramas y la partida anterior. El conflicto sigue pendiente y la unión está desactivada en esta revisión. |
 | Querés probar otra ruta del juego | En **Automatización**, iniciá el modo de prueba y pausá por separado Steam Cloud u otros servicios del juego. Al terminar, elegí volver o conservar. No afecta logros ni datos de servidores. |
 | Hubo un cierre brusco | Con el juego cerrado, volvé a acceder al perfil. No borres archivos .savephoenix ni carpetas .previa o .interrumpida. Si hay un aviso de recuperación pendiente, guardá una copia independiente antes de intervenir. |
 

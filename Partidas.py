@@ -7,7 +7,7 @@ from typing import NamedTuple
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
-from ubicaciones import (ReviewedSwap, physical_path, cleanup_stage, check, roots, layout, source_files, fingerprints, validate_roots,
+from ubicaciones import (restore_binding, ReviewedSwap, physical_path, cleanup_stage, check, roots, layout, source_files, fingerprints, validate_roots,
                          journal, location_rows, previous, recovery_moves, restore_set, hash_file, manual_data, check_manual_tree, check_private_name)
 
 def manual_key(category,name):
@@ -42,10 +42,12 @@ def write_restore_marker(s,old,record=None):
     try:
         with os.fdopen(fd,'w',encoding='utf-8') as f:
             created=os.fstat(f.fileno())
-            json.dump({'previous':old.name},f)
+            data=dict(previous=old.name)
+            if record:record.bind(data,created)
+            json.dump(data,f)
             f.flush()
             os.fsync(f.fileno())
-        if record:record.prepare(tmp,created,marker,dict(previous=old.name))
+        if record:record.prepare(tmp,created,marker,data)
         # Never silently replace an outstanding record.
         if os.path.lexists(marker):
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
@@ -64,7 +66,8 @@ def previous_directory(s,marker):
     try:
         if not marker.is_file() or marker.stat().st_size>8192:raise ValueError()
         record=json.loads(marker.read_text(encoding='utf-8'),object_pairs_hook=_unique_fields)
-        if not isinstance(record,dict) or set(record)!={'previous'}:raise ValueError()
+        restore_binding(record)
+        if set(record)!={'previous'}:raise ValueError()
         name=record['previous']
         if not isinstance(name,str) or not re.fullmatch(re.escape(s.name)+r'\.previa-[a-f0-9]{8}',name):
             raise ValueError()
@@ -119,9 +122,95 @@ def require_clear(g):
     if recovery_pending(g):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
 
+def _seal(value):
+    return digest(json.dumps(value,sort_keys=True,allow_nan=False).encode())
+
+class RestoreCommit:
+    """One reviewed profile. Only the marker fingerprint is retained with the DB commit."""
+    def __init__(self,db,name,g,kind='history',defer=False):
+        self.saved=False
+        self.db,self.name,self.kind,self.defer=db,name,kind,defer
+        self.expected=db.restore_context(name)
+        profiles,self.owner=self.expected
+        self.before=profiles[name]
+        normalized=dict(self.before)
+        self.operational={}
+        for key in ('device','game_key'):
+            if key in g:normalized.setdefault(key,g[key])
+        # A successful sync immediately before choosing a branch can have
+        # acknowledged the old head in memory. Never carry a changed identity.
+        if g.get('synced_id')==g.get('id') and 'synced_id' in g and not g.get('pending_upload'):
+            normalized['synced_id']=g['synced_id']
+            normalized.pop('pending_upload',None)
+            self.operational['synced_id']=g['synced_id']
+        if normalized!=g:raise PermissionError()
+        check_overlap(name,g,{n:v for n,v in profiles.items() if n!=name})
+
+    def state(self,g):
+        # Defaults for legacy device labels can be regenerated at startup.
+        canonical=dict(g)
+        canonical.pop('device',None)
+        canonical.setdefault('game_key',digest(self.name.strip().casefold().encode()))
+        return _seal([self.owner,canonical,
+                      [physical_path(p.parent) for p,_ in roots(g)],physical_path(Path(g['cloud']))])
+
+    def inventory(self):
+        return sorted((p.name,physical_path(p),p.stat().st_size,p.stat().st_mtime_ns)
+                      for p in Path(self.before['cloud']).glob('PG-*.zip'))
+
+    def target(self,path,files,manual,before):
+        self.path=path
+        self.versions=self.inventory()
+        self.original=_seal(before)
+        self.updated=dict(self.before,**self.operational)
+        if self.operational:self.updated.pop('pending_upload',None)
+        if self.kind=='trial':
+            del self.updated['trial']
+        elif self.kind=='import':
+            self.updated['manual_restore']=True
+        else:
+            self.updated.update(id=path.name,base=files)
+            if manual:self.updated['manual_restore']=True
+            else:self.updated.pop('manual_restore',None)
+        self.binding=[self.state(self.before),self.state(self.updated),self.original]
+
+    def verify(self):
+        if (self.db.restore_context(self.name)!=self.expected or
+                self.state(self.before)!=self.binding[0] or self.inventory()!=self.versions or
+                (physical_path(self.path),hash_file(self.path))!=self.source):
+            raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
+
+    def commit(self,library=None):
+        self.swap.check()
+        self.verify()
+        self.record.check()
+        if library:
+            account,folder,expected,manual=library
+            result=self.db.commit_library_restore(account,folder,expected,self.name,self.path.name,
+                self.updated['base'],manual,transaction=self)
+            self.saved=True
+            return result
+        self.db.commit_restore(self.name,self.expected,self.updated,self.record)
+        self.saved=True
+
+    def reflect(self,g):
+        if self.saved:
+            for key in ('id','base','manual_restore','trial','pending_upload','synced_id'):
+                if key in self.updated:g[key]=self.updated[key]
+                else:g.pop(key,None)
+
+    def remove(self):
+        self.record.check_marker()
+        self.record.marker.unlink()
+        fsync_directory(self.record.marker.parent)
+
+    def committed(self,marker,checksum):
+        return self.db.restore_proof(self.name)==_seal([checksum,physical_path(marker)])
+
 class RestoreRecord:
     """Bind a transaction to its staged record, including legacy journal aliases."""
-    def __init__(self,g,source_pin=None):
+    def __init__(self,g,source_pin=None,transaction=None):
+        self.transaction=transaction
         self.profile=g
         self.source_pin=source_pin
 
@@ -129,7 +218,22 @@ class RestoreRecord:
         if self.source_pin:self.source_pin.verify(profile=self.profile)
         require_clear(self.profile)
 
+    def bind(self,data,created):
+        if self.transaction:
+            before,after,original=self.transaction.binding
+            data['r1']=[before,after,_seal([original,data,created.st_dev,created.st_ino])]
+
+    def finish(self,swap):
+        tx=self.transaction
+        if not tx:
+            self.marker.unlink()
+            return
+        tx.record,tx.swap=self,swap
+        self.proof=_seal([digest(self.payload),self.pin])
+        if not tx.defer:tx.commit()
+
     def prepare(self,tmp,created,marker,data):
+        if self.transaction:self.transaction.verify()
         self.marker=marker
         self.pin=physical_path(tmp)
         self.payload=json.dumps(data).encode()
@@ -139,13 +243,16 @@ class RestoreRecord:
 
     def check(self):
         if self.source_pin:self.source_pin.verify(profile=self.profile)
+        self.check_marker()
+
+    def check_marker(self):
         marker=self.marker
         if (set(recovery_records(self.profile))!={marker} or physical_path(marker)!=self.pin
                 or marker.stat().st_nlink!=1 or marker.stat().st_size!=len(self.payload)
                 or marker.read_bytes()!=self.payload):
             raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
 
-def recovery_plan(g,others=(),*,suffix=None):
+def recovery_plan(g,others=(),*,suffix=None,transaction=None):
     """Inspect the record and pin the affected paths without replaying it."""
     protected=set(validate_roots(g))
     records=recovery_records(g)
@@ -156,6 +263,19 @@ def recovery_plan(g,others=(),*,suffix=None):
     if not marker.is_file() or marker.stat().st_nlink!=1:raise ValueError(invalid)
     if marker.stat().st_size>(8192 if items is None else 65536):raise ValueError(invalid)
     checksum=hash_file(marker)
+    data=json.loads(marker.read_text(encoding='utf8'),object_pairs_hook=_unique_fields)
+    link=restore_binding(data)
+    if link:
+        if not transaction or transaction.db.restore_context(transaction.name)!=transaction.expected:
+            raise ValueError(invalid)
+        committed=transaction.committed(marker,checksum)
+        if transaction.state(transaction.before)!=link[int(committed)]:raise ValueError(invalid)
+        transaction.cleanup_only=committed
+        if committed:
+            # SQLite attests to these exact marker bytes and this inode. The player
+            # may have continued playing since then. Never inspect or move saves.
+            return marker,items,pin,checksum,{},(),suffix
+    elif transaction:transaction.cleanup_only=False
     if suffix is None:suffix=uuid.uuid4().hex[:10]
     if not re.fullmatch('[0-9a-f]{10}',suffix):raise ValueError(invalid)
     moves=[]
@@ -164,6 +284,8 @@ def recovery_plan(g,others=(),*,suffix=None):
         save=Path(g['save'])
         old=previous_directory(save,marker)
         pairs=[(save,old,'folder')]
+        if link and os.path.lexists(old) and os.path.lexists(save):
+            moves=[(save,save.with_name(save.name+'.interrumpida-'+suffix)),(old,save)]
     else:
         if layout(g)==['/']:raise ValueError(invalid)
         token,moves=recovery_moves(items,suffix=suffix)
@@ -188,19 +310,26 @@ def recovery_plan(g,others=(),*,suffix=None):
         if items is None and targets[dest][1][-1] is None and targets[old][1][-1] is None:
             raise ValueError(invalid)
     if items is None and targets[save][1][-1] is None:moves.append((old,save))
+    if link:
+        prior=[]
+        for i,(dest,old,kind) in enumerate(pairs):
+            exists=items is None or data['present'][i]
+            prior.append((old if not exists or os.path.lexists(old) else dest,kind))
+        if _seal([_seal(fingerprints(prior)),data,*pin[-1]])!=link[2]:raise ValueError(invalid)
     if physical_path(marker)!=pin or hash_file(marker)!=checksum:raise ValueError(invalid)
     for src,dest in moves:
         if dest in displaced:
+            if dest not in targets and os.path.lexists(dest):raise ValueError(invalid)
             targets[dest]=(targets[src][0],targets[src][1][:-1]+(None,),None)
     return marker,items,pin,checksum,targets,tuple(moves),suffix
 
-def recover_pending(g,expected,guard,others=()):
+def recover_pending(g,expected,guard,others=(),*,transaction=None):
     # Only the reviewed moves may run. A partial transaction leaves the journal
     # and any displaced copies intact for a fresh, explicit review.
     guard()
     marker,items,pin,checksum,targets,moves,suffix=expected
     changed=tr('La partida cambió durante la copia. Reintentá.')
-    if recovery_plan(g,others,suffix=suffix)!=expected:raise ValueError(changed)
+    if recovery_plan(g,others,suffix=suffix,transaction=transaction)!=expected:raise ValueError(changed)
     def check_context():
         guard()
         if (recovery_records(g)!={marker:items} or physical_path(marker)!=pin
@@ -522,11 +651,11 @@ def check_layout(g,index):
     if index.get('layout',['/'])!=layout(g):
         raise ValueError(tr('Los identificadores de las ubicaciones no coinciden con el respaldo.'))
 
-def apply_ready(g,expected,guard,*,source_pin=None):
+def apply_ready(g,expected,guard,*,source_pin=None,transaction=None):
     guard()
     p=candidate(g)
     if not p or p.name!=expected: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-    return restore(g,p,require_closed=guard,clean=True,source_pin=source_pin)
+    return restore(g,p,require_closed=guard,clean=True,source_pin=source_pin,transaction=transaction)
 
 def preview(g,p,source_pin=None):
     index=info(p,source_pin)
@@ -541,17 +670,13 @@ def preview_changes(g,index,before):
         change=sum(files[k]!=before[k] for k in files.keys()&before.keys()),
         remove=len(before.keys()-files.keys()))
 
-def resolve(g,p,require_closed=None,*,source_pin=None):
+def resolve(g,p,require_closed=None,*,source_pin=None,transaction=None):
     if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
     heads,_=graph(g)
     if len(heads)<2 or p.name not in heads or p.parent!=paths(g)[1]:
         raise ValueError(tr('Seleccioná una de las versiones en conflicto.'))
-    old=restore(g,p,require_closed=require_closed,source_pin=source_pin)
-    def merge_guard():
-        if require_closed:require_closed()
-        if source_pin:source_pin.verify(p)
-    backup(g,merge=heads,guard=merge_guard)
-    return old
+    # Choosing a branch restores it. Joining branches is a separate decision.
+    return restore(g,p,manual=True,require_closed=require_closed,source_pin=source_pin,transaction=transaction)
 
 def validate_profile(name,g,games):
     paths(g)
@@ -1032,7 +1157,7 @@ def import_preview(g,source,applying,others,guard):
     return before,files,checksum,file_identity(source),file_identity(dest),file_identity(dest.parent),native_zip
 
 
-def import_existing(g,source,applying,others,guard,snapshot):
+def import_existing(g,source,applying,others,guard,snapshot,transaction=None):
     store=import_store(g)
     before,files,checksum,_,dest_id,parent_id,_=snapshot
     def recheck():
@@ -1070,15 +1195,33 @@ def import_existing(g,source,applying,others,guard,snapshot):
             raise ValueError(tr('Falló la verificación.'))
         guard()
     # Never assign an isolated archive ID or base to the game's history.
-    restore(dict(g,cloud=str(store)),source,require_closed=safe)
+    if transaction:
+        def import_guard():
+            guard()
+            if hash_file(source)!=checksum or (previous and hash_file(previous)!=previous.stem.split('-')[-1]):
+                raise ValueError(tr('Falló la verificación.'))
+        restore(dict(g,cloud=str(store)),source,require_closed=import_guard,precommit=safe,transaction=transaction)
+    else:restore(dict(g,cloud=str(store)),source,require_closed=safe)
     return previous
 
 
-def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,source_pin=None):
+def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,source_pin=None,transaction=None):
     if require_closed: require_closed()
     if source_pin:source_pin.verify(p,profile=g)
     require_clear(g)
-    record=RestoreRecord(g,source_pin)
+    record=RestoreRecord(g,source_pin,transaction)
+    if transaction:
+        if roots(g)!=roots(transaction.before):raise PermissionError()
+        folder=Path(transaction.before['cloud'])
+        if transaction.kind=='trial':folder=folder/'Pruebas'
+        elif transaction.kind=='import':folder=import_store(transaction.before)
+        if p.parent!=folder:raise PermissionError()
+        transaction.source=(physical_path(p),hash_file(p))
+        earlier=precommit
+        def precommit():
+            if earlier:earlier()
+            transaction.verify()
+        require_closed=require_closed or (lambda:None)
     if precommit:
         # Never recover a newly appeared journal during a reviewed operation.
         s=Path(g['save'])
@@ -1093,8 +1236,13 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,so
     with zipfile.ZipFile(p) as archive:
         if source_pin:source_pin.verify(p,archive,profile=g)
         files=verified_index(g,archive)['files']
+        if transaction:
+            st=os.fstat(archive.fp.fileno())
+            if (st.st_dev,st.st_ino)!=transaction.source[0][-1]:raise PermissionError()
+            transaction.target(p,files,manual,before)
         if layout(g)!=['/']:
             old=restore_set(roots(g),archive,files,before,require_closed,record=record,precommit=precommit)
+            if transaction and not transaction.defer:transaction.remove()
             g.update(base=files,id=p.name)
             if manual:g['manual_restore']=True
             else:g.pop('manual_restore',None)
@@ -1140,11 +1288,12 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,so
             else:record.check()
         except Exception:
             # Once published, leave an unverified destination and journal untouched.
-            if swap and stage in swap.changed:raise
+            if transaction or (swap and stage in swap.changed):raise
             if swap:swap.check(rollback=True)
             recover_interrupted_restore(s,record.check)
             raise
-        marker.unlink()
+        record.finish(swap)
+        if transaction and not transaction.defer:transaction.remove()
         g.update(base=files,id=p.name)
         if manual:
             g['manual_restore']=True
@@ -1165,12 +1314,12 @@ def begin_trial(g):
     backup(copy)
     g['trial']=copy['id']
 
-def rollback(g,require_closed=None):
+def rollback(g,require_closed=None,*,transaction=None):
     folder=paths(g)[1]/'Pruebas'
     check(folder)
     p=next((p for p in folder.glob('PG-*.zip') if p.name==g['trial']),None)
     if not p: raise ValueError(tr('Falta la copia de prueba.'))
-    old=restore(g.copy(),p,require_closed=require_closed)
+    old=restore(g.copy(),p,require_closed=require_closed,transaction=transaction)
     del g['trial']
     return old
 
@@ -1182,7 +1331,7 @@ def verify_game_closed(g):
         raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
 
 
-def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
+def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None,*,admit=None):
     """Return local/online mode, or None if the user declines offline play."""
     s,_=paths(g)
     if not g.get('auto') or g.get('trial') or g.get('manual_restore'):
@@ -1200,7 +1349,7 @@ def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
         sync()
     if available:
         p=candidate(g)
-        if p:restore(g,p,require_closed=require_closed,clean=True)
+        if p:restore(g,p,require_closed=require_closed,clean=True,transaction=admit() if admit else None)
         return 'normal'
     if not local_files(g):
         raise ValueError(tr('No hay una partida local y Google Drive no está disponible.'))
@@ -1378,7 +1527,7 @@ def review_library_version(games,item,session,guard,name,version):
     return LibraryReview(remote,hash_file(path),targets,before,preview_changes(g,index,before))
 
 
-def restore_library_version(games,item,session,guard,name,version,review):
+def restore_library_version(games,item,session,guard,name,version,review,transaction=None):
     # Operate on a detached profile. Only publish its new base after a successful swap.
     g=games[name].copy()
     path=Path(g['cloud'])/version
@@ -1423,7 +1572,8 @@ def restore_library_version(games,item,session,guard,name,version,review):
             if physical_path(marker)[-1] is not None:
                 raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
     g['base']=before
-    old=restore(g,path,manual=True,require_closed=commit_guard,clean=True,precommit=precommit)
+    old=restore(g,path,manual=not transaction or transaction.kind=='history',
+                require_closed=commit_guard,clean=True,precommit=precommit,transaction=transaction)
     return g,prior or old
 
 
@@ -1762,7 +1912,16 @@ def _window(cfg,marker):
             transfer_selection()
     class AuthorizationRequired(ValueError):
         pass
+    restoration_epoch=0
+    current_restore=None
+    def admit(kind='history'):
+        nonlocal restoration_epoch,current_restore
+        restoration_epoch+=1
+        current_restore=None
+        current_restore=RestoreCommit(db,pick.get(),game(),kind)
+        return current_restore
     def run(fn, *, standalone=False):
+        epoch=restoration_epoch
         if zip_job:return
         # Library operations manage their own commit.
         result=None
@@ -1774,7 +1933,9 @@ def _window(cfg,marker):
                 if not zip_job:refresh()
                 return
             finally:
-                if (result!='cancel' and not standalone and not zip_job
+                if epoch!=restoration_epoch and current_restore and not zip_job:
+                    current_restore.reflect(games[current_restore.name])
+                if (epoch==restoration_epoch and result!='cancel' and not standalone and not zip_job
                         and not (pick.get() and recovery_pending(games[pick.get()]))):save_settings()
             if result=='cancel':return
         except AuthorizationRequired as e:
@@ -2443,7 +2604,7 @@ def _window(cfg,marker):
         if answer is None:return 'cancel'
         guard_restore(g)
         if answer is True:
-            status.config(text=tr('Restaurada. Progreso de prueba en ')+str(rollback(g,require_closed=lambda:guard_restore(g))))
+            status.config(text=tr('Restaurada. Progreso de prueba en ')+str(rollback(g,require_closed=lambda:guard_restore(g),transaction=admit('trial'))))
         elif answer is False:
             backup(g,guard=guard_idle)
             del g['trial']
@@ -2844,22 +3005,35 @@ def _window(cfg,marker):
                     reload_library(progress())
                     return
                 def finish(value):
-                    nonlocal deferred_refresh,library_swap
+                    nonlocal deferred_refresh,library_swap,busy
                     if isinstance(value,Exception):
                         library_swap=False
                         return stop(value)
                     profile,prior=value
                     try:
                         guard()
-                        durable[name]=db.commit_library_restore(owner,folder,durable,name,version,profile['base'],not new)
+                        durable[name]=tx.commit((owner,folder,durable,not new))
+                        tx.remove()
                     except Exception:
-                        # The filesystem commit cannot be undone by writing a stale model.
-                        # Keep the modal lock until exit, then reload durable profiles on restart.
+                        # Never resume a stale model. An unchanged context can return
+                        # to the library with only the affected game pending.
                         done('error')
                         reset_list()
                         ready.clear()
-                        text=name+' · '+tr('Aplicado, pero no se pudo guardar el perfil.')
+                        text=name+' · '+(tr('Operación interrumpida. Revisá el historial antes de jugar.')
+                                             if tx.saved else tr('Aplicado, pero no se pudo guardar el perfil.'))
                         if prior:text+='\n'+tr('Carpeta anterior en ')+str(prior)
+                        try:
+                            identity()
+                            unchanged=(db.load_games()==durable and games==snapshot and recovery_pending(games[name]))
+                        except Exception:unchanged=False
+                        if unchanged:
+                            tx.reflect(games[name])
+                            library_swap=busy=False
+                            deferred_refresh=True
+                            note.config(text=text+'\n'+tr('Recuperar operación interrumpida'))
+                            ttk.Button(bar,text=tr('Cerrar'),command=leave).pack(side='right')
+                            return
                         text+='\n'+tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
                         note.config(text=text)
                         pane.protocol('WM_DELETE_WINDOW',root.destroy)
@@ -2878,7 +3052,11 @@ def _window(cfg,marker):
                     advance(result)
                 note.config(text=tr('Restaurando…')+' '+name)
                 library_swap=True
-                library_job(lambda:restore_library_version(snapshot,item,session,guard,name,version,review),finish)
+                try:tx=RestoreCommit(db,name,snapshot[name],'new' if new else 'history',True)
+                except Exception as exc:
+                    library_swap=False
+                    return stop(exc)
+                library_job(lambda:restore_library_version(snapshot,item,session,guard,name,version,review,tx),finish)
             library_job(reviews,advance)
             return 'pending'
         def reason(exc):
@@ -3200,7 +3378,9 @@ def _window(cfg,marker):
             zip_job=False
             for w,state in states:w.config(state=state)
         def fail(exc):
+            if tx:tx.reflect(games[name])
             release('error')
+            if recovery_pending(games[name]):refresh()
             text=str(exc) if type(exc) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')
             status.config(text=name+' · '+text)
             msg.showerror('SavePhoenix',name+' · '+text,parent=root)
@@ -3210,6 +3390,7 @@ def _window(cfg,marker):
             # restore_set owns a journal during its own transaction.
             if action in ('save','stage_import'):require_clear(g)
             if action=='apply_import' and g.get('exe'):verify_game_closed(g)
+        tx=admit('import' if action=='apply_import' else 'history') if action in ('restore','apply_import') else None
         def destinations():
             validate_roots(g)
             result=[]
@@ -3246,14 +3427,14 @@ def _window(cfg,marker):
                 if (destinations()!=snapshot[0] or local_files(g)!=snapshot[1]
                         or hash_file(archive)!=snapshot[2]):
                     raise ValueError(tr('Falló la verificación.'))
-            return completed(restore(g,archive,manual=True,require_closed=recheck,source_pin=source_pin))
+            return completed(restore(g,archive,manual=True,require_closed=guard,precommit=recheck,source_pin=source_pin,transaction=tx))
         def finish(value):
             if isinstance(value,Exception):return fail(value)
             value,prepared=value
             try:
                 require_clear(g)
                 games[name]=g
-                save_settings()
+                if not tx:save_settings()
                 text=(tr('Carpeta anterior en ')+str(value) if action=='restore'
                       else tr('Copia local verificada o sin cambios. '))
             except Exception as exc:return fail(exc)
@@ -3333,7 +3514,7 @@ def _window(cfg,marker):
                     status.config(text=previous)
                     return
                 status.config(text=tr('Restaurando…') if applying else tr('Importando…'))
-                background(lambda:import_existing(g,archive,applying,others,guard,value),finish_import)
+                background(lambda:import_existing(g,archive,applying,others,guard,value,tx),finish_import)
             except Exception as exc:fail(exc)
         def finish_import(value):
             if isinstance(value,Exception):return fail(value)
@@ -3341,7 +3522,6 @@ def _window(cfg,marker):
                 require_clear(g)
                 if applying:
                     games[name]['manual_restore']=True
-                    save_settings()
                     ready.pop(name,None)
                     apply_btn.pack_forget()
                     text=tr('Partida restaurada. Usá Respaldar ahora para agregarla al historial.')
@@ -3381,7 +3561,7 @@ def _window(cfg,marker):
         if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
         checked_row(g,pin.path,context)
         pin.verify()
-        old=apply_ready(g,expected,lambda:guard_restore(g),source_pin=pin)
+        old=apply_ready(g,expected,lambda:guard_restore(g),source_pin=pin,transaction=admit())
         status.config(text=tr('Carpeta anterior en ')+str(old))
         return 'ok'
     def report():
@@ -3589,12 +3769,14 @@ def _window(cfg,marker):
             guard()
             others={key:v for key,v in games.items() if key!=name}
             check_overlap(name,g,others)
-            plan=recovery_plan(g,others.values())
+            tx=RestoreCommit(db,name,g)
+            plan=recovery_plan(g,others.values(),transaction=tx)
             prompt=name+'\n'+'\n'.join(str(p) for p,_ in roots(g))+'\n\n'
-            prompt+=(tr('Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?')
-                     if plan[1] is None else tr('Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?'))
+            prompt+=(tr('El perfil ya se guardó. ¿Retirar solo el aviso sin cambiar tus partidas?') if tx.cleanup_only else
+                     tr('Se conservará la carpeta actual. Si falta, se recuperará la anterior. No se sincronizará durante esta operación. ¿Continuar?')
+                     if plan[1] is None and not plan[5] else tr('Se volverá al estado anterior de las ubicaciones indicadas. Los archivos desplazados se guardarán aparte. La sincronización se pausa durante esta operación. ¿Continuar?'))
             if not confirm_restore(g,tr('Recuperar operación interrumpida'),prompt):return
-            recover_pending(g,plan,guard,others.values())
+            recover_pending(g,plan,guard,others.values(),transaction=tx)
             status.config(text=tr('Recuperación local terminada. Las tareas automáticas configuradas pueden reanudarse.'))
         finally:
             zip_job=False
@@ -3612,7 +3794,7 @@ def _window(cfg,marker):
         prompt=preview(g,p,pin)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
         if confirm_restore(g,tr('Restaurar'),prompt):
             checked_row(g,p,context)
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g),source_pin=pin)))
+            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g),source_pin=pin,transaction=admit())))
             return 'ok'
         return 'cancel'
     def choose():
@@ -3622,7 +3804,7 @@ def _window(cfg,marker):
         if not versions.curselection(): raise ValueError(tr('Seleccioná una fila marcada como Rama.'))
         p=rows[versions.curselection()[0]]
         pin=checked_row(g,p,context)
-        if not confirm_restore(g,tr('Resolver conflicto'),preview(g,p,pin)+'\n'+tr('¿Ambos equipos sincronizados? Se aplicará {copy} desde {folder}. Se conservarán las dos ramas y el estado anterior.').format(folder=g['save'],copy=p.name)):return 'cancel'
+        if not confirm_restore(g,tr('Restaurar esta rama'),preview(g,p,pin)+'\n'+tr('¿Restaurar esta rama sin unir las versiones? Se conservarán ambas ramas y el estado anterior.')):return 'cancel'
         guard_restore(g)
         checked_row(g,p,context)
         pin.verify()
@@ -3631,10 +3813,9 @@ def _window(cfg,marker):
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
         checked_row(g,p,context)
         pin.verify()
-        old=resolve(g,p,require_closed=lambda:guard_restore(g),source_pin=pin)
-        save_settings()
-        if intercambio.connected(g): sync()
-        status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
+        if len(original)<2 or p.name not in original:raise ValueError(tr('Seleccioná una de las versiones en conflicto.'))
+        resolve(g,p,require_closed=lambda:guard_restore(g),source_pin=pin,transaction=admit())
+        status.config(text=tr('Rama restaurada. El conflicto sigue pendiente. La unión está desactivada.'))
     def play():
         nonlocal active
         g=game()
@@ -3642,12 +3823,13 @@ def _window(cfg,marker):
         if not g.get('exe') or not Path(g['exe']).is_file():
             if not choose_executable(g):return 'cancel'
         guard_closed(g)
+        epoch=restoration_epoch
         mode=prepare_to_play(
             g,connection,sync,
             lambda:msg.askyesno(tr('Jugar sin sincronizar'),tr('Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?')),
-            require_closed=lambda:guard_restore(g))
+            require_closed=lambda:guard_restore(g),admit=admit)
         if mode is None:return
-        save_settings()
+        if epoch==restoration_epoch:save_settings()
         guard_closed(g)
         proc=subprocess.Popen([g['exe']],cwd=Path(g['exe']).parent)
         active=True
@@ -3835,7 +4017,7 @@ def _window(cfg,marker):
     versions.bind('<<ListboxSelect>>',transfer_selection)
     ui.book.bind('<<NotebookTabChanged>>',transfer_selection)
     restore_btn=button('Restaurar versión seleccionada',measured('restore',recover),actions)
-    resolve_btn=button('Usar esta versión y resolver conflicto',choose,actions,pack=False)
+    resolve_btn=button('Restaurar esta rama',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
     retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)
     local_actions=(backup_btn,restore_btn,export_zip,import_zip)

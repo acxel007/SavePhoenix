@@ -89,6 +89,9 @@ with tempfile.TemporaryDirectory() as temp:
     original=resolve(a,choice)
     assert (original/f.name).read_bytes()==b'PC'
     assert f.read_bytes()==b'Legion'
+    assert a['manual_restore'] and len(history(a))==3 and len(graph(a)[0])==2
+    # Separate, explicit engine test. The UI does not publish a merge in R1.
+    backup(a,merge=graph(a)[0])
     assert len(history(a))==4 and graph(a)[0]==[a['id']]
     transfer(a,b)
     restore(b,candidate(b))
