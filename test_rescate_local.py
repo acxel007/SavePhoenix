@@ -422,3 +422,47 @@ r.rescue(plan,db.load_games,confirmed=True)
             old.unlink()
             old.hardlink_to(self.other/'slot')
             with self.assertRaises(ValueError):self.v2(old)
+
+    def test_stale_foreign_save_preflight(self):
+        from recovery_protocol import classifier as c
+        _,(previous,)=c.paths([(self.save,'folder')])
+        previous.mkdir()
+        (previous/'level').write_bytes(b'previous')
+        games=self.db.load_games()
+        games['B']['locations']=[dict(path=str(self.other),kind='folder')]
+        third=self.root/'third'
+        third.mkdir()
+        (third/'slot').write_bytes(b'C')
+        games['C']=dict(save=str(third),cloud=str(self.root/'third-cache'))
+        for v2 in (False,True):
+            extras=[self.old,previous] if v2 else [self.old]
+            for target in [self.save,self.old,self.active,self.dest,self.dest/'child',
+                           self.other/'..'/self.save.name,self.other/'..'/self.old.name,
+                           *([previous] if v2 else [])]:
+                games['B']['save']=str(target)
+                with self.subTest(v2=v2,target=target),patch.object(r,'_tree') as tree,patch.object(r,'_file') as file:
+                    with self.assertRaises((PermissionError,ValueError)):
+                        r.preview(games,'A',self.dest,extras,v2=v2)
+                    tree.assert_not_called()
+                    file.assert_not_called()
+            games['B']['save']=str(self.other/'..'/self.other.name)
+            self.db.save_games(games)
+            for key,chosen in [('A',extras),('C',[])]:
+                with self.subTest(v2=v2,key=key):
+                    plan=r.preview(games,key,self.dest,chosen,v2=v2)
+                    output=self.copy(plan)
+                    self.assertTrue((output/'manifest.json').exists())
+        self.assertEqual((self.other/'slot').read_bytes(),b'unrelated')
+
+    def test_foreign_parent_must_be_verified(self):
+        games=self.db.load_games()
+        alias=self.root/'redirect'
+        alias.symlink_to(self.other,target_is_directory=True)
+        games['B']['locations']=[dict(path=str(self.other),kind='folder')]
+        for prefix in (alias,self.root/'missing',self.active):
+            games['B']['save']=str(prefix/'..'/'B')
+            for v2 in (False,True):
+                with self.subTest(prefix=prefix,v2=v2),patch.object(r,'_tree') as tree:
+                    with self.assertRaises((ValueError,OSError)):
+                        r.preview(games,'A',self.dest,[self.old],v2=v2)
+                    tree.assert_not_called()

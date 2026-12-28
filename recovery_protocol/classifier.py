@@ -9,6 +9,7 @@ import sqlite3
 import stat
 
 import Partidas as app
+from rescate_local import footprint, foreign_location
 from ubicaciones import journal, physical_path, roots, validate_roots
 
 # Schema for the synthetic store. The future writer must commit phase and
@@ -44,36 +45,9 @@ def canonical(path):
     return os.path.normcase(str(path))
 
 
-def footprint(path):
-    """Identity of each prefix, including absent leaves under aliased parents."""
-    require(path.is_absolute() and '..' not in path.parts)
-    chain = []
-    for prefix in (*reversed(path.parents), path):
-        try:
-            st = prefix.lstat()
-        except FileNotFoundError:
-            require(chain)
-            chain.append((chain[-1], os.path.normcase(prefix.name)))
-        else:
-            require(st.st_ino and not stat.S_ISLNK(st.st_mode)
-                    and not getattr(st, 'st_file_attributes', 0) & 1024)
-            chain.append((st.st_dev, st.st_ino))
-    return chain
-
-
 def namespace(g, *, foreign=False):
     def location(p):
-        # A foreign spelling can only exclude paths, never authorize them.
-        if foreign and '..' in p.parts:
-            prefix = Path(p.anchor)
-            for part in p.parts[1:]:
-                if part == '..':
-                    require(physical_path(prefix)[-1] is not None and prefix.is_dir())
-                    prefix = prefix.parent
-                else:
-                    prefix /= part
-            return prefix
-        return p
+        return foreign_location(p) if foreign else p
 
     items = [(location(p), kind) for p, kind in roots(g)]
     data = [p for p, _ in items] + [location(Path(g[k])) for k in ('cloud','mirror') if g.get(k)]

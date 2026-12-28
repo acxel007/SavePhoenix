@@ -148,6 +148,38 @@ def _tree(root,guard,names=None):
     return tuple(walk(root))
 
 
+def foreign_location(path):
+    """For exclusion only. Verify each prefix before reducing a parent step."""
+    if not path.is_absolute():raise ValueError('unsafe-path')
+    if '..' not in path.parts:return path
+    prefix=Path(path.anchor)
+    for part in path.parts[1:]:
+        if part=='..':
+            if physical_path(prefix)[-1] is None or not prefix.is_dir():
+                raise ValueError('unsafe-path')
+            prefix=prefix.parent
+        else:
+            prefix/=part
+    return prefix
+
+
+def footprint(path):
+    """Identity of each prefix, including absent leaves under aliased parents."""
+    if not path.is_absolute() or '..' in path.parts:raise ValueError('unsafe-path')
+    chain=[]
+    for prefix in (*reversed(path.parents),path):
+        try:
+            st=prefix.lstat()
+        except FileNotFoundError:
+            if not chain:raise ValueError('unsafe-path') from None
+            chain.append((chain[-1],os.path.normcase(prefix.name)))
+        else:
+            if not st.st_ino or stat.S_ISLNK(st.st_mode) or getattr(st,'st_file_attributes',0)&1024:
+                raise ValueError('unsafe-path')
+            chain.append((st.st_dev,st.st_ino))
+    return chain
+
+
 def _reserved(path):
     return any(part.casefold().startswith('.savephoenix-v2-') for part in path.parts)
 
@@ -160,15 +192,8 @@ def _v2_previous(profiles,name,destination,locations):
     validate_roots(profiles[name])
     dest=c.footprint(destination)
     _,previous=c.paths(locations)
-    pins=[c.footprint(p) for p in previous]
     for key,profile in profiles.items():
         data,reserved=c.namespace(profile,foreign=key!=name)
-        # A stale legacy save field must still exclude a foreign path.
-        if key!=name:
-            legacy=c.footprint(Path(profile['save']))
-            if any(pin[-1] in legacy or legacy[-1] in pin for pin in pins):
-                raise ValueError('protected-source')
-            data.append(legacy)
         if any(dest[-1] in chain or chain[-1] in dest for chain in data+reserved):
             raise ValueError('protected-destination')
     return previous
@@ -183,6 +208,15 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None,v2=False):
     if not destination.is_dir():raise ValueError('choose-existing-folder')
     locations=roots(profiles[name])
     previous=_v2_previous(profiles,name,destination,locations) if v2 else ()
+    # save can disagree with locations. Always exclude both, even for an
+    # unselected V2 previous sibling. Do not open any tree until all pass.
+    foreign=[footprint(foreign_location(Path(g['save']))) for key,g in profiles.items() if key!=name]
+    def exclude(path):
+        chain=footprint(path)
+        if any(chain[-1] in other or other[-1] in chain for other in foreign):
+            raise ValueError('protected-path')
+    exclude(destination)
+    for sibling in previous:exclude(sibling)
     validate_feedback_path(destination,profiles.values(),removable=True)
     protected=[p for profile in profiles.values() for p,_ in roots(profile)]
     for base in protected:
@@ -199,7 +233,7 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None,v2=False):
         if _overlap(destination,p):raise ValueError('protected-destination')
     selected=[p for p,_ in locations]+[Path(p) for p in extras]
     if len(set(selected))!=len(selected):raise ValueError('duplicate')
-    sources=[]
+    checked=[]
     for path in selected:
         if _reserved(path):
             # Only the exact sibling of this slot can be an explicit extra.
@@ -218,6 +252,10 @@ def preview(profiles,name,destination,extras=(),*,guard=lambda:None,v2=False):
         if (any(_overlap(path,p) for p in blocked+[destination]) or
                 any(_overlap(path,p) for p in selected if p!=path)):
             raise ValueError('overlap')
+        exclude(path)
+        checked.append((slot,role,path,kind,logical,source_pin))
+    sources=[]
+    for slot,role,path,kind,logical,source_pin in checked:
         if source_pin[-1] is None:
             if role!='active':raise ValueError('missing-selection')
             entries=()
