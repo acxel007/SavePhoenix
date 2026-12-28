@@ -1,4 +1,28 @@
 {
+  "Perfil cambiado o pendiente. No se guardó. Volvé a abrir SavePhoenix y revisá el perfil.": {
+    "en": "Profile changed or pending. Nothing saved. Reopen SavePhoenix and check the profile.",
+    "pt": "Perfil alterado ou pendente. Nada foi salvo. Reabra o SavePhoenix e confira o perfil.",
+    "fr": "Profil modifié ou en attente. Rien enregistré. Rouvrez SavePhoenix et vérifiez le profil.",
+    "de": "Profil geändert oder ausstehend. Nicht gespeichert. SavePhoenix erneut öffnen und Profil prüfen.",
+    "zh-CN": "配置已更改或有待处理任务。未保存。请重新打开 SavePhoenix 并检查配置。",
+    "ja": "プロフィールが変更されたか保留中です。保存できませんでした。SavePhoenix を開き直して確認してください。"
+  },
+  "Aviso sin juego: {name}": {
+    "en": "Missing game: {name}",
+    "pt": "Jogo ausente: {name}",
+    "fr": "Jeu absent : {name}",
+    "de": "Fehlendes Spiel: {name}",
+    "zh-CN": "游戏已移除：{name}",
+    "ja": "ゲームがありません：{name}"
+  },
+  "El juego ya no está. ¿Descartar solo el aviso de respaldo? No se borran archivos.": {
+    "en": "Game no longer listed. Dismiss only the backup reminder? No files will be deleted.",
+    "pt": "O jogo não está mais na lista. Descartar apenas o aviso de backup? Nenhum arquivo será excluído.",
+    "fr": "Jeu absent de la liste. Ignorer uniquement le rappel de sauvegarde ? Aucun fichier ne sera supprimé.",
+    "de": "Spiel nicht mehr gelistet. Nur den Sicherungshinweis verwerfen? Dateien bleiben erhalten.",
+    "zh-CN": "游戏已不在列表中。仅忽略备份提醒吗？不会删除文件。",
+    "ja": "ゲームが一覧にありません。バックアップの通知だけを破棄しますか？ファイルは削除されません。"
+  },
   "Cambió el perfil. ¿Descartar solo el aviso anterior sin borrar partidas ni copias?": {
     "en": "Profile changed. Dismiss only the previous reminder and keep all saves and backups?",
     "pt": "O perfil mudou. Descartar apenas o aviso anterior e manter todos os dados e backups?",

@@ -163,3 +163,15 @@ Reproducción con perfiles temporales, Tk y gestor de ventanas en Xvfb:
 Se simulan el proceso de juego, el cambio de sesión y la transferencia Drive. SQLite, archivos, ZIP y controles Tk son reales. El cierre bajo bloqueo comprueba la llamada a destroy mediante un doble y vuelve a abrir la base. test_backup_restart verifica por separado la recuperación del comprobante entre procesos. No se evaluaron Windows, Legion Go ni una cuenta real.
 
 Resultado Linux/Xvfb con datos ficticios: 29/29 focalizadas a 1280×800 y 335/335 en la suite a 1024×576 (228,739 s). El pulso programado a 50 ms con 13 observaciones bajo bloqueo llegó en 50 ms en ambos tamaños. Una primera corrida detectó que se omitía el aviso de juego abierto al pedir restauración. Se restableció la comprobación del proceso antes de informar del pendiente y se repitió la suite. Siguen siete avisos Tcl de callbacks diferidos al destruir ventanas en la suite, sin fallos de pruebas.
+
+## Corrección 1 de aislamiento
+
+Reproducido sobre 87cb5cd con SQLite temporal y Tk. Para repetir, ejecutar los siguientes casos con los tests de la corrección y, por separado, con los mismos tests sobre la base.
+
+* test_main_window.MainWindow.test_parallel_editor. Una segunda conexión registra READY mientras está abierto el editor. La base mostró «Configuración guardada». Ahora Ver rutas conserva el destino anterior y SQLite conserva también la fila agregada por la otra instancia. El formulario debe volver a abrirse con datos actuales si el perfil cambió.
+* test_library_restore.LibraryRestore.test_cached_manual_tk. Insertar REVIEW al confirmar una versión local de NFS con Drive simulado. La base mostró «Aplicados: 1». Ahora se detiene antes de crear Previa, mantiene los bytes y la fila, y al reintentar se deshabilita la selección mientras siga la observación. test_review_blocks_commit_and_link comprueba también el rechazo dentro de las dos transacciones.
+* test_observations.Observations.test_orphan. Al quitar la fila antes de persistir y reabrir SQLite, la base lanzaba PermissionError incluso con el propietario original. Ahora Configuración permite descartar un aviso sin juego con confirmación negativa predeterminada. Se comprueban otra vez propietario, evidencia, ausencia de perfil y de recibo. Si hay varios avisos, se muestra uno por vez. Una fila que reaparece o una evidencia que cambia cancela el descarte. La prueba test_orphan_settings cubre cancelar y confirmar.
+
+La comparación del perfil admite la representación persistida exacta y los valores predeterminados del editor para perfiles antiguos. El guardado de una edición afecta solo esa fila. La validación del sistema de archivos y la confirmación SQLite siguen siendo operaciones separadas. Si falla la persistencia tras sustituir una partida en Biblioteca, se conserva la copia previa y se mantiene el bloqueo de la interfaz hasta reiniciar.
+
+Linux/Xvfb con fixtures. 341/341 a 1024×576 en 262,812 s y 37/37 focalizadas a 1280×800 en 29,146 s. Pulso de 50 ms con 13 observaciones en ambos tamaños. Seis avisos Tcl de callbacks diferidos en la suite. Pendientes Windows físico y Drive real.

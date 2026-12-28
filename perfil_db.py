@@ -177,6 +177,7 @@ class ProfileDB:
         else:
             conn.execute('DELETE FROM games WHERE device_id=?', (self.device,))
         conn.executemany('INSERT INTO games VALUES (?,?,?,?,?)', rows)
+        return protected
 
     def load_games(self):
         with self._connect() as conn:
@@ -237,11 +238,67 @@ class ProfileDB:
                          (self.device,name,result.owner,result.identity,result.phase.value))
             return result
 
+    def _unobserved(self, conn, name):
+        if conn.execute('SELECT 1 FROM observations WHERE device_id=? AND name=?',
+                        (self.device,name)).fetchone():
+            raise PermissionError()
+
+    def require_unobserved(self, name, expected, owner, defaults):
+        with self._connect(timeout=0) as conn:
+            conn.execute('BEGIN')
+            self._check_edit(conn,name,expected,owner,defaults)
+
+    def _check_edit(self,conn,name,expected,owner,defaults):
+        self._unobserved(conn,name)
+        if self._owner(conn)!=owner:raise PermissionError()
+        if expected is not None:
+            current,_=self._backup_context(conn,name)
+            if current!=expected and {**defaults,**current}!=expected:raise PermissionError()
+
+    def commit_game(self,name,expected,game,owner,defaults):
+        """CAS a single UI edit. Only a new row may acquire a new position."""
+        self._text(name,'game name')
+        safe=_private_fields_removed(game)
+        account=safe.get('account')
+        if account is not None:self._text(account,'account ID')
+        data=json.dumps(safe,ensure_ascii=False,allow_nan=False)
+        with self._connect(timeout=0) as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            self._check_edit(conn,name,expected,owner,defaults)
+            if expected is None:
+                position=conn.execute('SELECT COALESCE(MAX(position),-1)+1 FROM games WHERE device_id=?',
+                                      (self.device,)).fetchone()[0]
+                conn.execute('INSERT INTO games VALUES (?,?,?,?,?)',(self.device,name,account,position,data))
+            else:
+                conn.execute('UPDATE games SET account_id=?,profile=? WHERE device_id=? AND name=?',
+                             (account,data,self.device,name))
+        return safe
+
+    def _owner(self,conn):
+        row=conn.execute('SELECT last_account FROM settings WHERE device_id=?',(self.device,)).fetchone()
+        return row[0] if row else None
+
+    def orphan(self,name,intent):
+        with self._connect(timeout=0) as conn:
+            conn.execute('BEGIN')
+            return self._orphan(conn,name,intent)
+
+    def _orphan(self,conn,name,intent):
+        return (intent.phase==Phase.REVIEW and intent.owned_by(self._owner(conn))
+                and self._observations(conn).get(name)==intent
+                and not conn.execute('SELECT 1 FROM games WHERE device_id=? AND name=? '
+                                     'UNION ALL SELECT 1 FROM backup_receipts WHERE device_id=? AND name=?',
+                                     (self.device,name,self.device,name)).fetchone())
+
     def discard_observation(self, name, intent, game):
         # Only a detached notice can be discarded. Never edit a replacement
         # profile, clear its pending flag, or consume an unpublished receipt.
         with self._connect(timeout=0) as conn:
             conn.execute('BEGIN IMMEDIATE')
+            if game is None:
+                if not self._orphan(conn,name,intent):raise PermissionError()
+                conn.execute('DELETE FROM observations WHERE device_id=? AND name=?',(self.device,name))
+                return
             current, account = self._backup_context(conn,name)
             if (intent.phase != Phase.REVIEW or not intent.owned_by(account) or current.get('pending_backup')
                     or self._observations(conn).get(name) != intent
@@ -307,12 +364,13 @@ class ProfileDB:
                 data=json.dumps(_private_fields_removed(games[name]),ensure_ascii=False,allow_nan=False)
                 conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',(data,self.device,name))
                 return
-            self._write_games(conn, games, preserve)
+            return self._write_games(conn, games, preserve)
 
     def commit_library_restore(self, account, folder, expected, name, version, base, manual):
         """Compare the raw durable snapshot under the same write lock as the update."""
         with self._connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
+            self._unobserved(conn,name)
             identity = conn.execute(
                 'SELECT s.last_account,r.folder_id,r.name FROM settings s '
                 'JOIN drive_roots r ON r.account_id=s.last_account '
@@ -348,6 +406,7 @@ class ProfileDB:
             raise ValueError('Invalid link update')
         with self._connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
+            self._unobserved(conn,name)
             row = conn.execute(
                 'SELECT g.profile FROM games g JOIN settings s ON s.device_id=g.device_id '
                 'JOIN drive_roots r ON r.account_id=s.last_account '

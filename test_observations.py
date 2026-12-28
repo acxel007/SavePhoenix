@@ -85,3 +85,44 @@ class Observations(unittest.TestCase):
         db.discard_observation('A',held,replacement)
         self.assertFalse(db.observations())
         self.assertEqual(db.load_games(),{'A':replacement,'B':{'save':'other','synced_id':'v2'}})
+
+    def test_orphan(self):
+        self.db.save_games({'B':{'save':'other'}})
+        held=self.db.mark_observed('A',self.task,self.a,'one')
+        db=self.reopen()
+        db.remember_account('two')
+        with self.assertRaises(PermissionError):db.discard_observation('A',held,None)
+        db.remember_account('one')
+        db.discard_observation('A',held,None)
+        self.assertFalse(db.observations())
+        self.assertEqual(db.load_games(),{'B':{'save':'other'}})
+
+    def test_orphan_evidence_and_concurrent_insert(self):
+        import json
+        self.db.save_games({})
+        held=self.db.mark_observed('A',self.task,self.a,'one')
+        db=self.reopen()
+        self.assertTrue(db.orphan('A',held))
+        with self.assertRaises(PermissionError):db.commit_game('A',None,self.a,'one',{})
+        with db._connect() as conn:
+            conn.execute('INSERT INTO games VALUES (?,?,?,?,?)',(db.device,'A',None,0,json.dumps(self.a)))
+        with self.assertRaises(PermissionError):db.discard_observation('A',held,None)
+        self.assertEqual(db.load_games(),{'A':self.a})
+        with db._connect() as conn:
+            conn.execute('DELETE FROM games')
+            conn.execute("UPDATE observations SET identity='changed'")
+        with self.assertRaises(PermissionError):db.discard_observation('A',held,None)
+        current=db.observations()['A']
+        db.discard_observation('A',current,None)
+        db.commit_game('A',None,{'save':'fresh'},'one',{})
+        self.assertEqual(db.load_games(),{'A':{'save':'fresh'}})
+
+    def test_single_profile_cas(self):
+        db=self.reopen()
+        other=self.db
+        other.commit_game('B',{'save':'other'},{'save':'moved'},'one',{})
+        db.commit_game('A',self.a,dict(self.a,save='edited'),'one',{})
+        with self.assertRaises(PermissionError):db.commit_game('A',self.a,self.a,'one',{})
+        self.assertEqual(list(db.load_games()),['A','B'])
+        self.assertEqual(db.load_games()['B']['save'],'moved')
+        self.assertEqual(db.load_games()['A']['save'],'edited')

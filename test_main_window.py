@@ -238,6 +238,60 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
                 self.assertEqual(db.load_games()['Other'],prior)
 
+    def test_orphan_settings(self):
+        from perfil_db import Observation
+        def setup(home,db):
+            previous={'game_key':'gone','save':'removed'}
+            request=Observation.capture(db.device,'Removed',previous,None)
+            db.mark_observed('Removed',request,previous,None)
+        with self.monitor_window(pending=False,setup=setup):
+            root=tk.Tk()
+            wait_history(root)
+            db=ProfileDB()
+            before=db.load_games()
+            def click(text):
+                next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']==text).invoke()
+            def act():
+                try:click('Aviso sin juego: Removed')
+                finally:
+                    if root.grab_current():root.grab_current().destroy()
+            for answer in (False,True):
+                with patch('tkinter.messagebox.askyesno',return_value=answer) as ask:
+                    root.after(80,act)
+                    click('Configuración')
+                    self.assertEqual(ask.call_args.kwargs['default'],'no')
+                self.assertEqual('Removed' in db.observations(),not answer)
+                self.assertEqual(db.load_games(),before)
+
+    def test_parallel_editor(self):
+        from perfil_db import Observation
+        with self.monitor_window(pending=False) as window:
+            snapshot,_,_,tick,_,labels,key,cache,tmp=window
+            root=tk.Tk()
+            wait_history(root)
+            other=ProfileDB()
+            profiles=other.load_games()
+            profiles['Unrelated']={'save':'new'}
+            other.save_games(profiles)
+            old=profiles['PrivateGame']
+            folder=Path(tmp)/'different'
+            folder.mkdir()
+            seen=[]
+            def editor(parent,name,profile,session,accept,*args):
+                seen.append(profile['save'])
+                task=Observation.capture(other.device,name,old,None)
+                other.mark_observed(name,task,old,None)
+                try:accept(name,dict(profile,save=str(folder)))
+                except ValueError:pass
+            with patch('arcade.editor',side_effect=editor),patch('tkinter.messagebox.showerror'):
+                next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']=='Configurar juego').invoke()
+            self.assertEqual(seen,[old['save']])
+            self.assertNotIn('Configuración guardada.',labels())
+            with patch('tkinter.messagebox.showinfo') as info:
+                next(w for w in descendants(root) if isinstance(w,ttk.Button) and w['text']=='Ver rutas').invoke()
+                self.assertIn(old['save'],info.call_args.args[1])
+            self.assertEqual(other.load_games(),dict(profiles,PrivateGame=dict(old,pending_backup=True)))
+
     def test_edit_during_observation_lock(self):
         with self.monitor_window(pending=False) as window:
             snapshot,backup,clock,tick,_,labels,key,cache,tmp=window

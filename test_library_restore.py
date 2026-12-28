@@ -854,6 +854,24 @@ class LibraryRestore(unittest.TestCase):
             self.assertEqual([slot.read_text(),extra.read_text()],['first','first'])
             self.assertFalse(marker.exists())
 
+    def test_review_blocks_commit_and_link(self):
+        from perfil_db import Observation
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','chosen','Demo')
+        games=dict(self.games,A=dict(self.games['A']))
+        missing={'drive_folder':games['A'].pop('drive_folder')}
+        db.save_games(games)
+        expected=db.load_games()
+        other=ProfileDB()
+        intent=Observation.capture(db.device,'A',expected['A'],'A')
+        other.mark_observed('A',intent,expected['A'],'changed')
+        with self.assertRaises(PermissionError):
+            db.complete_drive_link('A',expected['A'],missing)
+        with self.assertRaises(PermissionError):
+            db.commit_library_restore('A',db.root_for('A'),expected,'A','version',{},True)
+        self.assertEqual(db.load_games(),expected)
+
     def test_library_commit_locked_and_scoped(self):
         import sqlite3
         from contextlib import contextmanager
@@ -1022,11 +1040,15 @@ class LibraryRestore(unittest.TestCase):
             button('Biblioteca de Drive').invoke()
             wait(lambda:button(action))
             self.assertEqual(len([w for w in descendants(root.grab_current()) if isinstance(w,ttk.Checkbutton)]),1)
-            for scenario in ('account','path','game','archive'):
+            for scenario in ('observation','account','path','game','archive'):
                 state=db.load_games()
                 expected=slot.read_bytes()
                 path=Path(g['cloud'])/latest
                 def race(*args,**kw):
+                    if scenario=='observation':
+                        from perfil_db import Observation
+                        task=Observation.capture(db.device,name,state[name],'A')
+                        db.mark_observed(name,task,state[name],'changed')
                     if scenario=='account':db.remember_account('B')
                     if scenario=='path':db.save_games({name:dict(state[name],save=str(Path.home()/'unapproved'))})
                     if scenario=='game':self.running.add(g['exe'])
@@ -1041,6 +1063,15 @@ class LibraryRestore(unittest.TestCase):
                 self.assertFalse(list(Path(g['cloud']).glob('Previa-*')))
                 self.assertFalse((Path.home()/'unapproved').exists())
                 self.running.clear()
+                if scenario=='observation':
+                    self.assertEqual(db.load_games(),state)
+                    button('Reintentar').invoke()
+                    wait(lambda:button(action))
+                    self.assertTrue(button(action).instate(['disabled']))
+                    self.assertTrue(next(w for w in descendants(root.grab_current())
+                                         if isinstance(w,ttk.Checkbutton)).instate(['disabled']))
+                    with db._connect() as conn:
+                        conn.execute('DELETE FROM observations WHERE device_id=? AND name=?',(db.device,name))
                 db.remember_account('A')
                 db.save_games(state)
                 if scenario=='archive':path.write_bytes(original[latest])
