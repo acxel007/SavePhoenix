@@ -1,0 +1,207 @@
+"""Only the fixture simulates writes. No production restore is invoked."""
+from pathlib import Path
+import tempfile
+import unittest
+
+import Partidas as app
+from perfil_db import ProfileDB
+from recovery_protocol import classifier as c
+
+
+class Classifier(unittest.TestCase):
+    def fixture(self, multi=False):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = h = Path(temp.name)
+        self.db = db = ProfileDB(h/'profiles.db', h/'absent')
+        db.remember_account('owner')
+        folder = h/'save'
+        folder.mkdir()
+        cache = h/'cache'
+        cache.mkdir()
+        self.files = [folder/'slot']
+        g = dict(save=str(folder), cloud=str(cache), game_key='a'*64, mode='manual')
+        if multi:
+            self.files.append(h/'extra')
+            g['locations'] = [dict(path=str(folder), kind='folder'),dict(path=str(h/'extra'), kind='file')]
+        for value in ('first','latest'):
+            for p in self.files:p.write_text(value)
+            app.backup(g)
+            if value == 'first':self.version = g['id']
+        for p in self.files:p.write_text('unsaved')
+        db.save_games({'A':g, 'B':dict(save=str(h/'other'),cloud=str(h/'other-cache'))})
+        with db._connect() as conn:conn.execute(c.SCHEMA)
+        games, self.owner = db.restore_context('A')
+        self.g = games['A']
+        self.items = app.roots(self.g)
+        self.marker,self.old = c.paths(self.items)
+        self.stages = []
+        for i,(_,kind) in enumerate(self.items):
+            stage = h/f'stage{i}'
+            self.stages.append(stage)
+            if kind=='folder':
+                stage.mkdir()
+                (stage/'slot').write_text('first')
+            else:stage.write_text('first')
+        fingerprint, files = c.source(self.g,self.version)
+        self.after = dict(self.g,id=self.version,base=files,manual_restore=True)
+        self.record = dict(before=c.context(self.owner,self.items,self.g),
+                           after=c.context(self.owner,self.items,self.after),
+                           version=self.version,source=fingerprint,
+                           prior=[c.state(p,k) for p,k in self.items],
+                           installed=[c.state(p,k) for p,(_,k) in zip(self.stages,self.items)])
+        self.temp = h/'notice.tmp'
+        self.op = '1'*32
+        self.temp.write_bytes(c.notice(self.op,self.record))
+
+    def register(self, committed=False):
+        phase = 'committed' if committed else 'prepared'
+        values = [*c.keys(self.owner,self.items),self.op,phase,c.encode(self.record)]
+        pin = c.physical_path(self.marker if committed else self.temp)
+        seal = c.digest(values+[pin])
+        with self.db._connect() as conn:
+            if committed:
+                conn.execute('UPDATE games SET profile=? WHERE name=?',(c.encode(self.after),'A'))
+                conn.execute('DELETE FROM recovery_v2')
+            conn.execute('INSERT INTO recovery_v2 VALUES (?,?,?,?,?,?)', (*values,seal))
+
+    def install(self, committed=False):
+        self.register()
+        self.temp.rename(self.marker)
+        for (p,_),stage,old in zip(self.items,self.stages,self.old):
+            p.rename(old)
+            stage.rename(p)
+        if committed:self.register(True)
+
+    def check(self, expected, name='A'):
+        def snapshot():
+            return {p.relative_to(self.home):(p.lstat().st_ino,p.read_bytes() if p.is_file() else None)
+                    for p in self.home.rglob('*')}
+        before=snapshot()
+        self.assertEqual(c.classify(self.db,name),expected)
+        self.assertEqual(snapshot(),before)
+
+    def test_boundaries(self):
+        for multi in (False,True):
+            self.fixture(multi)
+            self.check(c.NONE)
+            self.register()
+            self.check(c.REVIEW)
+            self.temp.rename(self.marker)
+            self.check(c.REVIEW)
+            for i,((p,_),stage,old) in enumerate(zip(self.items,self.stages,self.old)):
+                p.rename(old)
+                self.check(c.REVIEW)
+                stage.rename(p)
+                if i+1<len(self.items):self.check(c.REVIEW)
+            self.check(c.INSTALLED)
+            self.check(c.NONE,'B')
+            self.register(True)
+            self.check(c.COMMITTED)
+            for p in self.files:p.write_text('later')
+            self.check(c.COMMITTED)
+            self.marker.unlink()
+            self.check(c.REVIEW)
+            self.check(c.NONE,'B')
+
+    def test_precommit_external_or_mixed(self):
+        for multi in (False,True):
+            self.fixture(multi)
+            self.install()
+            self.files[0].write_text('later')
+            self.check(c.REVIEW)
+
+    def test_legacy_and_downgrade(self):
+        self.fixture(True)
+        self.install(True)
+        for p in self.files:p.write_text('later')
+        for alias in c.aliases(self.g,self.items):
+            alias.write_text('{}')
+            self.check(c.REVIEW)
+            alias.unlink()
+            self.marker.rename(alias)
+            self.check(c.REVIEW)
+            alias.rename(self.marker)
+        with self.db._connect() as conn:conn.execute('DELETE FROM recovery_v2')
+        self.check(c.REVIEW)
+        self.marker.write_text('{"token":"1111111111111111","present":[true,true]}')
+        self.marker.rename(app.journal([(Path(row['path']),row['kind']) for row in self.g['locations']]))
+        self.check(c.REVIEW)
+
+    def test_old_sqlite_without_marker(self):
+        self.fixture()
+        alias=app.restore_marker(self.home/'save')
+        self.db.marker_evidence(app._marker_key(alias),prepare='experiment')
+        self.check(c.REVIEW)
+        self.check(c.NONE,'B')
+
+    def test_wrong_evidence(self):
+        for change in ("phase='committed'", "seal='bad'", "record='{}'", "operation='wrong'"):
+            self.fixture()
+            self.install()
+            with self.db._connect() as conn:conn.execute('UPDATE recovery_v2 SET '+change)
+            self.check(c.REVIEW)
+
+    def test_lost_db(self):
+        self.fixture()
+        self.install()
+        self.db.path.rename(self.home/'lost')
+        self.check(c.REVIEW)
+        self.assertFalse(self.db.path.exists())
+
+    def test_changes(self):
+        for which in ('account','profile','source','previous','notice','replacement','link','missing'):
+            with self.subTest(which=which):
+                self.fixture()
+                self.install(True)
+                if which=='account':self.db.remember_account('other')
+                if which=='profile':
+                    games=self.db.load_games()
+                    games['A']['save']=str(self.home/'changed')
+                    self.db.save_games(games)
+                if which=='source':(self.home/'cache'/self.version).write_bytes(b'bad')
+                if which=='previous':(self.old[0]/'slot').write_text('later')
+                if which=='notice':self.marker.write_bytes(b'bad')
+                if which=='replacement':
+                    new=self.home/'new'
+                    new.write_bytes(self.marker.read_bytes())
+                    new.replace(self.marker)
+                if which=='link':(self.home/'link').hardlink_to(self.marker)
+                if which=='missing':self.files[0].parent.rename(self.home/'moved')
+                self.check(c.REVIEW)
+
+    def test_conflicting_notice_and_late_alias(self):
+        from unittest.mock import patch
+        self.fixture(True)
+        self.install()
+        other=c.paths([self.items[1]])[0]
+        other.write_bytes(self.marker.read_bytes())
+        self.check(c.REVIEW)
+        other.unlink()
+        alias=app.journal(self.items)
+        original=c.source
+        def during(*args):
+            result=original(*args)
+            alias.write_text('{}')
+            return result
+        with patch.object(c,'source',during):
+            self.assertEqual(c.classify(self.db,'A'),c.REVIEW)
+        self.assertTrue(alias.exists())
+
+    def test_phase_is_not_a_commit(self):
+        self.fixture()
+        self.install()
+        prior=self.db.load_games()
+        self.register(True)
+        self.db.save_games(prior)
+        self.check(c.REVIEW)
+
+    def test_orphan_previous_and_legacy_only(self):
+        self.fixture()
+        alias=app.restore_marker(self.home/'save')
+        alias.write_text('{}')
+        self.check(c.REVIEW)
+        alias.unlink()
+        self.old[0].mkdir()
+        self.check(c.REVIEW)
+        self.check(c.NONE,'B')
