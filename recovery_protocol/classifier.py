@@ -82,6 +82,11 @@ def namespace(g, *, foreign=False):
     if g.get('external') is not None:
         from intercambio import external_folder
         data.append(external_folder(g['external']))
+    # A reservation outlives its creator. Foreign paths still participate
+    # in physical overlap checks without vetoing unrelated profiles.
+    if not foreign:
+        for path in [Path(g['save']), *data]:
+            require(not any(part.casefold().startswith('.savephoenix-v2-') for part in path.parts))
     # Check every ancestor before journal() or check_overlap() resolves paths.
     occupied = [footprint(p) for p in data]
     for p, _ in items:

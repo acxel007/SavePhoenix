@@ -271,3 +271,38 @@ class Classifier(unittest.TestCase):
         self.db.save_games(games)
         self.check(c.REVIEW)
         self.check(c.NONE,'B')
+
+    def test_orphan_namespace(self):
+        from unittest.mock import patch
+        for committed in (False, True):
+            self.fixture()
+            self.install(committed)
+            original = self.db.load_games()
+            previous = self.old[0]
+            (self.home/'.SavePhoenix-V2-Future').mkdir()
+            for deleted in (False, True):
+                games = {'C': dict(save=str(self.home/'third'), cloud=str(self.home/'third-cache'))}
+                if not deleted:
+                    games['A'] = dict(original['A'], save=str(self.home/'moved'))
+                for key, path in [('save', previous), ('save', self.marker),
+                                  ('save', previous/'child'), ('cloud', previous),
+                                  ('mirror', self.marker), ('external', previous),
+                                  ('locations', previous/'slot'),
+                                  ('save', self.home/'.SavePhoenix-V2-Future'/'nested')]:
+                    with self.subTest(committed=committed, deleted=deleted, key=key, path=path):
+                        b = games['B'] = original['B'].copy()
+                        if key == 'locations':
+                            b[key] = [dict(path=b['save'], kind='folder'),
+                                      dict(path=str(path), kind='file')]
+                        else:
+                            b[key] = {} if key == 'external' else str(path)
+                        self.db.save_games(games)
+                        with patch('intercambio.external_folder', return_value=path), \
+                             patch.object(app, 'hash_file', side_effect=AssertionError) as hashed, \
+                             patch.object(c, 'check_notice', side_effect=AssertionError) as opened:
+                            self.check(c.NONE, 'C')
+                            if not deleted:
+                                self.check(c.REVIEW, 'A')
+                            self.check(c.REVIEW, 'B')
+                            hashed.assert_not_called()
+                            opened.assert_not_called()
