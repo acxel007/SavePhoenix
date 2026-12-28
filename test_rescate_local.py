@@ -1,0 +1,161 @@
+import errno
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from perfil_db import ProfileDB
+import rescate_local as r
+
+
+class Rescue(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.dest,self.save,self.old,self.other,self.cache=[self.root/n for n in
+            ('disk','game','game.previa-01234567','B','history')]
+        for p in (self.dest,self.save,self.old,self.other,self.cache):p.mkdir()
+        self.active=self.save/'private-user.sav'
+        self.active.write_bytes(b'active')
+        (self.old/'slot').write_bytes(b'old')
+        (self.other/'slot').write_bytes(b'unrelated')
+        self.db=ProfileDB(self.root/'fixture.db',self.root/'absent')
+        self.db.save_games({'A':dict(save=str(self.save),cloud=str(self.cache)),
+                            'B':dict(save=str(self.other),cloud=str(self.root/'other-cache'))})
+        self.before=self.db.path.read_bytes()
+
+    def plan(self):
+        return r.preview(self.db.load_games(),'A',self.dest,[self.old])
+
+    def copy(self,plan,**kw):
+        return r.rescue(plan,self.db.load_games,confirmed=True,**kw)
+
+    def test_success_repeat_and_privacy(self):
+        marker=self.root/'.savephoenix-restore-0000.json'
+        marker.write_bytes(b'bad marker')
+        plan=self.plan()
+        with self.assertRaises(PermissionError):r.rescue(plan,self.db.load_games,confirmed=False)
+        a=self.copy(plan)
+        b=self.copy(plan)
+        self.assertNotEqual(a,b)
+        self.assertEqual((a/'set-0000'/self.active.name).read_bytes(),b'active')
+        self.assertEqual((a/'set-0001/slot').read_bytes(),b'old')
+        data=(a/'manifest.json').read_text()
+        self.assertNotIn('private-user',data)
+        self.assertNotIn(str(self.root),data)
+        self.assertEqual(json.loads(data)['sets'][0]['files'][0]['sha256'],r.hashlib.sha256(b'active').hexdigest())
+        self.assertEqual(marker.read_bytes(),b'bad marker')
+        self.assertEqual(self.db.path.read_bytes(),self.before)
+        self.assertEqual((self.other/'slot').read_bytes(),b'unrelated')
+
+    def test_multi_missing(self):
+        profiles=self.db.load_games()
+        profiles['A']['locations']=[dict(path=str(self.save),kind='folder'),
+                                    dict(path=str(self.root/'extra'),kind='file')]
+        self.db.save_games(profiles)
+        moved=self.root/'extra.interrumpida-1234567890'
+        moved.write_bytes(b'mixed')
+        plan=r.preview(profiles,'A',self.dest,[moved,self.old])
+        self.assertTrue(any(not s.entries for s in plan.sources))
+        self.assertEqual((self.copy(plan)/'set-0002').read_bytes(),b'mixed')
+
+    def test_paths(self):
+        p=self.db.load_games()
+        for dest in [self.save,self.cache,self.other,self.root,self.old]:
+            with self.assertRaises((ValueError,PermissionError)):r.preview(p,'A',dest,[self.old])
+        for bad in [self.other,self.cache,self.root/'game.previa-wrong']:
+            with self.assertRaises(ValueError):r.preview(p,'A',self.dest,[bad])
+        link=self.save/'redirect'
+        link.symlink_to(self.other)
+        with self.assertRaises(ValueError):self.plan()
+        link.unlink()
+        os.link(self.active,link)
+        with self.assertRaises(ValueError):self.plan()
+
+    def test_stale(self):
+        plan=self.plan()
+        self.active.rename(self.root/'original')
+        self.active.write_bytes(b'active')
+        with self.assertRaises(ValueError):self.copy(plan)
+        plan=self.plan()
+        changed=self.db.load_games()
+        changed['B']['save']=str(self.old)
+        self.db.save_games(changed)
+        with self.assertRaises(ValueError):self.copy(plan)
+
+    def test_failures(self):
+        plan=self.plan()
+        with patch.object(r.shutil,'disk_usage') as usage:
+            usage.return_value.free=0
+            with self.assertRaises(OSError):self.copy(plan)
+        for error in (InterruptedError(),PermissionError(),OSError(errno.ENOSPC,'full')):
+            def guard():
+                if list(self.dest.iterdir()):raise error
+            with self.assertRaises(type(error)):self.copy(plan,guard=guard)
+        with patch.object(r,'_publish',side_effect=OSError(errno.ENODEV,'gone')):
+            with self.assertRaises(OSError):self.copy(plan)
+        self.assertFalse(list(self.dest.glob('SavePhoenix-*')))
+        self.assertEqual(self.active.read_bytes(),b'active')
+
+    def test_change_during_copy(self):
+        plan=self.plan()
+        def guard():
+            if list(self.dest.glob('*/set-0000/private-user.sav')):
+                (self.old/'slot').write_bytes(b'new')
+        with self.assertRaises(ValueError):self.copy(plan,guard=guard)
+        self.assertFalse(list(self.dest.glob('SavePhoenix-*')))
+        self.assertEqual((self.old/'slot').read_bytes(),b'new')
+
+    def test_kill(self):
+        code="""import os,sys,rescate_local as r
+from perfil_db import ProfileDB
+db=ProfileDB(sys.argv[1])
+plan=r.preview(db.load_games(),'A',sys.argv[2])
+r._publish=lambda *args:os._exit(79)
+r.rescue(plan,db.load_games,confirmed=True)
+"""
+        proc=subprocess.run([sys.executable,'-c',code,str(self.db.path),str(self.dest)],
+                            cwd=Path(__file__).parent,timeout=15)
+        self.assertEqual(proc.returncode,79)
+        self.assertFalse(list(self.dest.glob('SavePhoenix-*')))
+        self.assertEqual(self.active.read_bytes(),b'active')
+        self.assertEqual(self.db.path.read_bytes(),self.before)
+
+    def test_collision_and_legacy_alias(self):
+        from ubicaciones import journal,roots
+        profiles=self.db.load_games()
+        extra=self.root/'extra'
+        extra.write_bytes(b'current')
+        locations=[(self.save,'folder'),(extra,'file')]
+        profiles['A']['locations']=[dict(path=str(p),kind=k) for p,k in locations]
+        self.db.save_games(profiles)
+        alias=journal(locations)
+        self.assertNotEqual(alias,journal(roots(profiles['A'])))
+        alias.write_text('{"present":[true,true],"token":"1234567890abcdef"}')
+        before=alias.read_bytes()
+        plan=self.plan()
+        with patch.object(r.uuid,'uuid4') as uid:
+            uid.return_value.hex='collision'
+            occupied=self.dest/'SavePhoenix-Rescue-collision'
+            occupied.mkdir()
+            with self.assertRaises(FileExistsError):self.copy(plan)
+            self.assertEqual(list(occupied.iterdir()),[])
+        self.assertEqual(alias.read_bytes(),before)
+        self.assertEqual(extra.read_bytes(),b'current')
+
+    def test_locked_source_and_redirected_destination(self):
+        plan=self.plan()
+        original=Path.open
+        def locked(path,*args,**kwargs):
+            if path==self.active:raise PermissionError()
+            return original(path,*args,**kwargs)
+        with patch.object(Path,'open',locked),self.assertRaises(PermissionError):self.copy(plan)
+        self.dest.rename(self.root/'disk2')
+        self.dest.symlink_to(self.other,target_is_directory=True)
+        with self.assertRaises((ValueError,PermissionError)):self.copy(plan)
+        self.assertEqual(list(self.other.iterdir()),[self.other/'slot'])

@@ -1,0 +1,237 @@
+"""Offline rescue of explicitly reviewed local trees. Never interprets a journal."""
+import ctypes
+import errno
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import sys
+import tempfile
+from typing import NamedTuple
+import uuid
+
+from ubicaciones import (check_private_name, physical_path, roots,
+                         validate_feedback_path, validate_manual_path)
+
+
+class Entry(NamedTuple):
+    relative: Path
+    pin: tuple
+    size: int
+    sha256: str | None
+
+
+class Source(NamedTuple):
+    slot: int
+    role: str
+    path: Path
+    kind: str
+    entries: tuple
+
+
+class Review(NamedTuple):
+    profile: str
+    context: str
+    destination: Path
+    pin: tuple
+    sources: tuple
+
+
+def _check(path):
+    validate_manual_path(path, removable=True)
+    for part in path.parts[1:]:
+        if (part.casefold() in {'google drive','googledrive','my drive','mi unidad',
+                                'dropbox','.savephoenix-imports','icloud drive'}
+                or ':' in part or '\\' in part or part.endswith((' ','.'))):
+            raise ValueError('unsafe-path')
+    return physical_path(path)
+
+
+def _role(root, path):
+    if path == root:
+        return 'active'
+    if root.parent != path.parent or not path.name.startswith(root.name+'.'):
+        return None
+    tail = path.name[len(root.name):]
+    if re.fullmatch(r'\.previa-(?:[a-f0-9]{8}|[a-f0-9]{16})',tail):
+        return 'previous'
+    if re.fullmatch(r'\.interrumpida-[a-f0-9]{10}',tail):
+        return 'displaced'
+
+
+def _overlap(a,b):
+    a,b=a.resolve(),b.resolve()
+    return a.is_relative_to(b) or b.is_relative_to(a)
+
+
+def _file(path, pin, guard, out=None):
+    digest=hashlib.sha256()
+    if physical_path(path)!=pin:
+        raise ValueError('source-changed')
+    with path.open('rb') as f:
+        before=os.fstat(f.fileno())
+        if (not stat.S_ISREG(before.st_mode) or before.st_nlink!=1 or
+                (before.st_dev,before.st_ino)!=pin[-1]):
+            raise ValueError('unsafe-file')
+        while True:
+            guard()
+            chunk=f.read(1024*1024)
+            if not chunk:break
+            digest.update(chunk)
+            if out is not None and out.write(chunk)!=len(chunk):
+                raise OSError('short-write')
+        if f.tell()!=before.st_size or os.fstat(f.fileno()).st_mtime_ns!=before.st_mtime_ns:
+            raise ValueError('source-changed')
+    if physical_path(path)!=pin:raise ValueError('source-changed')
+    return before.st_size,digest.hexdigest()
+
+
+def _tree(root,guard):
+    def walk(path):
+        guard()
+        pin=physical_path(path)
+        info=path.lstat()
+        relative=path.relative_to(root)
+        if stat.S_ISDIR(info.st_mode):
+            yield Entry(relative,pin,0,None)
+            seen=set()
+            for child in sorted(path.iterdir()):
+                check_private_name(child.name)
+                key=child.name.casefold()
+                if (key in seen or ':' in key or '\\' in key or key.endswith((' ','.'))
+                        or key.startswith('.savephoenix-') or key.endswith(('.exe','.dll','.cmd','.bat','.ps1','.lnk'))):
+                    raise ValueError('unsafe-entry')
+                seen.add(key)
+                yield from walk(child)
+        elif stat.S_ISREG(info.st_mode) and info.st_nlink==1:
+            yield Entry(relative,pin,*_file(path,pin,guard))
+        else:
+            raise ValueError('unsafe-entry')
+        if physical_path(path)!=pin:raise ValueError('source-changed')
+    return tuple(walk(root))
+
+
+def preview(profiles,name,destination,extras=(),*,guard=lambda:None):
+    """Profiles is a complete current mapping. Extras are exact user picks."""
+    guard()
+    destination=Path(destination)
+    pin=_check(destination)
+    if not destination.is_dir():raise ValueError('choose-existing-folder')
+    validate_feedback_path(destination,profiles.values(),removable=True)
+    locations=roots(profiles[name])
+    protected=[p for profile in profiles.values() for p,_ in roots(profile)]
+    for base in protected:
+        if any(_role(base,p) for p in (destination,*destination.parents)):
+            raise ValueError('protected-destination')
+    blocked=[]
+    for key,profile in profiles.items():
+        if key!=name:blocked.extend(p for p,_ in roots(profile))
+        blocked.extend(Path(profile[k]) for k in ('cloud','mirror') if profile.get(k))
+        if profile.get('external') is not None:
+            from intercambio import external_folder
+            blocked.append(external_folder(profile['external']))
+    for p in blocked:
+        if _overlap(destination,p):raise ValueError('protected-destination')
+    selected=[p for p,_ in locations]+[Path(p) for p in extras]
+    if len(set(selected))!=len(selected):raise ValueError('duplicate')
+    sources=[]
+    for path in selected:
+        match=[(i,_role(p,path),kind) for i,(p,kind) in enumerate(locations) if _role(p,path)]
+        if len(match)!=1:raise ValueError('unrelated')
+        slot,role,kind=match[0]
+        source_pin=_check(path)
+        if any(_role(p,a) for p in blocked for a in (path,*path.parents)):
+            raise ValueError('protected-source')
+        if (any(_overlap(path,p) for p in blocked+[destination]) or
+                any(_overlap(path,p) for p in selected if p!=path)):
+            raise ValueError('overlap')
+        if source_pin[-1] is None:
+            if role!='active':raise ValueError('missing-selection')
+            entries=()
+        else:
+            if not (path.is_dir() if kind=='folder' else kind=='file' and path.is_file()):
+                raise ValueError('wrong-type')
+            entries=_tree(path,guard)
+        sources.append(Source(slot,role,path,kind,entries))
+    if not any(e.sha256 for s in sources for e in s.entries):raise ValueError('no-files')
+    context=hashlib.sha256(json.dumps(profiles,sort_keys=True,default=str).encode()).hexdigest()
+    return Review(name,context,destination,pin,tuple(sources))
+
+
+def _publish(stage,target):
+    if os.name=='nt':
+        stage.rename(target)  # Windows rename fails if target exists
+    elif sys.platform=='linux':
+        rename=ctypes.CDLL(None,use_errno=True).renameat2
+        if rename(-100,os.fsencode(stage),-100,os.fsencode(target),1):
+            code=ctypes.get_errno()
+            raise OSError(code,os.strerror(code))
+    else:raise OSError(errno.ENOTSUP,'exclusive rename unavailable')
+
+
+def rescue(review,current_profiles,*,confirmed,guard=lambda:None):
+    """Recheck the immutable preview, copy, independently verify, publish once."""
+    if confirmed is not True:raise PermissionError('confirmation-required')
+    dest=review.destination
+    extras=[s.path for s in review.sources if s.role!='active']
+    def validate(check):
+        if preview(current_profiles(),review.profile,dest,extras,guard=check)!=review:
+            raise ValueError('review-changed')
+    validate(guard)
+    if sum(e.size for s in review.sources for e in s.entries)>shutil.disk_usage(dest).free:
+        raise OSError(errno.ENOSPC,'insufficient space')
+    stage=Path(tempfile.mkdtemp(dir=dest,prefix='.rescue-partial-'))
+    pin=physical_path(stage)
+    def safe():
+        if physical_path(stage)!=pin or physical_path(dest)!=review.pin:
+            raise ValueError('destination-changed')
+    directories={stage:pin}
+    expected={}
+    manifest=[]
+    # Private partial directories are intentionally never recursively removed.
+    for i,source in enumerate(review.sources):
+        group=f'set-{i:04}'
+        files=[]
+        for entry in source.entries:
+            guard()
+            safe()
+            rel=Path(group)/entry.relative
+            target=stage/rel
+            if physical_path(target.parent)!=directories[target.parent]:raise ValueError('destination-changed')
+            if physical_path(target)[-1] is not None:raise FileExistsError()
+            if entry.sha256 is None:
+                target.mkdir()
+                directories[target]=physical_path(target)
+            else:
+                with target.open('xb') as out:
+                    result=_file(source.path/entry.relative,entry.pin,guard,out)
+                    if result!=(entry.size,entry.sha256):raise ValueError('source-changed')
+                    out.flush()
+                    os.fsync(out.fileno())
+                files.append(dict(key=hashlib.sha256(entry.relative.as_posix().encode()).hexdigest(),
+                                  bytes=entry.size,sha256=entry.sha256))
+            expected[rel]=(entry.size,entry.sha256)
+        manifest.append(dict(path=group,slot=source.slot,role=source.role,kind=source.kind,
+                             missing=not source.entries,files=files))
+    data=json.dumps(dict(format='SavePhoenix-local-rescue',version=1,sets=manifest)).encode()
+    safe()
+    with (stage/'manifest.json').open('xb') as f:
+        if f.write(data)!=len(data):raise OSError('short-write')
+        f.flush()
+        os.fsync(f.fileno())
+    expected[Path('manifest.json')]=(len(data),hashlib.sha256(data).hexdigest())
+    safe()
+    guard()
+    validate(guard)
+    safe()
+    if {e.relative:(e.size,e.sha256) for e in _tree(stage,guard)[1:]}!=expected:
+        raise ValueError('verification-failed')
+    guard()
+    safe()
+    target=dest/('SavePhoenix-Rescue-'+uuid.uuid4().hex)
+    _publish(stage,target)
+    if physical_path(target)!=pin:raise ValueError('destination-changed')
+    return target
