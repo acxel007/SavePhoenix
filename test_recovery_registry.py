@@ -333,3 +333,20 @@ class Registry(unittest.TestCase):
         before=self.db.path.read_bytes()
         with self.assertRaises(ValueError):r.prepare(self.db,*self.args)
         self.assertEqual(before,self.db.path.read_bytes())
+
+    def test_explicit_device_during_default_welcome(self):
+        with tempfile.TemporaryDirectory() as d:
+            args = Path(d)/'db', Path(d)/'absent'
+            pc = ProfileDB(*args, device='PC')
+            r.install_schema(pc)
+            default = ProfileDB(*args, metadata_only=True)
+            before = pc.path.read_bytes()
+            for _ in range(2):
+                r.install_schema(pc)
+                self.assertEqual(pc.path.read_bytes(), before)
+                self.assert_install_rejected(default)
+            default.open_profiles()
+            before = pc.path.read_bytes()
+            for db in (pc, default, pc, default):
+                r.install_schema(db)
+                self.assertEqual(db.path.read_bytes(), before)

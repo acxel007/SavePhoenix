@@ -19,3 +19,7 @@ No hay atomicidad entre SQLite y los sistemas de archivos. Un escritor externo q
 Antes de activar este flujo hay que permitir rescatar las previas V2 por ubicación derivada y verificarlas en un archivo independiente fuera del espacio reservado. Hace falta diseñar el retiro del registro y aviso tolerante a cortes, sin destruir originales. Hasta entonces se mantienen las reservas. Los estados legados, alterados o ambiguos solo permiten rescate independiente. No hay reanudación automática.
 
 Pruebas con `python -B -m unittest test_recovery_registry test_recovery_protocol`. Solo datos ficticios. Los reinicios reabren SQLite y los cortes se modelan en las fronteras de publicación. No equivalen a una prueba de pérdida eléctrica ni de Windows físico.
+
+### Confianza y dispositivos
+
+Quien invoque el registro debe seleccionar la base confiable y fijar su identidad física desde la apertura. Verificar el esquema y la marca de inicialización del dispositivo solicitado no distingue una réplica completa con el mismo dispositivo. Los controles físicos del registro cubren la operación en curso. Un dispositivo explícito inicializado puede compartir la base con el predeterminado mientras este sigue en la bienvenida. El predeterminado requerirá su propia inicialización con `open_profiles()` antes de usar el registro.

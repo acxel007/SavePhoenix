@@ -27,16 +27,14 @@ def _profile_store(conn, device):
         columns = conn.execute(f'PRAGMA main.table_xinfo({table})')
         require([(row[1],row[2],row[3],row[5]) for row in columns] == expected)
 
-    def initialized(key):
-        require(isinstance(key, str) and key.strip())
-        require(conn.execute('SELECT value FROM meta WHERE key=?',
-                             ('legacy_imported/'+key,)).fetchone() == ('1',))
-
-    # Explicit devices can share a store or have no default ID at all.
-    initialized(device)
+    # Only the requested device must have opened its profiles. A different
+    # default can still be at welcome with just its generated UUID in meta.
+    require(isinstance(device, str) and device.strip())
+    require(conn.execute('SELECT value FROM meta WHERE key=?',
+                         ('legacy_imported/'+device,)).fetchone() == ('1',))
     default = conn.execute("SELECT value FROM meta WHERE key='device_id'").fetchone()
     if default and default[0] != device:
-        initialized(default[0])
+        require(isinstance(default[0], str) and re.fullmatch('[0-9a-f]{32}', default[0]))
 
 
 @contextmanager
