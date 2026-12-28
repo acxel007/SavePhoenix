@@ -175,3 +175,22 @@ Reproducido sobre 87cb5cd con SQLite temporal y Tk. Para repetir, ejecutar los s
 La comparación del perfil admite la representación persistida exacta y los valores predeterminados del editor para perfiles antiguos. El guardado de una edición afecta solo esa fila. La validación del sistema de archivos y la confirmación SQLite siguen siendo operaciones separadas. Si falla la persistencia tras sustituir una partida en Biblioteca, se conserva la copia previa y se mantiene el bloqueo de la interfaz hasta reiniciar.
 
 Linux/Xvfb con fixtures. 341/341 a 1024×576 en 262,812 s y 37/37 focalizadas a 1280×800 en 29,146 s. Pulso de 50 ms con 13 observaciones en ambos tamaños. Seis avisos Tcl de callbacks diferidos en la suite. Pendientes Windows físico y Drive real.
+
+## Corrección 2 · publicación de la restauración
+
+Sobre 3b68bf5, las inyecciones de test_library_restore en el primer rename manual y en unlink admitieron la observación. En el rename de publicación, la comprobación falló después de mover la partida. test_other_observed rechazó B al marcar A. test_new_progress_after_crash permitió editar el destino con recibo pendiente en las tres fases.
+
+La interfaz usa el registro de recuperación existente como reserva visible entre procesos. Una vez publicado el registro y antes de mover el primer destino, se compara el perfil bajo BEGIN IMMEDIATE sin espera. Si otro escritor ya está dentro, la restauración se detiene sin mover la partida. En el orden opuesto, mark_observed comprueba el registro bajo el mismo bloqueo y aplaza la intención. El bloqueo SQLite no cubre la copia, la verificación del contenido ni la espera de Tk. La ruta local confirma el perfil antes de retirar el registro. Biblioteca lo conserva hasta que su callback confirma el lote para ese juego. Si falla la confirmación, quedan el registro y la partida anterior para revisión explícita. Una caída tras confirmar SQLite y antes de retirar el registro también requiere revisión.
+
+La excepción de concurrencia entre juegos admite exclusivamente agregar pending_backup verdadero a otra fila, conservando orden y demás campos. Un recibo protege el juego y la clave de caché, sin impedir reconciliar el propio respaldo. Las pruebas de corrupción externa escriben directamente en la base temporal porque la API ya protege las filas con recibos. Se completó el campo kind de la ubicación ficticia del test de observaciones.
+
+Casos reproducibles con SQLite temporal y archivos reales de prueba:
+
+* test_library_restore.LibraryRestore.test_interlock_manual, test_interlock_stage y test_interlock_unlink interponen otra conexión justo en las operaciones de sistema de archivos.
+* test_selection_in_tk registra A al confirmar B. test_callback_path_race y test_callback_account_race mantienen los bloqueos por cambios de ruta y cuenta.
+* test_cached_manual_tk fuerza el fallo de persistencia sin observación, reabre el perfil y conserva los cambios posteriores junto con la carpeta anterior. test_locations.Locations.test_failed_commit_preserves_set verifica la recuperación explícita de dos ubicaciones.
+* test_backup_restart.Restart.test_new_progress_after_crash comprueba que el recibo sin observación impide mover el perfil o reutilizar la caché y permite otro juego y los tres niveles de progreso.
+
+Límites: las garantías de coordinación requieren instancias que usen este protocolo. El sistema de archivos y SQLite no comparten una transacción atómica. No se probó corte eléctrico, Windows físico ni Google real.
+
+Resultado final en Linux/Xvfb: 346/346 a 1024×576 (258,747 s) y 147/147 a 1280×800 (94,859 s). Con 13 observaciones, el pulso de 50 ms llegó a los 62 y 50 ms respectivamente. Siete avisos de callbacks Tcl en la suite completa.

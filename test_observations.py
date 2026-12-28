@@ -14,7 +14,7 @@ class Observations(unittest.TestCase):
         self.path = Path(tmp.name)/'settings.db'
         self.db = self.reopen()
         self.db.remember_account('one')
-        self.a = dict(game_key='first', save='old', locations=[{'path':'old'}], observe=True)
+        self.a = dict(game_key='first', save='old', locations=[{'path':'old','kind':'folder'}], observe=True)
         self.db.save_games({'A':self.a, 'B':{'save':'other'}})
         self.task = Observation.capture(self.db.device,'A',self.a,'one')
 

@@ -107,6 +107,15 @@ class Restart(unittest.TestCase):
                 base=Path(tmp)
                 self.launch(base,phase)
                 before=self.archives(base)
+                db=ProfileDB(base/'SavePhoenix'/'settings.sqlite3')
+                game=db.load_games()['Demo']
+                self.assertFalse(db.observations())
+                with self.assertRaises(PermissionError):
+                    db.commit_game('Demo',game,dict(game,save=str(base/'different')),None,{})
+                with self.assertRaises(PermissionError):
+                    db.commit_game('Other',None,dict(game,save=str(base/'different')),None,{})
+                db.commit_game('Other',None,dict(save=str(base/'different'),cloud=str(base/'separate')),None,{})
+                self.assertEqual(db.load_games()['Demo'],game)
                 (base/'save'/'level').write_bytes(b'later')
                 head=self.launch(base,'retry')
                 after=self.archives(base)
@@ -136,7 +145,10 @@ class Restart(unittest.TestCase):
                 if case=='profile':
                     data=db.load_games()
                     data['Demo']['game_key']='2'*64
-                    db.save_games(data)
+                    # Simulate out-of-band corruption: ordinary profile saves
+                    # now protect the receipt and cannot produce this state.
+                    with db._connect() as conn:
+                        conn.execute('UPDATE games SET profile=? WHERE name=?',(json.dumps(data['Demo']),'Demo'))
                 before=self.archives(base),db.load_games(),(base/'save'/'level').read_bytes()
                 self.assertEqual(old,self.launch(base,'reject'))
                 self.assertEqual(before,(self.archives(base),db.load_games(),(base/'save'/'level').read_bytes()))

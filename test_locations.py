@@ -41,6 +41,27 @@ class Locations(unittest.TestCase):
             self.assertEqual(text, f.read_text())
         self.assertEqual('unrelated', self.extra.read_text())
 
+    def test_failed_commit_preserves_set(self):
+        from perfil_db import ProfileDB,Observation
+        db=ProfileDB(self.home/'synthetic.db',self.home/'missing')
+        db.save_games({'G':self.g})
+        other=ProfileDB(db.path,self.home/'missing')
+        def barrier():
+            db.require_unobserved('G',self.g,None,{},barrier=True)
+        def fail(record,updated):
+            self.check('A')
+            self.assertTrue(journal(roots(self.g)).exists())
+            task=Observation.capture(db.device,'G',self.g,None)
+            with self.assertRaises(BlockingIOError):other.mark_observed('G',task,self.g,None)
+            raise OSError('commit')
+        with self.assertRaisesRegex(OSError,'commit'):
+            app.restore(self.g,self.first,manual=True,publication=app.Publication(barrier,fail))
+        profile=ProfileDB(db.path,self.home/'missing').load_games()['G']
+        self.assertTrue(app.recovery_pending(profile))
+        self.check('A')
+        app.recover_pending(profile,app.recovery_plan(profile),lambda:None)
+        self.check('B')
+
     def pending_review(self):
         items=roots(self.g)
         for path,_ in items:path.rename(previous(path,'1'*16))

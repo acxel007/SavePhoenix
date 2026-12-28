@@ -68,6 +68,32 @@ class Observation:
         return replace(self, phase=Phase.READY)
 
 
+def same_inventory(current, expected, target):
+    """Only tolerate a newly scheduled backup of a different game."""
+    return list(current)==list(expected) and all(
+        row==expected[name] or (name!=target and 'pending_backup' not in expected[name]
+            and row.get('pending_backup') is True and row==dict(expected[name],pending_backup=True))
+        for name,row in current.items())
+
+
+def _cache_key(game):
+    return hashlib.sha256(os.fsencode(os.path.normcase(str(Path(game['cloud']))))).hexdigest()
+
+
+def _outside_swap(game,record=None):
+    # Called inside BEGIN IMMEDIATE. The restore side takes the same writer
+    # barrier after publishing its journal and before moving any destination.
+    from ubicaciones import recovery_records
+    if not game or not game.get('save'):return
+    try:markers=recovery_records(game)
+    except (ValueError,KeyError,TypeError,RuntimeError) as exc:
+        raise BlockingIOError() from exc
+    if record is None:
+        if markers:raise BlockingIOError()
+    elif set(markers)!={record.marker}:
+        raise PermissionError()
+
+
 class ProfileDB:
     """SQLite settings scoped to the OS account and this installation.
 
@@ -169,6 +195,13 @@ class ProfileDB:
                          json.dumps(safe, ensure_ascii=False, allow_nan=False, separators=(',', ':'))))
         # Never replace a protected row via an unrelated whole-library save.
         protected = set(preserve).union(self._observations(conn))
+        receipts=dict(conn.execute('SELECT name,cache FROM backup_receipts WHERE device_id=?',(self.device,)))
+        protected.update(receipts)
+        if receipts:
+            for _,name,_,_,raw in rows:
+                game=json.loads(raw)
+                if name not in protected and game.get('cloud') and _cache_key(game) in receipts.values():
+                    raise PermissionError()
         if protected:
             rows = [row for row in rows if row[1] not in protected]
             existing = conn.execute('SELECT name FROM games WHERE device_id=?',(self.device,)).fetchall()
@@ -227,6 +260,7 @@ class ProfileDB:
                 current, account = self._backup_context(conn, name)
             except PermissionError:
                 current, account = None, None
+            _outside_swap(current)
             match = (intent.matches(self.device,name,current,account)
                      and intent.matches(self.device,name,game,owner))
             result = intent.transition(match, confirmed=confirmed)
@@ -239,13 +273,23 @@ class ProfileDB:
             return result
 
     def _unobserved(self, conn, name):
+        row=conn.execute('SELECT profile FROM games WHERE device_id=? AND name=?',
+                         (self.device,name)).fetchone()
+        game=json.loads(row[0]) if row else {}
+        self._no_receipt(conn,name,game)
         if conn.execute('SELECT 1 FROM observations WHERE device_id=? AND name=?',
                         (self.device,name)).fetchone():
             raise PermissionError()
 
-    def require_unobserved(self, name, expected, owner, defaults):
+    def _no_receipt(self,conn,name,game):
+        cache=_cache_key(game) if game.get('cloud') else None
+        if conn.execute('SELECT 1 FROM backup_receipts WHERE device_id=? AND (name=? OR cache=?)',
+                        (self.device,name,cache)).fetchone():
+            raise PermissionError()
+
+    def require_unobserved(self, name, expected, owner, defaults, *, barrier=False):
         with self._connect(timeout=0) as conn:
-            conn.execute('BEGIN')
+            conn.execute('BEGIN IMMEDIATE' if barrier else 'BEGIN')
             self._check_edit(conn,name,expected,owner,defaults)
 
     def _check_edit(self,conn,name,expected,owner,defaults):
@@ -255,7 +299,7 @@ class ProfileDB:
             current,_=self._backup_context(conn,name)
             if current!=expected and {**defaults,**current}!=expected:raise PermissionError()
 
-    def commit_game(self,name,expected,game,owner,defaults):
+    def commit_game(self,name,expected,game,owner,defaults,*,record=None):
         """CAS a single UI edit. Only a new row may acquire a new position."""
         self._text(name,'game name')
         safe=_private_fields_removed(game)
@@ -265,6 +309,8 @@ class ProfileDB:
         with self._connect(timeout=0) as conn:
             conn.execute('BEGIN IMMEDIATE')
             self._check_edit(conn,name,expected,owner,defaults)
+            _outside_swap(expected,record)
+            self._no_receipt(conn,name,safe)
             if expected is None:
                 position=conn.execute('SELECT COALESCE(MAX(position),-1)+1 FROM games WHERE device_id=?',
                                       (self.device,)).fetchone()[0]
@@ -337,6 +383,7 @@ class ProfileDB:
             conn.execute('BEGIN IMMEDIATE')
             if self._backup_context(conn, name) != (previous, owner):
                 raise PermissionError()
+            _outside_swap(previous)
             self._check_observation(conn,name,previous,owner)
             conn.execute('INSERT INTO backup_receipts VALUES (?,?,?,?)',
                          (self.device, name, cache, receipt))
@@ -349,6 +396,7 @@ class ProfileDB:
                 if (self._backup_context(conn, name) != (previous, owner)
                         or self._receipt(conn, name, cache) != receipt):
                     raise PermissionError()
+                _outside_swap(previous)
                 intent = self._check_observation(conn,name,previous,owner)
                 if intent:
                     if games[name].get('pending_backup'):
@@ -366,9 +414,10 @@ class ProfileDB:
                 return
             return self._write_games(conn, games, preserve)
 
-    def commit_library_restore(self, account, folder, expected, name, version, base, manual):
+    def commit_library_restore(self, account, folder, expected, name, version, base, manual, *, record=None):
         """Compare the raw durable snapshot under the same write lock as the update."""
         with self._connect() as conn:
+            conn.execute('PRAGMA busy_timeout=0')
             conn.execute('BEGIN IMMEDIATE')
             self._unobserved(conn,name)
             identity = conn.execute(
@@ -381,11 +430,11 @@ class ProfileDB:
                 raise PermissionError()
             rows = conn.execute('SELECT name,account_id,profile FROM games WHERE device_id=? ORDER BY position',
                                 (self.device,)).fetchall()
-            if [row[0] for row in rows] != list(expected):
+            profiles={key:json.loads(raw) for key,_,raw in rows}
+            if (not same_inventory(profiles,expected,name)
+                    or any(owner!=expected[key].get('account') for key,owner,_ in rows)):
                 raise PermissionError()
-            for key, owner, raw in rows:
-                if owner != expected[key].get('account') or json.loads(raw) != expected[key]:
-                    raise PermissionError()
+            _outside_swap(expected[name],record)
             updated = dict(expected[name])
             if updated.get('account') != account or updated.get('drive_root') != folder['id']:
                 raise PermissionError()
@@ -405,6 +454,7 @@ class ProfileDB:
         if not missing or not missing.keys() <= {'drive_folder','game_id'} or missing.keys() & expected.keys():
             raise ValueError('Invalid link update')
         with self._connect() as conn:
+            conn.execute('PRAGMA busy_timeout=0')
             conn.execute('BEGIN IMMEDIATE')
             self._unobserved(conn,name)
             row = conn.execute(
@@ -414,6 +464,7 @@ class ProfileDB:
                 (self.device,name,expected['drive_root'])).fetchone()
             if not row or json.loads(row[0]) != expected:
                 raise PermissionError()
+            _outside_swap(expected)
             updated = dict(expected, **missing)
             conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
                          (json.dumps(updated, ensure_ascii=False, allow_nan=False),self.device,name))

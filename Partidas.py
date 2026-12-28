@@ -7,7 +7,7 @@ from typing import NamedTuple
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
-from ubicaciones import (ReviewedSwap, physical_path, cleanup_stage, check, roots, layout, source_files, fingerprints, validate_roots,
+from ubicaciones import (restore_marker, recovery_records, ReviewedSwap, physical_path, cleanup_stage, check, roots, layout, source_files, fingerprints, validate_roots,
                          journal, location_rows, previous, recovery_moves, restore_set, hash_file, manual_data, check_manual_tree, check_private_name)
 
 def manual_key(category,name):
@@ -19,10 +19,6 @@ def scan(folder):
 def local_files(g):
     if manual_data(g):check_manual_tree(g)
     return fingerprints(roots(g))
-
-def restore_marker(s):
-    key=digest(os.fsencode(os.path.normcase(str(s))))[:24]
-    return s.parent/('.savephoenix-restore-'+key+'.json')
 
 def fsync_directory(p):
     # Windows does not expose portable directory fsync through os.open.
@@ -98,19 +94,6 @@ def recover_interrupted_restore(s,check_record):
     marker.unlink()
     return False
 
-def recovery_records(g):
-    # Keep both the original GUI order and the later logical slot order.
-    original=[(Path(row['path']),row['kind']) for row in location_rows(g)]
-    candidates={restore_marker(Path(g['save'])):None}
-    for items in (original,roots(g)):
-        candidates[journal(items)]=items
-    found={}
-    for marker,items in candidates.items():
-        try:marker.lstat()
-        except FileNotFoundError:continue
-        found[marker]=items
-    return found
-
 def recovery_pending(g):
     try:return bool(recovery_records(g))
     except (OSError,RuntimeError,ValueError):return True
@@ -119,11 +102,37 @@ def require_clear(g):
     if recovery_pending(g):
         raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
 
+class Publication(NamedTuple):
+    barrier: object
+    commit: object
+
+
 class RestoreRecord:
     """Bind a transaction to its staged record, including legacy journal aliases."""
-    def __init__(self,g,source_pin=None):
+    def __init__(self,g,source_pin=None,publication=None):
+        self.publication=publication
         self.profile=g
         self.source_pin=source_pin
+
+    def begin(self):
+        self.check()
+        if self.publication:
+            try:self.publication.barrier()
+            except Exception:
+                # No move has started. Retire only our own unchanged marker.
+                self.retire()
+                raise
+
+    def retire(self):
+        self.check()
+        self.marker.unlink()
+
+    def finish(self,updated):
+        self.check()
+        if self.publication:
+            # Drive defers retirement to the main-thread SQLite callback.
+            if self.publication.commit(self,updated):return
+        self.retire()
 
     def clear(self):
         if self.source_pin:self.source_pin.verify(profile=self.profile)
@@ -607,11 +616,11 @@ def check_layout(g,index):
     if index.get('layout',['/'])!=layout(g):
         raise ValueError(tr('Los identificadores de las ubicaciones no coinciden con el respaldo.'))
 
-def apply_ready(g,expected,guard,*,source_pin=None):
+def apply_ready(g,expected,guard,*,source_pin=None,publication=None):
     guard()
     p=candidate(g)
     if not p or p.name!=expected: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
-    return restore(g,p,require_closed=guard,clean=True,source_pin=source_pin)
+    return restore(g,p,require_closed=guard,clean=True,source_pin=source_pin,publication=publication)
 
 def preview(g,p,source_pin=None):
     index=info(p,source_pin)
@@ -626,12 +635,12 @@ def preview_changes(g,index,before):
         change=sum(files[k]!=before[k] for k in files.keys()&before.keys()),
         remove=len(before.keys()-files.keys()))
 
-def resolve(g,p,require_closed=None,*,source_pin=None):
+def resolve(g,p,require_closed=None,*,source_pin=None,publication=None):
     if g.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
     heads,_=graph(g)
     if len(heads)<2 or p.name not in heads or p.parent!=paths(g)[1]:
         raise ValueError(tr('Seleccioná una de las versiones en conflicto.'))
-    old=restore(g,p,require_closed=require_closed,source_pin=source_pin)
+    old=restore(g,p,require_closed=require_closed,source_pin=source_pin,publication=publication)
     def merge_guard():
         if require_closed:require_closed()
         if source_pin:source_pin.verify(p)
@@ -1117,7 +1126,7 @@ def import_preview(g,source,applying,others,guard):
     return before,files,checksum,file_identity(source),file_identity(dest),file_identity(dest.parent),native_zip
 
 
-def import_existing(g,source,applying,others,guard,snapshot):
+def import_existing(g,source,applying,others,guard,snapshot,*,publication=None):
     store=import_store(g)
     before,files,checksum,_,dest_id,parent_id,_=snapshot
     def recheck():
@@ -1155,15 +1164,15 @@ def import_existing(g,source,applying,others,guard,snapshot):
             raise ValueError(tr('Falló la verificación.'))
         guard()
     # Never assign an isolated archive ID or base to the game's history.
-    restore(dict(g,cloud=str(store)),source,require_closed=safe)
+    restore(dict(g,cloud=str(store)),source,require_closed=safe,publication=publication)
     return previous
 
 
-def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,source_pin=None):
+def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,source_pin=None,publication=None):
     if require_closed: require_closed()
     if source_pin:source_pin.verify(p,profile=g)
     require_clear(g)
-    record=RestoreRecord(g,source_pin)
+    record=RestoreRecord(g,source_pin,publication)
     if precommit:
         # Never recover a newly appeared journal during a reviewed operation.
         s=Path(g['save'])
@@ -1178,11 +1187,16 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,so
     with zipfile.ZipFile(p) as archive:
         if source_pin:source_pin.verify(p,archive,profile=g)
         files=verified_index(g,archive)['files']
+        updated=dict(g,base=files,id=p.name)
+        if manual:updated['manual_restore']=True
+        else:updated.pop('manual_restore',None)
+        def publish():
+            record.finish(updated)
+            g.clear()
+            g.update(updated)
         if layout(g)!=['/']:
             old=restore_set(roots(g),archive,files,before,require_closed,record=record,precommit=precommit)
-            g.update(base=files,id=p.name)
-            if manual:g['manual_restore']=True
-            else:g.pop('manual_restore',None)
+            publish()
             return old
     stage=Path(tempfile.mkdtemp(prefix='.savephoenix-stage-',dir=s.parent))
     pin=physical_path(stage) if precommit else None
@@ -1211,8 +1225,8 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,so
             swap.check()
         elif require_closed:require_closed()
         record.clear()
-        marker=write_restore_marker(s,old,record)
-        record.check()
+        write_restore_marker(s,old,record)
+        record.begin()
         if swap:swap.check_record=record.check
         try:
             move=swap.move if swap else Path.rename
@@ -1229,12 +1243,7 @@ def restore(g,p,manual=False,require_closed=None,clean=False,*,precommit=None,so
             if swap:swap.check(rollback=True)
             recover_interrupted_restore(s,record.check)
             raise
-        marker.unlink()
-        g.update(base=files,id=p.name)
-        if manual:
-            g['manual_restore']=True
-        else:
-            g.pop('manual_restore',None)
+        publish()
         return old
     finally:
         if pin:cleanup_stage(stage,pin)
@@ -1250,12 +1259,12 @@ def begin_trial(g,guard=None):
     backup(copy,guard=guard)
     g['trial']=copy['id']
 
-def rollback(g,require_closed=None):
+def rollback(g,require_closed=None,*,publication=None):
     folder=paths(g)[1]/'Pruebas'
     check(folder)
     p=next((p for p in folder.glob('PG-*.zip') if p.name==g['trial']),None)
     if not p: raise ValueError(tr('Falta la copia de prueba.'))
-    old=restore(g.copy(),p,require_closed=require_closed)
+    old=restore(g.copy(),p,require_closed=require_closed,publication=publication)
     del g['trial']
     return old
 
@@ -1267,7 +1276,7 @@ def verify_game_closed(g):
         raise ValueError(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
 
 
-def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
+def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None,*,publication=None):
     """Return local/online mode, or None if the user declines offline play."""
     s,_=paths(g)
     if not g.get('auto') or g.get('trial') or g.get('manual_restore'):
@@ -1285,7 +1294,7 @@ def prepare_to_play(g,connection,sync,confirm_offline,require_closed=None):
         sync()
     if available:
         p=candidate(g)
-        if p:restore(g,p,require_closed=require_closed,clean=True)
+        if p:restore(g,p,require_closed=require_closed,clean=True,publication=publication)
         return 'normal'
     if not local_files(g):
         raise ValueError(tr('No hay una partida local y Google Drive no está disponible.'))
@@ -1508,7 +1517,7 @@ def restore_library_version(games,item,session,guard,name,version,review):
             if physical_path(marker)[-1] is not None:
                 raise ValueError(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
     g['base']=before
-    old=restore(g,path,manual=True,require_closed=commit_guard,clean=True,precommit=precommit)
+    old=restore(g,path,manual=True,require_closed=commit_guard,clean=True,precommit=precommit,publication=getattr(guard,"publication",None))
     return g,prior or old
 
 
@@ -1547,7 +1556,7 @@ def _window(cfg,marker):
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
     import arcade, diagnostico, drive_folders, intercambio, nube, report_ui, vigilancia
-    from perfil_db import ProfileDB, Observation, Phase
+    from perfil_db import ProfileDB, Observation, Phase, same_inventory
     root=tk.Tk()
     import metricas
     app_version=metricas.VERSION
@@ -1602,10 +1611,23 @@ def _window(cfg,marker):
         except (PermissionError,sqlite3.Error):
             raise ValueError(tr('Revisá el perfil y las copias pendientes.')) from None
 
-    def commit_profile(name,profile,expected,owner):
+    def publication(name,kind='normal'):
+        def barrier():
+            if name in intents:raise PermissionError()
+            db.require_unobserved(name,baseline[name],observed_owner,defaults_for(name),barrier=True)
+        def commit(record,updated):
+            if kind=='import':
+                updated=dict(baseline[name],manual_restore=True)
+            elif kind=='trial':
+                updated=dict(baseline[name])
+                del updated['trial']
+            commit_profile(name,updated,baseline[name],observed_owner,record)
+        return Publication(barrier,commit)
+
+    def commit_profile(name,profile,expected,owner,record=None):
         try:
             unobserved(name)
-            db.commit_game(name,expected,profile,owner,defaults_for(name))
+            db.commit_game(name,expected,profile,owner,defaults_for(name),record=record)
         except (OSError,sqlite3.Error,ValueError):
             raise ValueError(tr('Perfil cambiado o pendiente. No se guardó. Volvé a abrir SavePhoenix y revisá el perfil.')) from None
         baseline[name]=deepcopy(profile)
@@ -2594,7 +2616,7 @@ def _window(cfg,marker):
         if answer is None:return 'cancel'
         guard_restore(g)
         if answer is True:
-            status.config(text=tr('Restaurada. Progreso de prueba en ')+str(rollback(g,require_closed=lambda:guard_restore(g))))
+            status.config(text=tr('Restaurada. Progreso de prueba en ')+str(rollback(g,require_closed=lambda:guard_restore(g),publication=publication(pick.get(),'trial'))))
         elif answer is False:
             backup(g,guard=lambda:guard_restore(g))
             del g['trial']
@@ -2953,12 +2975,12 @@ def _window(cfg,marker):
                 if durable is None:
                     # Keep the actual persisted fields separate from UI defaults.
                     durable=deepcopy(stored)
-                elif stored!=durable:
+                elif not same_inventory(stored,durable,examining):
                     raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
                 for key,profile in stored.items():
                     profile.setdefault('device',alias)
                     profile.setdefault('game_key',digest(key.strip().casefold().encode()))
-                if games!=snapshot or stored!=snapshot:
+                if not same_inventory(games,snapshot,examining) or not same_inventory(stored,snapshot,examining):
                     raise ValueError(tr('Revisá el perfil y las copias pendientes.'))
             def progress():
                 return tr('Aplicados: {n}').format(n=len(completed))+' · '
@@ -2998,22 +3020,33 @@ def _window(cfg,marker):
                     done('cancel')
                     reload_library(progress())
                     return
+                pending=[]
+                def defer_commit(record,updated):
+                    pending.append(record)
+                    return True
+                guard.publication=Publication(publication(name).barrier,defer_commit)
                 def finish(value):
                     nonlocal deferred_refresh,library_swap
                     if isinstance(value,Exception):
                         library_swap=False
                         return stop(value)
                     profile,prior=value
+                    committed=False
                     try:
                         guard()
-                        durable[name]=db.commit_library_restore(owner,folder,durable,name,version,profile['base'],not new)
+                        record,=pending
+                        record.check()
+                        durable[name]=db.commit_library_restore(owner,folder,durable,name,version,profile['base'],not new,record=record)
+                        committed=True
+                        record.retire()
                     except Exception:
                         # The filesystem commit cannot be undone by writing a stale model.
                         # Keep the modal lock until exit, then reload durable profiles on restart.
                         done('error')
                         reset_list()
                         ready.clear()
-                        text=name+' · '+tr('Aplicado, pero no se pudo guardar el perfil.')
+                        text=name+' · '+(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.')
+                                         if committed else tr('Aplicado, pero no se pudo guardar el perfil.'))
                         if prior:text+='\n'+tr('Carpeta anterior en ')+str(prior)
                         text+='\n'+tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
                         note.config(text=text)
@@ -3433,7 +3466,7 @@ def _window(cfg,marker):
                 if (destinations()!=snapshot[0] or local_files(g)!=snapshot[1]
                         or hash_file(archive)!=snapshot[2]):
                     raise ValueError(tr('Falló la verificación.'))
-            return completed(restore(g,archive,manual=True,require_closed=recheck,source_pin=source_pin))
+            return completed(restore(g,archive,manual=True,require_closed=recheck,source_pin=source_pin,publication=publication(name)))
         def finish(value):
             if isinstance(value,Exception):return fail(value)
             value,prepared=value
@@ -3520,7 +3553,7 @@ def _window(cfg,marker):
                     status.config(text=previous)
                     return
                 status.config(text=tr('Restaurando…') if applying else tr('Importando…'))
-                background(lambda:import_existing(g,archive,applying,others,guard,value),finish_import)
+                background(lambda:import_existing(g,archive,applying,others,guard,value,publication=publication(name,'import')),finish_import)
             except Exception as exc:fail(exc)
         def finish_import(value):
             if isinstance(value,Exception):return fail(value)
@@ -3568,7 +3601,7 @@ def _window(cfg,marker):
         if not g.get('exe') and not msg.askyesno('SavePhoenix',tr('No hay ejecutable configurado. ¿Confirmás que el juego está cerrado?')):return 'cancel'
         checked_row(g,pin.path,context)
         pin.verify()
-        old=apply_ready(g,expected,lambda:guard_restore(g),source_pin=pin)
+        old=apply_ready(g,expected,lambda:guard_restore(g),source_pin=pin,publication=publication(pick.get()))
         status.config(text=tr('Carpeta anterior en ')+str(old))
         return 'ok'
     def report():
@@ -3938,7 +3971,7 @@ def _window(cfg,marker):
         prompt=preview(g,p,pin)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
         if confirm_restore(g,tr('Restaurar'),prompt):
             checked_row(g,p,context)
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g),source_pin=pin)))
+            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g),source_pin=pin,publication=publication(pick.get()))))
             return 'ok'
         return 'cancel'
     def choose():
@@ -3957,7 +3990,7 @@ def _window(cfg,marker):
         if graph(g)[0]!=original: raise ValueError(tr('Llegaron nuevas versiones. Volvé a elegir.'))
         checked_row(g,p,context)
         pin.verify()
-        old=resolve(g,p,require_closed=lambda:guard_restore(g),source_pin=pin)
+        old=resolve(g,p,require_closed=lambda:guard_restore(g),source_pin=pin,publication=publication(pick.get()))
         save_settings()
         if intercambio.connected(g): sync()
         status.config(text=tr('Conflicto resuelto. Carpeta anterior en ')+str(old))
@@ -3971,7 +4004,7 @@ def _window(cfg,marker):
         mode=prepare_to_play(
             g,connection,sync,
             lambda:msg.askyesno(tr('Jugar sin sincronizar'),tr('Google Drive no está disponible. ¿Jugar con la copia local sin descargar otras versiones?')),
-            require_closed=lambda:guard_restore(g))
+            require_closed=lambda:guard_restore(g),publication=publication(pick.get()))
         if mode is None:return
         save_settings()
         guard_closed(g)

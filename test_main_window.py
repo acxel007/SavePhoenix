@@ -156,7 +156,12 @@ class MainWindow(unittest.TestCase):
             changed=db.load_games()
             changed['PrivateGame']['observe']=False
             def race(instance,games,**kw):
-                original(db,changed)
+                # The public editor now rejects this race. Inject the same
+                # competing write directly so the worker CAS still gets tested.
+                import json
+                with db._connect() as conn:
+                    conn.execute('UPDATE games SET profile=? WHERE name=?',
+                                 (json.dumps(changed['PrivateGame']),'PrivateGame'))
                 original(instance,games,**kw)
             with patch.object(ProfileDB,'save_games',race):tick()
             self.assertEqual(db.load_games(),changed)

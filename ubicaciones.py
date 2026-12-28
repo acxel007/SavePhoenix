@@ -130,6 +130,23 @@ def journal(items):
     return items[0][0].parent / ('.savephoenix-set-' + hashlib.sha256(key).hexdigest()[:24] + '.json')
 
 
+def restore_marker(s):
+    key=hashlib.sha256(os.fsencode(os.path.normcase(str(s)))).hexdigest()[:24]
+    return s.parent/('.savephoenix-restore-'+key+'.json')
+
+def recovery_records(g):
+    # Keep both the original GUI order and the later logical slot order.
+    original=[(Path(row['path']),row['kind']) for row in location_rows(g)]
+    candidates={restore_marker(Path(g['save'])):None}
+    for items in (original,roots(g)):
+        candidates[journal(items)]=items
+    found={}
+    for marker,items in candidates.items():
+        try:marker.lstat()
+        except FileNotFoundError:continue
+        found[marker]=items
+    return found
+
 def recover_profile_set(g):
     # A restore initiated before identifier-based layouts used GUI order for
     # its journal. Honor that order only for the exact local pending journal.
@@ -373,7 +390,7 @@ def restore_set(items, archive, files, before, guard, *, record, precommit=None)
             raise FileExistsError()
         record.clear()
         _publish_journal(marker, token, present, record)
-        record.check()
+        record.begin()
         if swap:
             swap.check_record = record.check
         try:
@@ -396,7 +413,6 @@ def restore_set(items, archive, files, before, guard, *, record, precommit=None)
                 swap.check()
             else:
                 record.check()
-            marker.unlink()
         except Exception:
             if swap:
                 swap.check(rollback=True)

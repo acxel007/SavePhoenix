@@ -486,10 +486,19 @@ class LibraryRestore(unittest.TestCase):
                     def delayed(*args,**kwargs):
                         responsive.append(tick.wait(2))
                         return real(*args,**kwargs)
+                    def observe_other(*args,**kwargs):
+                        from perfil_db import Observation
+                        other=ProfileDB()
+                        current=other.load_games()['A']
+                        task=Observation.capture(other.device,'A',current,'A')
+                        other.mark_observed('A',task,current,'A')
+                        return True
+                    confirm.side_effect=observe_other
                     with patch.object(folders,'discover',side_effect=delayed):
                         root.after(50,tick.set)
                         button(action).invoke()
                         finish()
+                    self.assertTrue(db.load_games()['A']['pending_backup'])
                     self.assertGreaterEqual(len(responsive),3)
                     self.assertTrue(all(responsive))
                 else:
@@ -600,6 +609,68 @@ class LibraryRestore(unittest.TestCase):
         g['synced_id']=g['id']
         self.conn[0].calls.clear()
         return g,slot,first
+
+    def test_interlock_unlink(self):
+        self.interlock('unlink')
+
+    def test_interlock_stage(self):
+        self.interlock('stage')
+
+    def test_interlock_manual(self):
+        self.interlock('manual')
+
+    def interlock(self,point):
+        from perfil_db import Observation
+        g,slot,first=self.cached_versions()
+        slot.write_text('later-unbacked')
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','chosen','Demo')
+        db.save_games(self.games)
+        other=ProfileDB()
+        task=Observation.capture(db.device,'A',g,'A')
+        marker=app.restore_marker(slot.parent)
+        calls=[]
+        def inject():
+            try:other.mark_observed('A',task,g,'A' if point!='stage' else 'other')
+            except BlockingIOError:calls.append('deferred')
+            else:calls.append('admitted')
+        rename,unlink=Path.rename,Path.unlink
+        def moving(path,target):
+            if point=='stage' and target==slot.parent:inject()
+            if point=='manual' and path==slot.parent:inject()
+            return rename(path,target)
+        def removing(path,*a,**kw):
+            if point=='unlink' and path==marker:inject()
+            return unlink(path,*a,**kw)
+        def guard():db.require_unobserved('A',g,'A',{})
+        args=(self.games,self.items['A'],self.conn,guard,'A',first)
+        review=app.review_library_version(*args)
+        with patch.object(Path,'rename',moving),patch.object(Path,'unlink',removing):
+            if point=='manual':
+                prior=app.restore(g,Path(g['cloud'])/first,manual=True,require_closed=guard)
+                self.assertEqual((prior/'slot').read_text(),'later-unbacked')
+            else:app.restore_library_version(*args,review)
+        self.assertEqual(calls,['deferred'])
+        self.assertFalse(db.observations())
+        self.assertFalse(marker.exists())
+
+    def test_other_observed(self):
+        from perfil_db import Observation
+        db=ProfileDB()
+        db.remember_account('A')
+        db.save_root('A','chosen','Demo')
+        db.save_games(self.games)
+        expected=db.load_games()
+        other=ProfileDB()
+        task=Observation.capture(db.device,'A',expected['A'],'A')
+        other.mark_observed('A',task,expected['A'],'A')
+        args=(self.games,self.items['B'],self.conn,lambda:None,'B',self.preview('B')[1])
+        review=app.review_library_version(*args)
+        profile,_=app.restore_library_version(*args,review)
+        db.commit_library_restore('A',db.root_for('A'),expected,'B',args[-1],profile['base'],False)
+        self.assertTrue(db.load_games()['A']['pending_backup'])
+        self.assertEqual(db.load_games()['B']['id'],args[-1])
 
     def test_cached_manual_recheck_and_previous(self):
         g,slot,first=self.cached_versions()
@@ -1137,6 +1208,18 @@ class LibraryRestore(unittest.TestCase):
                                     for w in descendants(pane)))
                 self.assertIsNone(button(action))
                 self.assertEqual(db.load_games()[name]['id'],first)
+                reopened=ProfileDB().load_games()[name]
+                marker=app.restore_marker(slot.parent)
+                self.assertTrue(marker.exists())
+                previous_slot=app.previous_directory(slot.parent,marker)/'slot'
+                self.assertEqual(previous_slot.read_text(),'A')
+                self.assertEqual(slot.read_text(),'latest')
+                slot.write_text('after crash')
+                plan=app.recovery_plan(reopened)
+                app.recover_pending(reopened,plan,lambda:None)
+                self.assertEqual(slot.read_text(),'after crash')
+                self.assertEqual(previous_slot.read_text(),'A')
+                self.assertFalse(marker.exists())
             old.assert_not_called()
             self.assertFalse(button('Reintentar').winfo_ismapped())
             error.assert_not_called()
