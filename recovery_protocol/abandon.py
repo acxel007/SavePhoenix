@@ -49,7 +49,9 @@ def _inspect(db,name,observer):
     ancestors = {c.digest(key) for p,_ in items for parent in p.parents if parent.name
                  for key in (c.canonical(parent),c.physical_path(parent)[-1])}
     order = [c.digest(c.canonical(p)) for p,_ in items]
-    evidence = dict(format='empty-staging-v1',row=row,order=order,parent_review=True,
+    identities = [[kind,c.digest(stamps[p][0][-2]),
+                   c.digest(stamps[p][0][-1]) if stamps[p][0][-1] else None] for p,kind in items]
+    evidence = dict(format='empty-staging-v2',row=row,order=order,identities=identities,parent_review=True,
                     notice=c.paths(items)[0].name.rsplit('-',1)[1],ancestors=sorted(ancestors))
     values = (op,profile,slots,'retired',c.encode(evidence))
     receipt = (*values,c.digest(values))
@@ -66,12 +68,13 @@ def review(db,name):
         return _inspect(db,name,observer)[0]
 
 
-def _commit(db,observer,view,proof):
+def _commit(db,observer,view,proof,lock):
     pin,revision,games,owner,row,receipt,absent,stamps,stats,retired = proof
     entries = [(p,closure._stat(st)) for p,st in stats.items()]
     with r._validated_write(db,row[1],retired) as conn:
         start = monotonic()
         def check(done):
+            lock()
             require(c.physical_path(Path(db.path).absolute())==pin)
             require(observer.execute('PRAGMA data_version').fetchone()==revision)
             require(db._restore_context(conn,view.name)==(games,owner))
@@ -100,14 +103,14 @@ def cancel(db,reviewed,*,guard,confirm=None):
     """Return the retired operation ID. Parent review remains mandatory."""
     require(type(reviewed) is Review and 0<=monotonic()-reviewed.issued<=120)
     name,op = reviewed.name,reviewed.operation
-    with staging._exclusive(op), archive._reader(db) as observer:
+    with staging._exclusive(db,op) as lock, archive._reader(db) as observer:
         require(guard() is True and review(db,name)==reviewed)
         require(confirm is not None and confirm(reviewed) is True)
         require(guard() is True)
         fresh,proof = _inspect(db,name,observer)
         require(fresh==reviewed)
         try:
-            _commit(db,observer,reviewed,proof)
+            _commit(db,observer,reviewed,proof,lock)
             require(observer.execute('SELECT * FROM retirement_v2 WHERE operation=?',(op,)).fetchone()==proof[5])
             require(closure.outcome(db,op)=='retired')
             index = pending.inspect(db,expected=proof[2])

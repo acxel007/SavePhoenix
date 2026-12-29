@@ -1,6 +1,4 @@
 """Experimental PG -> durable intent -> isolated stages -> PREPARED only."""
-from contextlib import contextmanager
-import sys
 from dataclasses import dataclass, field
 import hashlib
 import os
@@ -14,6 +12,7 @@ import zipfile
 
 from . import archive, classifier as c, closure, pending, prepared, registry as r, retirement
 from .classifier import require
+from .coordination import exclusive as _exclusive
 
 
 @dataclass(frozen=True)
@@ -117,7 +116,7 @@ def review(db,name,version):
     return _review(db,name,uuid.uuid4().hex,version)[0]
 
 
-def _cas(db, view, intent, record, binding, complete=None):
+def _cas(db, view, intent, record, binding, lock, complete=None):
     name, op, version = view.name, view.operation, view.version
     old = intent if complete else None
     with archive._reader(db) as observer:
@@ -146,6 +145,7 @@ def _cas(db, view, intent, record, binding, complete=None):
         require(all(closure._stat(p.lstat())==closure._stat(st) for p,st in stats.items()))
         with r._validated_write(db,intent[1],retired) as conn:
             def check(expected):
+                lock()
                 require(observer.execute('PRAGMA data_version').fetchone()==revision)
                 require(c.physical_path(Path(db.path).absolute())==dbpin)
                 require(db._restore_context(conn,name)==(games,owner))
@@ -233,30 +233,13 @@ def _copy(game,source,items,stages,check,fingerprint):
     return installed
 
 
-@contextmanager
-def _exclusive(op):
-    """No file or notice required. Never wait for another coordinator."""
-    require(re.fullmatch('[0-9a-f]{32}',op))
-    if sys.platform=='linux':
-        import socket
-        with socket.socket(socket.AF_UNIX) as lock:
-            lock.bind('\0SavePhoenix-stage-'+op)
-            yield
-    elif os.name=='nt':
-        # Different prefix from the nested notice lock.
-        with archive._notice_lock('stage-'+op,None):
-            yield
-    else:
-        raise OSError('exclusive staging unavailable')
-
-
 def stage(db, reviewed, *, guard, confirm=None):
     require(type(reviewed) is Review)
-    with _exclusive(reviewed.operation):
-        return _stage(db,reviewed,guard,confirm)
+    with _exclusive(db,reviewed.operation) as lock:
+        return _stage(db,reviewed,guard,confirm,lock)
 
 
-def _stage(db, reviewed, guard, confirm):
+def _stage(db, reviewed, guard, confirm, lock):
     require(type(reviewed) is Review and 0<=monotonic()-reviewed.issued<=120)
     args = (db,reviewed.name,reviewed.operation,reviewed.version)
     require(guard() is True and _review(*args)[0]==reviewed)
@@ -264,9 +247,10 @@ def _stage(db, reviewed, guard, confirm):
     view,intent,record,binding = _review(*args)
     require(view==reviewed and 0<=monotonic()-reviewed.issued<=120)
     try:
-        _cas(db,view,intent,record,binding)
+        _cas(db,view,intent,record,binding,lock)
         def check():
             require(guard() is True)
+            lock()
             context = _context(*args,intent)
             require(context[-1]==binding)
             return context
@@ -285,7 +269,7 @@ def _stage(db, reviewed, guard, confirm):
         archive._sync(temp.parent)
         with archive._notice_lock(view.operation,temp):
             check()
-            _cas(db,view,intent,record,binding,(complete,pin))
+            _cas(db,view,intent,record,binding,lock,(complete,pin))
             result = prepared.plan(db,view.name)
             require(result.operation==view.operation and result.notice=='temporary')
             return result

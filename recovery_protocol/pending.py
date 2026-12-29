@@ -8,7 +8,7 @@ import re
 import sqlite3
 
 from . import classifier as c
-from .registry import retired_stages, retired_stages_clear
+from .registry import retired_stages, retired_stages_clear, stage_path
 from .metadata import _snapshot, _rows
 
 
@@ -33,12 +33,66 @@ def _reserved(path):
                or re.search(r'\.(previa|interrumpida)-[0-9a-f]+$', part, re.I) for part in path.parts)
 
 
-def _map(device, games, rows, keys, retired, prior=(), *, veto=None):
+def _historical(retired):
+    # Index each original slot separately. No absolute path comes from SQLite.
+    lookup = defaultdict(set)
+    ancestors = set()
+    for slots,entry in retired:
+        if len(entry)!=7:
+            continue
+        op,order,notice,_,_,parents,identities = entry
+        ancestors.update(parents)
+        marker_key = notice.rsplit('-',1)[1]
+        notice_index = order.index('.savephoenix-v2-previous-'+marker_key)
+        for i,previous in enumerate(order):
+            root = previous.rsplit('-',1)[1]
+            identity = identities[i] if identities else None
+            same_parent = identity and identity[1]==identities[notice_index][1]
+            row = (slots,op,i,root,bool(same_parent or i==notice_index),identity)
+            lookup[root].add(row)
+            if identity and identity[2]:
+                lookup[identity[2]].add(row)
+    return lookup,ancestors
+
+
+def _intersections(configured,items,slots,lookup,ancestors,flags):
+    matched = False
+    kinds = dict(items)
+    for raw in set(configured):
+        p = c.foreign_location(raw)
+        chain = c.footprint(p)
+        keys = (c.digest(c.canonical(p)),c.digest(chain[-1]))
+        if ancestors.intersection(keys):
+            flags.add('historical-reservation')
+            matched = True
+        for parent,node in zip(reversed(p.parents),chain[:-1]):
+            if parent.name and (c.digest(c.canonical(parent)) in lookup or c.digest(node) in lookup):
+                flags.add('historical-reservation')
+                matched = True
+        for prior,op,i,root,notice,identity in lookup.get(keys[0],set()) | lookup.get(keys[1],set()):
+            matched = True
+            if prior!=slots or p not in kinds or keys[0]!=root:
+                flags.add('historical-intersection')
+            if identity:
+                # footprint uses a nested, non-inode key for missing prefixes.
+                leaf = keys[1] if isinstance(chain[-1][0],int) else None
+                current = (kinds.get(p),c.digest(chain[-2]),leaf)
+                if identity!=current:
+                    flags.add('historical-identity')
+            probes = [stage_path(p,op,i)]
+            if notice:
+                probes.append(stage_path(p,op,'notice'))
+            if not retired_stages_clear(probes):
+                flags.add('retired-stage')
+    return matched
+
+
+def _map(device, games, rows, keys, retired, prior=(), *, veto=None, coordination=()):
     c.require(isinstance(games, dict) and len(games) <= 512)
     flags = {name:set() for name in games}
     by_profile, by_slots, legacy = {}, defaultdict(set), defaultdict(set)
     paths, reservations = [], []
-    historical = {key for _,entry in retired if len(entry)==6 for key in entry[5]}
+    lookup,historical = _historical(retired)
     old_leaves = {chain[-1] for chain in prior}
     old_nodes = {node for chain in prior for node in chain}
     for name, g in games.items():
@@ -54,6 +108,8 @@ def _map(device, games, rows, keys, retired, prior=(), *, veto=None):
         stale = c.foreign_location(save)
         if stale not in known:
             data.append(c.footprint(stale))
+        if coordination and any(chain[-1] in coordination or coordination[-1] in chain for chain in data):
+            flags[name].add('coordination')
         aliases = c.aliases(g,items)
         _, previous = c.paths([(p,'folder') for p in known])
         notices = {c.paths([(p,'folder')])[0] for p in known}
@@ -78,15 +134,13 @@ def _map(device, games, rows, keys, retired, prior=(), *, veto=None):
         if g.get('external') is not None:
             from intercambio import external_folder
             configured.append(external_folder(g['external']))
-        if historical:
-            for p in configured:
-                if p.name and (c.digest(c.canonical(c.foreign_location(p))) in historical or
-                               c.digest(c.footprint(c.foreign_location(p))[-1]) in historical):
-                    flags[name].add('historical-reservation')
         if any(_reserved(p) or '..' in p.parts for p in configured):
             flags[name].add('reserved-or-alias')
             continue
         profile, slots = c.keys((device,name), items)
+        if lookup and _intersections(configured,items,slots,lookup,historical,flags[name]):
+            if veto is not None:
+                veto.add(name)
         by_profile[profile] = name
         by_slots[slots].add(name)
         for p in aliases:
@@ -123,7 +177,7 @@ def _map(device, games, rows, keys, retired, prior=(), *, veto=None):
     # Never require a historical profile or its archives. Only check working
     # names on the same known slots, including a legitimate profile rename.
     for slots, entry in retired:
-        if veto is not None and len(entry)==6:
+        if veto is not None and len(entry)==7:
             veto.update(by_slots.get(slots, ()))
             if entry[4] in by_profile:
                 veto.add(by_profile[entry[4]])
@@ -170,10 +224,18 @@ def inspect(db, *, expected=None, expected_owner=_UNSET, proposed=None, owner=_U
             if expected is not None and c.encode(expected) != c.encode(games):
                 return Index({}, 'stale')
             veto = set()
-            flags, orphan, reservations = _map(device,games,rows,keys,retired,veto=veto)
+            from .coordination import directory
+            coordination = c.footprint(directory(db))
+            flags, orphan, reservations = _map(device,games,rows,keys,retired,veto=veto,coordination=coordination)
             rejected = orphan or (owner is not _UNSET and owner != current and any(flags.values()))
             if proposed is not None:
-                future, uncertain, _ = _map(device,proposed,rows,keys,retired,reservations)
+                future_veto = set()
+                future, uncertain, _ = _map(device,proposed,rows,keys,retired,reservations,veto=future_veto,coordination=coordination)
+                # Preserve exact collections through a title or label change.
+                # Never allow delete/recreate to shed the parent review.
+                def held(mapping,names):
+                    return sorted(c.keys((device,n),c.roots(mapping[n]))[1] for n in names)
+                rejected |= held(games,veto)!=held(proposed,future_veto)
                 rejected |= uncertain or any(
                     (flags.get(k) or future.get(k)) and c.encode(games.get(k)) != c.encode(proposed.get(k))
                     for k in games.keys() | proposed.keys())

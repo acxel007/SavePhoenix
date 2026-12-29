@@ -39,13 +39,17 @@ def install_schema(db):
         pass
 
 
+def stage_path(root, operation, index):
+    require(re.fullmatch('[0-9a-f]{32}', operation))
+    return root.with_name(f'.savephoenix-v2-stage-{operation}-{index}')
+
+
 def staging(items, operation):
     """Return the only acceptable sibling paths. Nothing is created."""
     require(re.fullmatch('[0-9a-f]{32}', operation))
     marker, _ = c.paths(items)
-    prefix = '.savephoenix-v2-stage-' + operation
-    return (marker.with_name(prefix+'-notice'),
-            [p.with_name(f'{prefix}-{i}') for i, (p, _) in enumerate(items)])
+    return (stage_path(marker,operation,'notice'),
+            [stage_path(p,operation,i) for i, (p, _) in enumerate(items)])
 
 
 def retired_stages(items, operations):
@@ -99,7 +103,9 @@ def _inspect(db, name, operation, version, *, installed):
     index = pending.inspect(db,expected=games)
     # A read-only proposal remains diagnostic under unrelated DB errors.
     # The write path below requires a fully verified index.
-    require('historical-reservation' not in index.reasons.get(name, ()))
+    historical_veto = {'historical-reservation','historical-intersection',
+                       'historical-identity','retired-stage','retired-layout','coordination'}
+    require(historical_veto.isdisjoint(index.reasons.get(name, ())))
     slots = c.keys(owner,items)[1]
     retired = _retired(db, slots)
     historical = tuple(retired_stages(items, retired))

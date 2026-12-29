@@ -45,7 +45,7 @@ class Empty(unittest.TestCase):
 
     def disk(self):
         return {p:(p.stat().st_ino,p.read_bytes() if p.is_file() else None)
-                for p in self.home.rglob('*') if p!=self.db.path}
+                for p in self.home.rglob('*') if p!=self.db.path and '.savephoenix-v2-locks' not in p.parts}
 
     def start(self,case='',intercept=None):
         self.fixture()
@@ -108,7 +108,7 @@ class Empty(unittest.TestCase):
         results = []
         def pause(*args):
             results.append(self.child('busy'))
-            with s._exclusive('e'*32):
+            with s._exclusive(self.db,'e'*32):
                 results.append(pending.inspect(self.db).blocked('B'))
             raise OSError
         self.start(intercept=pause)
@@ -211,3 +211,95 @@ class Empty(unittest.TestCase):
         self.assertTrue(pending.inspect(self.db).review)
         with self.assertRaises(ValueError):
             s.review(self.db,'A',self.version)
+
+    def test_subset_superset_and_historical_names(self):
+        self.start('multi')
+        self.cancel()
+        original = self.db.load_games()
+        rows = original['A']['locations']
+        third = dict(path=str(self.home/'third'),kind='folder',label='m')
+        for index,locations in [(0,rows[1:]),(1,rows[:1]),(0,rows+[third])]:
+            with self.subTest(index=index,count=len(locations)):
+                candidate = dict(original['A'],save=locations[0]['path'],locations=locations)
+                changed = {'other':candidate,'B':original['B']}
+                self.db.save_games(original)
+                self.assertTrue(pending.inspect(self.db,proposed=changed).rejected)
+                self.db.save_games(changed)
+                result = pending.inspect(self.db)
+                self.assertIn('other',result.parent_review)
+                self.assertTrue(result.automation_blocked('other'))
+                self.assertFalse(result.automation_blocked('B'))
+                self.assertIn('historical-intersection',result.reasons['other'])
+                probes = [self.stages[index]]
+                if self.tmp.parent==self.stages[index].parent:
+                    probes.append(self.tmp)
+                for j,path in enumerate(probes):
+                    path.write_text('unverified')
+                    self.assertIn('retired-stage',pending.inspect(self.db).reasons['other'])
+                    with patch.object(c,'source',side_effect=AssertionError), self.assertRaises(ValueError):
+                        r.proposal(self.db,'other','4'*32,self.version)
+                    path.rename(self.home/('aside'+str(len(locations))+str(index)+str(j)))
+
+    def test_rebind_and_physical_move(self):
+        self.start()
+        self.cancel()
+        games = self.db.load_games()
+        b = {'B':games['B']}
+        self.assertTrue(pending.inspect(self.db,proposed=b).rejected)
+        self.db.save_games(b)
+        self.assertTrue(pending.inspect(self.db,proposed=games).rejected)
+        folder = Path(self.g['save'])
+        moved = self.home/'moved'
+        folder.rename(moved)
+        folder.mkdir()
+        for p in (folder,moved,moved/'nested'):
+            self.db.save_games(dict(b,new=dict(self.g,save=str(p))))
+            result = pending.inspect(self.db)
+            self.assertTrue(result.automation_blocked('new'))
+            self.assertTrue(result.blocked('new'))
+            self.assertFalse(result.blocked('B'))
+
+    @unittest.skipUnless(sys.platform=='linux','Linux flock')
+    def test_lockfile_safety_and_death(self):
+        self.start()
+        from recovery_protocol.coordination import directory
+        root = directory(self.db)
+        lock = root/(self.op+'.lock')
+        identity = lock.stat().st_ino
+        code = CUT.split('write =')[0]+"""
+from recovery_protocol import staging
+with staging._exclusive(db,mode):os._exit(89)
+"""
+        proc = subprocess.run([sys.executable,'-B','-c',code,str(self.db.path),self.db.device,self.op],
+                              timeout=15)
+        self.assertEqual(proc.returncode,89)
+        self.assertEqual(lock.stat().st_ino,identity)
+        with s._exclusive(self.db,self.op):
+            with self.assertRaises(BlockingIOError):self.cancel()
+        alias = root/('d'*32+'.lock')
+        alias.symlink_to(lock)
+        with self.assertRaises((OSError,ValueError)),s._exclusive(self.db,'d'*32):pass
+        other = root/('c'*32+'.lock')
+        other.hardlink_to(lock)
+        with self.assertRaises(ValueError):self.cancel()
+        self.assertEqual(pending.inspect(self.db).reasons['A'],{'staging'})
+
+    @unittest.skipUnless(sys.platform=='linux','Linux flock')
+    def test_lock_replaced_and_directory_conflict(self):
+        self.start()
+        from recovery_protocol.coordination import directory
+        root = directory(self.db)
+        lock = root/(self.op+'.lock')
+        def replace(_):
+            lock.rename(root/'kept')
+            lock.touch(mode=0o600)
+            return True
+        with self.assertRaises(closure.UncertainClose):
+            a.cancel(self.db,a.review(self.db,'A'),guard=lambda:True,confirm=replace)
+        self.assertEqual(pending.inspect(self.db).reasons['A'],{'staging'})
+        games = self.db.load_games()
+        games['B']['save'] = str(root)
+        self.assertTrue(pending.inspect(self.db,proposed=games).rejected)
+        self.db.save_games(games)
+        with self.assertRaises(ValueError),s._exclusive(self.db,'a'*32):pass
+        self.assertFalse((root/('a'*32+'.lock')).exists())

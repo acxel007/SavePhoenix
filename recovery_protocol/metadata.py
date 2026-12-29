@@ -109,14 +109,17 @@ def _receipt(op,profile,slots,phase,raw,seal):
     require(phase in ('open','retired') and re.fullmatch('[0-9a-f]{32}',op))
     require(len(raw) <= 131072 and seal == c.digest([op,profile,slots,phase,raw]))
     evidence = json.loads(raw)
-    if isinstance(evidence,dict) and evidence.get('format')=='empty-staging-v1':
+    if isinstance(evidence,dict) and evidence.get('format') in ('empty-staging-v1','empty-staging-v2'):
         require(phase=='retired' and c.encode(evidence)==raw)
         return evidence, _empty(evidence,profile,slots,op)
     return evidence, _evidence(evidence,raw,profile,slots,op)
 
 
 def _empty(e,profile,slots,op):
-    require(set(e)=={'format','row','order','notice','ancestors','parent_review'})
+    fields = {'format','row','order','notice','ancestors','parent_review'}
+    if e['format']=='empty-staging-v2':
+        fields.add('identities')
+    require(set(e)==fields)
     require(e['parent_review'] is True and re.fullmatch('[0-9a-f]{32}',op))
     row = e['row']
     require(type(row) is list and len(row)==6 and row[:4]==[profile,slots,op,'staging'])
@@ -127,6 +130,13 @@ def _empty(e,profile,slots,op):
     order, ancestors = e['order'], e['ancestors']
     require(type(order) is list and type(record['prior']) is list and
             0<len(order)==len(set(order))==len(record['prior'])<=32 and e['notice'] in order)
+    if 'identities' in e:
+        identities = e['identities']
+        require(type(identities) is list and len(identities)==len(order))
+        for i, (kind,parent,leaf) in enumerate(identities):
+            require(kind in ('file','folder') and parent in ancestors)
+            require((leaf is None)==(record['prior'][i] is None))
+            require(leaf is None or re.fullmatch('[0-9a-f]{64}',leaf))
     require(type(ancestors) is list and ancestors and sorted(set(ancestors))==ancestors)
     for key in [profile,slots,*order,*ancestors,record['before'],record['after'],record['source'],
                 *(v for v in record['prior'] if v is not None)]:
@@ -136,10 +146,11 @@ def _empty(e,profile,slots,op):
 
 def _history(op,evidence,seal):
     # Preserve the original sequence and seal across review and CAS.
-    if evidence['format']=='empty-staging-v1':
+    if evidence['format'] in ('empty-staging-v1','empty-staging-v2'):
         order = tuple('.savephoenix-v2-previous-'+key for key in evidence['order'])
         return (op,order,'.savephoenix-v2-notice-'+evidence['notice'],seal,
-                evidence['row'][0],tuple(evidence['ancestors']))
+                evidence['row'][0],tuple(evidence['ancestors']),
+                tuple(map(tuple,evidence.get('identities',()))))
     *previous, notice = evidence['objects']
     return op, tuple(obj[0] for obj in previous), notice[0], seal
 
