@@ -31,6 +31,36 @@ class Plan:
     issued: float
 
 
+def _layout(games, game, items, op, record):
+    """Derive all siblings from trusted slots, never from receipt names."""
+    marker, previous = c.paths(items)
+    temp, stages = r.staging(items,op)
+    absent = {temp,*stages}
+    known = {Path(game['save']), *(p for p,_ in items)}
+    legacy = c.aliases(game,items)
+    for p in known:
+        legacy.add(c.app.restore_marker(p))
+        legacy.update(c.journal([(p,k)]) for k in ('folder','file'))
+        notice, prior = c.paths([(p,'folder')])
+        absent.update([notice,*prior])
+    absent.difference_update([marker,*previous])
+    absent.update(legacy)
+    require(len(previous)==len(record['prior']))
+    pairs = []
+    for p, proof in zip(previous+[marker],record['prior']+[True]):
+        role = 'notice' if p==marker else p.name.rsplit('-',1)[-1]
+        dest = p.with_name(f'.savephoenix-v2-archive-{op}-{role}')
+        pairs.append((p,dest,proof is not None))
+    # Exclude even absent destinations inside another configured path or alias.
+    targets = [c.footprint(dst) for _,dst,_ in pairs]
+    for other in games.values():
+        data, reserved = c.namespace(other,foreign=True)
+        data.append(c.footprint(c.foreign_location(Path(other['save']))))
+        for chain in data+reserved:
+            require(all(t[-1] not in chain and chain[-1] not in t for t in targets))
+    return pairs, absent, legacy
+
+
 def _inspect(db, name):
     path = Path(db.path).absolute()
     db_pin = c.physical_path(path)
@@ -54,33 +84,9 @@ def _inspect(db, name):
         expected.add('previous')
     index = pending.inspect(db,expected=games,expected_owner=owner[2][0] if owner[2] else None)
     require(not index.review and index.reasons[name] == expected)
-    temp, stages = r.staging(items,op)
-    absent = {temp,*stages}
-    known = {Path(game['save']), *(p for p,_ in items)}
-    legacy = c.aliases(game,items)
-    for p in known:
-        legacy.add(c.app.restore_marker(p))
-        legacy.update(c.journal([(p,k)]) for k in ('folder','file'))
-        notice, prior = c.paths([(p,'folder')])
-        absent.update([notice,*prior])
-    absent.difference_update([marker,*previous])
-    absent.update(legacy)
-    require(len(previous)==len(record['prior']))
-    pairs = []
-    for p, proof in zip(previous+[marker],record['prior']+[row[-1]]):
-        role = 'notice' if p==marker else p.name.rsplit('-',1)[-1]
-        dest = p.with_name(f'.savephoenix-v2-archive-{op}-{role}')
-        pairs.append((p,dest,proof is not None))
-        absent.add(dest)
-        if proof is None:
-            absent.add(p)
-    # Exclude even absent destinations inside another configured path or alias.
-    targets = [c.footprint(dst) for _,dst,_ in pairs]
-    for other in games.values():
-        data, reserved = c.namespace(other,foreign=True)
-        data.append(c.footprint(c.foreign_location(Path(other['save']))))
-        for chain in data+reserved:
-            require(all(t[-1] not in chain and chain[-1] not in t for t in targets))
+    pairs, absent, legacy = _layout(games,game,items,op,record)
+    absent.update(dst for _,dst,_ in pairs)
+    absent.update(p for p,_,present in pairs if not present)
     version = record['version']
     require(re.fullmatch(r'PG-\d{8}-\d{6}-[0-9a-f]{10}\.zip',version))
     watched = absent | {marker,*previous,Path(game['cloud'])/version,*(p for p,_ in items)}

@@ -107,3 +107,42 @@ El registro valida antes del bloqueo y conserva la conexión observadora.
 Dentro de BEGIN IMMEDIATE exige la misma revisión de SQLite (data_version)
 y vuelve a comparar perfil, cuenta y evidencia objetivo. Una escritura
 concurrente incluso independiente puede requerir repetir la revisión.
+
+## Segundo módulo experimental · archivado reanudable
+
+`recovery_protocol.archive.plan(db, nombre)` exige recibo abierto y fila committed
+exactos. Devuelve en orden lógico pares de rutas hermanas derivadas del perfil,
+con el aviso al final. Cada par se clasifica como `origin` (por mover),
+`archived` (ya movido) o `absent` (previa originalmente nula). Ignorando las
+ausencias justificadas, solo se acepta un prefijo archivado seguido de orígenes.
+Se verifican identidad, contenido, PG y base. Las activas mantienen su tipo
+y ubicación segura, sin leer su contenido ni atribuirles la versión del PG.
+
+`archive(db, nombre, plan_revisado, confirm=confirmar, guard=comprobar)` exige
+revisión reciente (120 s), decisión explícita True sobre el plan actualizado
+(predeterminar No) y guard True de sesión y juego cerrado. El llamador debe
+serializar las operaciones de la aplicación y mantener estas condiciones.
+Se repite la inspección completa antes y después de cada movimiento. El coste
+puede ser alto. Ningún hash de árbol ni callback necesita un bloqueo SQLite.
+
+- Linux usa flock no bloqueante del aviso, que conserva su inode al renombrar,
+  renameat2 con NOREPLACE y fsync del directorio. Se repite el vaciado de los
+  directorios archivados al reintentar incluso si no quedan movimientos.
+- Windows propone un objeto de exclusión con nombre local a la sesión y a la
+  operación, y MoveFileExW con WRITE_THROUGH sin reemplazo ni copia entre
+  volúmenes. No equivale a fsync de directorio. No se ha probado en Windows
+  físico ni ante pérdida eléctrica. No hay alternativa que sobrescriba.
+- La exclusión cubre escritores cooperantes. Un cambio externo entre la última
+  comprobación y el rename no se puede excluir atómicamente. La verificación
+  posterior puede detectar el cambio cuando ya se movió un objeto.
+
+Cualquier error deja la recuperación pendiente. Tras intentar mover, se informa
+`UnverifiedArchive`. No deshacer, borrar ni repetir automáticamente. Revisar
+ambos lados y ofrecer rescate independiente si no hay prueba inequívoca.
+Incluso con todos los objetos archivados siguen vigentes OPEN y committed.
+El futuro CAS de retiro necesitará otra validación integral y su propio
+consentimiento. Esta etapa no escribe SQLite ni habilita tareas automáticas.
+
+Pruebas reproducibles con `python -B -m unittest test_recovery_archive`.
+Los cortes terminan procesos de prueba antes y después del rename real,
+incluido el intervalo anterior a sincronizar el directorio.
