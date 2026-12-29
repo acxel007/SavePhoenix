@@ -1,0 +1,241 @@
+"""Experimental sequential local backup only. No UI, transfer or monitor callbacks."""
+from contextlib import closing
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+from time import monotonic
+import uuid
+import zipfile
+
+from . import archive, classifier as c, coordination, lineage, metadata, pending, registry as r
+from .classifier import require
+
+PREFIX = 'local-backup/v1/'
+
+
+class ReviewRequired(ValueError):
+    """An incomplete reservation is preserved for separate inspection."""
+
+
+def _raw(conn,key):
+    row = conn.execute('SELECT value FROM meta WHERE key=?',(key,)).fetchone()
+    return row[0] if row else None
+
+
+def _encode(intent):
+    return c.encode([intent,c.digest(intent)])
+
+
+def _binding(db,owner,g):
+    # A direct save file may be atomically replaced after publication.
+    pins = [c.physical_path(p if k=='folder' else p.parent) for p,k in c.roots(g)]
+    pins += [c.physical_path(Path(g['cloud'])),c.physical_path(Path(db.path).absolute())]
+    require(all(pin[-1] for pin in pins))
+    return c.digest([owner,g,pins])
+
+
+def _context(db,name,conn):
+    games,owner = db._restore_context(conn,name)
+    g = games[name]
+    index = pending.inspect(db,expected=games,expected_owner=owner[2][0] if owner[2] else None)
+    require(not index.automation_blocked(name))
+    c.isolated(games,name)
+    c.app.check_overlap(name,g,{k:v for k,v in games.items() if k!=name})
+    _,folder = c.app.paths(g)
+    require(g.get('game_key') and not g.get('pending_backup'))
+    if g.get('account') and owner[2] and owner[2][0]:
+        require(g['account']==owner[2][0])
+    return games,owner,_binding(db,owner,g)
+
+
+def _history(g,exclude=None):
+    folder = Path(g['cloud'])
+    archives = lineage._inventory(folder)
+    archives.pop(exclude,None)
+    nodes,proofs = {},{}
+    for p,stamp in archives.items():
+        require(stamp[1] and stamp[1][-1]==1 and p.is_file())
+        nodes[p.name] = c.app.verified_library_version(g,p,lambda:None)
+        proofs[p.name] = c.state(p,'file')
+        require(r._stamp(p)==stamp)
+    heads,_ = c.app.archive_graph(archives,lambda p:nodes[p.name])
+    current = g.get('id')
+    if not nodes:
+        require(not current and not g.get('base'))
+        return None,c.digest({})
+    require(len(heads)==1 and current in nodes and nodes[current]['files']==g.get('base'))
+    parent = heads[0] if c.app.manual_data(g) else current
+    require(parent==heads[0])
+    return parent,c.digest(proofs)
+
+
+def _write(g,tmp,intent,files,check):
+    index = dict(files=files,parent=intent['parent'],created=intent['created'],
+                 device=g.get('device') or 'PC',layout=c.app.layout(g),game_key=g['game_key'])
+    c.app._validate_index(index)
+    data = c.encode(index).encode()
+    c.app._index_size(len(data))
+    with tmp.open('xb') as stream:
+        with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as z:
+            z.writestr('index.json',data)
+            for key,source in c.app.source_files(c.roots(g)):
+                check()
+                require(key in files and c.physical_path(source)[-1] and source.stat().st_nlink==1)
+                z.write(source,'data/'+key)
+        stream.flush()
+        os.fsync(stream.fileno())
+        require(os.path.samestat(tmp.lstat(),os.fstat(stream.fileno())))
+    archive._sync(tmp.parent)
+
+
+def _verify(g,path,intent):
+    stamp = r._stamp(path)
+    require(stamp[1] and stamp[1][-1]==1 and path.is_file())
+    index = c.app.verified_library_version(g,path,lambda:None)
+    require(index['parent']==intent['parent'] and 'parents' not in index
+            and index['created']==intent['created'] and c.digest(index['files'])==intent['payload'])
+    proof = c.state(path,'file')
+    require(proof and stamp==r._stamp(path))
+    return proof,index['files']
+
+
+def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None):
+    games,owner,binding = context
+    path = Path(db.path).absolute()
+    with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True,timeout=.05)) as conn,conn:
+        conn.execute('PRAGMA synchronous=FULL')
+        conn.execute('BEGIN IMMEDIATE')
+        start = monotonic()
+        metadata._profile_store(conn,db.device)
+        require(observer.execute('PRAGMA data_version').fetchone()==revision)
+
+        def check(mapping,value):
+            require(_raw(conn,key)==value and db._restore_context(conn,name)==(mapping,owner))
+            require(_binding(db,owner,context[0][name])==binding)
+            for p,stamp in stamps.items():
+                require(monotonic()-start<.15 and r._stamp(p)==stamp)
+            require(monotonic()-start<.15)
+
+        check(games,old)
+        if updated is not None:
+            require(new is None)
+            conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
+                         (c.encode(updated),db.device,name))
+            conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,old))
+            games = {**games,name:updated}
+        elif old is None:
+            conn.execute('INSERT INTO meta VALUES (?,?)',(key,new))
+        else:
+            conn.execute('UPDATE meta SET value=? WHERE key=? AND value=?',(new,key,old))
+        require(conn.total_changes==(2 if updated is not None else 1))
+        check(games,new)
+
+
+def backup(db,name,*,expected,guard):
+    """expected is ProfileDB.restore_context(name). Return (version, outcome).
+    A retry with a prepared intent consumes only that intent, never later progress.
+    """
+    prefix = PREFIX+c.digest([db.device,name])
+    with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn:
+        def check():
+            require(guard() is True)
+            lock()
+
+        check()
+        context = _context(db,name,conn)
+        games,owner,binding = context
+        g = games[name]
+        require(expected[0][name]==g and expected[1]==owner)
+        folder = Path(g['cloud'])
+        roots = [c.digest(c.canonical(p)) for p,_ in c.roots(g)]
+        cache = c.digest(c.canonical(folder))
+        # Index reservations independently of their body. A damaged body for
+        # a disjoint game must not prevent a backup here.
+        key = '/'.join([prefix,cache,*roots])
+        for other, in conn.execute("SELECT key FROM meta WHERE key GLOB 'local-backup/v1/*'"):
+            if other!=key:
+                parts = other[len(PREFIX):].split('/')
+                require(len(parts)>=3 and all(re.fullmatch('[0-9a-f]{64}',p) for p in parts))
+                require(not other.startswith(prefix+'/') and
+                        not set([cache,*roots]).intersection(parts[1:]))
+        old = _raw(conn,key)
+        resumed = old is not None
+        if resumed:
+            intent,_ = json.loads(old)
+            if old!=_encode(intent) or intent['phase']!='prepared':
+                raise ReviewRequired('incomplete or invalid local backup')
+            require(set(intent)=={'phase','binding','roots','cache','operation','created',
+                                  'parent','history','payload','proof'})
+            require(intent['binding']==binding and intent['cache']==cache and intent['roots']==roots)
+        else:
+            parent,history = _history(g)
+            for p,k in c.roots(g):
+                c.state(p,k)  # reject redirects, special files and shared file identities
+            files = c.app.local_files(g)
+            require(files)
+            if files==g.get('base'):
+                check()
+                require(_context(db,name,conn)==context and _raw(conn,key) is None)
+                require(_history(g)==(parent,history) and c.app.local_files(g)==files)
+                return g['id'],'unchanged'
+            intent = dict(phase='reserved',binding=binding,roots=roots,cache=cache,
+                          operation=uuid.uuid4().hex,created=datetime.now(timezone.utc).isoformat(),
+                          parent=parent,history=history,payload=c.digest(files))
+        op = intent['operation']
+        require(re.fullmatch('[0-9a-f]{32}',op))
+        created = datetime.fromisoformat(intent['created'])
+        require(created.tzinfo==timezone.utc and created.isoformat()==intent['created'])
+        stamp = created.strftime('%Y%m%d-%H%M%S')
+        target = folder/f'PG-{stamp}-{op[:10]}.zip'
+        tmp = folder/f'.savephoenix-backup-{op}.partial'
+
+        def inspect_pair(location):
+            check()
+            revision = conn.execute('PRAGMA data_version').fetchone()
+            require(_context(db,name,conn)==context and _raw(conn,key)==old)
+            stamps = lineage._inventory(folder)
+            for p in (folder,tmp,target):
+                stamps[p] = r._stamp(p)
+            require(all(bool(stamps[p][1])==(p==location) for p in (tmp,target)))
+            require(_history(g,target)==(intent['parent'],intent['history']))
+            if location:
+                proof,payload = _verify(g,location,intent)
+                if intent['phase']=='prepared':
+                    require(proof==intent['proof'])
+            check()
+            require(_context(db,name,conn)==context and _raw(conn,key)==old)
+            require(conn.execute('PRAGMA data_version').fetchone()==revision)
+            require(all(r._stamp(p)==s for p,s in stamps.items()))
+            return revision,stamps,(proof,payload) if location else None
+
+        def transition(location,new):
+            nonlocal old
+            rev,stamps,pair = inspect_pair(location)
+            if location:
+                new = dict(new,proof=pair[0])
+            value = _encode(new)
+            _cas(db,name,key,old,value,context,conn,rev,stamps)
+            old = value
+            return new
+
+        if not resumed:
+            transition(None,intent)
+            check()
+            require(_context(db,name,conn)==context and _raw(conn,key)==old)
+            _write(g,tmp,intent,files,check)
+            require(c.app.local_files(g)==files)
+            intent = transition(tmp,dict(intent,phase='prepared'))
+        if r._stamp(tmp)[1]:
+            inspect_pair(tmp)
+            archive._move(tmp,target)
+        archive._sync(folder)
+        rev,stamps,(_,base) = inspect_pair(target)
+        updated = dict(g,id=target.name,base=base)
+        updated.pop('manual_restore',None)
+        if 'account' in g or g.get('mirror'):
+            updated['pending_upload'] = True
+        _cas(db,name,key,old,None,context,conn,rev,stamps,updated)
+        return target.name,'reconciled' if resumed else 'created'

@@ -1,0 +1,268 @@
+"""Offline profile fixtures only."""
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+from test_recovery_protocol import Classifier as _Fixture
+from recovery_protocol import local_backup as b
+from perfil_db import ProfileDB
+
+_fixture = _Fixture.fixture
+del _Fixture
+
+
+class LocalBackup(unittest.TestCase):
+    fixture = _fixture
+
+    def setup_store(self,multi=False):
+        self.fixture(multi)
+        self.cache = Path(self.g['cloud'])
+        self.before = {p:p.read_bytes() for p in self.cache.iterdir()}
+        self.old = self.g['id']
+
+    def run_backup(self,name='A',expected=None,guard=lambda:True):
+        return b.backup(self.db,name,expected=expected or self.db.restore_context(name),guard=guard)
+
+    def restart(self):
+        self.db = ProfileDB(self.db.path,self.home/'absent')
+
+    def pending(self):
+        with self.db._connect() as conn:
+            row = conn.execute("SELECT value FROM meta WHERE key GLOB ?",
+                               (b.PREFIX+b.c.digest([self.db.device,'A'])+'/*',)).fetchone()
+            return row and row[0]
+
+    def preserved(self):
+        self.assertEqual(self.before,{p:p.read_bytes() for p in self.before})
+
+    def failed(self):
+        with self.db._connect() as conn:
+            conn.execute("CREATE TRIGGER fail BEFORE UPDATE ON games BEGIN SELECT RAISE(ABORT,'fail'); END")
+        with self.assertRaises(sqlite3.IntegrityError):self.run_backup()
+        with self.db._connect() as conn:conn.execute('DROP TRIGGER fail')
+        self.assertEqual(self.old,self.db.load_games()['A']['id'])
+        self.assertTrue(self.pending())
+        self.preserved()
+        new, = set(self.cache.glob('PG-*.zip'))-self.before.keys()
+        return new
+
+    def test_sql_failure_and_progress(self):
+        for advanced in (False,True):
+            self.setup_store(True)
+            second = self.failed()
+            saved = second.read_bytes()
+            self.restart()
+            if advanced:self.files[1].write_text('level3')
+            self.assertEqual(self.run_backup(),(second.name,'reconciled'))
+            g = self.db.load_games()['A']
+            self.assertEqual(g['base'],b.c.app.info(second)['files'])
+            self.assertEqual(b.c.app.info(second)['parent'],self.old)
+            self.assertIsNone(self.pending())
+            self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),3)
+            third,status = self.run_backup()
+            if advanced:
+                self.assertEqual(self.files[1].read_text(),'level3')
+                self.assertEqual(b.c.app.info(self.cache/third)['parent'],second.name)
+            else:self.assertEqual(status,'unchanged')
+            self.assertEqual(self.run_backup(),(third,'unchanged'))
+            self.assertEqual(b.c.app.graph(self.db.load_games()['A'])[0],[third])
+            self.assertEqual(second.read_bytes(),saved)
+            self.preserved()
+
+    def test_manual_head_and_normal_branch(self):
+        for manual in (True,False):
+            self.setup_store()
+            games = self.db.load_games()
+            games['A'] = dict(self.after)
+            if manual:games['A']['category']='documents'
+            self.db.save_games(games)
+            if manual:
+                version,_ = self.run_backup()
+                self.assertEqual(b.c.app.info(self.cache/version)['parent'],self.old)
+                self.assertNotIn('manual_restore',self.db.load_games()['A'])
+            else:
+                with self.assertRaises(ValueError):self.run_backup()
+                self.assertFalse(self.pending())
+
+    def test_b_independent_and_stale_collection(self):
+        self.setup_store()
+        old = self.db.restore_context('A')
+        games = self.db.load_games()
+        games['B'].update(save=str(self.home/'changed'),game_key='b'*64,mode='manual')
+        for k in ('save','cloud'):Path(games['B'][k]).mkdir()
+        (self.home/'changed'/'slot').write_text('B')
+        self.db.save_games(games)
+        self.run_backup(expected=old)
+        self.assertEqual(self.db.load_games()['B'],games['B'])
+        self.old = self.db.load_games()['A']['id']
+        self.files[0].write_text('another')
+        self.before = {p:p.read_bytes() for p in self.cache.iterdir()}
+        self.failed()
+        evidence = self.pending()
+        self.assertEqual(self.run_backup('B')[1],'created')
+        self.assertEqual(self.pending(),evidence)
+        self.assertEqual(self.run_backup()[1],'reconciled')
+
+    def test_bad_evidence(self):
+        for case in ('owner','missing','changed','replaced','history','route','marker','child'):
+            self.setup_store()
+            new = self.failed()
+            if case=='owner':self.db.remember_account('changed')
+            if case=='missing':new.rename(self.home/'aside')
+            if case=='changed':new.write_bytes(b'wrong')
+            if case=='replaced':
+                temp = self.home/'other'
+                temp.write_bytes(new.read_bytes())
+                temp.replace(new)
+            if case=='history':(self.cache/self.old).write_bytes(b'other')
+            if case=='route':
+                games = self.db.load_games()
+                self.files[0].parent.rename(self.home/'moved')
+                games['A']['save'] = str(self.home/'moved')
+                self.db.save_games(games)
+            if case=='marker':self.marker.write_text('pending')
+            if case=='child':(self.cache/'PG-20260101-010101-0123456789.zip').write_bytes(new.read_bytes())
+            evidence = self.pending()
+            with self.assertRaises((ValueError,OSError,b.zipfile.BadZipFile)):self.run_backup()
+            self.assertEqual(self.pending(),evidence)
+            self.assertEqual(self.db.load_games()['A']['id'],self.old)
+
+    def test_collision_and_guard(self):
+        self.setup_store()
+        with self.assertRaises(ValueError):self.run_backup(guard=lambda:1)
+        self.assertFalse(self.pending())
+        move = b.archive._move
+        def collision(src,dst):
+            dst.write_bytes(b'foreign')
+            move(src,dst)
+        with patch.object(b.archive,'_move',collision),self.assertRaises(FileExistsError):
+            self.run_backup()
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertTrue(self.pending())
+        self.preserved()
+
+    def test_cuts(self):
+        script = """
+import os,sys
+from pathlib import Path
+from perfil_db import ProfileDB
+from recovery_protocol import local_backup as b
+db = ProfileDB(Path(sys.argv[1]),Path(sys.argv[1]).parent/'absent')
+cut = sys.argv[2]
+cas,move,write = b._cas,b.archive._move,b._write
+def stop(at):
+    if cut==at:os._exit(79)
+def intercept(*args):
+    phase = 'commit' if args[4] is None else 'prepare' if args[3] else 'reserve'
+    stop('before-'+phase)
+    cas(*args)
+    stop(phase)
+def publish(*args):
+    move(*args)
+    stop('published')
+def build(*args):
+    write(*args)
+    stop('built')
+b._cas,b.archive._move,b._write = intercept,publish,build
+b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
+"""
+        for cut in ('before-reserve','reserve','built','before-prepare','prepare','published','before-commit','commit'):
+            with self.subTest(cut=cut):
+                self.setup_store()
+                result = subprocess.run([sys.executable,'-B','-c',script,self.db.path,cut],timeout=15)
+                self.assertEqual(result.returncode,79)
+                self.restart()
+                self.preserved()
+                self.assertEqual(self.files[0].read_text(),'unsaved')
+                if cut in ('reserve','built','before-prepare'):
+                    self.assertTrue(self.pending())
+                    with self.assertRaises(ValueError):self.run_backup()
+                    self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),2)
+                else:
+                    expected = {'before-reserve':'created','commit':'unchanged'}.get(cut,'reconciled')
+                    self.assertEqual(self.run_backup()[1],expected)
+                    self.assertEqual(self.run_backup()[1],'unchanged')
+                    self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),3)
+                    self.assertFalse(self.pending())
+
+    def test_no_v2_schema_first_save_and_upload(self):
+        self.setup_store()
+        with self.db._connect() as conn:conn.execute('DROP TABLE recovery_v2')
+        games = self.db.load_games()
+        g = games['B']
+        g.update(mode='manual',game_key='b'*64,account='owner')
+        for key in ('cloud','save'):Path(g[key]).mkdir()
+        (Path(g['save'])/'slot').write_text('first')
+        self.db.save_games(games)
+        version,status = self.run_backup('B')
+        self.assertEqual(status,'created')
+        self.assertIsNone(b.c.app.info(Path(g['cloud'])/version)['parent'])
+        self.assertTrue(self.db.load_games()['B']['pending_upload'])
+        self.assertEqual(self.db.load_games()['A'],games['A'])
+
+    def test_lock_and_dual_entry(self):
+        self.setup_store()
+        expected = self.db.restore_context('A')
+        with self.db._connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            with self.assertRaises(sqlite3.OperationalError):self.run_backup(expected=expected)
+            conn.rollback()
+        self.assertIsNone(self.pending())
+        with b.coordination.exclusive(self.db,b.c.digest(b.PREFIX+b.c.digest([self.db.device,'A']))[:32]):
+            with self.assertRaises(OSError):self.run_backup()
+        self.assertEqual(self.run_backup()[1],'created')
+        with self.assertRaises(ValueError):self.run_backup(expected=expected)
+
+    def test_owner_changes_at_final_cas(self):
+        self.setup_store()
+        original = b._cas
+        def race(*args):
+            if args[4] is None:self.db.remember_account('different')
+            original(*args)
+        with patch.object(b,'_cas',race),self.assertRaises(ValueError):self.run_backup()
+        self.assertTrue(self.pending())
+        self.assertEqual(self.db.load_games()['A']['id'],self.old)
+        self.db.remember_account('owner')
+        self.assertEqual(self.run_backup()[1],'reconciled')
+        self.preserved()
+
+    def test_marker_and_automation_veto(self):
+        self.setup_store()
+        self.marker.write_text('pending')
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertIsNone(self.pending())
+        self.preserved()
+        import test_recovery_lineage as f
+        f.Lineage.setup_history(self)
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertIsNone(self.pending())
+
+    def test_rollback_side_effect_on_b(self):
+        self.setup_store()
+        before = self.db.load_games()
+        with self.db._connect() as conn:
+            conn.execute("CREATE TRIGGER steal AFTER UPDATE ON games WHEN NEW.name='A' "
+                         "BEGIN DELETE FROM games WHERE name='B'; END")
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertEqual(self.db.load_games(),before)
+        self.assertTrue(self.pending())
+        with self.db._connect() as conn:conn.execute('DROP TRIGGER steal')
+        self.assertEqual(self.run_backup()[1],'reconciled')
+        self.assertEqual(self.db.load_games()['B'],before['B'])
+
+    def test_reserved_incomplete_and_tamper(self):
+        self.setup_store()
+        with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+            self.run_backup()
+        with self.assertRaises(b.ReviewRequired):self.run_backup()
+        self.preserved()
+        self.setup_store()
+        self.failed()
+        with self.db._connect() as conn:
+            conn.execute("UPDATE meta SET value=substr(value,1,10) WHERE key GLOB 'local-backup/v1/*'")
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertEqual(self.db.load_games()['A']['id'],self.old)
+        self.preserved()
