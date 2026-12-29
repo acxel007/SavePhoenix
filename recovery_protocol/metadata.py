@@ -93,7 +93,13 @@ def _snapshot(conn, device):
                     binding = (device,name,owner,roots)
                     game = json.loads(text, object_pairs_hook=c.app._unique_fields)
                     require(game.get('account') == account)
-                    require(c.keys(binding,c.roots(game)) == (profile,slots))
+                    items = c.roots(game)
+                    require(c.keys(binding,items) == (profile,slots))
+                    # _evidence binds each destination to its source and op.
+                    # Compare in logical slot order, not sorted key order.
+                    marker, previous = c.paths(items)
+                    require([obj[0] for obj in evidence['objects']] ==
+                            [p.name for p in previous + [marker]])
                     require(evidence['owner']==c.digest([binding,game]))
                     opened.append((profile,slots,op,'archive-open'))
         return schema, rows + opened, keys, owner, games, bindings
@@ -135,5 +141,9 @@ def _evidence(evidence, raw, profile, slots, op):
         suffix = 'notice' if notice else source.rsplit('-',1)[1]
         require(dest==f'.savephoenix-v2-archive-{op}-{suffix}')
         _pin(pin, notice or prior[i] is not None)
+    # Retired receipts can outlive their profile. The notice must still
+    # refer to one of the distinct original slots, even for a null prior.
+    keys = {obj[0].rsplit('-',1)[1] for obj in objects[:-1]}
+    require(len(keys)==len(prior) and objects[-1][0].rsplit('-',1)[1] in keys)
     require(row[-1]==c.digest([*row[:-1],objects[-1][2]]))
     return row

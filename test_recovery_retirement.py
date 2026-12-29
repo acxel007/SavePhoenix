@@ -306,3 +306,37 @@ class Retirement(unittest.TestCase):
         before = self.db.path.read_bytes(),self.disk()
         with self.assertRaises(ValueError):r.commit(self.db,*args)
         self.assertEqual(before,(self.db.path.read_bytes(),self.disk()))
+
+    def test_resealed_object_names_veto_before_insert(self):
+        for case in ('foreign','duplicate','reverse','single','notice','retired-duplicate'):
+            with self.subTest(case=case):
+                self.ready(case!='single')
+                self.begin()
+                if case=='retired-duplicate':
+                    self.retire_fixture()
+                args = self.stage_other('f'*32)
+                values = list(self.receipts()[0][:-1])
+                evidence = json.loads(values[-1])
+                objects = evidence['objects']
+                if case.endswith('duplicate'):
+                    objects[0][:2] = objects[1][:2]
+                elif case=='reverse':
+                    objects[0],objects[1] = objects[1],objects[0]
+                elif case=='notice':
+                    # Another real slot, but not the canonical notice root.
+                    other = next(p for p in self.old if p.name[-64:]!=self.marker.name[-64:])
+                    objects[-1][0] = '.savephoenix-v2-notice-'+other.name[-64:]
+                else:
+                    objects[0][:2] = ['.savephoenix-v2-previous-'+'f'*64,
+                                      f'.savephoenix-v2-archive-{self.op}-'+'f'*64]
+                values[-1] = c.encode(evidence)
+                with self.db._connect() as conn:
+                    conn.execute('UPDATE retirement_v2 SET evidence=?,seal=?',
+                                 (values[-1],c.digest(values)))
+                    conn.execute("""CREATE TRIGGER no_insert BEFORE INSERT ON recovery_v2
+                        BEGIN SELECT RAISE(ABORT,'insert attempted'); END""")
+                before = self.db.path.read_bytes(),self.disk()
+                result = pending.inspect(self.db)
+                with self.assertRaises(ValueError):r.prepare(self.db,*args)
+                self.assertTrue(result.review)
+                self.assertEqual(before,(self.db.path.read_bytes(),self.disk()))
