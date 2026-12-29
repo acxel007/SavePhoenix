@@ -8,7 +8,7 @@ import sqlite3
 from . import classifier as c
 from .classifier import require
 from ubicaciones import fingerprints, physical_path, roots
-from .metadata import _profile_store, _PROFILE_TABLES, RECEIPTS, receipt_schema, _snapshot, _rows
+from .metadata import _profile_store, _PROFILE_TABLES, RECEIPTS, receipt_schema, _snapshot, _rows, _receipt, _history
 
 
 @contextmanager
@@ -49,8 +49,14 @@ def staging(items, operation):
 
 
 def retired_stages(items, operations):
-    for operation in operations:
-        temp, stages = staging(items, operation)
+    marker, previous = c.paths(items)
+    # A previous name encodes the canonical root digest, independent of labels.
+    # Receipt strings only select a known root, never supply a path.
+    by_name = {p.name:item for p,item in zip(previous,items)}
+    require(len(by_name)==len(items))
+    for operation, order, notice, _ in operations:
+        require(notice==marker.name and len(order)==len(items) and set(order)==by_name.keys())
+        temp, stages = staging([by_name[key] for key in order], operation)
         yield temp
         yield from stages
 
@@ -71,8 +77,9 @@ def _retired(db, slots):
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.05)) as conn:
         if not receipt_schema(conn):
             return frozenset()
-        rows = _rows(conn, "SELECT operation FROM retirement_v2 WHERE phase='retired' AND slots=?", (slots,))
-        return frozenset(op for op, in rows)
+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 2**22)
+        rows = _rows(conn, "SELECT * FROM retirement_v2 WHERE phase='retired' AND slots=?", (slots,))
+        return frozenset(_history(row[0], _receipt(*row)[0], row[-1]) for row in rows)
 
 
 def _stamp(path):
@@ -91,7 +98,7 @@ def _inspect(db, name, operation, version, *, installed):
     slots = c.keys(owner,items)[1]
     retired = _retired(db, slots)
     historical = tuple(retired_stages(items, retired))
-    require(operation not in retired and retired_stages_clear(historical))
+    require(all(entry[0]!=operation for entry in retired) and retired_stages_clear(historical))
     marker, previous = c.paths(items)
     temp, stages = staging(items, operation)
     if installed:
@@ -235,7 +242,7 @@ def _validated_write(db, slots, retired):
         observer.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 2**22)
         revision = observer.execute('PRAGMA data_version').fetchone()
         history = _snapshot(observer, device)[-1]
-        require(frozenset(op for key,op in history if key==slots)==retired)
+        require(frozenset(entry for key,entry in history if key==slots)==retired)
         with _write(db) as conn:
             require(db.device==device and observer.execute('PRAGMA data_version').fetchone()==revision)
             yield conn

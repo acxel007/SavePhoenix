@@ -203,3 +203,13 @@ y la ausencia de los nombres precalculados antes y después de escribir.
 La reaparición detectada revierte la escritura SQL y conserva el temporal
 para revisión. Otro conjunto independiente sigue disponible si las pruebas
 durables son coherentes. Sigue siendo necesaria la exclusión cooperante.
+
+El índice numérico de cada temporal corresponde al orden original del recibo.
+Para el mismo conjunto canónico, la revisión valida el sello y la estructura
+del recibo y enlaza cada nombre de previa a una única raíz vigente mediante
+su clave canónica. Reconstruye así el orden histórico aunque hayan cambiado
+las etiquetas o el nombre del perfil. El aviso sigue la raíz canónica.
+Una clave sin correspondencia exige revisión del conjunto afectado.
+No se interpreta una ruta del recibo ni se prueban combinaciones de índices.
+El CAS compara también el orden y el sello revisados. Esto no autentica una
+reescritura coordinada de toda la evidencia en una base no confiable.

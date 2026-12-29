@@ -112,9 +112,14 @@ def _map(device, games, rows, keys, retired, prior=()):
             flags[key].add(phase)
     # Never require a historical profile or its archives. Only check working
     # names on the same known slots, including a legitimate profile rename.
-    for slots, op in retired:
+    for slots, entry in retired:
         for name in by_slots.get(slots, ()):
-            if not retired_stages_clear(retired_stages(c.roots(games[name]), (op,))):
+            try:
+                paths = tuple(retired_stages(c.roots(games[name]), (entry,)))
+            except ValueError:
+                flags[name].add('retired-layout')
+                continue
+            if not retired_stages_clear(paths):
                 flags[name].add('retired-stage')
     for (key,) in keys:
         if len(legacy[key]) != 1:

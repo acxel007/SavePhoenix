@@ -300,3 +300,116 @@ class Closure(unittest.TestCase):
         result = pending.inspect(self.db)
         self.assertEqual(result.reasons['B'],{'prepared'})
         self.assertEqual(result.reasons['A'],{'retired-stage'})
+
+    def reordered(self):
+        import json
+        import shutil
+        self.fixture(False)
+        alt = self.home/'alt'
+        alt.mkdir()
+        extra = alt/'extra'
+        extra.write_text('slot two')
+        g = self.g
+        g['locations'] = [dict(path=g['save'],kind='folder',label='z'),
+                          dict(path=str(extra),kind='file',label='a')]
+
+        def stage(name,op):
+            c.app.backup(g)
+            self.db.save_games({name:g,'B':self.db.load_games()['B']})
+            items = c.roots(g)
+            notice, paths = r.staging(items,op)
+            for (src,kind),dst in zip(items,paths):
+                (shutil.copytree if kind=='folder' else shutil.copyfile)(src,dst)
+            return (self.db,name,op,g['id'])
+
+        def prepare_args(args):
+            raw = r.proposal(*args)
+            notice = r.staging(c.roots(g),args[2])[0]
+            notice.write_bytes(c.notice(args[2],json.loads(raw)))
+            return (*args,raw,c.physical_path(notice))
+
+        op = '2'*32
+        args = prepare_args(stage('A',op))
+        items = c.roots(g)
+        temp,old = r.staging(items,op)
+        self.assertEqual(old[0].parent,alt)
+        self.assertEqual(old[1].parent,self.home)
+        r.prepare(*args)
+        self.publish_stages(items,op)
+        r.commit(*args)
+        t.install_schema(self.db)
+        self.plan = t.plan(self.db,'A')
+        self.begin()
+        self.archived = self.run_plan(a.plan(self.db,'A'))
+        self.finish()
+        g.update(self.db.load_games()['A'])
+        first,second = g['locations']
+        first['label'],second['label'] = 'a','z'
+        self.assertEqual(c.roots(g),items[::-1])
+        self.assertFalse(pending.inspect(self.db,proposed={'renamed':g,'B':self.db.load_games()['B']}).rejected)
+        new = stage('renamed','f'*32)
+        return old, new, prepare_args
+
+    def publish_stages(self,items,op):
+        marker,previous = c.paths(items)
+        notice,stages = r.staging(items,op)
+        notice.rename(marker)
+        for (active,_),stage,prior in zip(items,stages,previous):
+            active.rename(prior)
+            stage.rename(active)
+
+    def test_original_indices_survive_label_and_profile_rename(self):
+        old,new,prepare_args = self.reordered()
+        args = prepare_args(new)
+        for phase in ('proposal','prepare','commit'):
+            if phase=='commit':
+                r.prepare(*args)
+                self.publish_stages(c.roots(self.g),new[2])
+            for path in old:
+                with self.subTest(phase=phase,path=path):
+                    path.mkdir()
+                    try:
+                        before = self.db.path.read_bytes(),self.disk()
+                        result = pending.inspect(self.db)
+                        self.assertIn('retired-stage',result.reasons['renamed'])
+                        self.assertFalse(result.blocked('B'))
+                        with patch.object(c,'state',side_effect=AssertionError), self.assertRaises(ValueError):
+                            getattr(r,phase)(*(new if phase=='proposal' else args))
+                        self.assertEqual(before,(self.db.path.read_bytes(),self.disk()))
+                    finally:
+                        path.rmdir()
+        r.commit(*args)
+        self.assertEqual(c.classify(self.db,'renamed'),c.COMMITTED)
+
+    def test_original_indices_at_write_and_independent_b(self):
+        old,new,prepare_args = self.reordered()
+        args = prepare_args(new)
+        original = r._write
+        @contextmanager
+        def race(db):
+            old[0].touch()
+            with original(db) as conn:yield conn
+        before = self.db.path.read_bytes()
+        with patch.object(r,'_write',race),self.assertRaises(ValueError):r.prepare(*args)
+        self.assertEqual(before,self.db.path.read_bytes())
+        r.prepare(self.db,*receipt_fixtures.Retirement.stage_other(self,'e'*32))
+        self.assertEqual(pending.inspect(self.db).reasons['B'],{'prepared'})
+
+    def test_unmatched_retired_key_veto_scoped_to_slots(self):
+        import json
+        old,new,_ = self.reordered()
+        with self.db._connect() as conn:
+            values = list(conn.execute('SELECT * FROM retirement_v2').fetchone()[:-1])
+            evidence = json.loads(values[-1])
+            objects = evidence['objects']
+            # Keep the canonical notice key in the set to preserve structural validity.
+            other = next(obj for obj in objects[:-1] if obj[0][-64:]!=objects[-1][0][-64:])
+            other[:2] = [part[:-64]+'b'*64 for part in other[:2]]
+            values[-1] = c.encode(evidence)
+            conn.execute('UPDATE retirement_v2 SET evidence=?,seal=?',(values[-1],c.digest(values)))
+        result = pending.inspect(self.db)
+        self.assertIn('retired-layout',result.reasons['renamed'])
+        self.assertFalse(result.blocked('B'))
+        with patch.object(c,'source',side_effect=AssertionError),self.assertRaises(ValueError):
+            r.proposal(*new)
+        r.prepare(self.db,*receipt_fixtures.Retirement.stage_other(self,'e'*32))

@@ -77,14 +77,11 @@ def _snapshot(conn, device):
             profiles = {c.digest([device,name]):(name,account,text) for name,account,text in games}
             folders = {account:(folder,title) for account,folder,title in bindings}
             for op, profile, slots, phase, raw, seal in receipts:
-                require(phase in ('open','retired') and re.fullmatch('[0-9a-f]{32}',op))
-                require(len(raw) <= 131072 and seal == c.digest([op,profile,slots,phase,raw]))
-                evidence = json.loads(raw)
-                row = _evidence(evidence, raw, profile, slots, op)
+                evidence, row = _receipt(op,profile,slots,phase,raw,seal)
                 actual = conn.execute('SELECT * FROM recovery_v2 WHERE operation=?',(op,)).fetchone()
                 if phase == 'retired':
                     require(actual is None)
-                    retired.append((slots,op))
+                    retired.append((slots, _history(op,evidence,seal)))
                 else:
                     require(actual == tuple(row))
                     require(profile in profiles)
@@ -106,6 +103,19 @@ def _snapshot(conn, device):
         return schema, rows + opened, keys, owner, games, bindings, retired
     finally:
         conn.rollback()
+
+
+def _receipt(op,profile,slots,phase,raw,seal):
+    require(phase in ('open','retired') and re.fullmatch('[0-9a-f]{32}',op))
+    require(len(raw) <= 131072 and seal == c.digest([op,profile,slots,phase,raw]))
+    evidence = json.loads(raw)
+    return evidence, _evidence(evidence,raw,profile,slots,op)
+
+
+def _history(op,evidence,seal):
+    # Preserve the original sequence and seal across review and CAS.
+    *previous, notice = evidence['objects']
+    return op, tuple(obj[0] for obj in previous), notice[0], seal
 
 
 def _pin(chain, present=True):
