@@ -1,0 +1,132 @@
+"""Real temporary files and independent SQLite connections. No GUI or network."""
+from copy import deepcopy
+from pathlib import Path
+import sqlite3
+import time
+import unittest
+
+from perfil_db import ProfileDB
+from recovery_protocol.session import Session
+import test_partial_backup as fixtures
+
+
+class ProfileWrites(unittest.TestCase):
+    fixture = fixtures.PartialBackup.fixture
+    setup_store = fixtures.PartialBackup.setup_store
+    other = fixtures.PartialBackup.other
+    run_backup = fixtures.PartialBackup.run_backup
+    pending = fixtures.PartialBackup.pending
+    crash_backup = fixtures.PartialBackup.crash_backup
+    reserve = fixtures.PartialBackup.reserve
+    partial = fixtures.PartialBackup.partial
+    retain = fixtures.PartialBackup.retain
+
+    def setup_pair(self):
+        self.setup_store()
+        self.other()
+        self.peer = ProfileDB(self.db.path,self.home/'absent')
+        self.session = Session(self.db)
+
+    def test_local_and_stale_edits(self):
+        self.setup_pair()
+        other = Session(self.peer)
+        before = self.session.before
+        ticket = self.session.ticket('A')
+        new_b = dict(before['B'],device='changed')
+        other.commit('B',new_b,kind='edit')
+        self.session.commit('A',dict(before['A'],device='A'),kind='edit')
+        self.assertEqual(self.db.load_games()['B'],new_b)
+        self.assertEqual(list(self.db.load_games()),['A','B'])
+        with self.assertRaises(ValueError):self.session.check_ticket('A',ticket)
+        with self.assertRaises(ValueError):self.session.commit('B',before['B'])
+        self.assertEqual(self.peer.load_games()['B'],new_b)
+
+    def test_a_deleted_never_recreated(self):
+        self.setup_pair()
+        self.peer.save_games({'B':self.session.before['B']})
+        with self.assertRaises(ValueError):self.session.commit('A',self.g)
+        self.assertEqual(list(self.db.load_games()),['B'])
+
+    def test_observation_blocked_then_durable(self):
+        self.setup_pair()
+        games = self.peer.load_games()
+        games['A']['observe'] = True
+        self.peer.save_games(games)
+        s = Session(self.db)
+        s.waiting.add('A')
+        with self.peer._connect() as conn:
+            conn.execute('BEGIN EXCLUSIVE')
+            start = time.monotonic()
+            with self.assertRaises(sqlite3.OperationalError):s.commit('A',games['A'],kind='observe')
+            self.assertLess(time.monotonic()-start,.4)
+        self.assertEqual(self.db.load_games(),games)
+        self.assertFalse(Session(self.peer).waiting)
+        with self.assertRaises(ValueError):s.change_owner(None)
+        with self.assertRaises(ValueError):s.guard('A')
+        with self.assertRaises(ValueError):s.commit('A',dict(games['A'],save='gone'),kind='edit')
+        s.commit('B',dict(games['B'],device='independent'))
+        s.commit('A',games['A'],kind='observe')
+        self.assertFalse(s.waiting)
+        for kind in ('edit','update'):
+            with self.assertRaises(ValueError):s.commit('A',games['A'],kind=kind)
+        self.assertTrue(Session(self.peer).before['A']['pending_backup'])
+
+    def test_block_stale_owner_and_route(self):
+        for change in ('account','path','replace'):
+            self.setup_pair()
+            games = self.db.load_games()
+            if change=='account':self.peer.remember_account('different')
+            elif change=='path':
+                self.peer.save_games(dict(games,A=dict(games['A'],save=str(self.home/'new'))))
+            else:
+                save=Path(self.g['save'])
+                save.rename(self.home/'displaced')
+                save.mkdir()
+            expected = self.peer.load_games()
+            with self.assertRaises(ValueError):self.session.commit('A',dict(self.g,device='x'))
+            self.assertEqual(self.db.load_games(),expected)
+
+    def test_reservation_scope_and_add(self):
+        for phase in ('reserve','prepare'):
+            self.setup_pair()
+            self.crash_backup(phase)
+            raw = self.pending()
+            s = self.session
+            with self.assertRaises(ValueError):s.guard('A')
+            with self.assertRaises(ValueError):s.commit('A',dict(self.g,device='x'))
+            with self.assertRaises(ValueError):s.change_owner(None)
+            with self.assertRaises(ValueError):s.commit('new',self.g,kind='add')
+            s.commit('B',dict(s.before['B'],device='B'))
+            self.assertEqual(self.pending(),raw)
+            self.assertEqual(self.db.load_games()['B']['device'],'B')
+
+    def test_legacy_marker_and_retained(self):
+        self.setup_pair()
+        self.marker.write_bytes(b'incomplete')
+        with self.assertRaises(ValueError):self.session.commit('A',dict(self.g,device='x'))
+        self.session.commit('B',dict(self.session.before['B'],device='independent'))
+        self.retain(self.partial())
+        s = Session(self.db)
+        with self.assertRaises(ValueError):s.guard('A')
+        with self.assertRaises(ValueError):s.change_owner('B')
+        self.assertEqual(self.tmp.read_bytes(),b'PK\x03partial')
+
+    def test_receipt_and_session_change_invalidate_callbacks(self):
+        self.setup_pair()
+        s = self.session
+        ticket = s.ticket('A')
+        s.change_owner('next')
+        s.change_owner('owner')
+        with self.assertRaises(ValueError):s.check_ticket('A',ticket)
+        saved = deepcopy(s.before)
+        self.peer.save_games(dict(saved,A=dict(saved['A'],device='different')))
+        with self.assertRaises(PermissionError):s.accepted('A',saved['A'],saved['A'])
+        with self.assertRaises(ValueError):s.guard('A')
+        self.assertEqual(self.peer.load_games()['A']['device'],'different')
+
+    def test_trigger_rolls_back_both_rows(self):
+        self.setup_pair()
+        with self.peer._connect() as conn:
+            conn.execute("CREATE TRIGGER changed AFTER UPDATE ON games BEGIN DELETE FROM games WHERE name='B'; END")
+        with self.assertRaises(ValueError):self.session.commit('A',dict(self.g,device='changed'))
+        self.assertEqual(self.db.load_games(),self.session.before)
