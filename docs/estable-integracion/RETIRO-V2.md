@@ -57,3 +57,39 @@ en uno y varios volúmenes. Reabrir, repetir y comparar bytes, IDs, avisos y
 perfil B independiente. Inyectar fallo SQL, desconexión, alias, destino ocupado,
 cambio de cuenta y progreso posterior. Nunca anunciar éxito parcial, reabrir
 una operación retirada ni reactivar tareas por el mero retiro.
+
+## Primer módulo experimental · solo apertura
+
+`recovery_protocol.retirement.install_schema(db)` requiere ProfileDB confiable,
+inicializado para el dispositivo, y el registro V2 ya instalado. Solo crea
+`retirement_v2`. No reconstruir la base ni inferir autenticidad por el esquema.
+El llamador mantiene fijada la base y serializa las operaciones del perfil.
+
+1. `reviewed = plan(db, name)` es de lectura. Mostrar cada entrada de
+   `reviewed.objects` (origen, destino, presencia), incluidas las ausencias.
+   La previa nula reserva ambos nombres libres. El aviso figura al final.
+2. `begin(db, name, reviewed, confirm=confirm, guard=guard)` exige un plan de
+   hasta 120 segundos. Solo la decisión explícita `confirm(reviewed) is True`
+   autoriza solicitar la apertura. La interfaz futura deberá ofrecer No por
+   defecto. El guard de lectura devuelve True solo con juego cerrado y sesión
+   vigente. Se consulta antes, tras consentimiento y antes de repetir la prueba
+   íntegra. El consentimiento vence a los 120 segundos. No reutilizar callbacks
+   para dar consentimiento automático en reintentos.
+3. El retorno es el ID del recibo abierto. No hay movimiento, cierre ni permiso
+   de reanudación. Ante error volver a inspeccionar. No sustituir recibos.
+   Un recibo abierto sin fila coincidente obliga a revisión global. El estado
+   retired solo existe en el contrato y en pruebas sintéticas. Impide reutilizar
+   la operación sin exigir acceso perpetuo a los archivos históricos.
+
+Se guarda la fila committed íntegra, su sello, huellas de contexto, identificadores
+físicos y nombres hermanos derivados. La lectura de árboles y ZIP ocurre fuera
+del bloqueo de escritura. Se compara la revisión SQLite desde la misma conexión
+observadora y se vuelven a comprobar fila, perfil, avisos, identidad y metadatos
+en la transacción corta. Un cambio interno posterior al último hash que no
+altere metadatos de raíz puede escapar al sondeo. No usar esta prueba como
+permiso futuro para mover. Volver a verificar cada objeto antes de archivarlo.
+
+El índice limita también los recibos a 512 entradas y al presupuesto agregado
+de lectura de PENDIENTES-V2. Antes de activar el retiro habrá que dimensionar
+o paginar el histórico sin perder el veto por operación. Nunca purgar para
+eludir esos límites. Las pruebas usan archivos y SQLite temporales.

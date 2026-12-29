@@ -8,7 +8,7 @@ import re
 import sqlite3
 
 from . import classifier as c
-from .registry import _profile_store
+from .registry import _profile_store, receipt_schema
 
 
 @dataclass(frozen=True)
@@ -40,14 +40,38 @@ def _snapshot(conn, device):
         schema = conn.execute("SELECT type,sql FROM sqlite_master WHERE name='recovery_v2' COLLATE NOCASE").fetchall()
         c.require(not schema or schema == [('table', c.SCHEMA)])
         tables = _rows(conn, "SELECT name FROM sqlite_master WHERE type IN ('table','view')")
-        allowed = {'meta','settings','games','drive_roots','recovery_v2'}
+        allowed = {'meta','settings','games','drive_roots','recovery_v2','retirement_v2'}
         c.require(all(name in allowed or name.startswith('sqlite_') for name, in tables))
         rows = _rows(conn, 'SELECT profile,slots,operation,phase FROM recovery_v2') if schema else []
         keys = _rows(conn, "SELECT key FROM meta WHERE key GLOB 'restore-marker/*'")
         owner = conn.execute('SELECT last_account FROM settings WHERE device_id=?',(device,)).fetchone()
         games = _rows(conn, 'SELECT name,account_id,profile FROM games WHERE device_id=? ORDER BY position',(device,))
         bindings = _rows(conn, 'SELECT account_id,folder_id,name FROM drive_roots ORDER BY account_id')
-        return schema, rows, keys, owner, games, bindings
+        opened = []
+        if receipt_schema(conn):
+            c.require(schema)
+            receipts = _rows(conn, 'SELECT * FROM retirement_v2 ORDER BY operation')
+            profiles = {c.digest([device,name]):(name,account,text) for name,account,text in games}
+            folders = {account:(folder,title) for account,folder,title in bindings}
+            for op, profile, slots, phase, raw, seal in receipts:
+                c.require(phase in ('open','retired') and re.fullmatch('[0-9a-f]{32}',op))
+                c.require(len(raw) <= 131072 and seal == c.digest([op,profile,slots,phase,raw]))
+                evidence = json.loads(raw)
+                c.require(c.encode(evidence) == raw and evidence['format'] == 'retirement-v2')
+                row = evidence['row']
+                c.require(row[:4] == [profile,slots,op,'committed'] and len(row)==6)
+                actual = conn.execute('SELECT * FROM recovery_v2 WHERE operation=?',(op,)).fetchone()
+                if phase == 'retired':
+                    c.require(actual is None)
+                else:
+                    c.require(actual == tuple(row))
+                    name, account, text = profiles[profile]
+                    accounts = sorted({account,owner[0] if owner else None}-{None})
+                    roots = [(a,folders.get(a)) for a in accounts]
+                    binding = (device,name,owner,roots)
+                    c.require(evidence['owner']==c.digest([binding,json.loads(text)]))
+                    opened.append((profile,slots,op,'archive-open'))
+        return schema, rows + opened, keys, owner, games, bindings
     finally:
         conn.rollback()
 
@@ -130,7 +154,7 @@ def _map(device, games, rows, keys, prior=()):
 
     orphan = False
     for profile, slots, op, phase in rows:
-        c.require(phase in ('prepared','committed') and re.fullmatch('[0-9a-f]{32}',op))
+        c.require(phase in ('prepared','committed','archive-open') and re.fullmatch('[0-9a-f]{32}',op))
         name = by_profile.get(profile)
         if name is None or by_slots[slots] != {name}:
             orphan = True

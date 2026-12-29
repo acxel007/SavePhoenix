@@ -177,6 +177,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
     with _write(db) as conn:
         def check(expected, evidence, profile_text):
             require(physical_path(Path(db.path).absolute()) == db_pin)
+            _unused(conn, operation, profile, slots)
             actual, actual_owner = db._restore_context(conn, name)
             require(actual_owner == owner and actual == expected)
             require(c.encode(actual[name]) == profile_text)
@@ -200,3 +201,28 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
         require(result.rowcount == 1)
         check({**games, name:target} if installed else games, [new],
               updated if installed else expected_profile)
+
+
+# Optional extension. The registry only consults it, never retires operations.
+RECEIPTS = """CREATE TABLE retirement_v2(
+    operation TEXT PRIMARY KEY NOT NULL, profile TEXT NOT NULL, slots TEXT NOT NULL,
+    phase TEXT NOT NULL CHECK(phase IN ('open','retired')),
+    evidence TEXT NOT NULL, seal TEXT NOT NULL)"""
+
+
+def receipt_schema(conn):
+    found = conn.execute("SELECT type,sql FROM sqlite_master WHERE name='retirement_v2' COLLATE NOCASE").fetchall()
+    require(not found or found == [('table', RECEIPTS)])
+    return bool(found)
+
+
+def _unused(conn, operation, profile, slots):
+    if receipt_schema(conn):
+        require(not conn.execute("""SELECT 1 FROM retirement_v2 AS t
+            LEFT JOIN recovery_v2 AS v ON v.operation=t.operation
+            WHERE (t.phase='retired' AND v.operation IS NOT NULL)
+               OR (t.phase='open' AND (v.phase IS NOT 'committed'
+                   OR v.profile!=t.profile OR v.slots!=t.slots)) LIMIT 1""").fetchone())
+        require(not conn.execute("""SELECT 1 FROM retirement_v2
+            WHERE operation=? OR (phase!='retired' AND (profile=? OR slots=?))""",
+            (operation,profile,slots)).fetchone())
