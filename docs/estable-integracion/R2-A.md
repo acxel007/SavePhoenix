@@ -100,3 +100,32 @@ seguir siendo identificable. No se admite reubicarla por esta vía. Se confía
 en la base local y en escritores cooperantes. Un sello no demuestra ausencia
 de falsificación coordinada. El recibo no certifica el padre de una futura copia
 ni levanta vetos. Toda copia nueva empieza con una revisión completa.
+
+## R2-C experimental · Conservar un residuo sin abrirlo
+
+Solo para una reserva RESERVED con el temporal exacto presente y el PG final
+ausente. `empty_backup.review_partial(db, nombre)` ofrece una vista distinta
+de la de cancelación vacía. El coordinador deberá presentar ruta y advertencia
+«Residuo no verificado. No es un respaldo.» y pedir confirmación expresa.
+`empty_backup.retain(db, vista, guard=..., confirm=...)` comparte la exclusión,
+la revisión nueva y el CAS de R2-B. La operación no acepta PREPARED, siquiera
+si el archivo parece incompleto. No interpreta el objeto ni certifica su origen.
+La reserva se retira junto con la inserción de un recibo de formato
+`retained-partial-v1` en el mismo espacio de claves por operación de R2-B.
+Ante respuesta incierta se puede consultar `recorded` con la vista original.
+
+El temporal queda en su sitio. Se exige identidad física, archivo regular,
+un solo enlace, modo, tamaño y tiempos de modificación y cambio estables.
+La prueba compara metadatos sin leer los bytes. Si el objeto desaparece,
+incluso por decisión del usuario, se exige revisión. No se recomienda borrarlo
+ni se autoriza sustituirlo. Una reaparición con identidad o metadatos distintos
+tampoco resuelve el bloqueo. El ID y el nombre del PG final quedan reservados.
+
+R2-A comprueba los recibos antes de una copia nueva y excluye identidades
+retenidas de las fuentes y del inventario PG, también en otro perfil. No se
+incorpora material a Drive o exportaciones. Esos flujos siguen sin integrar y
+deberán respetar la misma exclusión antes de activarse. No hay detección de
+copias externas con otra identidad, alteraciones que dejen idéntica evidencia
+observable ni garantías frente a escritores que no respeten la exclusión.
+La semántica de tiempos e identidad depende del sistema de archivos. Falta
+validación física en Windows.

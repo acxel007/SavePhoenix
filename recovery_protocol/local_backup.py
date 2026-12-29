@@ -106,11 +106,24 @@ def _reserved(intent):
     require(all(re.fullmatch('[0-9a-f]{64}',v) for v in hashes))
 
 
-def _terminal(intent):
-    return EMPTY+intent['operation'],_encode(dict(format='empty-backup-v1',reservation=intent))
+def _residue(stamp):
+    pin,attrs = stamp
+    require(attrs and stat.S_ISREG(attrs[0]) and attrs[-1]==1)
+    return (c.digest(pin[-1]),*attrs)
 
 
-def _terminal_stamps(conn,owner,g,candidate=None):
+def _terminal(intent,residue=None):
+    body = dict(format='empty-backup-v1',reservation=intent)
+    if residue is not None:
+        identity,mode,size,mtime,ctime,links = residue
+        require(re.fullmatch('[0-9a-f]{64}',identity) and
+                all(type(x) is int for x in residue[1:]) and
+                stat.S_ISREG(mode) and size>=0 and links==1)
+        body.update(format='retained-partial-v1',residue=residue)
+    return EMPTY+intent['operation'],_encode(body)
+
+
+def _terminal_stamps(conn,owner,g,candidate=None,*,excluded=None):
     folder = Path(g['cloud'])
     current = _configured(g)
     profile = c.digest(owner[:2])
@@ -120,7 +133,13 @@ def _terminal_stamps(conn,owner,g,candidate=None):
             body,_ = json.loads(raw)
             intent = body['reservation']
             _reserved(intent)
-            require((key,raw)==_terminal(intent))
+            residue = body.get('residue')
+            require((key,raw)==_terminal(intent,residue))
+            if residue is not None:
+                require(all(residue[0] not in physical for _,physical in current))
+                if excluded is not None:
+                    require(residue[0] not in excluded)
+                    excluded.add(residue[0])
             paths = _paths(folder,intent)
         except (ValueError,TypeError,KeyError,IndexError) as exc:
             raise ReviewRequired('unverified empty backup receipt') from exc
@@ -134,7 +153,10 @@ def _terminal_stamps(conn,owner,g,candidate=None):
             require(_paths(folder,candidate)[1]!=paths[1])
         for p in paths:
             stamps[p] = r._stamp(p)
-            require(stamps[p][1] is None)
+            if p==paths[0] and residue is not None:
+                require(_residue(stamps[p])==tuple(residue))
+            else:
+                require(stamps[p][1] is None)
     return stamps
 
 
@@ -175,13 +197,22 @@ def _context(db,name,conn):
     return games,owner,_binding(db,owner,g)
 
 
-def _history(g,exclude=None):
+def _sources(g,excluded):
+    # Check identities before reading any active payload, including a retained
+    # object relocated under another profile's folder.
+    if excluded:
+        for _,path in c.app.source_files(c.roots(g)):
+            require(c.digest(c.physical_path(path)[-1]) not in excluded)
+
+
+def _history(g,exclude=None,*,excluded=()):
     folder = Path(g['cloud'])
     archives = lineage._inventory(folder)
     archives.pop(exclude,None)
     nodes,proofs = {},{}
     for p,stamp in archives.items():
         require(stamp[1] and stamp[1][-1]==1 and p.is_file())
+        require(c.digest(stamp[0][-1]) not in excluded)
         nodes[p.name] = c.app.verified_library_version(g,p,lambda:None)
         data = nodes[p.name]
         if 'parents' in data:
@@ -201,7 +232,7 @@ def _history(g,exclude=None):
     return parent,c.digest(proofs)
 
 
-def _write(g,tmp,intent,files,check):
+def _write(g,tmp,intent,files,check,excluded=()):
     index = dict(files=files,parent=intent['parent'],created=intent['created'],
                  device=g.get('device') or 'PC',layout=c.app.layout(g),game_key=g['game_key'])
     c.app._validate_index(index)
@@ -213,6 +244,7 @@ def _write(g,tmp,intent,files,check):
             for key,source in c.app.source_files(c.roots(g)):
                 check()
                 require(key in files and c.physical_path(source)[-1] and source.stat().st_nlink==1)
+                require(c.digest(c.physical_path(source)[-1]) not in excluded)
                 z.write(source,'data/'+key)
         stream.flush()
         os.fsync(stream.fileno())
@@ -283,6 +315,8 @@ def backup(db,name,*,expected,guard):
         games,owner,binding = context
         g = games[name]
         require(expected[0][name]==g and expected[1]==owner)
+        excluded = set()
+        _terminal_stamps(conn,owner,g,excluded=excluded)
         folder = Path(g['cloud'])
         roots = [c.digest(c.canonical(p)) for p,_ in c.roots(g)]
         cache = c.digest(c.canonical(folder))
@@ -297,7 +331,8 @@ def backup(db,name,*,expected,guard):
                                   'parent','history','payload','proof'})
             require(intent['binding']==binding and intent['cache']==cache and intent['roots']==roots)
         else:
-            parent,history = _history(g)
+            parent,history = _history(g,excluded=excluded)
+            _sources(g,excluded)
             for p,k in c.roots(g):
                 require(c.state(p,k) is not None)
             files = c.app.local_files(g)
@@ -305,7 +340,8 @@ def backup(db,name,*,expected,guard):
             if files==g.get('base'):
                 check()
                 require(_context(db,name,conn)==context and _raw(conn,key) is None)
-                require(_history(g)==(parent,history) and c.app.local_files(g)==files)
+                _sources(g,excluded)
+                require(_history(g,excluded=excluded)==(parent,history) and c.app.local_files(g)==files)
                 return g['id'],'unchanged'
             claims = [_chains(p) for p in [folder,*(p for p,_ in c.roots(g))]]
             intent = dict(profile=c.digest(owner[:2]),claims=claims,phase='reserved',binding=binding,roots=roots,cache=cache,
@@ -339,8 +375,9 @@ def backup(db,name,*,expected,guard):
             for p in (folder,tmp,target):
                 stamps[p] = r._stamp(p)
             require(all(bool(stamps[p][1])==(p==location) for p in (tmp,target)))
-            require(_history(g,target)==(intent['parent'],intent['history']))
+            require(_history(g,target,excluded=excluded)==(intent['parent'],intent['history']))
             if location:
+                require(c.digest(stamps[location][0][-1]) not in excluded)
                 proof,payload = _verify(g,location,intent)
                 if intent['phase']=='prepared':
                     require(proof==intent['proof'])
@@ -364,7 +401,8 @@ def backup(db,name,*,expected,guard):
             transition(None,intent)
             check()
             require(_context(db,name,conn)==context and _raw(conn,key)==old)
-            _write(g,tmp,intent,files,check)
+            _write(g,tmp,intent,files,check,excluded)
+            _sources(g,excluded)
             require(c.app.local_files(g)==files)
             intent = transition(tmp,dict(intent,phase='prepared'))
         if r._stamp(tmp)[1]:

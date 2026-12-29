@@ -1,0 +1,195 @@
+"""Synthetic files and SQLite only. No interpretation of retained bytes."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+import uuid
+
+import test_empty_backup as fixtures
+from recovery_protocol import empty_backup as e, local_backup as b
+
+
+class PartialBackup(unittest.TestCase):
+    fixture = fixtures.EmptyBackup.fixture
+    setup_store = fixtures.EmptyBackup.setup_store
+    reserve = fixtures.EmptyBackup.reserve
+    restart = fixtures.EmptyBackup.restart
+    pending = fixtures.EmptyBackup.pending
+    crash_backup = fixtures.EmptyBackup.crash_backup
+    preserved = fixtures.EmptyBackup.preserved
+    run_backup = fixtures.EmptyBackup.run_backup
+
+    def partial(self):
+        self.reserve(True)
+        self.tmp.write_bytes(b'PK\x03partial')
+        return e.review_partial(self.db,'A')
+
+    def retain(self,v,confirm=lambda _:True,guard=lambda:True):
+        return e.retain(self.db,v,confirm=confirm,guard=guard)
+
+    def other(self):
+        games = self.db.load_games()
+        other = games['B']
+        other.update(mode='manual',game_key='b'*64)
+        for key in ('save','cloud'):Path(other[key]).mkdir()
+        (Path(other['save'])/'slot').write_text('B')
+        self.db.save_games(games)
+        return other
+
+    def test_separate_consent_and_lock(self):
+        v = self.partial()
+        self.assertEqual(v.path,self.tmp)
+        self.assertIn('No es un respaldo',v.warning)
+        with self.assertRaises(b.ReviewRequired):e.review(self.db,'A')
+        with self.assertRaises(ValueError):e.cancel(self.db,v,guard=lambda:True,confirm=lambda _:True)
+        for answer in (None,lambda _:1,lambda _:False):
+            with self.assertRaises(ValueError):self.retain(v,answer)
+        with self.assertRaises(ValueError):self.retain(v,guard=lambda:1)
+        with b.coordination.exclusive(self.db,b.c.digest(b.PREFIX+b.c.digest([self.db.device,'A']))[:32]):
+            with self.assertRaises(OSError):self.retain(v)
+        self.assertEqual(self.pending(),self.raw)
+
+    def test_crashes_and_no_open(self):
+        script = """
+import os,sys
+from pathlib import Path
+from perfil_db import ProfileDB
+from recovery_protocol import empty_backup as e, local_backup as b
+db=ProfileDB(Path(sys.argv[1]),Path(sys.argv[1]).parent/'absent')
+phase=sys.argv[2]
+if phase=='partial':
+    def stop(g,tmp,*args):
+        with tmp.open('xb') as stream:
+            stream.write(b'untrusted')
+            stream.flush()
+            os.fsync(stream.fileno())
+            os._exit(79)
+    b._write=stop
+    b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
+def audit(event,args):
+    if event=='open' and isinstance(args[0],str) and Path(args[0]).name in sys.argv[3:]:
+        os._exit(91)
+sys.addaudithook(audit)
+connect=b.sqlite3.connect
+class Cut(b.sqlite3.Connection):
+    def __exit__(self,*args):
+        if self.total_changes==2 and args[0] is None:
+            if phase=='before':os._exit(79)
+            super().__exit__(*args)
+            os._exit(79)
+        return super().__exit__(*args)
+b.sqlite3.connect=lambda *a,**kw:connect(*a,**kw,factory=Cut)
+e.retain(db,e.review_partial(db,'A'),guard=lambda:True,confirm=lambda _:True)
+"""
+        def cut(phase,*names):
+            result = subprocess.run([sys.executable,'-B','-c',script,self.db.path,phase,*names],timeout=15)
+            self.assertEqual(result.returncode,79)
+            self.restart()
+        self.setup_store(True)
+        games = self.db.load_games()
+        cut('partial')
+        v = e.review_partial(self.db,'A')
+        stamp = b.r._stamp(v.path)
+        for phase in ('before','after'):
+            cut(phase,v.path.name,*(f.name for f in self.files))
+            self.assertEqual(e.recorded(self.db,v),phase=='after')
+            self.assertEqual(bool(self.pending()),phase=='before')
+            self.assertEqual(self.db.load_games(),games)
+            self.assertEqual(b.r._stamp(v.path),stamp)
+            self.preserved()
+        self.files[0].write_text('advanced')
+        with patch.object(b.uuid,'uuid4',return_value=uuid.UUID(v.operation)),self.assertRaises(ValueError):
+            self.run_backup()
+        version,status = self.run_backup()
+        self.assertEqual(status,'created')
+        self.assertEqual(b.c.app.info(self.cache/version)['parent'],self.old)
+        self.assertEqual(self.run_backup(),(version,'unchanged'))
+        self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),3)
+        self.assertEqual(b.r._stamp(v.path),stamp)
+        self.assertEqual(v.path.read_bytes(),b'untrusted')
+        self.assertTrue(e.recorded(self.db,v))
+
+    def test_never_prepared_or_published(self):
+        for cut in ('prepare','published'):
+            self.setup_store()
+            self.crash_backup(cut)
+            with self.assertRaises(b.ReviewRequired):e.review_partial(self.db,'A')
+        self.partial()
+        self.final.touch()
+        with self.assertRaises(b.ReviewRequired):e.review_partial(self.db,'A')
+
+    def test_unsafe_types(self):
+        for case in ('directory','link','symlink','fifo'):
+            self.reserve()
+            if case=='directory':self.tmp.mkdir()
+            if case=='link':self.tmp.hardlink_to(self.files[0])
+            if case=='symlink':self.tmp.symlink_to(self.files[0])
+            if case=='fifo' and hasattr(os,'mkfifo'):os.mkfifo(self.tmp)
+            with self.assertRaises(b.ReviewRequired):e.review_partial(self.db,'A')
+            self.assertEqual(self.pending(),self.raw)
+
+    def change(self,case):
+        if case=='metadata':os.utime(self.tmp,ns=(1000000000,1000000000))
+        if case=='replace':
+            copy = self.home/'copy'
+            copy.write_bytes(self.tmp.read_bytes())
+            copy.replace(self.tmp)
+        if case=='missing':self.tmp.rename(self.home/'aside')
+        if case=='marker':self.marker.touch()
+        if case=='final':self.final.touch()
+        if case=='alias':(self.home/'alias').hardlink_to(self.tmp)
+
+    def test_before_and_inside_cas(self):
+        for case in ('metadata','replace','missing','marker','final','alias'):
+            with self.subTest(case=case):
+                v = self.partial()
+                original = b._cas
+                def race(*args,**kw):
+                    self.change(case)
+                    original(*args,**kw)
+                with patch.object(b,'_cas',race),self.assertRaises(ValueError):self.retain(v)
+                self.assertEqual(self.pending(),self.raw)
+                self.preserved()
+
+    def test_after_restart_and_disjoint(self):
+        for case in ('metadata','replace','missing','marker','final','alias'):
+            with self.subTest(case=case):
+                v = self.partial()
+                self.retain(v)
+                self.restart()
+                self.other()
+                self.change(case)
+                with self.assertRaises(ValueError):self.run_backup()
+                self.assertEqual(self.run_backup('B')[1],'created')
+                self.assertIsNone(self.pending())
+                self.preserved()
+
+    def test_moved_to_b_never_read(self):
+        for location in ('save','cloud'):
+            v = self.partial()
+            self.retain(v)
+            other = self.other()
+            self.tmp.rename(Path(other[location])/self.old)
+            with patch.object(b.c.app,'verified_library_version',side_effect=AssertionError), \
+                 patch.object(b.c,'state',side_effect=AssertionError), self.assertRaises(ValueError):
+                self.run_backup('B')
+            self.assertEqual(other,self.db.load_games()['B'])
+
+    def test_changed_confirmation_and_receipt(self):
+        v = self.partial()
+        def change(_):
+            self.change('replace')
+            return True
+        with self.assertRaises(ValueError):self.retain(v,change)
+        self.assertEqual(self.pending(),self.raw)
+        v = e.review_partial(self.db,'A')
+        self.retain(v)
+        with self.db._connect() as conn:
+            key = b.EMPTY+v.operation
+            body,seal = json.loads(b._raw(conn,key))
+            body['residue'][2]+=1
+            conn.execute('UPDATE meta SET value=? WHERE key=?',(b.c.encode([body,seal]),key))
+        with self.assertRaises(b.ReviewRequired):self.run_backup()
