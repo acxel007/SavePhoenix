@@ -63,3 +63,13 @@ sin enumerar directorios ni leer el contenido de las partidas.
 La exclusión es cooperativa. Las huellas no permiten localizar descendientes
 trasladados de forma independiente fuera del árbol ni observar un cambio externo
 después del último control. No hay atomicidad entre el volumen y SQLite.
+
+## C2 · Archivo directo después de PREPARED
+
+Hasta confirmar PREPARED se exige la hoja original de cada archivo obligatorio.
+Desde esa confirmación, tanto el temporal como el PG publicado deben coincidir
+con la misma prueba durable. Se admite que el juego haya sustituido o retirado
+una hoja directa entre intentos. Se fijan sus ancestros, se rechazan enlaces,
+tipos inesperados y cambios durante la inspección. Se consultan metadatos de
+la hoja sin leer su progreso. Las carpetas configuradas mantienen su identidad.
+La siguiente copia nueva vuelve a exigir todos los archivos obligatorios.

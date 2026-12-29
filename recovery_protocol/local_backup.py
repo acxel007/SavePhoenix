@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import stat
 from time import monotonic
 import uuid
 import zipfile
@@ -264,11 +265,22 @@ def backup(db,name,*,expected,guard):
             require(_context(db,name,conn)==context and _raw(conn,key)==old)
             stamps = lineage._inventory(folder)
             stamps.update(_gate_stamps(db,owner,g))
-            if location!=target:
-                for i,(p,k) in enumerate(c.roots(g),1):
-                    stamps[p] = r._stamp(p)
-                    require(stamps[p][1] and (p.is_file() if k=='file' else p.is_dir()))
-                    require(_chains(p)==intent['claims'][i])
+            for i,(p,k) in enumerate(c.roots(g),1):
+                stamps[p] = r._stamp(p)
+                attrs = stamps[p][1]
+                names,physical = _chains(p)
+                expected_names,expected_physical = intent['claims'][i]
+                require(names==expected_names)
+                if k=='file':
+                    require(attrs is None or (stat.S_ISREG(attrs[0]) and attrs[-1]==1))
+                    if intent['phase']=='prepared':
+                        # The verified PG is now the source. Only the direct
+                        # leaf can change between attempts, never its parents.
+                        require(physical[:-1]==expected_physical[:-1])
+                        continue
+                else:
+                    require(attrs and stat.S_ISDIR(attrs[0]))
+                require(attrs and physical==expected_physical)
             for p in (folder,tmp,target):
                 stamps[p] = r._stamp(p)
             require(all(bool(stamps[p][1])==(p==location) for p in (tmp,target)))

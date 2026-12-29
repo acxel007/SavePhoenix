@@ -144,7 +144,7 @@ class LocalBackup(unittest.TestCase):
         self.assertTrue(self.pending())
         self.preserved()
 
-    def test_cuts(self):
+    def crash_backup(self,cut):
         script = """
 import os,sys
 from pathlib import Path
@@ -169,11 +169,14 @@ def build(*args):
 b._cas,b.archive._move,b._write = intercept,publish,build
 b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
 """
+        result = subprocess.run([sys.executable,'-B','-c',script,self.db.path,cut],timeout=15)
+        self.assertEqual(result.returncode,79)
+
+    def test_cuts(self):
         for cut in ('before-reserve','reserve','built','before-prepare','prepare','published','before-commit','commit'):
             with self.subTest(cut=cut):
                 self.setup_store()
-                result = subprocess.run([sys.executable,'-B','-c',script,self.db.path,cut],timeout=15)
-                self.assertEqual(result.returncode,79)
+                self.crash_backup(cut)
                 self.restart()
                 self.preserved()
                 self.assertEqual(self.files[0].read_text(),'unsaved')
@@ -396,3 +399,93 @@ b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
             self.db.save_games(games)
             with patch.object(b,'_history',side_effect=AssertionError),self.assertRaises(ValueError):
                 self.run_backup('B')
+
+    def prepared_cut(self,mode,*,crash=False):
+        self.setup_store(mode=='multi')
+        if mode=='file':
+            root = self.home/'direct'
+            root.mkdir()
+            leaf = root/'save.dat'
+            leaf.write_text('initial')
+            self.files = [leaf]
+            self.cache = self.home/'direct-cache'
+            self.cache.mkdir()
+            games = self.db.load_games()
+            self.g = games['A'] = dict(save=str(leaf),cloud=str(self.cache),
+                locations=[dict(path=str(leaf),kind='file')],game_key='a'*64,mode='manual')
+            b.c.app.backup(self.g)
+            self.old = self.g['id']
+            self.before = {p:p.read_bytes() for p in self.cache.iterdir()}
+            self.db.save_games(games)
+            leaf.write_text('unsaved')
+        if crash:
+            self.crash_backup('prepare')
+        else:
+            with patch.object(b.archive,'_move',side_effect=PermissionError),self.assertRaises(PermissionError):
+                self.run_backup()
+        self.restart()
+        tmp, = self.cache.glob('*.partial')
+        return tmp
+
+    def test_durable_snapshot_survives_game_progress(self):
+        for mode in ('multi','file','folder'):
+            for missing in (False,True):
+                with self.subTest(mode=mode,missing=missing):
+                    tmp = self.prepared_cut(mode,crash=True)
+                    saved = tmp.read_bytes()
+                    leaf = self.files[-1]
+                    if missing:
+                        leaf.rename(self.home/'away')
+                    else:
+                        new = self.home/'replacement'
+                        new.write_text('advanced')
+                        new.replace(leaf)
+                    with patch.object(b.c.app,'local_files',side_effect=AssertionError), \
+                         patch.object(b.c.app,'source_files',side_effect=AssertionError):
+                        version,status = self.run_backup()
+                    self.assertEqual(status,'reconciled')
+                    self.assertFalse(self.pending())
+                    self.assertFalse(tmp.exists())
+                    self.assertEqual((self.cache/version).read_bytes(),saved)
+                    self.assertEqual(self.db.load_games()['A']['base'],b.c.app.info(self.cache/version)['files'])
+                    self.assertEqual(b.c.app.info(self.cache/version)['parent'],self.old)
+                    if missing:
+                        self.assertFalse(leaf.exists())
+                        with self.assertRaises(ValueError):self.run_backup()
+                        self.assertFalse(self.pending())
+                        leaf.write_text('advanced')
+                    self.assertEqual(leaf.read_text(),'advanced')
+                    child,_ = self.run_backup()
+                    self.assertEqual(b.c.app.info(self.cache/child)['parent'],version)
+                    self.assertEqual(self.run_backup(),(child,'unchanged'))
+                    self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),len(self.before)+2)
+                    self.preserved()
+
+    def test_durable_snapshot_rejects_unsafe_progress(self):
+        for case in ('hardlink','parent','directory','symlink','marker','tamper','collision'):
+            with self.subTest(case=case):
+                tmp = self.prepared_cut('file')
+                leaf, = self.files
+                original = leaf.rename(self.home/'away')
+                if case=='parent':
+                    leaf.parent.rename(self.home/'moved')
+                    leaf.parent.mkdir()
+                elif case=='hardlink':leaf.hardlink_to(original)
+                elif case=='directory':leaf.mkdir()
+                elif case=='symlink':leaf.symlink_to(original)
+                elif case=='marker':b.c.app.restore_marker(leaf).write_text('pending')
+                elif case=='tamper':tmp.write_bytes(b'bad')
+                else:
+                    import json
+                    intent,_ = json.loads(self.pending())
+                    stamp = b.datetime.fromisoformat(intent['created']).strftime('%Y%m%d-%H%M%S')
+                    target = self.cache/f"PG-{stamp}-{intent['operation'][:10]}.zip"
+                    target.write_bytes(b'foreign')
+                evidence = self.pending()
+                with self.assertRaises((ValueError,OSError,b.zipfile.BadZipFile)):self.run_backup()
+                self.assertEqual(evidence,self.pending())
+                self.assertTrue(tmp.exists())
+                self.assertEqual(original.read_text(),'unsaved')
+                self.assertEqual(self.db.load_games()['A']['id'],self.old)
+                if case=='collision':self.assertEqual(target.read_bytes(),b'foreign')
+                self.preserved()
