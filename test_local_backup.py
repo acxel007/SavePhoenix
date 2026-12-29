@@ -266,3 +266,133 @@ b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
         with self.assertRaises(ValueError):self.run_backup()
         self.assertEqual(self.db.load_games()['A']['id'],self.old)
         self.preserved()
+
+    def test_orphan_intersections(self):
+        for kind in ('save','cloud'):
+            for relation in ('child','parent','moved','disjoint','malformed'):
+                with self.subTest(kind=kind,relation=relation):
+                    self.setup_store()
+                    games = self.db.load_games()
+                    parent = self.home/'container'
+                    parent.mkdir()
+                    root = Path(games['A'][kind]).rename(parent/'root')
+                    games['A'][kind] = str(root)
+                    self.db.save_games(games)
+                    with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+                        self.run_backup()
+                    games.pop('A')
+                    g = games['B']
+                    g.update(game_key='b'*64,mode='manual')
+                    if relation=='moved':g['save'] = str(root.rename(self.home/'renamed'))
+                    if relation=='parent':g['save'] = str(parent)
+                    if relation=='child':g['save'] = str(root/'sub')
+                    for key in ('save','cloud'):Path(g[key]).mkdir(exist_ok=True)
+                    (Path(g['save'])/'new').write_text('B')
+                    self.db.save_games(games)
+                    if relation=='malformed':
+                        with self.db._connect() as conn:
+                            conn.execute("UPDATE meta SET value='{}' WHERE key GLOB 'local-backup/v1/*'")
+                    if relation=='disjoint':
+                        self.assertEqual(self.run_backup('B')[1],'created')
+                    else:
+                        with self.assertRaises(ValueError):self.run_backup('B')
+                        self.assertFalse(list(Path(g['cloud']).iterdir()))
+                    self.assertTrue(self.pending())
+
+    def test_late_marker(self):
+        self.setup_store()
+        original = b._cas
+        def inject(*args):
+            if args[4] is None:b.c.app.restore_marker(self.files[0].parent).write_text('pending')
+            original(*args)
+        with patch.object(b,'_cas',inject),self.assertRaises(ValueError):self.run_backup()
+        self.assertTrue(self.pending())
+        self.assertEqual(self.db.load_games()['A']['id'],self.old)
+        self.preserved()
+
+    def test_missing_required_file(self):
+        self.setup_store(True)
+        self.files[1].rename(self.home/'aside')
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertIsNone(self.pending())
+        self.preserved()
+
+    def test_invalid_parents(self):
+        import json,zipfile
+        for parents in ('duplicate','contradiction'):
+            self.setup_store()
+            head = self.cache/self.old
+            with zipfile.ZipFile(head) as z:
+                data = {k:z.read(k) for k in z.namelist()}
+            idx = json.loads(data['index.json'])
+            idx['parents'] = [self.version]*2 if parents=='duplicate' else []
+            data['index.json'] = json.dumps(idx).encode()
+            with zipfile.ZipFile(head,'w') as z:
+                for k,v in data.items():z.writestr(k,v)
+            with self.assertRaises(ValueError):self.run_backup()
+            self.assertIsNone(self.pending())
+
+    def test_same_name_or_renamed_subset(self):
+        for name in ('A','renamed'):
+            self.setup_store(True)
+            with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+                self.run_backup()
+            games = self.db.load_games()
+            games.pop('A')
+            folder = self.home/'fresh-cache'
+            folder.mkdir()
+            games[name] = dict(save=self.g['save'],cloud=str(folder),mode='manual',game_key='c'*64)
+            self.db.save_games(games)
+            with patch.object(b.c.app,'local_files',side_effect=AssertionError), self.assertRaises(ValueError):
+                self.run_backup(name)
+            self.assertFalse(list(folder.iterdir()))
+
+    def test_disappearance_during_preparation(self):
+        self.setup_store(True)
+        write = b._write
+        def interrupt(*args):
+            write(*args)
+            self.files[1].rename(self.home/'away')
+        with patch.object(b,'_write',interrupt),self.assertRaises(ValueError):
+            self.run_backup()
+        self.assertTrue(self.pending())
+        self.assertEqual(self.db.load_games()['A']['id'],self.old)
+        self.preserved()
+
+    def test_disappearance_after_publication(self):
+        self.setup_store(True)
+        candidate = self.failed()
+        self.files[1].rename(self.home/'away')
+        self.assertEqual(self.run_backup(),(candidate.name,'reconciled'))
+        self.assertEqual(self.db.load_games()['A']['base'],b.c.app.info(candidate)['files'])
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertFalse(self.pending())
+
+    def test_marker_before_publish(self):
+        self.setup_store()
+        original = b._cas
+        def inject(*args):
+            original(*args)
+            if args[3] is not None:
+                self.marker.write_text('pending')
+        with patch.object(b,'_cas',inject),patch.object(b.archive,'_move',side_effect=AssertionError),self.assertRaises(ValueError):
+            self.run_backup()
+        self.assertTrue(self.pending())
+        self.assertEqual(set(self.cache.glob('PG-*.zip')),set(self.before))
+        self.preserved()
+
+    def test_b_cache_or_mirror_claim(self):
+        for field in ('cloud','mirror'):
+            self.setup_store()
+            with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+                self.run_backup()
+            games = self.db.load_games()
+            games.pop('A')
+            g = games['B']
+            g.update(game_key='b'*64,mode='manual')
+            g[field] = str(self.cache/'inside')
+            for key in {'save','cloud',field}:Path(g[key]).mkdir()
+            (Path(g['save'])/'slot').write_text('B')
+            self.db.save_games(games)
+            with patch.object(b,'_history',side_effect=AssertionError),self.assertRaises(ValueError):
+                self.run_backup('B')

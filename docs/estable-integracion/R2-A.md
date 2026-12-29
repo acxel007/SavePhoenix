@@ -42,3 +42,24 @@ SQLite y el volumen no comparten transacción. Se presupone almacén confiable,
 sin falsificación coordinada de pruebas ni escritores externos arbitrarios.
 Linux usa fsync y renameat2 sin reemplazo. En Windows se delega a MoveFileExW
 con escritura directa. Faltan pruebas físicas de Windows y cortes eléctricos.
+
+## C1 · Reservas y comprobación final
+
+Cada reserva conserva, por ubicación y caché, la secuencia de huellas de
+nombres canónicos y de identidades físicas de sus prefijos. Se contrasta con
+los extremos y ancestros de las ubicaciones, caché, espejo y destino externo
+configurados antes de leer el historial o las partidas. Sigue vigente aunque
+se quite el perfil. Una reserva experimental anterior sin estas pruebas o con
+sello inválido obliga a revisar, incluso si se desconoce el alcance del cruce.
+No se navega a rutas guardadas en la reserva.
+
+Cada ubicación explícita debe estar presente al iniciar y durante la preparación.
+Un PG ya publicado se confirma por su evidencia aunque haya cambiado o falte
+el archivo de progreso posterior. Se comprueban las identidades y ausencias
+de avisos, previas, marcadores y etapas retiradas antes de publicar y en ambos
+extremos del CAS. Dentro del bloqueo se consultan metadatos de nombres conocidos,
+sin enumerar directorios ni leer el contenido de las partidas.
+
+La exclusión es cooperativa. Las huellas no permiten localizar descendientes
+trasladados de forma independiente fuera del árbol ni observar un cambio externo
+después del último control. No hay atomicidad entre el volumen y SQLite.

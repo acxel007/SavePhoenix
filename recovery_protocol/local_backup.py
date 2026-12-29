@@ -29,6 +29,73 @@ def _encode(intent):
     return c.encode([intent,c.digest(intent)])
 
 
+def _chains(path):
+    # Separate namespaces: textual containment survives replacement, physical
+    # containment survives a rename. No stored value is used as a pathname.
+    names = [c.digest(c.canonical(p)) for p in (*reversed(path.parents),path) if p.name]
+    physical = [c.digest(node) for node in c.footprint(path)[1:]]
+    require(names and len(names)==len(physical))
+    return [names,physical]
+
+
+def _configured(g):
+    paths = [Path(g['cloud']),*(p for p,_ in c.roots(g)),Path(g['save'])]
+    if g.get('mirror'):
+        paths.append(Path(g['mirror']))
+    if g.get('external') is not None:
+        from intercambio import external_folder
+        paths.append(external_folder(g['external']))
+    return [_chains(c.foreign_location(p)) for p in set(paths)]
+
+
+def _separate(left,right):
+    for a in left:
+        for b in right:
+            for x,y in zip(a,b,strict=True):
+                require(x[-1] not in y and y[-1] not in x)
+
+
+def _reservations(conn,games,owner):
+    name = owner[1]
+    profile = c.digest(owner[:2])
+    current = _configured(games[name])
+    for key,raw in conn.execute("SELECT key,value FROM meta WHERE key GLOB 'local-backup/v1/*'"):
+        parts = key[len(PREFIX):].split('/')
+        try:
+            obj,_ = json.loads(raw)
+            claims = obj['claims']
+            require(raw==_encode(obj) and obj['profile']==parts[0] and re.fullmatch('[0-9a-f]{64}',parts[0]))
+            require(3<=len(parts)<=34 and len(claims)==len(parts)-1)
+            require(parts[1:]==[obj['cache'],*obj['roots']])
+            for leaf,(names,physical) in zip(parts[1:],claims,strict=True):
+                require(names[-1]==leaf and len(names)==len(physical)>0)
+                require(all(re.fullmatch('[0-9a-f]{64}',v) for v in names+physical))
+        except (ValueError,TypeError,IndexError,KeyError) as exc:
+            raise ReviewRequired('unverified reservation') from exc
+        if parts[0]!=profile:
+            _separate(current,claims)
+        else:
+            g = games[name]
+            paths = [Path(g['cloud']),*(p for p,_ in c.roots(g))]
+            require(parts[1:]==[c.digest(c.canonical(p)) for p in paths])
+            for title,game in games.items():
+                if title!=name:
+                    _separate(_configured(game),claims)
+
+
+def _gate_stamps(db,owner,g):
+    items = c.roots(g)
+    paths = c.aliases(g,items)
+    for p in {Path(g['save']),*(p for p,_ in items)}:
+        notice,previous = c.paths([(p,'folder')])
+        paths.update([notice,*previous,c.app.restore_marker(p)])
+        paths.update(c.journal([(p,k)]) for k in ('file','folder'))
+    paths.update(r.retired_stages(items,r._retired(db,c.keys(owner,items)[1])))
+    stamps = {p:r._stamp(p) for p in paths}
+    require(all(info is None for _,info in stamps.values()))
+    return stamps
+
+
 def _binding(db,owner,g):
     # A direct save file may be atomically replaced after publication.
     pins = [c.physical_path(p if k=='folder' else p.parent) for p,k in c.roots(g)]
@@ -42,6 +109,7 @@ def _context(db,name,conn):
     g = games[name]
     index = pending.inspect(db,expected=games,expected_owner=owner[2][0] if owner[2] else None)
     require(not index.automation_blocked(name))
+    _reservations(conn,games,owner)
     c.isolated(games,name)
     c.app.check_overlap(name,g,{k:v for k,v in games.items() if k!=name})
     _,folder = c.app.paths(g)
@@ -59,6 +127,11 @@ def _history(g,exclude=None):
     for p,stamp in archives.items():
         require(stamp[1] and stamp[1][-1]==1 and p.is_file())
         nodes[p.name] = c.app.verified_library_version(g,p,lambda:None)
+        data = nodes[p.name]
+        if 'parents' in data:
+            parents = data['parents']
+            require(len(set(parents))==len(parents))
+            require(data.get('parent') is None or data['parent'] in parents)
         proofs[p.name] = c.state(p,'file')
         require(r._stamp(p)==stamp)
     heads,_ = c.app.archive_graph(archives,lambda p:nodes[p.name])
@@ -152,28 +225,20 @@ def backup(db,name,*,expected,guard):
         folder = Path(g['cloud'])
         roots = [c.digest(c.canonical(p)) for p,_ in c.roots(g)]
         cache = c.digest(c.canonical(folder))
-        # Index reservations independently of their body. A damaged body for
-        # a disjoint game must not prevent a backup here.
         key = '/'.join([prefix,cache,*roots])
-        for other, in conn.execute("SELECT key FROM meta WHERE key GLOB 'local-backup/v1/*'"):
-            if other!=key:
-                parts = other[len(PREFIX):].split('/')
-                require(len(parts)>=3 and all(re.fullmatch('[0-9a-f]{64}',p) for p in parts))
-                require(not other.startswith(prefix+'/') and
-                        not set([cache,*roots]).intersection(parts[1:]))
         old = _raw(conn,key)
         resumed = old is not None
         if resumed:
             intent,_ = json.loads(old)
             if old!=_encode(intent) or intent['phase']!='prepared':
                 raise ReviewRequired('incomplete or invalid local backup')
-            require(set(intent)=={'phase','binding','roots','cache','operation','created',
+            require(set(intent)=={'claims','profile','phase','binding','roots','cache','operation','created',
                                   'parent','history','payload','proof'})
             require(intent['binding']==binding and intent['cache']==cache and intent['roots']==roots)
         else:
             parent,history = _history(g)
             for p,k in c.roots(g):
-                c.state(p,k)  # reject redirects, special files and shared file identities
+                require(c.state(p,k) is not None)
             files = c.app.local_files(g)
             require(files)
             if files==g.get('base'):
@@ -181,7 +246,8 @@ def backup(db,name,*,expected,guard):
                 require(_context(db,name,conn)==context and _raw(conn,key) is None)
                 require(_history(g)==(parent,history) and c.app.local_files(g)==files)
                 return g['id'],'unchanged'
-            intent = dict(phase='reserved',binding=binding,roots=roots,cache=cache,
+            claims = [_chains(p) for p in [folder,*(p for p,_ in c.roots(g))]]
+            intent = dict(profile=c.digest(owner[:2]),claims=claims,phase='reserved',binding=binding,roots=roots,cache=cache,
                           operation=uuid.uuid4().hex,created=datetime.now(timezone.utc).isoformat(),
                           parent=parent,history=history,payload=c.digest(files))
         op = intent['operation']
@@ -197,6 +263,12 @@ def backup(db,name,*,expected,guard):
             revision = conn.execute('PRAGMA data_version').fetchone()
             require(_context(db,name,conn)==context and _raw(conn,key)==old)
             stamps = lineage._inventory(folder)
+            stamps.update(_gate_stamps(db,owner,g))
+            if location!=target:
+                for i,(p,k) in enumerate(c.roots(g),1):
+                    stamps[p] = r._stamp(p)
+                    require(stamps[p][1] and (p.is_file() if k=='file' else p.is_dir()))
+                    require(_chains(p)==intent['claims'][i])
             for p in (folder,tmp,target):
                 stamps[p] = r._stamp(p)
             require(all(bool(stamps[p][1])==(p==location) for p in (tmp,target)))
@@ -229,7 +301,9 @@ def backup(db,name,*,expected,guard):
             require(c.app.local_files(g)==files)
             intent = transition(tmp,dict(intent,phase='prepared'))
         if r._stamp(tmp)[1]:
-            inspect_pair(tmp)
+            revision,stamps,_ = inspect_pair(tmp)
+            require(conn.execute('PRAGMA data_version').fetchone()==revision)
+            require(all(r._stamp(p)==s for p,s in stamps.items()))
             archive._move(tmp,target)
         archive._sync(folder)
         rev,stamps,(_,base) = inspect_pair(target)
