@@ -1,0 +1,222 @@
+"""Synthetic files and SQLite only. Never starts the application."""
+from contextlib import contextmanager
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+import test_recovery_archive as fixtures
+from recovery_protocol import archive as a, classifier as c, closure as close, pending
+from recovery_protocol import registry as r, retirement as t
+
+
+CUT = """
+import os,sys
+from pathlib import Path
+from contextlib import contextmanager
+from perfil_db import ProfileDB
+from recovery_protocol import archive, closure, registry as r
+db = ProfileDB.__new__(ProfileDB)
+db.path,db.device = Path(sys.argv[1]),sys.argv[2]
+write = r._write
+@contextmanager
+def crash(db):
+    with write(db) as conn:
+        yield conn
+        assert conn.total_changes==2
+        if sys.argv[3]=='before':os._exit(81)
+    os._exit(82)
+r._write = crash
+closure.close(db,'A',archive.plan(db,'A'),guard=lambda:True,confirm=lambda _:True)
+"""
+
+
+class Closure(unittest.TestCase):
+    fixture = fixtures.Archive.fixture
+    register = fixtures.Archive.register
+    install = fixtures.Archive.install
+    ready = fixtures.Archive.ready
+    begin = fixtures.Archive.begin
+    disk = fixtures.Archive.disk
+    setup_open = fixtures.Archive.setup_open
+    run_plan = fixtures.Archive.run_plan
+
+    def setup_archive(self,multi=True):
+        self.setup_open(multi)
+        self.archived = self.run_plan()
+        for p in self.files:p.write_bytes(b'advanced after archive')
+
+    def finish(self,guard=lambda:True,confirm=lambda _:True):
+        return close.close(self.db,'A',self.archived,guard=guard,confirm=confirm)
+
+    def check_phase(self,phase):
+        self.assertEqual(close.outcome(self.db,self.op),phase)
+        with self.db._connect() as conn:
+            self.assertEqual(conn.execute('SELECT phase FROM recovery_v2').fetchall(),
+                             [('committed',)] if phase=='open' else [])
+        index = pending.inspect(self.db)
+        self.assertEqual(index.blocked('A'),phase=='open')
+        self.assertFalse(index.blocked('B'))
+
+    def test_hard_exit_both_sides_of_commit(self):
+        for cut,code in [('before',81),('after',82)]:
+            self.setup_archive()
+            before = self.disk(),self.db.load_games()
+            cmd = [sys.executable,'-B','-c',CUT,str(self.db.path),self.db.device,cut]
+            self.assertEqual(subprocess.run(cmd,timeout=30).returncode,code)
+            # A normal read/write open lets SQLite recover its own hot journal.
+            with self.db._connect() as conn:conn.execute('SELECT * FROM settings').fetchall()
+            self.check_phase('open' if cut=='before' else 'retired')
+            if cut=='before':
+                self.archived = a.plan(self.db,'A')
+                self.assertEqual(self.finish(),self.op)
+            self.check_phase('retired')
+            with self.assertRaises(ValueError):self.finish()
+            self.assertEqual(before,(self.disk(),self.db.load_games()))
+
+    def test_rollback_trigger_and_busy(self):
+        self.setup_archive(False)
+        before = self.disk(),self.db.load_games()
+        with self.db._connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            with self.assertRaises(close.UncertainClose): self.finish()
+        for command in ("DELETE FROM games WHERE name='B'", "SELECT RAISE(ABORT,'rollback')"):
+            with self.db._connect() as conn:
+                conn.execute(f'CREATE TRIGGER fail AFTER DELETE ON recovery_v2 BEGIN {command}; END')
+            with self.assertRaises(close.UncertainClose) as err:self.finish()
+            self.assertEqual(err.exception.phase,'open')
+            self.check_phase('open')
+            self.assertEqual(before,(self.disk(),self.db.load_games()))
+            with self.db._connect() as conn:conn.execute('DROP TRIGGER fail')
+        self.finish()
+        self.check_phase('retired')
+
+    def test_partial_cancel_and_sync_failure(self):
+        self.setup_open()
+        self.archived = self.review
+        with self.assertRaises(ValueError):self.finish()
+        self.archived = self.run_plan()
+        before = self.disk(),self.db.path.read_bytes()
+        for response in (False,None,1):
+            with self.assertRaises(ValueError):self.finish(confirm=lambda _:response)
+            with self.assertRaises(ValueError):self.finish(guard=lambda:response)
+        with patch.object(a,'_sync',side_effect=OSError()),self.assertRaises(OSError):
+            self.finish()
+        self.assertEqual(before,(self.disk(),self.db.path.read_bytes()))
+        self.check_phase('open')
+
+    def test_race_after_last_inspection(self):
+        original = r._write
+        for case in ('B','owner','profile','receipt','zip','nested','working','stage','legacy','notice'):
+            with self.subTest(case=case):
+                self.setup_archive()
+                @contextmanager
+                def inject(db):
+                    if case=='B':
+                        games = db.load_games()
+                        games['B']['save'] = str(self.old[0])
+                        db.save_games(games)
+                    if case=='owner':db.remember_account('different')
+                    if case=='profile':
+                        games = db.load_games()
+                        games['A']['mode']='changed'
+                        db.save_games(games)
+                    if case=='receipt':
+                        with db._connect() as conn:conn.execute("UPDATE retirement_v2 SET seal='bad'")
+                    if case=='zip':(self.home/'cache'/self.version).write_bytes(b'changed')
+                    if case=='nested':(self.archived.objects[1][1]/'slot').write_bytes(b'modified')
+                    if case=='working':self.old[1].mkdir()
+                    if case=='stage':r.staging(self.items,self.op)[1][0].touch()
+                    if case=='legacy':c.journal([self.items[0]]).touch()
+                    if case=='notice':self.archived.objects[-1][1].write_bytes(b'changed')
+                    self.expected = self.disk(),db.load_games()
+                    with original(db) as conn:yield conn
+                with patch.object(r,'_write',inject),self.assertRaises(close.UncertainClose):
+                    self.finish()
+                self.assertEqual(self.expected,(self.disk(),self.db.load_games()))
+                with self.db._connect() as conn:
+                    self.assertEqual(conn.execute('SELECT phase FROM recovery_v2').fetchone(),('committed',))
+                    self.assertEqual(conn.execute('SELECT phase FROM retirement_v2').fetchone(),('open',))
+
+    def test_lost_acknowledgement_and_reappearance(self):
+        self.setup_archive()
+        original = r._write
+        @contextmanager
+        def lost(db):
+            with original(db) as conn:yield conn
+            raise sqlite3.OperationalError()
+        with patch.object(r,'_write',lost),self.assertRaises(close.UncertainClose) as err:
+            self.finish()
+        self.assertEqual(err.exception.phase,'retired')
+        self.check_phase('retired')
+        tmp,stages = r.staging(self.items,self.op)
+        for p in [tmp,*stages,self.marker,*self.old]:
+            p.touch()
+            self.assertTrue(pending.inspect(self.db).blocked('A'))
+            p.unlink()
+        with self.db._connect() as conn:
+            with self.assertRaises(ValueError):r._unused(conn,self.op,'any','any')
+            r._unused(conn,'f'*32,*c.keys(self.owner,self.items))
+        games = self.db.load_games()
+        games['renamed'] = games.pop('A')
+        self.assertFalse(pending.inspect(self.db,proposed=games,owner='other').rejected)
+        self.db.save_games(games)
+        self.db.remember_account('other')
+        self.assertEqual(close.outcome(self.db,self.op),'retired')
+
+    def test_null_prior(self):
+        self.fixture()
+        self.files[0].rename(self.home/'held')
+        self.files[0].parent.rmdir()
+        self.record['prior'] = [None]
+        self.temp.write_bytes(c.notice(self.op,self.record))
+        self.temp.rename(self.marker)
+        self.stages[0].rename(self.items[0][0])
+        self.register(True)
+        t.install_schema(self.db)
+        self.plan = t.plan(self.db,'A')
+        self.begin()
+        self.archived = self.run_plan(a.plan(self.db,'A'))
+        src,dst,_ = self.archived.objects[0]
+        for p in (src,dst):
+            p.touch()
+            with self.assertRaises(ValueError):self.finish()
+            p.unlink()
+        self.finish()
+        self.check_phase('retired')
+
+    def test_no_hash_or_callback_in_writer(self):
+        self.setup_archive()
+        original = c.app.hash_file
+        def unlocked(*args):
+            with self.db._connect() as conn:
+                conn.execute('PRAGMA busy_timeout=0')
+                conn.execute('BEGIN IMMEDIATE')
+            return True
+        def probe(p,*args,**kwargs):
+            unlocked()
+            self.assertNotIn(Path(p),self.files)
+            return original(p,*args,**kwargs)
+        with patch.object(c.app,'hash_file',probe),patch.object(a,'_move',side_effect=AssertionError):
+            self.finish(guard=unlocked,confirm=unlocked)
+        self.check_phase('retired')
+
+    def test_new_operation_same_profile_without_old_archives(self):
+        self.setup_archive(False)
+        self.finish()
+        for _,dst,_ in self.archived.objects:
+            dst.rename(self.home/('kept-'+dst.name))
+        self.check_phase('retired')
+        op = 'f'*32
+        notice, stages = r.staging(self.items,op)
+        stages[0].mkdir()
+        (stages[0]/'slot').write_text('first')
+        raw = r.proposal(self.db,'A',op,self.version)
+        import json
+        notice.write_bytes(c.notice(op,json.loads(raw)))
+        r.prepare(self.db,'A',op,self.version,raw,c.physical_path(notice))
+        self.assertEqual(close.outcome(self.db,self.op),'retired')
+        self.assertIn('prepared',pending.inspect(self.db).reasons['A'])
+        with self.assertRaises(ValueError):self.finish()

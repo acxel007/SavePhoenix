@@ -146,3 +146,43 @@ consentimiento. Esta etapa no escribe SQLite ni habilita tareas automáticas.
 Pruebas reproducibles con `python -B -m unittest test_recovery_archive`.
 Los cortes terminan procesos de prueba antes y después del rename real,
 incluido el intervalo anterior a sincronizar el directorio.
+
+## Tercer módulo experimental · cierre SQLite independiente
+
+`recovery_protocol.closure.close(db, nombre, revisado, confirm=…, guard=…)`
+recibe un plan de archivado de hasta 120 s sin objetos por mover. Requiere
+otra decisión explícita (No por defecto) y comprobación del juego cerrado
+y la sesión. Bajo la misma exclusión cooperante del archivado se vuelven a
+verificar los pares, el PG, el contexto y los nombres libres. Se sincronizan
+los directorios en Linux. En Windows se depende de WRITE_THROUGH al mover.
+No se mueve, elimina ni reescribe ningún objeto del rescate.
+
+La última inspección recoge metadatos durante el hash de las previas.
+La transacción inmediata compara revisión SQLite, base física, propietario,
+perfiles, fila y recibo exactos. Revisa los nombres ya identificados mediante
+stat y lee el aviso pequeño. Sin enumeración ni hash de contenidos durante
+el bloqueo. Se exige un único cambio OPEN → retired con sello nuevo y la
+eliminación de la fila committed exacta, dos cambios totales y relectura
+antes del commit. La espera SQLite es de 50 ms. Si los controles en la
+transacción superan 150 ms se aborta conservadoramente. Un dispositivo lento
+o muchos archivos pueden impedir el cierre. Un syscall bloqueado no queda
+interrumpido por ese presupuesto.
+
+Ante `UncertainClose`, consultar `outcome(db, operación)` tras reabrir la base
+confiable. La excepción incluye el resultado de una consulta independiente
+(open, retired o unknown). No repetir escrituras automáticamente. Si persiste
+open hace falta nueva revisión y consentimiento. Si es unknown se mantiene
+la revisión. Tras un corte SQLite puede necesitar su apertura normal de
+lectura y escritura para recuperar el journal antes de la consulta de lectura.
+
+Retired certifica solo el resultado histórico en SQLite. Impide reutilizar
+el ID sin exigir que el archivo permanezca en su destino ni que el perfil
+conserve su configuración. Consultar además pending para el estado actual.
+Reapariciones de avisos, previas o temporales de esa operación en el conjunto
+de ubicaciones conocido requieren revisión. El cierre no reactiva tareas.
+La exclusión cooperante sigue siendo imprescindible. Los controles de
+metadatos no hacen atómicos SQLite y el disco frente a escritores externos.
+
+Pruebas con `python -B -m unittest test_recovery_closure`. Los dos cortes
+terminan un proceso antes y después del commit SQLite real, sin simular
+pérdida eléctrica ni verificar Windows físico.

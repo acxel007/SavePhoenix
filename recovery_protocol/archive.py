@@ -26,7 +26,7 @@ class UnverifiedArchive(OSError):
     """A move was attempted. Keep OPEN, inspect again before doing anything."""
 
 
-def _inspect(db, name, conn):
+def _inspect(db, name, conn, *, proof=None):
     revision = conn.execute('PRAGMA data_version').fetchone()
     path = Path(db.path).absolute()
     pin = c.physical_path(path)
@@ -81,7 +81,8 @@ def _inspect(db, name, conn):
             require(c.digest([*row[:-1],actual])==seal)
             c.check_notice(current,actual,op,record)
         else:
-            require(c.state(current,items[i][1])==record['prior'][i])
+            options = {} if proof is None else {'stats':proof['stats']}
+            require(c.state(current,items[i][1],**options)==record['prior'][i])
         objects.append((src,dst,'archived' if archived else 'origin'))
 
     source, files = c.source(game,record['version'])
@@ -90,6 +91,9 @@ def _inspect(db, name, conn):
     require(all(r._stamp(p)==stamp for p,stamp in stamps.items()))
     require(c.physical_path(path)==pin and db.device==owner[0])
     require(conn.execute('PRAGMA data_version').fetchone()==revision)
+    if proof is not None:
+        proof.update(pin=pin,revision=revision,games=games,owner=owner,row=row,
+                     receipt=(op,profile,slots,'open',*receipt),stamps=stamps)
     return Plan(op,c.digest([owner,games,receipt]),tuple(objects),monotonic())
 
 

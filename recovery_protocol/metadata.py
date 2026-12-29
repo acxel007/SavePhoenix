@@ -70,7 +70,7 @@ def _snapshot(conn, device):
         owner = conn.execute('SELECT last_account FROM settings WHERE device_id=?',(device,)).fetchone()
         games = _rows(conn, 'SELECT name,account_id,profile FROM games WHERE device_id=? ORDER BY position',(device,))
         bindings = _rows(conn, 'SELECT account_id,folder_id,name FROM drive_roots ORDER BY account_id')
-        opened = []
+        opened, retired = [], []
         if receipt_schema(conn):
             require(schema)
             receipts = _rows(conn, 'SELECT * FROM retirement_v2 ORDER BY operation')
@@ -84,6 +84,7 @@ def _snapshot(conn, device):
                 actual = conn.execute('SELECT * FROM recovery_v2 WHERE operation=?',(op,)).fetchone()
                 if phase == 'retired':
                     require(actual is None)
+                    retired.append((slots,op))
                 else:
                     require(actual == tuple(row))
                     require(profile in profiles)
@@ -102,7 +103,7 @@ def _snapshot(conn, device):
                             [p.name for p in previous + [marker]])
                     require(evidence['owner']==c.digest([binding,game]))
                     opened.append((profile,slots,op,'archive-open'))
-        return schema, rows + opened, keys, owner, games, bindings
+        return schema, rows + opened, keys, owner, games, bindings, retired
     finally:
         conn.rollback()
 

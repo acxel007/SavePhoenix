@@ -8,6 +8,7 @@ import re
 import sqlite3
 
 from . import classifier as c
+from .registry import staging
 from .metadata import _snapshot, _rows
 
 
@@ -28,7 +29,7 @@ def _reserved(path):
                or re.search(r'\.(previa|interrumpida)-[0-9a-f]+$', part, re.I) for part in path.parts)
 
 
-def _map(device, games, rows, keys, prior=()):
+def _map(device, games, rows, keys, retired, prior=()):
     c.require(isinstance(games, dict) and len(games) <= 512)
     flags = {name:set() for name in games}
     by_profile, by_slots, legacy = {}, defaultdict(set), defaultdict(set)
@@ -109,6 +110,17 @@ def _map(device, games, rows, keys, prior=()):
             flags[name].add(phase)
         for key in by_slots[slots]:
             flags[key].add(phase)
+    # Never require a historical profile or its archives. Only check working
+    # names on the same known slots, including a legitimate profile rename.
+    for slots, op in retired:
+        for name in by_slots.get(slots, ()):
+            temp, stages = staging(c.roots(games[name]),op)
+            for p in [temp,*stages]:
+                try:
+                    p.lstat()
+                except FileNotFoundError:
+                    continue
+                flags[name].add('retired-stage')
     for (key,) in keys:
         if len(legacy[key]) != 1:
             orphan = True
@@ -132,7 +144,7 @@ def inspect(db, *, expected=None, expected_owner=_UNSET, proposed=None, owner=_U
         with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.05)) as conn:
             conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 2**22)
             snapshot = _snapshot(conn, device)
-            schema, rows, keys, active, profiles, _ = snapshot
+            schema, rows, keys, active, profiles, _, retired = snapshot
             current = active[0] if active else None
             if expected_owner is not _UNSET and current != expected_owner:
                 return Index({}, 'stale')
@@ -143,10 +155,10 @@ def inspect(db, *, expected=None, expected_owner=_UNSET, proposed=None, owner=_U
                 games[name] = g
             if expected is not None and c.encode(expected) != c.encode(games):
                 return Index({}, 'stale')
-            flags, orphan, reservations = _map(device,games,rows,keys)
+            flags, orphan, reservations = _map(device,games,rows,keys,retired)
             rejected = orphan or (owner is not _UNSET and owner != current and any(flags.values()))
             if proposed is not None:
-                future, uncertain, _ = _map(device,proposed,rows,keys,reservations)
+                future, uncertain, _ = _map(device,proposed,rows,keys,retired,reservations)
                 rejected |= uncertain or any(
                     (flags.get(k) or future.get(k)) and c.encode(games.get(k)) != c.encode(proposed.get(k))
                     for k in games.keys() | proposed.keys())

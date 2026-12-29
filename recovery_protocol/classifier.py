@@ -105,7 +105,7 @@ def aliases(g, items):
     return {journal(original), journal(items), *(app.restore_marker(p) for p, _ in items)}
 
 
-def state(path, kind):
+def state(path, kind, *, stats=None):
     """Include root identity and all entries, even empty directories."""
     pin = physical_path(path)
     if pin[-1] is None:
@@ -115,6 +115,8 @@ def state(path, kind):
     def visit(p, expected=None):
         before = physical_path(p)
         st = p.lstat()
+        if stats is not None:
+            stats[p] = st
         folder = stat.S_ISDIR(st.st_mode)
         require(expected in (None, 'folder' if folder else 'file'))
         if folder:
