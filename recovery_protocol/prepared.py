@@ -1,5 +1,6 @@
 """Read-only PREPARED inspection. Even an exact plan grants no replay rights."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from time import monotonic
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,7 @@ class Plan:
     context: str
     notice: str
     slots: tuple  # (active, previous, stage, state), in registered layout order
+    issued: float = field(default_factory=monotonic, compare=False)
 
 
 def _slot(prior, installed, presence):

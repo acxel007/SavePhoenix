@@ -132,10 +132,16 @@ def _sync(parent):
 @contextmanager
 def _exclusive(fresh):
     """Serialize cooperating archive writers without creating a lock file."""
+    src,dst,state = fresh.objects[-1]
+    with _notice_lock(fresh.operation, dst if state=='archived' else src):
+        yield
+
+
+@contextmanager
+def _notice_lock(operation, notice):
+    """Shared by PREPARED publication and subsequent archival/closure."""
     if sys.platform=='linux':
         import fcntl
-        src,dst,state = fresh.objects[-1]
-        notice = dst if state=='archived' else src
         fd = os.open(notice,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         try:
             fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -153,7 +159,7 @@ def _exclusive(fresh):
         create.restype = ctypes.c_void_p
         kernel.CloseHandle.argtypes = [ctypes.c_void_p]
         ctypes.set_last_error(0)
-        handle = create(None,0,'Local\\SavePhoenixArchive-'+fresh.operation)
+        handle = create(None,0,'Local\\SavePhoenixArchive-'+operation)
         error = ctypes.get_last_error()
         if not handle:
             raise ctypes.WinError(error)
