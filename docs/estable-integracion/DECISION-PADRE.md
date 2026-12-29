@@ -8,9 +8,17 @@ Solo se admite un historial alineado con datos locales completos.
 
 `record(db, propuesta, guard=..., confirm=...)` exige guardia positiva del
 coordinador y confirmación explícita sobre esa vista (por defecto se rechaza).
-Relee después de confirmar. Reserva una sola clave meta
-`parent-decision/v1/<operación>` por INSERT, con huellas del contexto y pruebas
-verificadas. No incluye rutas en claro. No sustituye decisiones obsoletas.
+Relee después de confirmar. Cada propuesta fija la revisión anterior y su sello. En cada lectura se verifica
+la secuencia completa en meta `parent-decision/v2/<operación>/<número>`.
+Una decisión v1 previa, si existe, sigue intacta como origen de la cadena.
+Cada nueva revisión incorpora el sello anterior y las huellas del contexto sin
+rutas en claro. Un INSERT y el avance condicional de `head` se confirman juntos.
+Solo la última revisión cuenta, incluso si vuelven los bytes de una anterior.
+Se rechazan huecos, duplicados consecutivos, cabeza incoherente y propuestas
+competidoras obsoletas. Una respuesta incierta requiere inspeccionar de nuevo.
+Si cambió la evidencia y sigue alineada, se puede pedir otro consentimiento.
+La cadena no detecta la restauración íntegra de una instantánea antigua de la
+base ni cambios externos que no dejen rastro observable.
 La comparación de revisión SQL puede rechazar también una escritura ajena
 entre la última lectura y la reserva. Volver a inspeccionar ante incertidumbre.
 

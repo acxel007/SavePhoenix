@@ -105,6 +105,17 @@ class Decisions(unittest.TestCase):
 
     def test_process_exit(self):
         self.setup_history()
+        self._cuts()
+
+    def test_renewal_exit(self):
+        self.setup_history('multi')
+        self.save(self.view())
+        self.files[1].write_text('advance')
+        self._cuts()
+        self.files[1].write_text('unsaved')
+        self.assertFalse(self.matches())
+
+    def _cuts(self):
         script = """
 from contextlib import contextmanager
 from pathlib import Path
@@ -143,3 +154,76 @@ d.record(db,d.propose(db,'A',sys.argv[3]),guard=lambda:True,confirm=lambda _:Tru
             with self.assertRaises(ValueError):self.save(v,guard=guard)
             with self.db._connect() as conn:
                 self.assertIsNone(d._read(conn,d._entry(v)[0]))
+
+    def test_renew_second_root_and_return(self):
+        self.setup_history('multi')
+        first = self.view()
+        self.save(first)
+        self.files[1].write_text('second')
+        self.assertFalse(self.matches())
+        second = self.view()
+        self.save(second)
+        self.assertTrue(self.matches())
+        self.files[1].write_text('unsaved')
+        self.assertFalse(self.matches())
+        with self.assertRaises(ValueError):self.save(first)
+        with self.db._connect() as conn:
+            for v in (first,second):
+                key,value = d._entry(v)
+                self.assertEqual(d._read(conn,key),(value,))
+        self.save(self.view())
+        self.assertTrue(self.matches())
+        self.assertTrue(pending.inspect(self.db).automation_blocked('A'))
+
+    def test_competing_reviews(self):
+        self.setup_history()
+        self.save(self.view())
+        self.files[0].write_text('second')
+        v = self.view()
+        def race(_):
+            self.save(self.view())
+            return True
+        with self.assertRaises(ValueError):self.save(v,race)
+        self.assertTrue(self.matches())
+        self.assertEqual(self.view().previous[0],2)
+        with self.assertRaises(ValueError):self.save(self.view())
+
+    def test_chain_damage(self):
+        for case in ('head','missing','duplicate','modified'):
+            self.setup_history()
+            first = self.view()
+            self.save(first)
+            self.files[0].write_text('advance')
+            self.save(self.view())
+            key,value = d._entry(first)
+            with self.db._connect() as conn:
+                if case=='duplicate':
+                    conn.execute('INSERT INTO meta VALUES (?,?)',(key+'0',value))
+                elif case=='modified':
+                    conn.execute("UPDATE meta SET value='[]' WHERE key=?",(key,))
+                else:
+                    target = d._prefix(self.op)+'head' if case=='head' else key
+                    conn.execute('DELETE FROM meta WHERE key=?',(target,))
+            self.assertFalse(self.matches())
+            with self.assertRaises(ValueError):self.view()
+
+    def test_existing_v1_and_unknown_ack(self):
+        from unittest.mock import patch
+        self.setup_history()
+        data = d._data(self.view())
+        original = d.c.encode([data,d.c.digest(data)])
+        key = 'parent-decision/v1/'+self.op
+        with self.db._connect() as conn:
+            conn.execute('INSERT INTO meta VALUES (?,?)',(key,original))
+        self.assertTrue(self.matches())
+        self.files[0].write_text('later')
+        def advance(*args,**kwargs):
+            self.files[0].write_text('later still')
+            return False
+        with patch.object(d,'matches',advance),self.assertRaises(ValueError):
+            self.save(self.view())
+        self.assertFalse(self.matches())
+        self.save(self.view())
+        self.assertTrue(self.matches())
+        with self.db._connect() as conn:
+            self.assertEqual(d._read(conn,key),(original,))
