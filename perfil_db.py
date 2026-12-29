@@ -124,6 +124,15 @@ class ProfileDB:
                                 (self.device,)).fetchall()
         return {name: json.loads(profile) for name, profile in rows}
 
+    def review_game(self, name):
+        from recovery_protocol.operations import inspect
+        return inspect(self,name)
+
+    def commit_game_edit(self, view, changes):
+        """Explicit checked patch. Never infer the edited game from a collection."""
+        from recovery_protocol.operations import edit
+        return edit(self,view,changes)
+
     def save_games(self, games):
         with self._connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
