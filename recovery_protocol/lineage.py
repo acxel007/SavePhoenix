@@ -109,7 +109,7 @@ def _history(g,owner,items,record,archives,stats):
     return status,tuple(heads),proofs
 
 
-def _inspect(db,name,op,conn):
+def _inspect(db,name,op,conn,*,proof=None):
     path = Path(db.path).absolute()
     pin = c.physical_path(path)
     revision = conn.execute('PRAGMA data_version').fetchone()
@@ -152,6 +152,9 @@ def _inspect(db,name,op,conn):
         current = None
     if status=='aligned' and local in ('empty','absent','partial'):
         status = 'no-local-data' if local!='partial' else 'partial-local-data'
+    if proof is not None:
+        proof.update(binding=binding,revision=revision,pin=pin,stats=stats,cache=cache,
+                     actual=actual,archives=proofs)
     fingerprint = c.digest([pin,owner,receipt,proofs,actual,c.context(owner,items,g)])
     return Report(status,local,'unique-head' if manual else 'profile-id',current,parent,
                   heads,len(archives),changed,fingerprint)
