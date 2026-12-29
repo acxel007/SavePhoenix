@@ -102,7 +102,7 @@ def _map(device, games, rows, keys, retired, prior=()):
 
     orphan = False
     for profile, slots, op, phase in rows:
-        c.require(phase in ('prepared','committed','archive-open') and re.fullmatch('[0-9a-f]{32}',op))
+        c.require(phase in ('staging','prepared','committed','archive-open') and re.fullmatch('[0-9a-f]{32}',op))
         name = by_profile.get(profile)
         if name is None or by_slots[slots] != {name}:
             orphan = True
