@@ -191,7 +191,7 @@ class Retirement(unittest.TestCase):
         with self.assertRaises(ValueError): self.prepare_other(self.op)
         self.assertFalse(self.row())
 
-    def prepare_other(self,op):
+    def stage_other(self,op):
         games = self.db.load_games()
         other = games['B']
         other.update(game_key='b'*64, mode='manual')
@@ -205,7 +205,10 @@ class Retirement(unittest.TestCase):
         (stages[0]/'slot').write_text('other')
         proposal = r.proposal(self.db,'B',op,other['id'])
         notice.write_bytes(c.notice(op,json.loads(proposal)))
-        r.prepare(self.db,'B',op,other['id'],proposal,c.physical_path(notice))
+        return 'B',op,other['id'],proposal,c.physical_path(notice)
+
+    def prepare_other(self,op):
+        r.prepare(self.db,*self.stage_other(op))
 
     def test_b_can_prepare_with_open_a(self):
         self.ready()
@@ -226,3 +229,80 @@ class Retirement(unittest.TestCase):
         r.prepare(self.db,*self.args)
         with self.assertRaises(ValueError):t.plan(self.db,'A')
         self.assertFalse(self.receipts())
+
+    def retire_fixture(self):
+        values = list(self.receipts()[0][:-1])
+        values[3] = 'retired'
+        with self.db._connect() as conn:
+            conn.execute("UPDATE retirement_v2 SET phase='retired',seal=?", (c.digest(values),))
+            conn.execute('DELETE FROM recovery_v2')
+        for path in [*self.old,self.marker]:
+            path.rename(self.home/('kept-'+path.name))
+
+    def test_same_global_veto_before_insert(self):
+        for case, sql in [
+            ('seal',"UPDATE retirement_v2 SET seal='bad'"),
+            ('evidence',"UPDATE retirement_v2 SET evidence='bad'"),
+            ('committed',"UPDATE recovery_v2 SET seal='bad'"),
+            ('account',"UPDATE settings SET last_account='different'"),
+            ('retired',"UPDATE retirement_v2 SET seal='bad'"),
+            ('rename',"ALTER TABLE retirement_v2 RENAME TO unknown_receipts"),
+            ('orphan',"DELETE FROM recovery_v2")]:
+            with self.subTest(case=case):
+                self.ready(False)
+                self.begin()
+                if case=='retired':self.retire_fixture()
+                with self.db._connect() as conn:conn.execute(sql)
+                args = self.stage_other('f'*32)
+                with self.db._connect() as conn:
+                    conn.execute("""CREATE TRIGGER no_insert BEFORE INSERT ON recovery_v2
+                        BEGIN SELECT RAISE(ABORT,'insert attempted'); END""")
+                before = self.db.path.read_bytes(),self.disk()
+                self.assertTrue(pending.inspect(self.db).review)
+                with self.assertRaises(ValueError):r.prepare(self.db,*args)
+                self.assertEqual(before,(self.db.path.read_bytes(),self.disk()))
+
+    def test_retired_allows_new_id_and_owner(self):
+        self.ready(False)
+        self.begin()
+        self.retire_fixture()
+        self.db.remember_account('different')
+        games = self.db.load_games()
+        games['renamed'] = games.pop('A')
+        self.db.save_games(games)
+        self.prepare_other('f'*32)
+        self.assertEqual(pending.inspect(self.db).reasons['B'],{'prepared'})
+
+    def test_receipt_change_before_write(self):
+        from contextlib import contextmanager
+        self.ready()
+        self.begin()
+        args = self.stage_other('f'*32)
+        original = r._write
+        @contextmanager
+        def race(db):
+            with db._connect() as conn:
+                conn.execute("UPDATE retirement_v2 SET seal='bad'")
+            with original(db) as conn:yield conn
+        with patch.object(r,'_write',race), self.assertRaises(ValueError):
+            r.prepare(self.db,*args)
+        self.assertEqual(len(self.row()),1)
+        self.assertEqual(self.receipts()[0][-1],'bad')
+
+    def test_commit_rechecks_other_receipt(self):
+        self.ready(False)
+        self.begin()
+        args = self.stage_other('f'*32)
+        r.prepare(self.db,*args)
+        items = c.roots(self.db.load_games()['B'])
+        marker, previous = c.paths(items)
+        notice, stages = r.staging(items,args[1])
+        notice.rename(marker)
+        items[0][0].rename(previous[0])
+        stages[0].rename(items[0][0])
+        self.assertEqual(c.classify(self.db,'B'),c.INSTALLED)
+        with self.db._connect() as conn:
+            conn.execute("UPDATE retirement_v2 SET seal='bad'")
+        before = self.db.path.read_bytes(),self.disk()
+        with self.assertRaises(ValueError):r.commit(self.db,*args)
+        self.assertEqual(before,(self.db.path.read_bytes(),self.disk()))

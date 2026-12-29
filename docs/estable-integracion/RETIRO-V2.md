@@ -93,3 +93,17 @@ El índice limita también los recibos a 512 entradas y al presupuesto agregado
 de lectura de PENDIENTES-V2. Antes de activar el retiro habrá que dimensionar
 o paginar el histórico sin perder el veto por operación. Nunca purgar para
 eludir esos límites. Las pruebas usan archivos y SQLite temporales.
+
+### Veto común de metadatos
+
+El índice y las escrituras de preparación y confirmación validan la misma
+instantánea SQL en `metadata.py`. Una contradicción en cualquier recibo veta
+ambas escrituras, aunque afecten a otro juego. Un recibo abierto coherente
+reserva su perfil, ubicaciones y operación. Uno retirado válido solo reserva
+la operación. No se consulta su carpeta histórica. Se admite el esquema
+anterior sin tabla de retiro, pero una tabla desconocida exige revisión.
+
+El registro valida antes del bloqueo y conserva la conexión observadora.
+Dentro de BEGIN IMMEDIATE exige la misma revisión de SQLite (data_version)
+y vuelve a comparar perfil, cuenta y evidencia objetivo. Una escritura
+concurrente incluso independiente puede requerir repetir la revisión.

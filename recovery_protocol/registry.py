@@ -8,33 +8,7 @@ import sqlite3
 from . import classifier as c
 from .classifier import require
 from ubicaciones import fingerprints, physical_path, roots
-
-
-# Expected (column, declared type, NOT NULL, primary key position).
-_PROFILE_TABLES = {
-    'meta': [('key','TEXT',0,1), ('value','TEXT',1,0)],
-    'settings': [('device_id','TEXT',0,1), ('last_account','TEXT',0,0)],
-    'games': [('device_id','TEXT',1,1), ('name','TEXT',1,2), ('account_id','TEXT',0,0),
-              ('position','INTEGER',1,0), ('profile','TEXT',1,0)],
-    'drive_roots': [('account_id','TEXT',0,1), ('folder_id','TEXT',1,0), ('name','TEXT',1,0)],
-}
-
-
-def _profile_store(conn, device):
-    for table, expected in _PROFILE_TABLES.items():
-        require(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                             (table,)).fetchone())
-        columns = conn.execute(f'PRAGMA main.table_xinfo({table})')
-        require([(row[1],row[2],row[3],row[5]) for row in columns] == expected)
-
-    # Only the requested device must have opened its profiles. A different
-    # default can still be at welcome with just its generated UUID in meta.
-    require(isinstance(device, str) and device.strip())
-    require(conn.execute('SELECT value FROM meta WHERE key=?',
-                         ('legacy_imported/'+device,)).fetchone() == ('1',))
-    default = conn.execute("SELECT value FROM meta WHERE key='device_id'").fetchone()
-    if default and default[0] != device:
-        require(isinstance(default[0], str) and re.fullmatch('[0-9a-f]{32}', default[0]))
+from .metadata import _profile_store, _PROFILE_TABLES, RECEIPTS, receipt_schema, _snapshot
 
 
 @contextmanager
@@ -174,7 +148,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
     require(c.state(Path(games[name]['cloud'])/version, 'file') == record['source'])
     # Only SQLite comparisons, path identities and the small fixed notice
     # below. No callback, traversal of game trees, ZIP or content digest.
-    with _write(db) as conn:
+    with _validated_write(db) as conn:
         def check(expected, evidence, profile_text):
             require(physical_path(Path(db.path).absolute()) == db_pin)
             _unused(conn, operation, profile, slots)
@@ -199,21 +173,9 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
         else:
             result = conn.execute('INSERT INTO recovery_v2 VALUES (?,?,?,?,?,?)', new)
         require(result.rowcount == 1)
+        require(conn.total_changes == (2 if installed else 1))
         check({**games, name:target} if installed else games, [new],
               updated if installed else expected_profile)
-
-
-# Optional extension. The registry only consults it, never retires operations.
-RECEIPTS = """CREATE TABLE retirement_v2(
-    operation TEXT PRIMARY KEY NOT NULL, profile TEXT NOT NULL, slots TEXT NOT NULL,
-    phase TEXT NOT NULL CHECK(phase IN ('open','retired')),
-    evidence TEXT NOT NULL, seal TEXT NOT NULL)"""
-
-
-def receipt_schema(conn):
-    found = conn.execute("SELECT type,sql FROM sqlite_master WHERE name='retirement_v2' COLLATE NOCASE").fetchall()
-    require(not found or found == [('table', RECEIPTS)])
-    return bool(found)
 
 
 def _unused(conn, operation, profile, slots):
@@ -226,3 +188,18 @@ def _unused(conn, operation, profile, slots):
         require(not conn.execute("""SELECT 1 FROM retirement_v2
             WHERE operation=? OR (phase!='retired' AND (profile=? OR slots=?))""",
             (operation,profile,slots)).fetchone())
+
+
+@contextmanager
+def _validated_write(db):
+    # Keep the same observer alive. Any intervening commit invalidates its
+    # metadata review, even if another connection restored the original values.
+    path = Path(db.path).absolute()
+    device = db.device
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.05)) as observer:
+        observer.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 2**22)
+        revision = observer.execute('PRAGMA data_version').fetchone()
+        _snapshot(observer, device)
+        with _write(db) as conn:
+            require(db.device==device and observer.execute('PRAGMA data_version').fetchone()==revision)
+            yield conn
