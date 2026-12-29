@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import test_recovery_archive as fixtures
+import test_recovery_retirement as receipt_fixtures
 from recovery_protocol import archive as a, classifier as c, closure as close, pending
 from recovery_protocol import registry as r, retirement as t
 
@@ -220,3 +221,82 @@ class Closure(unittest.TestCase):
         self.assertEqual(close.outcome(self.db,self.op),'retired')
         self.assertIn('prepared',pending.inspect(self.db).reasons['A'])
         with self.assertRaises(ValueError):self.finish()
+
+    def next_operation(self,phase,name='A'):
+        import json
+        op = 'f'*32
+        notice, stages = r.staging(self.items,op)
+        stages[0].mkdir()
+        (stages[0]/'slot').write_text('first')
+        args = (self.db,name,op,self.version)
+        if phase=='proposal':
+            return lambda:r.proposal(*args)
+        raw = r.proposal(*args)
+        notice.write_bytes(c.notice(op,json.loads(raw)))
+        args += (raw,c.physical_path(notice))
+        if phase=='prepare':
+            return lambda:r.prepare(*args)
+        r.prepare(*args)
+        notice.rename(self.marker)
+        self.items[0][0].rename(self.old[0])
+        stages[0].rename(self.items[0][0])
+        return lambda:r.commit(*args)
+
+    def test_retired_stage_blocks_before_content(self):
+        for phase in ('proposal','prepare','commit'):
+            for folder in (False, True):
+                with self.subTest(phase=phase,folder=folder):
+                    self.setup_archive(False)
+                    self.finish()
+                    games = self.db.load_games()
+                    name = 'renamed' if folder else 'A'
+                    if folder:
+                        games[name] = games.pop('A')
+                        self.db.save_games(games)
+                    action = self.next_operation(phase,name)
+                    tmp, stages = r.staging(self.items,self.op)
+                    if folder:stages[0].mkdir()
+                    else:tmp.touch()
+                    self.assertIn('retired-stage',pending.inspect(self.db).reasons[name])
+                    before = self.db.path.read_bytes(),self.disk()
+                    with patch.object(c,'source',wraps=c.source) as source, patch.object(c,'state',wraps=c.state) as state:
+                        with self.assertRaises(ValueError):action()
+                        source.assert_not_called()
+                        state.assert_not_called()
+                    self.assertEqual(before,(self.db.path.read_bytes(),self.disk()))
+
+    def test_retired_stage_at_lock_and_sql_trigger(self):
+        original = r._write
+        for phase in ('prepare','commit'):
+            for trigger in (False,True):
+                with self.subTest(phase=phase,trigger=trigger):
+                    self.setup_archive(False)
+                    self.finish()
+                    action = self.next_operation(phase)
+                    tmp,_ = r.staging(self.items,self.op)
+                    if trigger:
+                        event = 'INSERT' if phase=='prepare' else 'UPDATE'
+                        with self.db._connect() as conn:
+                            conn.execute(f"""CREATE TRIGGER inject AFTER {event} ON recovery_v2
+                                BEGIN SELECT reappear(); END""")
+                    @contextmanager
+                    def race(db):
+                        if not trigger:tmp.touch()
+                        with original(db) as conn:
+                            conn.create_function('reappear',0,tmp.touch)
+                            yield conn
+                    before = self.db.path.read_bytes()
+                    with patch.object(r,'_write',race),self.assertRaises(ValueError):action()
+                    self.assertTrue(tmp.is_file())
+                    self.assertEqual(before,self.db.path.read_bytes())
+
+    def test_retired_stage_only_blocks_matching_slots(self):
+        self.setup_archive(False)
+        self.finish()
+        r.staging(self.items,self.op)[0].touch()
+        self.other.rename(self.home/'held-other')
+        args = receipt_fixtures.Retirement.stage_other(self,'e'*32)
+        r.prepare(self.db,*args)
+        result = pending.inspect(self.db)
+        self.assertEqual(result.reasons['B'],{'prepared'})
+        self.assertEqual(result.reasons['A'],{'retired-stage'})

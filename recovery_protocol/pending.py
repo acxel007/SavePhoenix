@@ -8,7 +8,7 @@ import re
 import sqlite3
 
 from . import classifier as c
-from .registry import staging
+from .registry import retired_stages, retired_stages_clear
 from .metadata import _snapshot, _rows
 
 
@@ -114,12 +114,7 @@ def _map(device, games, rows, keys, retired, prior=()):
     # names on the same known slots, including a legitimate profile rename.
     for slots, op in retired:
         for name in by_slots.get(slots, ()):
-            temp, stages = staging(c.roots(games[name]),op)
-            for p in [temp,*stages]:
-                try:
-                    p.lstat()
-                except FileNotFoundError:
-                    continue
+            if not retired_stages_clear(retired_stages(c.roots(games[name]), (op,))):
                 flags[name].add('retired-stage')
     for (key,) in keys:
         if len(legacy[key]) != 1:

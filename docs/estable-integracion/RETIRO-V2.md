@@ -186,3 +186,20 @@ metadatos no hacen atómicos SQLite y el disco frente a escritores externos.
 Pruebas con `python -B -m unittest test_recovery_closure`. Los dos cortes
 terminan un proceso antes y después del commit SQLite real, sin simular
 pérdida eléctrica ni verificar Windows físico.
+
+### Reaparición de temporales tras el retiro
+
+El índice y el registro comparten los nombres derivados de staging y su
+comprobación con lstat. La clave de ubicaciones canónicas mantiene el veto
+aunque se renombre el perfil. Solo se consultan los identificadores retirados
+para ese conjunto. No se enumeran directorios ni se requiere conservar el
+archivo histórico en su ubicación inicial.
+
+Una propuesta, preparación o confirmación nueva se rechaza antes de leer
+contenido si reaparece el aviso temporal o cualquier raíz temporal retirada.
+El registro compara de nuevo el conjunto de IDs con la lectura validada de
+SQLite. Dentro de la transacción comprueba la revisión, los padres fijados
+y la ausencia de los nombres precalculados antes y después de escribir.
+La reaparición detectada revierte la escritura SQL y conserva el temporal
+para revisión. Otro conjunto independiente sigue disponible si las pruebas
+durables son coherentes. Sigue siendo necesaria la exclusión cooperante.

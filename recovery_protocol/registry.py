@@ -8,7 +8,7 @@ import sqlite3
 from . import classifier as c
 from .classifier import require
 from ubicaciones import fingerprints, physical_path, roots
-from .metadata import _profile_store, _PROFILE_TABLES, RECEIPTS, receipt_schema, _snapshot
+from .metadata import _profile_store, _PROFILE_TABLES, RECEIPTS, receipt_schema, _snapshot, _rows
 
 
 @contextmanager
@@ -48,6 +48,33 @@ def staging(items, operation):
             [p.with_name(f'{prefix}-{i}') for i, (p, _) in enumerate(items)])
 
 
+def retired_stages(items, operations):
+    for operation in operations:
+        temp, stages = staging(items, operation)
+        yield temp
+        yield from stages
+
+
+def retired_stages_clear(paths):
+    """Probe only known siblings. Even a dangling link occupies its name."""
+    for path in paths:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            continue
+        return False
+    return True
+
+
+def _retired(db, slots):
+    path = Path(db.path).absolute()
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.05)) as conn:
+        if not receipt_schema(conn):
+            return frozenset()
+        rows = _rows(conn, "SELECT operation FROM retirement_v2 WHERE phase='retired' AND slots=?", (slots,))
+        return frozenset(op for op, in rows)
+
+
 def _stamp(path):
     pin = physical_path(path)
     if pin[-1] is None:
@@ -61,6 +88,10 @@ def _inspect(db, name, operation, version, *, installed):
     games, owner, rows, old = snapshot
     g = games[name]
     items = roots(g)
+    slots = c.keys(owner,items)[1]
+    retired = _retired(db, slots)
+    historical = tuple(retired_stages(items, retired))
+    require(operation not in retired and retired_stages_clear(historical))
     marker, previous = c.paths(items)
     temp, stages = staging(items, operation)
     if installed:
@@ -99,7 +130,8 @@ def _inspect(db, name, operation, version, *, installed):
         raw = c.encode(record)
         require(len(raw) <= 65536)
     require(not old and all(_stamp(p) == stamp for p,stamp in stamps.items()))
-    return snapshot, aliases, stamps, raw, target
+    require(_retired(db, slots)==retired and retired_stages_clear(historical))
+    return snapshot, aliases, stamps, raw, target, retired
 
 
 def proposal(db, name, operation, version):
@@ -120,7 +152,7 @@ def commit(db, name, operation, version, reviewed, notice_pin, *, guard=lambda: 
 def _persist(db, name, operation, version, reviewed, notice_pin, installed, guard):
     db_pin = physical_path(Path(db.path).absolute())
     guard()
-    snapshot, aliases, stamps, raw, target = _inspect(
+    snapshot, aliases, stamps, raw, target, retired = _inspect(
         db, name, operation, version, installed=installed)
     games, owner, rows, _ = snapshot
     items = roots(games[name])
@@ -129,6 +161,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
     record = json.loads(raw)
     c.check_notice(marker, notice_pin, operation, record)
     profile, slots = c.keys(owner, items)
+    historical = tuple(retired_stages(items, retired))
     phase = 'committed' if installed else 'prepared'
     values = (profile, slots, operation, phase, raw)
     new = (*values, c.digest([*values, notice_pin]))
@@ -137,6 +170,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
     keys = [c.app._marker_key(p) for p in aliases]
     guard()
     require(c.read(db, name) == snapshot)
+    require(_retired(db, slots)==retired and retired_stages_clear(historical))
     c.isolated(games, name)
     # Directory timestamps cannot reveal edits to existing children. Check
     # every reviewed tree again after the last caller callback, outside SQL.
@@ -148,7 +182,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
     require(c.state(Path(games[name]['cloud'])/version, 'file') == record['source'])
     # Only SQLite comparisons, path identities and the small fixed notice
     # below. No callback, traversal of game trees, ZIP or content digest.
-    with _validated_write(db) as conn:
+    with _validated_write(db, slots, retired) as conn:
         def check(expected, evidence, profile_text):
             require(physical_path(Path(db.path).absolute()) == db_pin)
             _unused(conn, operation, profile, slots)
@@ -161,6 +195,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
                 require(not conn.execute('SELECT 1 FROM meta WHERE key=?', (key,)).fetchone())
             require(all(_stamp(p) == stamp for p,stamp in stamps.items()))
             c.check_notice(marker, notice_pin, operation, record)
+            require(retired_stages_clear(historical))
 
         check(games, rows, expected_profile)
         if installed:
@@ -191,7 +226,7 @@ def _unused(conn, operation, profile, slots):
 
 
 @contextmanager
-def _validated_write(db):
+def _validated_write(db, slots, retired):
     # Keep the same observer alive. Any intervening commit invalidates its
     # metadata review, even if another connection restored the original values.
     path = Path(db.path).absolute()
@@ -199,7 +234,8 @@ def _validated_write(db):
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.05)) as observer:
         observer.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 2**22)
         revision = observer.execute('PRAGMA data_version').fetchone()
-        _snapshot(observer, device)
+        history = _snapshot(observer, device)[-1]
+        require(frozenset(op for key,op in history if key==slots)==retired)
         with _write(db) as conn:
             require(db.device==device and observer.execute('PRAGMA data_version').fetchone()==revision)
             yield conn
