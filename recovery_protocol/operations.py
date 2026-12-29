@@ -53,9 +53,10 @@ def _intent(db,conn,games,owner):
         if fields['phase']=='prepared':
             fields['phase']='reserved'
             require(re.fullmatch('[0-9a-f]{64}',fields.pop('proof')))
-            ids = fields.pop('source_ids')
-            require(ids and ids==sorted(set(ids)))
-            require(all(re.fullmatch('[0-9a-f]{64}',i) for i in ids))
+            if 'source_ids' in fields:
+                ids = fields.pop('source_ids')
+                require(isinstance(ids,list) and ids and ids==sorted(set(ids)))
+                require(all(re.fullmatch('[0-9a-f]{64}',i) for i in ids))
         b._reserved(fields)
         require(obj['profile'] not in seen)
         seen.add(obj['profile'])
@@ -66,7 +67,10 @@ def _intent(db,conn,games,owner):
     stamps = [(str(p),s) for p,s in terminals.items()]
     if intent:
         prepared = intent['phase']=='prepared'
-        require(not excluded.intersection(intent.get('source_ids',())))
+        # Older PREPARED cannot prove separation from retained identities.
+        # Apply this veto only to the intent being reconciled.
+        if prepared and excluded:
+            require('source_ids' in intent and excluded.isdisjoint(intent['source_ids']))
         require(intent['binding']==b._binding(db,owner,g))
         tmp,target = b._paths(Path(g['cloud']),intent)
         pair = [r._stamp(p) for p in (tmp,target)]

@@ -1,5 +1,6 @@
 """Synthetic SQLite, local files, process cuts and real cooperative locks."""
 from pathlib import Path
+import json
 import subprocess
 import sys
 import time
@@ -145,6 +146,7 @@ class Operations(unittest.TestCase):
         script = """
 import sys
 from pathlib import Path
+import json
 from types import SimpleNamespace
 from recovery_protocol import operations as o
 db = SimpleNamespace(path=Path(sys.argv[1]),device=sys.argv[2])
@@ -199,3 +201,78 @@ with o.b._interlock(db):
             self.db.remember_account(None)
             check(self.cache/self.version)
             self.fail('stale checkpoint')
+
+    def prepared_fixture(self,legacy):
+        self.setup_store(True)
+        other = self.other()
+        self.crash_backup('prepare')
+        raw = self.pending()
+        intent,_ = json.loads(raw)
+        if legacy:
+            # bc4bd560 used the same sealed fields except for source_ids.
+            del intent['source_ids']
+            with self.db._connect() as conn:
+                self.assertEqual(conn.execute('UPDATE meta SET value=? WHERE value=?',
+                    (o.b._encode(intent),raw)).rowcount,1)
+        return intent,other
+
+    def test_legacy_reconcile_disjoint_and_overlap(self):
+        intent,other = self.prepared_fixture(True)
+        before = self.pending()
+        games = self.db.load_games()
+        with patch.object(Path,'open',side_effect=AssertionError):
+            a = self.db.review_game('A')
+            self.assertTrue(a.allows('reconcile',intent['operation']))
+            self.assertFalse(a.allows('backup'))
+            self.db.commit_game_edit(self.db.review_game('B'),{'observe':False})
+        self.assertEqual(self.db.load_games()['A'],games['A'])
+        self.assertEqual(self.pending(),before)
+        updated = self.db.load_games()
+        self.db.save_games(dict(updated,B=dict(other,save=games['A']['save'])))
+        self.assertFalse(self.db.review_game('B').allows('backup'))
+        self.assertFalse(self.db.review_game('A').allows('reconcile',intent['operation']))
+        self.db.save_games(updated)
+        self.assertEqual(self.run_backup('B')[1],'created')
+        self.assertEqual(self.pending(),before)
+        self.assertEqual(self.run_backup()[1],'reconciled')
+
+    def test_retained_identity_only_vetoes_unproven_or_matching_sources(self):
+        for legacy in (True,False):
+            intent,other = self.prepared_fixture(legacy)
+            before = self.pending()
+            with patch.object(o.b,'_write',side_effect=OSError),self.assertRaises(OSError):
+                self.run_backup('B')
+            with self.db._connect() as conn:
+                raw, = conn.execute('SELECT value FROM meta WHERE key GLOB ?',
+                    (o.b.PREFIX+o.c.digest([self.db.device,'B'])+'/*',)).fetchone()
+            tmp,_ = o.b._paths(Path(other['cloud']),json.loads(raw)[0])
+            tmp.write_bytes(b'unverified')
+            self.retain(f.e.review_partial(self.db,'B'))
+            with patch.object(Path,'open',side_effect=AssertionError):
+                a = self.db.review_game('A')
+                self.assertEqual(a.allows('reconcile',intent['operation']),not legacy)
+                self.assertTrue(self.db.review_game('B').allows('backup'))
+            self.assertEqual(self.run_backup('B')[1],'created')
+            self.assertEqual(self.pending(),before)
+            if legacy:
+                with self.assertRaises(ValueError):self.run_backup()
+                self.assertEqual(self.pending(),before)
+            else:
+                clash = o.b._encode(dict(intent,source_ids=sorted(a.excluded)))
+                with self.db._connect() as conn:
+                    conn.execute('UPDATE meta SET value=? WHERE value=?',(clash,before))
+                self.assertFalse(self.db.review_game('A').allows('reconcile',intent['operation']))
+                with self.db._connect() as conn:
+                    conn.execute('UPDATE meta SET value=? WHERE value=?',(before,clash))
+                self.assertEqual(self.run_backup()[1],'reconciled')
+            self.assertEqual(tmp.read_bytes(),b'unverified')
+
+    def test_present_ids_cannot_downgrade_to_legacy(self):
+        intent,_ = self.prepared_fixture(False)
+        ident = intent['source_ids'][0]
+        for ids in (None,True,[],{},ident,[1],['bad'],[ident,ident],['f'*64,'a'*64]):
+            raw = self.pending()
+            with self.db._connect() as conn:
+                conn.execute('UPDATE meta SET value=? WHERE value=?',
+                             (o.b._encode(dict(intent,source_ids=ids)),raw))
+            self.assertEqual(self.db.review_game('A').reasons,{'unverified'})
