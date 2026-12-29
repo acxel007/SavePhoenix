@@ -145,15 +145,18 @@ class Session:
             after = dict(old,pending_backup=True)
         if kind!='observe' and after.get('pending_backup'):
             require(old and old.get('pending_backup') is True)
-        if old and old.get('pending_backup'):
-            if kind!='backup':
-                require(after.get('pending_backup') is True)
-                require(all(old.get(k)==after.get(k) for k in
-                            ('save','locations','cloud','account','exe','observe','mode','id','base')))
-            else:
-                require(after.get('id') and 'base' in after and not after.get('pending_backup'))
-                require(all(old.get(k)==after.get(k) for k in
-                            ('save','locations','cloud','account','exe','observe','mode','drive_folder','drive_root')))
+        if kind in ('update','edit'):
+            require(all((k in old)==(k in after) and c.encode(old.get(k))==c.encode(after.get(k))
+                        for k in ('id','base')))
+        if kind=='backup':
+            require(after.get('id') and 'base' in after and not after.get('pending_backup'))
+            require(all(old.get(k)==after.get(k) for k in
+                        ('save','locations','cloud','account','exe','observe','mode','drive_folder','drive_root')))
+            require(not old.get('game_key') or old['game_key']==after.get('game_key'))
+        elif old and old.get('pending_backup'):
+            require(after.get('pending_backup') is True)
+            require(all(old.get(k)==after.get(k) for k in
+                        ('save','locations','cloud','account','exe','observe','mode','id','base')))
         key = c.digest(b.PREFIX+c.digest([db.device,name]))[:32]
         with coordination.exclusive(db,key) as lock,b._interlock(db) as shared,archive._reader(db) as reader:
             rev = op._revision(reader)
@@ -191,18 +194,33 @@ class Session:
                 require(not intent and (not excluded or kind in ('observe','edit','add')))
                 stamps.update({Path(p):s for p,s in terms})
                 stamps.update(b._gate_stamps(db,binding,g))
-            if kind=='backup' and old.get('pending_backup'):
-                # Verify even the legacy unchanged-fast-path before clearing.
+            if kind=='backup':
                 from nube import VERSION
-                require(VERSION.fullmatch(after['id']))
-                path = Path(after['cloud'])/after['id']
-                stamps[path] = r._stamp(path)
-                b._residue(stamps[path])
-                index = c.app.verified_library_version(after,path,lambda:None)
-                require(index['files']==after['base'])
-                if name in self.unconfirmed and c.app.local_files(after)!=after['base']:
-                    # The game advanced between publication and an in-session
-                    # metadata retry. Keep this exact head and another close due.
+                def verified(version,base):
+                    require(isinstance(version,str) and VERSION.fullmatch(version))
+                    path = Path(after['cloud'])/version
+                    stamps[path] = r._stamp(path)
+                    b._residue(stamps[path])
+                    index = c.app.verified_library_version(after,path,lambda:None)
+                    require(index['files']==base)
+                    return index
+
+                index = verified(after['id'],after['base'])
+                parent = old.get('id')
+                if after['id']==parent:
+                    require(after['base']==old.get('base'))
+                else:
+                    if parent:verified(parent,old.get('base'))
+                    else:require(not old.get('base'))
+                    require(index.get('parent')==parent and 'parents' not in index)
+                sources = b._sources(after,excluded)
+                current = c.app.local_files(after)
+                require(sources==b._sources(after,excluded))
+                stamps.update(sources.values())
+                if current!=after['base']:
+                    # Only an in-session retry of a new verified child can
+                    # advance metadata while leaving another close due.
+                    require(old.get('pending_backup') and name in self.unconfirmed and after['id']!=parent)
                     after['pending_backup']=True
             pin = _pin(after)
             raw = json.dumps(after,ensure_ascii=False,allow_nan=False,separators=(',',':'))

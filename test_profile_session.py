@@ -130,3 +130,40 @@ class ProfileWrites(unittest.TestCase):
             conn.execute("CREATE TRIGGER changed AFTER UPDATE ON games BEGIN DELETE FROM games WHERE name='B'; END")
         with self.assertRaises(ValueError):self.session.commit('A',dict(self.g,device='changed'))
         self.assertEqual(self.db.load_games(),self.session.before)
+
+    def test_only_verified_backup_can_set_head(self):
+        self.setup_pair()
+        s = self.session
+        for kind in ('edit','update','backup'):
+            for changes in (dict(id='PG-nonexistent.zip',base={}),dict(base={})):
+                with self.subTest(kind=kind,changes=changes), self.assertRaises(ValueError):
+                    s.commit('A',dict(self.g,**changes),kind=kind)
+        self.assertEqual(self.db.load_games(),s.before)
+
+    def test_old_zip_cannot_clear_observation(self):
+        self.setup_pair()
+        s = self.session
+        observed = dict(self.g,observe=True)
+        s.commit('A',observed,kind='edit')
+        s.commit('A',observed,kind='observe')
+        before = self.db.load_games()
+        with self.assertRaises(ValueError):s.commit('A',observed,kind='backup')
+        self.assertTrue(before['A']['pending_backup'])
+        self.assertEqual(self.peer.load_games(),before)
+        self.files[0].write_text('latest')
+        s.commit('A',observed,kind='backup')
+        self.assertEqual(self.peer.load_games()['A'],observed)
+
+    def test_verified_child_and_wrong_parent(self):
+        import Partidas
+        self.setup_pair()
+        s = self.session
+        other = dict(self.g,id=self.version)
+        Partidas.backup(other)
+        with self.assertRaises(ValueError):s.commit('A',other,kind='backup')
+        self.assertEqual(self.db.load_games(),s.before)
+        self.setup_pair()
+        child = deepcopy(self.g)
+        Partidas.backup(child)
+        self.session.commit('A',child,kind='backup')
+        self.assertEqual(self.peer.load_games()['A'],child)
