@@ -123,7 +123,7 @@ def _file(path, pin, guard, out=None, logical_name=None):
     return before.st_size,digest.hexdigest()
 
 
-def _tree(root,guard,names=None):
+def _tree(root,guard,names=None,*,excluded=None):
     def walk(path):
         guard()
         pin=physical_path(path)
@@ -133,7 +133,12 @@ def _tree(root,guard,names=None):
             yield Entry(relative,pin,0,None)
             seen=set()
             for child in sorted(path.iterdir()):
-                check_private_name(child.name)
+                try:
+                    check_private_name(child.name)
+                except (ValueError, PermissionError):
+                    if excluded is None:raise
+                    excluded.append((child.relative_to(root),'private'))
+                    continue
                 key=child.name.casefold()
                 if (key in seen or ':' in key or '\\' in key or key.endswith((' ','.'))
                         or key.startswith('.savephoenix-')):
@@ -141,7 +146,31 @@ def _tree(root,guard,names=None):
                 seen.add(key)
                 yield from walk(child)
         elif stat.S_ISREG(info.st_mode) and info.st_nlink==1:
-            yield Entry(relative,pin,*_file(path,pin,guard,logical_name=(names or {}).get(relative)))
+            logical=(names or {}).get(relative)
+            if excluded is None:
+                yield Entry(relative,pin,*_file(path,pin,guard,logical_name=logical))
+                if physical_path(path)!=pin:raise ValueError('source-changed')
+                return
+            from Partidas import check_save_name
+            try:
+                check_save_name(logical or path.name)
+            except (ValueError,PermissionError):
+                excluded.append((relative,'policy'))
+                return
+            cancelled=False
+            def checked():
+                nonlocal cancelled
+                try:guard()
+                except Exception:
+                    cancelled=True
+                    raise
+            try:
+                entry=Entry(relative,pin,*_file(path,pin,checked,logical_name=logical))
+            except (ValueError,OSError,zipfile.BadZipFile):
+                if cancelled or physical_path(path)!=pin:raise
+                excluded.append((relative,'unverified'))
+                return
+            yield entry
         else:
             raise ValueError('unsafe-entry')
         if physical_path(path)!=pin:raise ValueError('source-changed')
@@ -291,6 +320,11 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None,finalizing=lamb
     def validate(check):
         if preview(current_profiles(),review.profile,dest,extras,guard=check,v2=review.v2)!=review:
             raise ValueError('review-changed')
+    return _copy_review(review,current_profiles,validate,guard,finalizing)
+
+
+def _copy_review(review,current_profiles,validate,guard,finalizing,*,evidence=None):
+    dest=review.destination
     validate(guard)
     if sum(e.size for s in review.sources for e in s.entries)>shutil.disk_usage(dest).free:
         raise OSError(errno.ENOSPC,'insufficient space')
@@ -329,7 +363,12 @@ def rescue(review,current_profiles,*,confirmed,guard=lambda:None,finalizing=lamb
             expected[rel]=(entry.size,entry.sha256)
         manifest.append(dict(path=group,slot=source.slot,role=source.role,kind=source.kind,
                              missing=not source.entries,files=files))
-    data=json.dumps(dict(format='SavePhoenix-local-rescue',version=1,sets=manifest)).encode()
+    document=dict(format='SavePhoenix-local-rescue',version=1,sets=manifest)
+    if evidence is not None:
+        document.update(version=2,evidence=evidence)
+        for group,detail in zip(manifest,evidence['inventory']):
+            group['missing']=detail['status']=='missing'
+    data=json.dumps(document).encode()
     safe()
     with (stage/'manifest.json').open('xb') as f:
         if f.write(data)!=len(data):raise OSError('short-write')
