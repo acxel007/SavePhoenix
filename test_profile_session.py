@@ -167,3 +167,36 @@ class ProfileWrites(unittest.TestCase):
         Partidas.backup(child)
         self.session.commit('A',child,kind='backup')
         self.assertEqual(self.peer.load_games()['A'],child)
+
+    def test_add_starts_without_history(self):
+        self.setup_pair()
+        save,cache = self.home/'C',self.home/'cacheC'
+        save.mkdir()
+        cache.mkdir()
+        clean = dict(save=str(save),cloud=str(cache),mode='manual',game_key='c'*64)
+        s = self.session
+        for fields in (dict(id='PG-20260101-120000-0123456789.zip'),dict(base={'slot':'f'*64})):
+            with self.assertRaises(ValueError):s.commit('C',dict(clean,**fields),kind='add')
+            self.assertEqual(self.peer.load_games(),s.before)
+        new = dict(clean,id=None,base={})
+        s.commit('C',new,kind='add')
+        self.assertEqual(self.peer.load_games()['C'],new)
+
+    def test_new_source_at_writer_preserves_pending(self):
+        import Partidas
+        self.setup_pair()
+        s = self.session
+        candidate = dict(self.g,observe=True)
+        s.commit('A',candidate,kind='edit')
+        s.commit('A',candidate,kind='observe')
+        before = self.peer.load_games()
+        self.assertTrue(before['A']['pending_backup'])
+        Partidas.backup(candidate)
+        original = s._writer
+        def late(*args):
+            (self.files[0].parent/'new-slot').write_text('new progress')
+            return original(*args)
+        s._writer = late
+        with self.assertRaises(ValueError):s.commit('A',candidate,kind='backup')
+        self.assertEqual(self.peer.load_games(),before)
+        self.assertEqual(s.before,before)

@@ -136,6 +136,8 @@ class Session:
         after = _private_fields_removed(deepcopy(after))
         old = self.before.get(name)
         require((old is None)==(kind=='add'))
+        if kind=='add':
+            require(after.get('id') in (None,'') and after.get('base') in (None,{}))
         if name in self.unconfirmed:
             require(kind=='backup' and after==self.unconfirmed[name])
         require(name not in self.conflicts and (kind=='observe' or name not in self.waiting))
@@ -213,9 +215,12 @@ class Session:
                     if parent:verified(parent,old.get('base'))
                     else:require(not old.get('base'))
                     require(index.get('parent')==parent and 'parents' not in index)
-                sources = b._sources(after,excluded)
+                def inventory():
+                    require(all(p.is_file() for p,k in c.roots(after) if k=='file'))
+                    return b._sources(after,excluded)
+                sources = inventory()
                 current = c.app.local_files(after)
-                require(sources==b._sources(after,excluded))
+                require(sources==inventory())
                 stamps.update(sources.values())
                 if current!=after['base']:
                     # Only an in-session retry of a new verified child can
@@ -226,8 +231,11 @@ class Session:
             raw = json.dumps(after,ensure_ascii=False,allow_nan=False,separators=(',',':'))
             lock()
             shared()
+            # Metadata only around SQL. External writers can still change
+            # files after the last check, outside SQLite's control.
             with self._writer(reader,rev,stamps) as conn:
                 require(_pin(after)==pin)
+                if kind=='backup':require(inventory()==sources)
                 if old is not None:
                     if self.pins[name]!=_pin(old):raise PermissionError()
                     previous, = conn.execute('SELECT profile FROM games WHERE device_id=? AND name=?',
@@ -239,6 +247,7 @@ class Session:
                     conn.execute('INSERT INTO games SELECT ?,?,?,coalesce(max(position),-1)+1,? '
                                  'FROM games WHERE device_id=?',(db.device,name,account,raw,db.device))
                 require(_pin(after)==pin)
+                if kind=='backup':require(inventory()==sources)
         self.unconfirmed.pop(name,None)
         self.generation[name] = self.generation.get(name,0)+1
         self.before[name] = after
