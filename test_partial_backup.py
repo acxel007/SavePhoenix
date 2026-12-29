@@ -324,3 +324,93 @@ except BlockingIOError:
         self.assertEqual(self.pending(),self.raw)
         self.assertEqual(attempt(),0)
         self.assertIsNone(self.pending())
+
+    def competing_partial(self):
+        other = self.other()
+        with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+            self.run_backup('B')
+        with self.db._connect() as conn:
+            raw, = conn.execute('SELECT value FROM meta WHERE key GLOB ?',
+                (b.PREFIX+b.c.digest([self.db.device,'B'])+'/*',)).fetchone()
+        tmp,_ = b._paths(Path(other['cloud']),json.loads(raw)[0])
+        tmp.write_bytes(b'unverified B')
+        return e.review_partial(self.db,'B')
+
+    @unittest.skipUnless(sys.platform=='linux','Linux flock')
+    def test_four_preliminary_history_interlocks(self):
+        watched = set()
+        opened = []
+        def audit(event,args):
+            if event=='open' and watched and args[0] in watched:
+                opened.append(args[0])
+        sys.addaudithook(audit)
+        self.addCleanup(watched.clear)
+        for entry in ('review','review_partial','cancel','retain'):
+            with self.subTest(entry=entry):
+                first = self.partial() if entry in ('review_partial','retain') else self.reserve()
+                second = self.competing_partial()
+                dest = self.cache/'PG-20000101-000000-123456789a.zip'
+                watched.add(str(dest))
+                opened.clear()
+                original = b._history
+                attempts = []
+                def register_and_move():
+                    self.retain(second)
+                    second.path.rename(dest)
+
+                def race(game,*args,**kwargs):
+                    if game['cloud']==str(self.cache) and not attempts:
+                        try:
+                            register_and_move()
+                        except BlockingIOError:
+                            attempts.append('busy')
+                        else:
+                            attempts.append('registered')
+                    return original(game,*args,**kwargs)
+
+                def invoke():
+                    if entry.startswith('review'):
+                        return getattr(e,entry)(self.db,'A')
+                    return getattr(e,entry)(self.db,first,guard=lambda:True,confirm=lambda _:False)
+
+                with patch.object(b,'_history',race):
+                    if entry.startswith('review'):
+                        self.assertEqual(invoke(),first)
+                    else:
+                        with self.assertRaises(ValueError):invoke()
+                self.assertEqual(opened,[])
+                self.assertEqual(attempts,['busy'])
+                register_and_move()
+                with self.assertRaises(ValueError):invoke()
+                self.assertEqual(opened,[])
+                self.assertEqual(self.pending(),self.raw)
+                self.preserved()
+
+    def test_other_retention_during_consent(self):
+        for partial in (False,True):
+            first = self.partial() if partial else self.reserve()
+            second = self.competing_partial()
+            def confirm(_):
+                self.retain(second)
+                return True
+            action = e.retain if partial else e.cancel
+            action(self.db,first,guard=lambda:True,confirm=confirm)
+            for view in (first,second):
+                self.assertTrue(e.recorded(self.db,view))
+            self.preserved()
+
+    @unittest.skipUnless(sys.platform=='linux','Linux flock')
+    def test_busy_previews_retry_without_reading(self):
+        for partial in (False,True):
+            first = self.partial() if partial else self.reserve()
+            review = e.review_partial if partial else e.review
+            action = e.retain if partial else e.cancel
+            with b._interlock(self.db),patch.object(b,'_history',side_effect=AssertionError):
+                with self.assertRaises(BlockingIOError):review(self.db,'A')
+                with self.assertRaises(BlockingIOError):
+                    action(self.db,first,guard=lambda:True,confirm=lambda _:self.fail('busy'))
+            self.assertEqual(self.raw,self.pending())
+            fresh = review(self.db,'A')
+            self.assertEqual(first,fresh)
+            action(self.db,fresh,guard=lambda:True,confirm=lambda _:True)
+            self.assertTrue(e.recorded(self.db,fresh))

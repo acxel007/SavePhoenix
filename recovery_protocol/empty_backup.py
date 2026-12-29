@@ -76,11 +76,20 @@ def _inspect(db,name,conn,partial=False):
     return view,(db,name,key,raw,None,context,conn,revision,stamps),b._terminal(intent,residue)
 
 
+def _preliminary(db,name,conn,partial=False):
+    # Acquire before collecting exclusions, and release before human consent.
+    # The final inspection already holds this lock through the receipt CAS.
+    with b._interlock(db):
+        return _inspect(db,name,conn,partial)[0]
+
+
 def review(db,name):
     """Read-only. Any uncertainty requires separate review, never cleanup."""
     try:
         with archive._reader(db) as conn:
-            return _inspect(db,name,conn)[0]
+            return _preliminary(db,name,conn)
+    except BlockingIOError:
+        raise
     except Exception as exc:
         raise b.ReviewRequired('no verified empty reservation') from exc
 
@@ -89,7 +98,9 @@ def review_partial(db,name):
     """Explicitly request the retain-in-place alternative, never an empty cancel."""
     try:
         with archive._reader(db) as conn:
-            return _inspect(db,name,conn,True)[0]
+            return _preliminary(db,name,conn,True)
+    except BlockingIOError:
+        raise
     except Exception as exc:
         raise b.ReviewRequired('unverified partial reservation') from exc
 
@@ -134,7 +145,7 @@ def _retire(db,view,guard,confirm,partial):
     prefix = b.PREFIX+c.digest([db.device,view.name])
     with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn:
         require(guard() is True and 0<=monotonic()-view.issued<=120)
-        require(_inspect(db,view.name,conn,partial)[0]==view)
+        require(_preliminary(db,view.name,conn,partial)==view)
         require(confirm(view) is True and guard() is True)
         # Never hold the DB-wide interlock across human confirmation.
         with b._interlock(db) as shared:
