@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self):
+    def monitor_window(self,pending=True,pair=False):
         import diagnostico
         try:
             root=tk.Tk()
@@ -63,8 +63,14 @@ class MainWindow(unittest.TestCase):
             exe.touch()
             (save/'level').write_text('1')
             key=str(exe)
-            ProfileDB().save_games({'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
-                mode='manual',observe=True,pending_backup=True)})
+            games={'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
+                mode='manual',observe=True,pending_backup=pending)}
+            if pair:
+                self.editor_root=root
+                games['PrivateGame']['device']='Initial'
+                games['Second']=dict(save=str(Path(tmp)/'other'),cloud=str(Path(tmp)/'second-cache'),mode='manual')
+                for path in ('other','second-cache'):(Path(tmp)/path).mkdir()
+            ProfileDB().save_games(games)
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -79,6 +85,39 @@ class MainWindow(unittest.TestCase):
             with patch.object(Partidas,'time') as clock:
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
+
+    def test_edit_only_target(self):
+        with self.monitor_window(False,pair=True) as (_,_,_,_,_,labels,*_):
+            root=self.editor_root
+            peer=ProfileDB()
+            def button(parent,text):
+                return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w.cget('text')==text)
+            seen=[]
+            def interact(win):
+                try:
+                    field=next(w for w in descendants(win) if isinstance(w,(tk.Entry,ttk.Entry))
+                               and w.get() in ('Initial','Edited'))
+                    seen.append(field.get())
+                    field.delete(0,'end')
+                    field.insert(0,'Edited' if len(seen)==1 else 'Stale')
+                    button(win,'Guardar configuración').invoke()
+                finally:
+                    if win.winfo_exists():win.destroy()
+            with patch.object(root,'wait_window',side_effect=interact), patch('arcade.msg.showerror') as error:
+                for target in ('Second','PrivateGame'):
+                    rows=peer.load_games()
+                    rows[target]['device']='External'
+                    peer.save_games(rows)
+                    with patch.object(ProfileDB,'save_games',side_effect=AssertionError('global write')):
+                        button(root,'Configurar juego').invoke()
+                    if target=='Second':
+                        error.assert_not_called()
+                        self.assertEqual(peer.load_games()['PrivateGame']['device'],'Edited')
+                    else:
+                        error.assert_called_once()
+                        self.assertEqual(peer.load_games(),rows)
+                    self.assertEqual(peer.load_games()['Second']['device'],'External')
+                self.assertEqual(seen,['Initial','Edited'])
 
     def test_monitor_skips_pending_restore(self):
         with self.monitor_window() as (snapshot,backup,clock,tick,report,labels,key,cache,tmp):

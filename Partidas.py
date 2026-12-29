@@ -1689,7 +1689,10 @@ def _window(cfg,marker):
             root.destroy()
             return
     db.open_profiles()
-    games=db.load_games()
+    from copy import deepcopy
+    from recovery_protocol.session import Session
+    edit_session=Session(db)
+    games=deepcopy(edit_session.before)
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
     def save_settings():
@@ -3300,7 +3303,7 @@ def _window(cfg,marker):
     def edit_game(original,remote):
         outcome='cancel'
         guard_idle()
-        old=games.get(original,{})
+        old=deepcopy(games.get(original,{}))
         if old:require_clear(old)
         if old.get('trial'): raise ValueError(tr('Terminá la prueba primero.'))
         if upload_job or login_job:
@@ -3364,7 +3367,13 @@ def _window(cfg,marker):
                 raise ValueError(tr('Primero respaldá el progreso pendiente.'))
             if not g.get('observe'):g.pop('pending_backup',None)
             validate_profile(name,g,{k:v for k,v in games.items() if k!=original})
-            db.save_games(dict(games,**{name:g}))
+            if original:
+                if name!=original:raise ValueError(tr('Se conservó la configuración anterior.'))
+                try:edit_session.commit(original,g,kind='edit')
+                except (ValueError,OSError,sqlite3.Error):
+                    raise ValueError(tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')) from None
+            else:
+                db.save_games(dict(games,**{name:g}))
             games[name]=g
             outcome='ok'
             pick.choose(name)
@@ -3940,7 +3949,7 @@ def _window(cfg,marker):
     if not games:add_btn.pack_forget()
     quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
     quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
-    game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side)]
+    game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side,standalone=True)]
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     library_btn=button('Biblioteca de Drive',library,ui.side,standalone=True)
     button('Reportar fallo',report,ui.side)
