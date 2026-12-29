@@ -73,3 +73,30 @@ una hoja directa entre intentos. Se fijan sus ancestros, se rechazan enlaces,
 tipos inesperados y cambios durante la inspección. Se consultan metadatos de
 la hoja sin leer su progreso. Las carpetas configuradas mantienen su identidad.
 La siguiente copia nueva vuelve a exigir todos los archivos obligatorios.
+
+## R2-B experimental · Cancelación de una reserva vacía
+
+`empty_backup.review(db, nombre)` solo consulta. Comprueba el contexto, el
+grafo local y el padre íntegros. Deriva el temporal y el PG final de la
+operación y fecha en la caché verificada. Ambos deben faltar. Cualquier resto,
+enlace, PREPARED o duda requiere revisión separada. No hay limpieza. La partida
+puede haber avanzado mientras tanto. Se comprueban tipos e identidades sin
+leer su contenido y se admite la ausencia de una hoja directa con padre intacto.
+
+`empty_backup.cancel(db, vista, guard=..., confirm=...)` vuelve a inspeccionar
+bajo la misma exclusión por perfil de R2-A. Requiere sesión vigente, juego
+cerrado y confirmación explícita sobre esa vista (por defecto No). El CAS
+inserta en meta el recibo sellado `local-backup-empty/v1/<operación>` y retira
+solo la reserva exacta. No mueve archivos ni cambia el perfil. Puede escribir
+el archivo de coordinación. Tras un corte antes del commit hay que revisar
+otra vez. Tras una respuesta incierta, `recorded(db, vista)` contrasta el
+recibo con la vista conservada. Una excepción exige revisión, nunca repetir
+la retirada a ciegas.
+
+R2-A comprueba los nombres retirados y rechaza reutilizar el ID. Si reaparece
+algún archivo se conserva y se bloquea ese ámbito. Un recibo dañado que impide
+determinar el ámbito requiere revisión conservadora. La caché asociada debe
+seguir siendo identificable. No se admite reubicarla por esta vía. Se confía
+en la base local y en escritores cooperantes. Un sello no demuestra ausencia
+de falsificación coordinada. El recibo no certifica el padre de una futura copia
+ni levanta vetos. Toda copia nueva empieza con una revisión completa.

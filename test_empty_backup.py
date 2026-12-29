@@ -1,0 +1,210 @@
+"""Disposable local backup reservations, real SQLite and process cuts."""
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+import uuid
+
+import test_local_backup as f
+from recovery_protocol import empty_backup as e, local_backup as b
+
+
+class EmptyBackup(unittest.TestCase):
+    fixture = f.LocalBackup.fixture
+    setup_store = f.LocalBackup.setup_store
+    run_backup = f.LocalBackup.run_backup
+    pending = f.LocalBackup.pending
+    restart = f.LocalBackup.restart
+    preserved = f.LocalBackup.preserved
+    crash_backup = f.LocalBackup.crash_backup
+
+    def reserve(self,multi=False):
+        self.setup_store(multi)
+        with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+            self.run_backup()
+        self.raw = self.pending()
+        self.intent,_ = json.loads(self.raw)
+        self.tmp,self.final = b._paths(self.cache,self.intent)
+        return e.review(self.db,'A')
+
+    def cancel(self,view,guard=lambda:True,confirm=lambda _:True):
+        return e.cancel(self.db,view,guard=guard,confirm=confirm)
+
+    def test_progress_and_restart(self):
+        for multi in (False,True):
+            view = self.reserve(multi)
+            games = self.db.load_games()
+            file = self.files[-1]
+            new = self.home/'later'
+            new.write_text('advanced')
+            new.replace(file)
+            with patch.object(b.c.app,'local_files',side_effect=AssertionError):
+                self.assertEqual(self.cancel(view),view.operation)
+            self.restart()
+            self.assertTrue(e.recorded(self.db,view))
+            self.assertIsNone(self.pending())
+            self.assertEqual(games,self.db.load_games())
+            self.assertEqual(file.read_text(),'advanced')
+            self.preserved()
+            with self.assertRaises(ValueError):self.cancel(view)
+            with patch.object(b.uuid,'uuid4',return_value=uuid.UUID(view.operation)),self.assertRaises(ValueError):
+                self.run_backup()
+            self.assertIsNone(self.pending())
+            version,outcome = self.run_backup()
+            self.assertEqual(outcome,'created')
+            self.assertEqual(b.c.app.info(self.cache/version)['parent'],self.old)
+            self.assertTrue(e.recorded(self.db,view))
+
+    def test_no_and_lock(self):
+        v = self.reserve()
+        for value in (None,lambda _:False,lambda _:1):
+            with self.assertRaises(ValueError):self.cancel(v,confirm=value)
+        with self.assertRaises(ValueError):self.cancel(v,guard=lambda:1)
+        with b.coordination.exclusive(self.db,b.c.digest(b.PREFIX+b.c.digest([self.db.device,'A']))[:32]):
+            with self.assertRaises(OSError):self.cancel(v)
+        with self.db._connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            with self.assertRaises(sqlite3.OperationalError):self.cancel(v)
+            conn.rollback()
+        self.assertEqual(self.pending(),self.raw)
+        self.assertFalse(e.recorded(self.db,v))
+
+    def test_review_only(self):
+        for cut in ('built','prepare','published'):
+            self.setup_store()
+            self.crash_backup(cut)
+            before = {p:p.read_bytes() for p in self.cache.iterdir()}
+            intent = self.pending()
+            with self.assertRaises(b.ReviewRequired):e.review(self.db,'A')
+            self.assertEqual(self.pending(),intent)
+            self.assertEqual(before,{p:p.read_bytes() for p in self.cache.iterdir()})
+
+    def test_races(self):
+        for case in ('tmp','final','marker','history','account','parent','overlap','binding'):
+            with self.subTest(case=case):
+                v = self.reserve(True)
+                def change(_):
+                    if case=='tmp':self.tmp.touch()
+                    elif case=='final':self.final.touch()
+                    elif case=='marker':self.marker.touch()
+                    elif case=='history':(self.cache/self.old).write_bytes(b'bad')
+                    elif case=='account':self.db.remember_account('changed')
+                    elif case=='parent':
+                        self.files[0].parent.rename(self.home/'original')
+                        self.files[0].parent.mkdir()
+                    else:
+                        games = self.db.load_games()
+                        if case=='overlap':games['B']['save']=self.g['save']
+                        else:games['A']['base']={}
+                        self.db.save_games(games)
+                    return True
+                with self.assertRaises((ValueError,OSError,b.zipfile.BadZipFile)):
+                    self.cancel(v,confirm=change)
+                self.assertEqual(self.pending(),self.raw)
+
+    def test_reappearance_and_disjoint_b(self):
+        for which in ('tmp','final'):
+            v = self.reserve()
+            self.cancel(v)
+            self.restart()
+            games = self.db.load_games()
+            other = games['B']
+            other.update(mode='manual',game_key='b'*64)
+            for field in ('save','cloud'):Path(other[field]).mkdir()
+            (Path(other['save'])/'data').write_text('B')
+            self.db.save_games(games)
+            artifact = getattr(self,which)
+            artifact.write_bytes(b'foreign')
+            with self.assertRaises(ValueError):self.run_backup()
+            self.assertEqual(self.run_backup('B')[1],'created')
+            self.assertEqual(artifact.read_bytes(),b'foreign')
+            self.assertEqual(self.db.load_games()['A'],games['A'])
+            self.preserved()
+
+    def test_trigger_and_final_race(self):
+        v = self.reserve()
+        with self.db._connect() as conn:
+            conn.execute("CREATE TRIGGER sabotage AFTER DELETE ON meta BEGIN DELETE FROM games WHERE name='B'; END")
+        with self.assertRaises(ValueError):self.cancel(v)
+        self.assertIn('B',self.db.load_games())
+        self.assertFalse(e.recorded(self.db,v))
+        with self.db._connect() as conn:conn.execute('DROP TRIGGER sabotage')
+        original = b._cas
+        def race(*args,**kwargs):
+            self.tmp.touch()
+            original(*args,**kwargs)
+        with patch.object(b,'_cas',race),self.assertRaises(ValueError):self.cancel(v)
+        self.assertEqual(self.pending(),self.raw)
+
+    def test_corrupt(self):
+        v = self.reserve()
+        with self.db._connect() as conn:
+            conn.execute("UPDATE meta SET value='{}' WHERE key GLOB 'local-backup/v1/*'")
+        with self.assertRaises(b.ReviewRequired):e.review(self.db,'A')
+        v = self.reserve()
+        self.cancel(v)
+        with self.db._connect() as conn:
+            conn.execute("UPDATE meta SET value='{}' WHERE key=?",(b.EMPTY+v.operation,))
+        with self.assertRaises(b.ReviewRequired):self.run_backup()
+        self.assertIsNone(self.pending())
+
+    def test_real_exit(self):
+        script = """
+import sys,os
+from pathlib import Path
+from perfil_db import ProfileDB
+from recovery_protocol import empty_backup as e
+db = ProfileDB(Path(sys.argv[1]),Path(sys.argv[1]).parent/'absent')
+connect = e.b.sqlite3.connect
+class CutConnection(e.b.sqlite3.Connection):
+    def __exit__(self,*args):
+        if self.total_changes==2 and args[0] is None:
+            if sys.argv[2]=='before':os._exit(79)
+            super().__exit__(*args)
+            os._exit(79)
+        return super().__exit__(*args)
+def hooked(*args,**kw):
+    return connect(*args,**kw,factory=CutConnection)
+e.b.sqlite3.connect = hooked
+e.cancel(db,e.review(db,'A'),guard=lambda:True,confirm=lambda _:True)
+"""
+        for phase in ('before','after'):
+            v = self.reserve()
+            result = subprocess.run([sys.executable,'-B','-c',script,self.db.path,phase],timeout=15)
+            self.assertEqual(result.returncode,79)
+            self.restart()
+            self.assertEqual(e.recorded(self.db,v),phase=='after')
+            self.assertEqual(self.pending(),self.raw if phase=='before' else None)
+            if phase=='before':self.cancel(e.review(self.db,'A'))
+            self.preserved()
+            self.assertEqual(self.run_backup()[1],'created')
+
+    def test_history_reinspection_and_terminal_identity(self):
+        v = self.reserve()
+        data = self.db.load_games()
+        self.cancel(v)
+        key = b.EMPTY+v.operation
+        with self.db._connect() as conn:
+            receipt = b._raw(conn,key)
+        (self.cache/self.old).rename(self.home/'away')
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertEqual(self.db.load_games(),data)
+        with self.db._connect() as conn:
+            self.assertEqual(receipt,b._raw(conn,key))
+
+    def test_attempt_without_stage_with_real_crash(self):
+        self.setup_store(True)
+        self.crash_backup('reserve')
+        self.restart()
+        before = self.db.path.read_bytes()
+        view = e.review(self.db,'A')
+        self.assertEqual(self.db.path.read_bytes(),before)
+        self.files[1].rename(self.home/'away')
+        self.cancel(view)
+        self.assertTrue(e.recorded(self.db,view))
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertFalse(self.pending())
+        self.preserved()

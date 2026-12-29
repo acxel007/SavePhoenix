@@ -15,6 +15,7 @@ from . import archive, classifier as c, coordination, lineage, metadata, pending
 from .classifier import require
 
 PREFIX = 'local-backup/v1/'
+EMPTY = 'local-backup-empty/v1/'
 
 
 class ReviewRequired(ValueError):
@@ -84,6 +85,59 @@ def _reservations(conn,games,owner):
                     _separate(_configured(game),claims)
 
 
+def _paths(folder,intent):
+    op = intent['operation']
+    require(re.fullmatch('[0-9a-f]{32}',op))
+    created = datetime.fromisoformat(intent['created'])
+    require(created.tzinfo==timezone.utc and created.isoformat()==intent['created'])
+    stamp = created.strftime('%Y%m%d-%H%M%S')
+    return folder/f'.savephoenix-backup-{op}.partial',folder/f'PG-{stamp}-{op[:10]}.zip'
+
+
+def _reserved(intent):
+    require(set(intent)=={'phase','operation','created','profile','binding','parent','payload',
+                          'history','cache','roots','claims'} and intent['phase']=='reserved')
+    require(isinstance(intent['roots'],list) and 1<=len(intent['roots'])<=32)
+    require(intent['parent'] is None or re.fullmatch(r'PG-[0-9]{8}-[0-9]{6}-[0-9a-f]{10}\.zip',intent['parent']))
+    hashes = [intent[k] for k in ('profile','binding','payload','history')]
+    for leaf,(names,physical) in zip([intent['cache'],*intent['roots']],intent['claims'],strict=True):
+        require(names[-1]==leaf and len(names)==len(physical)>0)
+        hashes.extend(names+physical)
+    require(all(re.fullmatch('[0-9a-f]{64}',v) for v in hashes))
+
+
+def _terminal(intent):
+    return EMPTY+intent['operation'],_encode(dict(format='empty-backup-v1',reservation=intent))
+
+
+def _terminal_stamps(conn,owner,g,candidate=None):
+    folder = Path(g['cloud'])
+    current = _configured(g)
+    profile = c.digest(owner[:2])
+    stamps = {}
+    for key,raw in conn.execute("SELECT key,value FROM meta WHERE key GLOB 'local-backup-empty/v1/*'"):
+        try:
+            body,_ = json.loads(raw)
+            intent = body['reservation']
+            _reserved(intent)
+            require((key,raw)==_terminal(intent))
+            paths = _paths(folder,intent)
+        except (ValueError,TypeError,KeyError,IndexError) as exc:
+            raise ReviewRequired('unverified empty backup receipt') from exc
+        if candidate:
+            require(candidate['operation']!=intent['operation'])
+        if profile!=intent['profile']:
+            _separate(current,[intent['claims'][0]])
+            continue
+        require(_chains(folder)==intent['claims'][0])
+        if candidate:
+            require(_paths(folder,candidate)[1]!=paths[1])
+        for p in paths:
+            stamps[p] = r._stamp(p)
+            require(stamps[p][1] is None)
+    return stamps
+
+
 def _gate_stamps(db,owner,g):
     items = c.roots(g)
     paths = c.aliases(g,items)
@@ -111,6 +165,7 @@ def _context(db,name,conn):
     index = pending.inspect(db,expected=games,expected_owner=owner[2][0] if owner[2] else None)
     require(not index.automation_blocked(name))
     _reservations(conn,games,owner)
+    _terminal_stamps(conn,owner,g)
     c.isolated(games,name)
     c.app.check_overlap(name,g,{k:v for k,v in games.items() if k!=name})
     _,folder = c.app.paths(g)
@@ -176,7 +231,7 @@ def _verify(g,path,intent):
     return proof,index['files']
 
 
-def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None):
+def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,terminal=None):
     games,owner,binding = context
     path = Path(db.path).absolute()
     with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True,timeout=.05)) as conn,conn:
@@ -194,7 +249,12 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None):
             require(monotonic()-start<.15)
 
         check(games,old)
-        if updated is not None:
+        if terminal is not None:
+            require(old is not None and new is None and updated is None)
+            conn.execute('INSERT INTO meta VALUES (?,?)',terminal)
+            conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,old))
+            require(_raw(conn,terminal[0])==terminal[1])
+        elif updated is not None:
             require(new is None)
             conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
                          (c.encode(updated),db.device,name))
@@ -204,7 +264,7 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None):
             conn.execute('INSERT INTO meta VALUES (?,?)',(key,new))
         else:
             conn.execute('UPDATE meta SET value=? WHERE key=? AND value=?',(new,key,old))
-        require(conn.total_changes==(2 if updated is not None else 1))
+        require(conn.total_changes==(2 if updated is not None or terminal is not None else 1))
         check(games,new)
 
 
@@ -251,13 +311,7 @@ def backup(db,name,*,expected,guard):
             intent = dict(profile=c.digest(owner[:2]),claims=claims,phase='reserved',binding=binding,roots=roots,cache=cache,
                           operation=uuid.uuid4().hex,created=datetime.now(timezone.utc).isoformat(),
                           parent=parent,history=history,payload=c.digest(files))
-        op = intent['operation']
-        require(re.fullmatch('[0-9a-f]{32}',op))
-        created = datetime.fromisoformat(intent['created'])
-        require(created.tzinfo==timezone.utc and created.isoformat()==intent['created'])
-        stamp = created.strftime('%Y%m%d-%H%M%S')
-        target = folder/f'PG-{stamp}-{op[:10]}.zip'
-        tmp = folder/f'.savephoenix-backup-{op}.partial'
+        tmp,target = _paths(folder,intent)
 
         def inspect_pair(location):
             check()
@@ -265,6 +319,7 @@ def backup(db,name,*,expected,guard):
             require(_context(db,name,conn)==context and _raw(conn,key)==old)
             stamps = lineage._inventory(folder)
             stamps.update(_gate_stamps(db,owner,g))
+            stamps.update(_terminal_stamps(conn,owner,g,intent))
             for i,(p,k) in enumerate(c.roots(g),1):
                 stamps[p] = r._stamp(p)
                 attrs = stamps[p][1]
