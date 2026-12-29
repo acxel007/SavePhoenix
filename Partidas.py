@@ -3301,6 +3301,9 @@ def _window(cfg,marker):
     def edit(original='',remote=None):
         return measured('configure' if original else 'add',lambda done:edit_game(original,remote))()
     def edit_game(original,remote):
+        # Remote linking needs its own account-bound admission before editing.
+        if remote is not None:
+            raise ValueError(tr('Vincular juego')+' · '+tr('Drive no disponible. Las copias locales siguen funcionando.'))
         outcome='cancel'
         guard_idle()
         old=deepcopy(games.get(original,{}))
@@ -3367,13 +3370,10 @@ def _window(cfg,marker):
                 raise ValueError(tr('Primero respaldá el progreso pendiente.'))
             if not g.get('observe'):g.pop('pending_backup',None)
             validate_profile(name,g,{k:v for k,v in games.items() if k!=original})
-            if original:
-                if name!=original:raise ValueError(tr('Se conservó la configuración anterior.'))
-                try:edit_session.commit(original,g,kind='edit')
-                except (ValueError,OSError,sqlite3.Error):
-                    raise ValueError(tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')) from None
-            else:
-                db.save_games(dict(games,**{name:g}))
+            if original and name!=original:raise ValueError(tr('Se conservó la configuración anterior.'))
+            try:edit_session.commit(name,g,kind='edit' if original else 'add')
+            except (ValueError,OSError,sqlite3.Error):
+                raise ValueError(tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')) from None
             games[name]=g
             outcome='ok'
             pick.choose(name)
@@ -3945,9 +3945,9 @@ def _window(cfg,marker):
     switch_drive=button('Cambiar de cuenta de Google',login,ui.profile.panel,pack=False,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
-    add_btn=button('Agregar',edit,ui.side)
+    add_btn=button('Agregar',edit,ui.side,standalone=True)
     if not games:add_btn.pack_forget()
-    quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False)
+    quick_add=button('Agregar juego',lambda:edit(),ui.intro,'Action.TButton',pack=False,standalone=True)
     quick_add.place(relx=.5,rely=.51,anchor='center',width=276,height=42)
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side,standalone=True)]
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))

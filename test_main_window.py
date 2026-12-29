@@ -86,6 +86,46 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
 
+    def test_add_only_target(self):
+        import arcade
+        with self.monitor_window(False,pair=True) as (*_,tmp):
+            root=self.editor_root
+            peer=ProfileDB()
+            def button(parent,text):
+                return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w.cget('text')==text)
+            def interact(win):
+                try:
+                    next(w for w in descendants(win) if type(w) is ttk.Entry).insert(0,title)
+                    button(win,'+ Carpeta').invoke()
+                    button(win,'Guardar configuración').invoke()
+                finally:
+                    if win.winfo_exists():win.destroy()
+            choose=arcade.GameLibrary.choose
+            with patch.object(root,'wait_window',side_effect=interact), patch('arcade.msg.showerror') as error, \
+                    patch.object(arcade.GameLibrary,'choose',autospec=True,side_effect=choose) as picked:
+                for title in ('C','Duplicate'):
+                    save=Path(tmp)/title
+                    save.mkdir()
+                    rows=peer.load_games()
+                    rows['Second']['device']='External'
+                    if title=='Duplicate':
+                        rows[title]=dict(save=str(Path(tmp)/'peer'),cloud=str(Path(tmp)/'peer-cache'),mode='manual')
+                    peer.save_games(rows)
+                    with patch('arcade.fd.askdirectory',return_value=str(save)), \
+                            patch.object(ProfileDB,'save_games',side_effect=AssertionError('global write')) as global_save:
+                        button(root,'Agregar').invoke()
+                        global_save.assert_not_called()
+                    current=peer.load_games()
+                    if title=='C':
+                        error.assert_not_called()
+                        self.assertEqual(current.pop('C')['save'],str(save))
+                    else:
+                        error.assert_called_once()
+                    self.assertEqual(current,rows)
+                    picker=picked.call_args.args[0]
+                    self.assertEqual(picker.get(),'C')
+                    self.assertNotIn('Duplicate',picker.games)
+
     def test_edit_only_target(self):
         with self.monitor_window(False,pair=True) as (_,_,_,_,_,labels,*_):
             root=self.editor_root
