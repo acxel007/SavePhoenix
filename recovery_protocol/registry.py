@@ -54,7 +54,7 @@ def retired_stages(items, operations):
     # Receipt strings only select a known root, never supply a path.
     by_name = {p.name:item for p,item in zip(previous,items)}
     require(len(by_name)==len(items))
-    for operation, order, notice, _ in operations:
+    for operation, order, notice, *_ in operations:
         require(notice==marker.name and len(order)==len(items) and set(order)==by_name.keys())
         temp, stages = staging([by_name[key] for key in order], operation)
         yield temp
@@ -91,10 +91,15 @@ def _stamp(path):
 
 
 def _inspect(db, name, operation, version, *, installed):
+    from . import pending
     snapshot = c.read(db, name)
     games, owner, rows, old = snapshot
     g = games[name]
     items = roots(g)
+    index = pending.inspect(db,expected=games)
+    # A read-only proposal remains diagnostic under unrelated DB errors.
+    # The write path below requires a fully verified index.
+    require('historical-reservation' not in index.reasons.get(name, ()))
     slots = c.keys(owner,items)[1]
     retired = _retired(db, slots)
     historical = tuple(retired_stages(items, retired))
@@ -177,6 +182,10 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
     keys = [c.app._marker_key(p) for p in aliases]
     guard()
     require(c.read(db, name) == snapshot)
+    from . import pending
+    index = pending.inspect(db,expected=games)
+    allowed = {'prepared','previous','notice'} if installed else set()
+    require(not index.review and index.reasons[name] <= allowed)
     require(_retired(db, slots)==retired and retired_stages_clear(historical))
     c.isolated(games, name)
     # Directory timestamps cannot reveal edits to existing children. Check

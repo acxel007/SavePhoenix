@@ -1,4 +1,6 @@
 """Experimental PG -> durable intent -> isolated stages -> PREPARED only."""
+from contextlib import contextmanager
+import sys
 from dataclasses import dataclass, field
 import hashlib
 import os
@@ -231,7 +233,30 @@ def _copy(game,source,items,stages,check,fingerprint):
     return installed
 
 
+@contextmanager
+def _exclusive(op):
+    """No file or notice required. Never wait for another coordinator."""
+    require(re.fullmatch('[0-9a-f]{32}',op))
+    if sys.platform=='linux':
+        import socket
+        with socket.socket(socket.AF_UNIX) as lock:
+            lock.bind('\0SavePhoenix-stage-'+op)
+            yield
+    elif os.name=='nt':
+        # Different prefix from the nested notice lock.
+        with archive._notice_lock('stage-'+op,None):
+            yield
+    else:
+        raise OSError('exclusive staging unavailable')
+
+
 def stage(db, reviewed, *, guard, confirm=None):
+    require(type(reviewed) is Review)
+    with _exclusive(reviewed.operation):
+        return _stage(db,reviewed,guard,confirm)
+
+
+def _stage(db, reviewed, guard, confirm):
     require(type(reviewed) is Review and 0<=monotonic()-reviewed.issued<=120)
     args = (db,reviewed.name,reviewed.operation,reviewed.version)
     require(guard() is True and _review(*args)[0]==reviewed)

@@ -1,4 +1,18 @@
-# Salir de una restauración interrumpida · propuesta para revisión
+# Cancelar sólo una intención STAGING vacía · experimento sin integración
+
+**Única vía implementada.** Requiere la base confiable y el esquema de recibos ya inicializado explícitamente mediante `retirement.install_schema`. No hay migración ni instalación al cancelar. La revisión `abandon.review(db, nombre)` verifica operación, dispositivo, dueño, rutas, conjunto y orden, ZIP original, registro exacto y estado físico de cada activa contra la intención. Una ausencia coincide sólo con un original nulo. Los padres deben estar disponibles. Todas las reservas derivables deben estar libres, incluidos aviso temporal y final, etapas, previas, destinos de archivo de esta operación y alias conocidos. Un resto, aun vacío, excluye el cierre. No se buscan nombres desconocidos.
+
+Mostrar al usuario el perfil, la versión y las ubicaciones intactas o ausentes. **Cancelar esta preparación** conserva exactamente las partidas y el historial. No hace falta copiar las activas porque no se mueve ningún material. `abandon.cancel(db, revisión, guard=..., confirm=...)` exige juego cerrado, coordinación estable, aprobación afirmativa explícita y revisión vigente (120 segundos). No hay acción por defecto. No exponer PREPARED, parciales ni otras salidas por esta vía.
+
+El escritor y la cancelación toman la misma exclusión no bloqueante por operación antes de admitir y hasta terminar. Linux usa una dirección abstracta AF_UNIX sin archivo dentro del mismo espacio de red. Windows reutiliza el objeto nombrado de la sesión con prefijo distinto del bloqueo del aviso. Se presupone un único ámbito de coordinación, con todos los escritores actualizados. No autorizar sesiones o espacios aislados que compartan la base sin coordinación adicional. No se puede deducir que el escritor acabó por la ausencia de archivos.
+
+Un solo CAS corto inserta el recibo terminal `empty-staging-v1` en `retirement_v2` y retira exclusivamente la fila STAGING exacta. Conserva esa fila sellada, el orden original por clave de raíz, la clave del aviso, huellas de ancestros físicos y canónicos contra configuraciones envolventes y el veto de padre. No hay recibo abierto intermedio. Cortes antes del commit conservan STAGING. Tras el commit queda sólo la prueba terminal. Ante respuesta incierta releer recibo, índice y fila antes de actuar. Nunca repetir a ciegas. No se requieren archivos históricos perpetuos ni se reutiliza el ID.
+
+**El cierre no valida el padre.** Consultar siempre `pending.inspect(db).automation_blocked(nombre)` para cualquier automatismo o publicación que dependa del padre. `blocked` por sí solo sirve para el estado de recuperación. El veto conservador se conserva para la identidad o el conjunto de raíces incluso al cambiar el título o las etiquetas. También se aplica a datos manuales y originales ausentes. Este experimento no implementa levantarlo ni inicia tareas. Un cambio simultáneo de nombre y conjunto requiere revisión explícita de identidad antes de cualquier futura integración. No se garantiza atomicidad con cambios externos del disco. Windows físico pendiente.
+
+## Antecedente de diseño · fuera del alcance ejecutable
+
+El resto del documento describe alternativas sin habilitar. En particular, el «caso 1» amplio con restos o aviso queda fuera del experimento actual.
 
 Base estudiada `a833cbbfb9af75bb448195754dbfd915a0308217`. Sólo diseño. **Abandonar cancela el intento de instalación. No certifica lo que hay en la partida.** La primera implementación debe limitarse al caso 1. Los casos 2 y 3 tienen salidas distintas que requieren revisión propia antes de habilitarlas.
 

@@ -19,6 +19,10 @@ class Index:
     schema: str = 'unknown'
     owner: str | None = None
     rejected: bool = True
+    parent_review: frozenset = frozenset()
+
+    def automation_blocked(self, name):
+        return self.blocked(name) or name in self.parent_review
 
     def blocked(self, name):
         return bool(self.review or name not in self.reasons or self.reasons[name])
@@ -29,11 +33,12 @@ def _reserved(path):
                or re.search(r'\.(previa|interrumpida)-[0-9a-f]+$', part, re.I) for part in path.parts)
 
 
-def _map(device, games, rows, keys, retired, prior=()):
+def _map(device, games, rows, keys, retired, prior=(), *, veto=None):
     c.require(isinstance(games, dict) and len(games) <= 512)
     flags = {name:set() for name in games}
     by_profile, by_slots, legacy = {}, defaultdict(set), defaultdict(set)
     paths, reservations = [], []
+    historical = {key for _,entry in retired if len(entry)==6 for key in entry[5]}
     old_leaves = {chain[-1] for chain in prior}
     old_nodes = {node for chain in prior for node in chain}
     for name, g in games.items():
@@ -73,6 +78,11 @@ def _map(device, games, rows, keys, retired, prior=()):
         if g.get('external') is not None:
             from intercambio import external_folder
             configured.append(external_folder(g['external']))
+        if historical:
+            for p in configured:
+                if p.name and (c.digest(c.canonical(c.foreign_location(p))) in historical or
+                               c.digest(c.footprint(c.foreign_location(p))[-1]) in historical):
+                    flags[name].add('historical-reservation')
         if any(_reserved(p) or '..' in p.parts for p in configured):
             flags[name].add('reserved-or-alias')
             continue
@@ -113,6 +123,10 @@ def _map(device, games, rows, keys, retired, prior=()):
     # Never require a historical profile or its archives. Only check working
     # names on the same known slots, including a legitimate profile rename.
     for slots, entry in retired:
+        if veto is not None and len(entry)==6:
+            veto.update(by_slots.get(slots, ()))
+            if entry[4] in by_profile:
+                veto.add(by_profile[entry[4]])
         for name in by_slots.get(slots, ()):
             try:
                 paths = tuple(retired_stages(c.roots(games[name]), (entry,)))
@@ -155,7 +169,8 @@ def inspect(db, *, expected=None, expected_owner=_UNSET, proposed=None, owner=_U
                 games[name] = g
             if expected is not None and c.encode(expected) != c.encode(games):
                 return Index({}, 'stale')
-            flags, orphan, reservations = _map(device,games,rows,keys,retired)
+            veto = set()
+            flags, orphan, reservations = _map(device,games,rows,keys,retired,veto=veto)
             rejected = orphan or (owner is not _UNSET and owner != current and any(flags.values()))
             if proposed is not None:
                 future, uncertain, _ = _map(device,proposed,rows,keys,retired,reservations)
@@ -165,7 +180,8 @@ def inspect(db, *, expected=None, expected_owner=_UNSET, proposed=None, owner=_U
             if (_snapshot(conn,device) != snapshot or db.device != device
                     or c.physical_path(path) != pin or path.stat().st_nlink != 1):
                 return Index({}, 'stale')
-            return Index(flags, 'orphan' if orphan else '', 'v2' if schema else 'absent', current, rejected)
+            return Index(flags, 'orphan' if orphan else '', 'v2' if schema else 'absent',
+                         current, rejected, frozenset(veto))
     except sqlite3.Error as exc:
         return Index({}, 'busy' if getattr(exc,'sqlite_errorcode',None) in (5,6) else 'database')
     except (RuntimeError, ValueError, OSError, KeyError, TypeError, AttributeError, IndexError):
