@@ -1,5 +1,5 @@
 """Experimental sequential local backup only. No UI, transfer or monitor callbacks."""
-from contextlib import closing
+from contextlib import closing, ExitStack
 from datetime import datetime, timezone
 import json
 import os
@@ -197,12 +197,21 @@ def _context(db,name,conn):
     return games,owner,_binding(db,owner,g)
 
 
+def _interlock(db):
+    # Always after the profile lock. Derive the same name across devices.
+    identity = c.physical_path(Path(db.path).absolute())[-1]
+    require(identity)
+    return coordination.exclusive(db,c.digest(['retained-partials',identity])[:32])
+
+
 def _sources(g,excluded):
-    # Check identities before reading any active payload, including a retained
-    # object relocated under another profile's folder.
-    if excluded:
-        for _,path in c.app.source_files(c.roots(g)):
-            require(c.digest(c.physical_path(path)[-1]) not in excluded)
+    pins = {}
+    for key,path in c.app.source_files(c.roots(g)):
+        chain,attrs = r._stamp(path)
+        require(attrs and stat.S_ISREG(attrs[0]) and attrs[-1]==1)
+        require(key not in pins and c.digest(chain[-1]) not in excluded)
+        pins[key] = (path,(chain,attrs))
+    return pins
 
 
 def _history(g,exclude=None,*,excluded=()):
@@ -212,7 +221,7 @@ def _history(g,exclude=None,*,excluded=()):
     nodes,proofs = {},{}
     for p,stamp in archives.items():
         require(stamp[1] and stamp[1][-1]==1 and p.is_file())
-        require(c.digest(stamp[0][-1]) not in excluded)
+        require(c.digest(stamp[0][-1]) not in excluded and r._stamp(p)==stamp)
         nodes[p.name] = c.app.verified_library_version(g,p,lambda:None)
         data = nodes[p.name]
         if 'parents' in data:
@@ -232,7 +241,7 @@ def _history(g,exclude=None,*,excluded=()):
     return parent,c.digest(proofs)
 
 
-def _write(g,tmp,intent,files,check,excluded=()):
+def _write(g,tmp,intent,files,check,pins):
     index = dict(files=files,parent=intent['parent'],created=intent['created'],
                  device=g.get('device') or 'PC',layout=c.app.layout(g),game_key=g['game_key'])
     c.app._validate_index(index)
@@ -241,11 +250,12 @@ def _write(g,tmp,intent,files,check,excluded=()):
     with tmp.open('xb') as stream:
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as z:
             z.writestr('index.json',data)
-            for key,source in c.app.source_files(c.roots(g)):
+            require(pins.keys()==files.keys())
+            for key,(source,stamp) in pins.items():
                 check()
-                require(key in files and c.physical_path(source)[-1] and source.stat().st_nlink==1)
-                require(c.digest(c.physical_path(source)[-1]) not in excluded)
+                require(r._stamp(source)==stamp)
                 z.write(source,'data/'+key)
+                require(r._stamp(source)==stamp)
         stream.flush()
         os.fsync(stream.fileno())
         require(os.path.samestat(tmp.lstat(),os.fstat(stream.fileno())))
@@ -305,18 +315,34 @@ def backup(db,name,*,expected,guard):
     A retry with a prepared intent consumes only that intent, never later progress.
     """
     prefix = PREFIX+c.digest([db.device,name])
-    with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn:
+    with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn, ExitStack() as reads:
+        shared = reads.enter_context(_interlock(db))
+
         def check():
             require(guard() is True)
             lock()
+            shared()
 
         check()
         context = _context(db,name,conn)
         games,owner,binding = context
         g = games[name]
         require(expected[0][name]==g and expected[1]==owner)
-        excluded = set()
-        _terminal_stamps(conn,owner,g,excluded=excluded)
+        pins = None
+        source_ids = set()
+        baseline = set()
+        _terminal_stamps(conn,owner,g,excluded=baseline)
+
+        def exclusions():
+            shared()
+            latest = set()
+            _terminal_stamps(conn,owner,g,excluded=latest)
+            require(latest==baseline and source_ids.isdisjoint(latest))
+            return latest
+
+        def check_sources():
+            require(_sources(g,exclusions())==pins)
+
         folder = Path(g['cloud'])
         roots = [c.digest(c.canonical(p)) for p,_ in c.roots(g)]
         cache = c.digest(c.canonical(folder))
@@ -327,21 +353,37 @@ def backup(db,name,*,expected,guard):
             intent,_ = json.loads(old)
             if old!=_encode(intent) or intent['phase']!='prepared':
                 raise ReviewRequired('incomplete or invalid local backup')
-            require(set(intent)=={'claims','profile','phase','binding','roots','cache','operation','created',
-                                  'parent','history','payload','proof'})
+            fields = {'claims','profile','phase','binding','roots','cache','operation','created',
+                      'parent','history','payload','proof'}
+            if 'source_ids' in intent:
+                ids = intent['source_ids']
+                require(isinstance(ids,list) and ids and ids==sorted(set(ids)))
+                require(all(re.fullmatch('[0-9a-f]{64}',v) for v in ids))
+                source_ids.update(ids)
+                fields.add('source_ids')
+            else:
+                # Legacy PREPARED has no proof of disjointness from a residue.
+                require(not exclusions())
+            require(set(intent)==fields)
             require(intent['binding']==binding and intent['cache']==cache and intent['roots']==roots)
         else:
-            parent,history = _history(g,excluded=excluded)
-            _sources(g,excluded)
+            parent,history = _history(g,excluded=exclusions())
+            pins = _sources(g,exclusions())
+            source_ids.update(c.digest(chain[-1]) for _,(chain,_) in pins.values())
             for p,k in c.roots(g):
+                check_sources()
                 require(c.state(p,k) is not None)
+            check_sources()
             files = c.app.local_files(g)
-            require(files)
+            check_sources()
+            require(files and len(source_ids)==len(files))
             if files==g.get('base'):
                 check()
                 require(_context(db,name,conn)==context and _raw(conn,key) is None)
-                _sources(g,excluded)
-                require(_history(g,excluded=excluded)==(parent,history) and c.app.local_files(g)==files)
+                require(_history(g,excluded=exclusions())==(parent,history))
+                check_sources()
+                require(c.app.local_files(g)==files)
+                check_sources()
                 return g['id'],'unchanged'
             claims = [_chains(p) for p in [folder,*(p for p,_ in c.roots(g))]]
             intent = dict(profile=c.digest(owner[:2]),claims=claims,phase='reserved',binding=binding,roots=roots,cache=cache,
@@ -375,16 +417,21 @@ def backup(db,name,*,expected,guard):
             for p in (folder,tmp,target):
                 stamps[p] = r._stamp(p)
             require(all(bool(stamps[p][1])==(p==location) for p in (tmp,target)))
-            require(_history(g,target,excluded=excluded)==(intent['parent'],intent['history']))
+            require(_history(g,target,excluded=exclusions())==(intent['parent'],intent['history']))
             if location:
-                require(c.digest(stamps[location][0][-1]) not in excluded)
+                require(c.digest(stamps[location][0][-1]) not in exclusions())
                 proof,payload = _verify(g,location,intent)
                 if intent['phase']=='prepared':
                     require(proof==intent['proof'])
+                    if source_ids:
+                        require(len(source_ids)==len(payload))
             check()
             require(_context(db,name,conn)==context and _raw(conn,key)==old)
             require(conn.execute('PRAGMA data_version').fetchone()==revision)
             require(all(r._stamp(p)==s for p,s in stamps.items()))
+            exclusions()
+            if pins is not None and location!=target:
+                check_sources()
             return revision,stamps,(proof,payload) if location else None
 
         def transition(location,new):
@@ -401,14 +448,16 @@ def backup(db,name,*,expected,guard):
             transition(None,intent)
             check()
             require(_context(db,name,conn)==context and _raw(conn,key)==old)
-            _write(g,tmp,intent,files,check,excluded)
-            _sources(g,excluded)
+            check_sources()
+            _write(g,tmp,intent,files,check,pins)
+            check_sources()
             require(c.app.local_files(g)==files)
-            intent = transition(tmp,dict(intent,phase='prepared'))
+            intent = transition(tmp,dict(intent,phase='prepared',source_ids=sorted(source_ids)))
         if r._stamp(tmp)[1]:
             revision,stamps,_ = inspect_pair(tmp)
             require(conn.execute('PRAGMA data_version').fetchone()==revision)
             require(all(r._stamp(p)==s for p,s in stamps.items()))
+            exclusions()
             archive._move(tmp,target)
         archive._sync(folder)
         rev,stamps,(_,base) = inspect_pair(target)
@@ -416,5 +465,9 @@ def backup(db,name,*,expected,guard):
         updated.pop('manual_restore',None)
         if 'account' in g or g.get('mirror'):
             updated['pending_upload'] = True
+        exclusions()
+        # No more payload reads. A later receipt commit changes data_version,
+        # checked under BEGIN IMMEDIATE before the final profile update.
+        reads.close()
         _cas(db,name,key,old,None,context,conn,rev,stamps,updated)
         return target.name,'reconciled' if resumed else 'created'

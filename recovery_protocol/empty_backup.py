@@ -136,11 +136,14 @@ def _retire(db,view,guard,confirm,partial):
         require(guard() is True and 0<=monotonic()-view.issued<=120)
         require(_inspect(db,view.name,conn,partial)[0]==view)
         require(confirm(view) is True and guard() is True)
-        fresh,args,terminal = _inspect(db,view.name,conn,partial)
-        require(fresh==view and guard() is True)
-        lock()
-        require(0<=monotonic()-view.issued<=120)
-        b._cas(*args,terminal=terminal)
-        require(b._raw(conn,terminal[0])==terminal[1] and b._raw(conn,args[2]) is None)
-        b._context(db,view.name,conn)
+        # Never hold the DB-wide interlock across human confirmation.
+        with b._interlock(db) as shared:
+            fresh,args,terminal = _inspect(db,view.name,conn,partial)
+            require(fresh==view and guard() is True)
+            lock()
+            shared()
+            require(0<=monotonic()-view.issued<=120)
+            b._cas(*args,terminal=terminal)
+            require(b._raw(conn,terminal[0])==terminal[1] and b._raw(conn,args[2]) is None)
+            b._context(db,view.name,conn)
     return view.operation

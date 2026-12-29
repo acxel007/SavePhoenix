@@ -129,3 +129,27 @@ copias externas con otra identidad, alteraciones que dejen idéntica evidencia
 observable ni garantías frente a escritores que no respeten la exclusión.
 La semántica de tiempos e identidad depende del sistema de archivos. Falta
 validación física en Windows.
+
+## C1 · Exclusión concurrente de residuos
+
+Se adquiere primero la exclusión del perfil y después la común de la base
+física, siempre sin esperar. La retención toma la segunda únicamente para la
+revisión fresca y la confirmación durable, después de la decisión humana.
+R2-A la mantiene durante la lectura, la preparación y la publicación. Un
+segundo escritor ocupado debe reintentar con una revisión nueva. Una reserva
+pendiente por sí sola no ocupa la exclusión común. Esto serializa también
+copias disjuntas mientras hay trabajo en curso.
+
+Cada fase vuelve a validar los recibos y contrasta las exclusiones con las
+identidades de origen. La copia usa los archivos inventariados, comprueba sus
+metadatos y conserva en PREPARED los identificadores físicos resumidos de las
+fuentes para volver a contrastarlos tras un reinicio. Un PREPARED anterior
+sin esa prueba y con residuos retenidos requiere revisión. No se intenta
+reconstruir su procedencia a partir del progreso actual.
+
+R2-A libera la exclusión común antes del último CAS de perfil. Si otro recibo
+se confirma en esa ventana, el cambio de versión de la conexión observadora
+impide confirmar con la revisión anterior. Se preservan ZIP e intención.
+No se garantiza atomicidad frente a movimientos externos tras el último
+control físico. El bloqueo se probó con procesos Linux. Windows físico sigue
+pendiente.

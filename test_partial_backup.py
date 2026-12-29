@@ -193,3 +193,134 @@ e.retain(db,e.review_partial(db,'A'),guard=lambda:True,confirm=lambda _:True)
             body['residue'][2]+=1
             conn.execute('UPDATE meta SET value=? WHERE key=?',(b.c.encode([body,seal]),key))
         with self.assertRaises(b.ReviewRequired):self.run_backup()
+
+    def test_retain_during_first_history(self):
+        view = self.partial()
+        other = self.other()
+        dest = Path(other['save'])/'residue-from-A'
+        original = b._history
+        attempts = []
+        def race(*args,**kwargs):
+            result = original(*args,**kwargs)
+            if not attempts:
+                attempts.append(True)
+                self.retain(view)
+                self.tmp.rename(dest)
+            return result
+        with patch.object(b,'_history',race),self.assertRaises(BlockingIOError):
+            self.run_backup('B')
+        self.assertTrue(attempts)
+        self.assertEqual(self.pending(),self.raw)
+        self.assertFalse(list(Path(other['cloud']).iterdir()))
+        self.assertEqual(other,self.db.load_games()['B'])
+        self.retain(view)
+        self.assertEqual(self.run_backup('B')[1],'created')
+
+    def test_retain_during_manifest_and_publication(self):
+        for phase in ('manifest','publish'):
+            with self.subTest(phase=phase):
+                view = self.partial()
+                other = self.other()
+                dest = Path(other['save'])/'residue'
+                owner,method = ((b.c.app,'local_files') if phase=='manifest' else (b.archive,'_move'))
+                original = getattr(owner,method)
+                def race(*args):
+                    result = original(*args) if phase=='manifest' else None
+                    self.retain(view)
+                    self.tmp.rename(dest)
+                    return result if phase=='manifest' else original(*args)
+                with patch.object(owner,method,race),self.assertRaises(BlockingIOError):
+                    self.run_backup('B')
+                self.assertFalse(dest.exists())
+                self.assertFalse(list(Path(other['cloud']).glob('PG-*.zip')))
+                self.assertEqual(self.pending(),self.raw)
+                self.assertEqual(self.db.load_games()['B'],other)
+                self.retain(view)
+                self.assertEqual(self.run_backup('B')[1],
+                                 'reconciled' if phase=='publish' else 'created')
+
+    def test_release_before_final_sql_and_detect_late_receipt(self):
+        view = self.partial()
+        other = self.other()
+        cas = b._cas
+        def race(*args,**kwargs):
+            if args[1]=='B' and args[4] is None:
+                self.retain(view)
+            cas(*args,**kwargs)
+        with patch.object(b,'_cas',race),self.assertRaises(ValueError):
+            self.run_backup('B')
+        self.assertTrue(e.recorded(self.db,view))
+        self.assertEqual(self.db.load_games()['B'],other)
+        self.assertEqual(self.run_backup('B')[1],'reconciled')
+        self.assertEqual(len(list(Path(other['cloud']).glob('PG-*.zip'))),1)
+
+    def test_human_confirmation_outside_interlock(self):
+        view = self.partial()
+        self.other()
+        def confirm(_):
+            self.assertEqual(self.run_backup('B')[1],'created')
+            return True
+        self.retain(view,confirm)
+        self.assertTrue(e.recorded(self.db,view))
+
+    def test_prepared_source_identity_later_retained(self):
+        self.partial()
+        other = self.other()
+        with patch.object(b.archive,'_move',side_effect=PermissionError),self.assertRaises(PermissionError):
+            self.run_backup('B')
+        self.tmp.rename(self.home/'original')
+        (Path(other['save'])/'slot').rename(self.tmp)
+        self.retain(e.review_partial(self.db,'A'))
+        self.restart()
+        with self.assertRaises(ValueError):self.run_backup('B')
+        self.assertEqual(self.db.load_games()['B'],other)
+        self.assertFalse(list(Path(other['cloud']).glob('PG-*.zip')))
+        self.assertTrue(list(Path(other['cloud']).glob('*.partial')))
+
+    def test_links_and_late_move_before_enumeration(self):
+        for case in ('hardlink','symlink','move'):
+            view = self.partial()
+            other = self.other()
+            self.retain(view)
+            dest = Path(other['save'])/'residue'
+            original = b._history
+            def race(*args,**kwargs):
+                result = original(*args,**kwargs)
+                if case=='hardlink':dest.hardlink_to(self.tmp)
+                elif case=='symlink':dest.symlink_to(self.tmp)
+                else:self.tmp.rename(dest)
+                return result
+            with patch.object(b,'_history',race),patch.object(b.c,'state',side_effect=AssertionError), \
+                 self.assertRaises(ValueError):
+                self.run_backup('B')
+            self.assertEqual(self.db.load_games()['B'],other)
+            self.assertFalse(list(Path(other['cloud']).iterdir()))
+
+    @unittest.skipUnless(sys.platform=='linux','Linux flock')
+    def test_other_process_cannot_retain_while_reading(self):
+        self.partial()
+        self.other()
+        script = """
+from pathlib import Path
+import sys
+from perfil_db import ProfileDB
+from recovery_protocol import empty_backup as e
+db=ProfileDB(Path(sys.argv[1]),Path(sys.argv[1]).parent/'absent')
+try:
+    e.retain(db,e.review_partial(db,'A'),guard=lambda:True,confirm=lambda _:True)
+except BlockingIOError:
+    sys.exit(75)
+"""
+        def attempt():
+            return subprocess.run([sys.executable,'-B','-c',script,self.db.path],timeout=15).returncode
+        original = b._history
+        calls = []
+        def race(*args,**kwargs):
+            if not calls:calls.append(attempt())
+            return original(*args,**kwargs)
+        with patch.object(b,'_history',race):
+            self.assertEqual(self.run_backup('B')[1],'created')
+        self.assertEqual(calls,[75])
+        self.assertEqual(self.pending(),self.raw)
+        self.assertEqual(attempt(),0)
+        self.assertIsNone(self.pending())
