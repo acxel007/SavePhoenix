@@ -1700,10 +1700,21 @@ def _window(cfg,marker):
     games=deepcopy(edit_session.before)
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
+    # Experimental fence: migrate each legacy writer to targeted CAS before
+    # admitting its effects. Never persist the display projection as a batch.
+    legacy_writes_enabled=False
+    def legacy_paused():
+        status.config(text={
+            'es':'Acción pausada para proteger los perfiles. Usá el respaldo local manual.',
+            'en':'Action paused to protect profiles. Use manual local backup.',
+            'pt':'Ação pausada para proteger os perfis. Use o backup local manual.',
+            'fr':'Action suspendue pour protéger les profils. Utilisez la sauvegarde locale manuelle.',
+            'de':'Aktion zum Profilschutz pausiert. Bitte lokal manuell sichern.',
+            'zh-CN':'为保护配置，此操作已暂停。请手动进行本地备份。',
+            'ja':'プロファイル保護のため停止中です。手動でローカルにバックアップしてください。',
+        }[idiomas.current])
     def save_settings():
-        if local_request or edit_session.conflicts:
-            raise ValueError(tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.'))
-        db.save_games(games)
+        raise PermissionError('legacy profile persistence disabled')
     alias=next((g['device'] for g in games.values() if g.get('device')),'PC-'+uuid.uuid4().hex[:5].upper())
     for n,g in games.items():
         g.setdefault('device',alias)
@@ -1810,7 +1821,7 @@ def _window(cfg,marker):
         inventory_timer=None
         if closed:return
         request,out=inventory_result
-        if out.empty() or zip_job or pick.cget('state')=='disabled':
+        if out.empty() or zip_job or edit_session.waiting or pick.cget('state')=='disabled':
             inventory_timer=root.after(40,poll_inventory)
             return
         inventory_result=None
@@ -1987,28 +1998,18 @@ def _window(cfg,marker):
             }[idiomas.current]
             status.config(text=warning)
             return
-        # Legacy actions may write the whole collection. Only the isolated
-        # local CTA for a different profile can bypass that restriction.
-        if edit_session.conflicts and (fn is not local_action or pick.get() in edit_session.conflicts):
+        if zip_job:return
+        if not standalone:
+            legacy_paused()
+            return
+        if fn is local_action and pick.get() in edit_session.conflicts:
             status.config(text=tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.'))
             return
-        epoch=restoration_epoch
-        if zip_job:return
-        # Library operations manage their own commit.
-        result=None
         try:
-            try: result=fn()
-            except StaleHistory as exc:
-                result='cancel'
-                status.config(text=str(exc))
-                if not zip_job and not edit_session.waiting:refresh()
-                return
-            finally:
-                if epoch!=restoration_epoch and current_restore and not zip_job:
-                    current_restore.reflect(games[current_restore.name])
-                if (not edit_session.waiting and epoch==restoration_epoch and result!='cancel' and not standalone and not zip_job
-                        and not (pick.get() and recovery_pending(games[pick.get()]))):save_settings()
-            if result=='cancel':return
+            fn()
+        except StaleHistory as exc:
+            status.config(text=str(exc))
+            if not zip_job and not edit_session.waiting:refresh()
         except AuthorizationRequired as e:
             diagnostico.record('sin_conexion')
             status.config(text=str(e))
@@ -2017,9 +2018,6 @@ def _window(cfg,marker):
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
-        if standalone or zip_job or edit_session.waiting:return
-        try: refresh()
-        except Exception as e: status.config(text=str(e))
     connection=None
     label('Usuario actual',16,ui.profile.panel).config(foreground=arcade.TEXT)
     display_name=label('',bar=ui.profile.panel)
@@ -2243,6 +2241,7 @@ def _window(cfg,marker):
 
     def choose_cloud_root(*,for_game=False,listing=False):
         nonlocal zip_job
+        if not legacy_writes_enabled:return legacy_paused()
         guard_idle()
         if upload_job or login_job or zip_job:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -2395,7 +2394,7 @@ def _window(cfg,marker):
     retry_folder={}
     def prepare_pending():
         nonlocal login_job
-        if edit_session.conflicts:return
+        if not legacy_writes_enabled:return
         if (not connection or zip_job or login_job or upload_job or active
                 or root.grab_current() is not None or watcher and watcher.waiting
                 or not any(g.get('folder_pending') for g in games.values())):return
@@ -2433,7 +2432,7 @@ def _window(cfg,marker):
                              drive_folder=child['id'],drive_linked=False)
                 updated.pop('folder_pending',None)
                 updated.pop('pending_default',None)
-                db.save_games(dict(games,**{name:updated}))
+                save_settings()
                 games[name]=updated
                 retry_folder.pop(name,None)
                 show_account()
@@ -2541,11 +2540,12 @@ def _window(cfg,marker):
     login_timer=None
     def reconnect():
         nonlocal login_timer
-        if edit_session.conflicts:return
+        if not legacy_writes_enabled:return
         login_timer=None
         login(False)
     def login(interactive=True):
         nonlocal login_job,account_state,login_timer
+        if not legacy_writes_enabled:return legacy_paused()
         if zip_job or touring or editing_name:
             if not interactive and login_timer is None:login_timer=root.after(500,reconnect)
             return
@@ -2575,6 +2575,7 @@ def _window(cfg,marker):
         root.after(300,finish_login)
     def logout():
         nonlocal connection,account_state,login_job
+        if not legacy_writes_enabled:return legacy_paused()
         if login_job or upload_job is not None:
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
         owner=connection[1]['permissionId'] if connection else db.last_account()
@@ -2807,6 +2808,7 @@ def _window(cfg,marker):
         background(worker,finish)
     def library(invite=False,*,focus=None,associations=False):
         nonlocal zip_job,login_job
+        if not legacy_writes_enabled:return legacy_paused()
         if zip_job or active or login_job or upload_job is not None:
             if invite:return
             raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
@@ -3666,10 +3668,13 @@ def _window(cfg,marker):
                 or root.grab_current() or watcher and watcher.waiting):
             status.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             return 'cancel'
+        if g and canonical_row(g)!=canonical_row(edit_session.model.get(name)):
+            edit_session.conflicts.add(name)
+            status.config(text=review)
+            return 'error'
         if (not g or manual_data(g) or g.get('trial') or g.get('mode')=='off'
                 or recovery_pending(g) or 'account' in g or any(g.get(k) for k in
-                    ('mirror','external','drive_root','drive_folder','pending_upload','pending_backup'))
-                or canonical_row(g)!=canonical_row(edit_session.model.get(name))):
+                    ('mirror','external','drive_root','drive_folder','pending_upload','pending_backup'))):
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             return 'error'
         if not supported or not g.get('exe') or history_lock(g)[1]:
@@ -3682,6 +3687,7 @@ def _window(cfg,marker):
             zip_job=False
             for w,state in states:w.config(state=state)
         def poll():
+            nonlocal deferred_refresh
             if not future.done():
                 root.after(40,poll)
                 return
@@ -3699,6 +3705,9 @@ def _window(cfg,marker):
                 return
             done('ok')
             release()
+            if edit_session.waiting:
+                deferred_refresh=True
+                return
             if pick.get()==name:
                 status.config(text=tr('Copia local verificada o sin cambios. '))
                 try:refresh()
@@ -3713,6 +3722,7 @@ def _window(cfg,marker):
                 local_request=request
             finally:pool.shutdown(wait=False)
         except Exception:
+            edit_session.conflicts.add(name)
             release()
             status.config(text=review)
             return 'error'
@@ -4041,7 +4051,7 @@ def _window(cfg,marker):
     game_only=[button('Configurar juego',lambda:edit(pick.get()),ui.side,standalone=True)]
     button('Configuración',settings,ui.top,pack=False,standalone=True).pack(side='right',before=language,padx=(0,4))
     library_btn=button('Biblioteca de Drive',library,ui.side,standalone=True)
-    button('Reportar fallo',report,ui.side)
+    button('Reportar fallo',report,ui.side,standalone=True)
     button('Ventana media',ui.medium,ui.top,standalone=True)
     button('Pantalla completa · F11',ui.toggle,ui.top,standalone=True)
     button('Minimizar',root.iconify,ui.top,standalone=True)
@@ -4107,7 +4117,7 @@ def _window(cfg,marker):
         row.columnconfigure(1,weight=1)
         return row
     def transfer_action(row,key,fn):
-        w=button(key,fn,row,pack=False,standalone=True)
+        w=button(key,fn,row,pack=False,standalone=fn is transfer_zip)
         w.grid(row=0,column=0,sticky='ew',padx=(0,12),pady=5)
         row.columnconfigure(0,minsize=298)
         return w
@@ -4338,6 +4348,9 @@ def _window(cfg,marker):
         monitor_history(states)
         show_monitor()
         if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
+            return
+        if not legacy_writes_enabled:
+            if deferred_refresh and not login_job:refresh()
             return
         try: finished,version,failure,session,new_files=upload_outcomes.get_nowait()
         except queue.Empty:pass

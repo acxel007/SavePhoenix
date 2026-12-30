@@ -102,16 +102,35 @@ class MainWindow(unittest.TestCase):
         def capture(session,db):
             initialize(session,db)
             sessions.append(session)
-        with patch.object(Session,'__init__',capture), self.monitor_window(False,True,exact=True) as data:
+        init=ttk.Button.__init__
+        def bind(widget,*args,**kwargs):
+            init(widget,*args,**kwargs)
+            if kwargs.get('text')=='Reportar fallo':
+                invoke=kwargs['command']
+                self.report_button=widget
+                self.legacy_run=dict(zip(invoke.__code__.co_freevars,invoke.__closure__))['run'].cell_contents
+        with patch.object(ttk.Button,'__init__',bind), patch.object(Session,'__init__',capture), self.monitor_window(False,True,both=case=='waiting',exact=True) as data:
             snapshot,automatic,_,tick,_,labels,key,cache,_=data
             root=self.editor_root
+            if case=='waiting':
+                second=str(Path(data[-1])/'second.exe')
+                snapshot.return_value={key:False,second:False}
+                tick()
             wait_history(root)
             button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
                         and w.cget('text')=='Respaldar ahora')
             peer=ProfileDB()
             rows=peer.load_games()
             rows['Second']['device']='peer'
+            if case=='stale':rows['PrivateGame']['device']='external'
             peer.save_games(rows)
+            cells=dict(zip(self.legacy_run.__code__.co_freevars,self.legacy_run.__closure__))
+            if case=='stale':
+                button.invoke()
+                self.assertIn('PrivateGame',sessions[0].conflicts)
+                self.assertEqual(peer.load_games(),rows)
+                self.assertFalse(list(cache.iterdir()))
+                return
             entered,release=Event(),Event()
             record=Mock()
             real=engine.backup
@@ -130,6 +149,10 @@ class MainWindow(unittest.TestCase):
                     button.invoke()
                     self.assertTrue(entered.wait(2),labels())
                     button.invoke()
+                    if case=='waiting':
+                        snapshot.return_value={key:False,second:True}
+                        refresh=Mock()
+                        cells['refresh'].cell_contents=refresh
                     if case=='open':snapshot.return_value={key:True}
                     tick()
                     self.assertFalse(record.called)
@@ -150,7 +173,10 @@ class MainWindow(unittest.TestCase):
                 else:
                     self.assertTrue((cache/durable[name]['id']).is_file())
                     self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
-                if case=='ok':
+                if case in ('ok','waiting'):
+                    if case=='waiting':
+                        self.assertEqual(session.waiting,{'Second'})
+                        refresh.assert_not_called()
                     self.assertEqual(session.model[name],durable[name])
                     self.assertEqual(session.before[name],durable[name])
                 else:
@@ -158,10 +184,23 @@ class MainWindow(unittest.TestCase):
                     self.assertEqual(session.model[name],rows[name])
                     button.invoke()
                     tick()
-                record.assert_called_once_with('ok' if case=='ok' else 'error')
+                record.assert_called_once_with('ok' if case in ('ok','waiting') else 'error')
                 dispatch.assert_called_once()
                 for fn in (legacy,automatic,global_write,dialog):fn.assert_not_called()
 
+            if case=='ok':
+                self.legacy_run(lambda:None)
+                self.assertEqual(peer.load_games(),durable)
+                effect=Mock()
+                self.legacy_run(effect)
+                effect.assert_not_called()
+                with patch('report_ui.open_report') as report:
+                    self.report_button.invoke()
+                    report.assert_called_once()
+                self.assertEqual(peer.load_games(),durable)
+
+    def test_local_button_stale(self):self.local_button_case('stale')
+    def test_local_button_waiting(self):self.local_button_case('waiting')
     def test_local_button_success(self):self.local_button_case('ok')
     def test_local_button_lost_ack(self):self.local_button_case('lost')
     def test_local_button_open(self):self.local_button_case('open')
@@ -187,7 +226,9 @@ class MainWindow(unittest.TestCase):
             waiting=self.run_cells['edit_session'].cell_contents.waiting
             save=Mock()
             refresh=Mock()
-            self.run_cells['save_settings'].cell_contents=save
+            legacy=patch.object(ProfileDB,'save_games',save)
+            legacy.start()
+            self.addCleanup(legacy.stop)
             self.run_cells['refresh'].cell_contents=refresh
             with peer._connect() as conn:
                 conn.execute('BEGIN EXCLUSIVE')
@@ -205,11 +246,12 @@ class MainWindow(unittest.TestCase):
             self.assertEqual(peer.load_games(),rows)
             refresh.reset_mock()
             self.action_button.invoke()
-            for fn in (action,save,refresh):fn.assert_called_once()
+            action.assert_called_once()
+            for fn in (save,refresh):fn.assert_not_called()
             action.side_effect=lambda:waiting.add('PrivateGame')
             self.action_button.invoke()
             self.assertEqual(action.call_count,2)
-            for fn in (save,refresh):fn.assert_called_once()
+            for fn in (save,refresh):fn.assert_not_called()
 
     def test_close_dialog_reentry(self):
         protocol=tk.Tk.protocol
