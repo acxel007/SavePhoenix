@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False):
+    def monitor_window(self,pending=True,pair=False,both=False):
         import diagnostico
         try:
             root=tk.Tk()
@@ -70,6 +70,10 @@ class MainWindow(unittest.TestCase):
                 games['PrivateGame']['device']='Initial'
                 games['Second']=dict(save=str(Path(tmp)/'other'),cloud=str(Path(tmp)/'second-cache'),mode='manual')
                 for path in ('other','second-cache'):(Path(tmp)/path).mkdir()
+            if both:
+                second=Path(tmp)/'second.exe'
+                second.touch()
+                games['Second'].update(observe=True,exe=str(second))
             ProfileDB().save_games(games)
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
@@ -85,6 +89,31 @@ class MainWindow(unittest.TestCase):
             with patch.object(Partidas,'time') as clock:
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
+
+    def test_observe_conflict_does_not_starve_second(self):
+        from recovery_protocol.session import Session
+        class OrderedWaiting(set):
+            def __iter__(self):
+                return iter(sorted(super().__iter__()))
+        def capture(db):
+            self.session=Session(db)
+            self.session.waiting=OrderedWaiting()
+            return self.session
+        with patch('recovery_protocol.session.Session',side_effect=capture), self.monitor_window(False,True,True) as data:
+            snapshot,backup,_,tick,_,labels,key,_,tmp=data
+            peer=ProfileDB()
+            rows=peer.load_games()
+            rows['PrivateGame']['device']='External'
+            peer.save_games(rows)
+            snapshot.return_value={key:True,str(Path(tmp)/'second.exe'):True}
+            with patch.object(self.session,'commit',wraps=self.session.commit) as writes:
+                tick()
+                self.assertEqual([call.args[0] for call in writes.call_args_list],['PrivateGame','Second'])
+            self.assertEqual(self.session.waiting,{'PrivateGame'})
+            rows['Second']['pending_backup']=True
+            self.assertEqual(peer.load_games(),rows)
+            self.assertIn('PrivateGame · Error del monitor. Se reintentará.',labels())
+            backup.assert_not_called()
 
     def test_observe_busy_after_close(self):
         with self.monitor_window(False,pair=True) as (snapshot,backup,clock,tick,report,labels,key,cache,tmp):

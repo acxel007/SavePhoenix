@@ -4231,10 +4231,14 @@ def _window(cfg,marker):
         for name in tuple(edit_session.waiting):
             try:
                 edit_session.commit(name,games[name],kind='observe')
-            except (sqlite3.Error,OSError,ValueError,KeyError):
+            except sqlite3.Error:
                 break
+            except (OSError,ValueError,KeyError):
+                continue
             games[name]['pending_backup']=True
-        if edit_session.waiting:return
+        if edit_session.waiting:
+            status.config(text=', '.join(sorted(edit_session.waiting))+' · '+tr('Error del monitor. Se reintentará.'))
+            return
         monitor_history(states)
         show_monitor()
         if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
