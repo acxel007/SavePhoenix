@@ -1,5 +1,5 @@
 """Synthetic process observations, real R2, SQLite and worker thread."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from threading import Event
 import unittest
 from unittest.mock import patch
@@ -34,14 +34,20 @@ class Dispatch(unittest.TestCase):
         for state in ({raw:True},{raw:None},{},{raw:0},PermissionError()):
             with self.subTest(state=state),patch.object(d.vigilancia,'snapshot',
                     side_effect=state if isinstance(state,Exception) else None,return_value=state):
-                with self.assertRaises((ValueError,PermissionError)):self.submit()[1].result(3)
-                self.pool.submit(bool).result(3)  # wait for the release callback
+                request,future = self.submit()
+                error = future.exception(3)
+                with self.assertRaises(BlockingIOError):self.submit()
+                with self.assertRaises((ValueError,PermissionError)) as caught:
+                    self.dispatch.finish(request,future)
+                self.assertIs(caught.exception,error)
         def replace(paths):
             self.exe.rename(self.home/'old')
             self.exe.write_bytes(b'fixture')
             return {raw:False}
         with patch.object(d.vigilancia,'snapshot',replace):
-            with self.assertRaises(ValueError):self.submit()[1].result(3)
+            request,future = self.submit()
+            future.exception(3)
+            with self.assertRaises(ValueError):self.dispatch.finish(request,future)
         self.assertIsNone(self.pending())
         self.assertEqual(set(self.before),set(self.cache.iterdir()))
 
@@ -55,6 +61,7 @@ class Dispatch(unittest.TestCase):
                 request.expected()[0]['A'].clear()
             finally:ready.set()
             receipt = future.result(5)
+            self.assertIs(self.dispatch.finish(request,future),receipt)
         self.assertIs(type(receipt),d.b.BackupReceipt)
         self.assertEqual(receipt.outcome,'created')
         self.assertEqual(receipt.row_json,d.b.c.encode(self.db.load_games()['A']))
@@ -68,7 +75,8 @@ class Dispatch(unittest.TestCase):
             request,future = self.submit()
             try:change(request)
             finally:ready.set()
-            with self.assertRaises(ValueError):future.result(5)
+            future.exception(5)
+            with self.assertRaises(ValueError):self.dispatch.finish(request,future)
         self.assertEqual(before,self.db.load_games())
         self.assertIsNone(self.pending())
         self.assertEqual(self.before,{p:p.read_bytes() for p in self.cache.iterdir()})
@@ -109,8 +117,11 @@ class Dispatch(unittest.TestCase):
         self.pool.submit(ready.wait,4)
         with patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False}):
             try:
-                _,cancelled = self.submit()
+                first,cancelled = self.submit()
+                with self.assertRaises(ValueError):self.dispatch.finish(first,cancelled)
                 self.assertTrue(cancelled.cancel())
+                with self.assertRaises(BlockingIOError):self.submit()
+                with self.assertRaises(CancelledError):self.dispatch.finish(first,cancelled)
                 request,future = self.submit()
                 games = self.db.load_games()
                 games['B']['device'] = 'peer'
@@ -119,3 +130,49 @@ class Dispatch(unittest.TestCase):
             result = future.result(5)
             self.assertIs(self.dispatch.finish(request,future),result)
             self.assertEqual(self.db.load_games()['B'],games['B'])
+
+    def test_submit_failure_and_invalidated_success(self):
+        with patch.object(self.pool,'submit',side_effect=RuntimeError('shutdown')):
+            with self.assertRaises(RuntimeError):self.submit()
+        with patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False}):
+            request,future = self.submit()
+            receipt = future.result(5)
+        self.dispatch.invalidate(request)
+        with self.assertRaises(BlockingIOError):self.submit()
+        with self.assertRaises(d.InvalidatedBackup):self.dispatch.finish(request,future)
+        self.assertIsNone(self.dispatch.finish(request,future))
+        self.assertEqual(receipt.version,self.db.load_games()['A']['id'])
+
+    def test_lost_ack_keeps_reservation_and_original_error(self):
+        games = self.db.load_games()
+        other = games['B']
+        for field in ('save','cloud'):
+            d.Path(other[field]).mkdir()
+        (d.Path(other['save'])/'slot').write_bytes(b'other')
+        other.update(exe=str(self.exe),game_key='b'*64,mode='manual')
+        self.db.save_games(games)
+        self.session = Session(self.db)
+        cas = d.b._cas
+        lost = OSError('lost ack')
+        def commit(*args,**kwargs):
+            cas(*args,**kwargs)
+            if args[4] is None:raise lost
+        with patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False}):
+            with patch.object(d.b,'_cas',commit):
+                request,future = self.submit()
+                self.assertIs(future.exception(5),lost)
+            head = self.db.load_games()['A']['id']
+            self.assertNotEqual(head,self.old)
+            self.assertTrue((self.cache/head).is_file())
+            self.assertIsNone(self.pending())
+            self.dispatch.invalidate(request)
+            with self.assertRaises(BlockingIOError):self.submit()
+            second,job = self.dispatch.submit(self.pool,self.session,'B')
+            receipt = job.result(5)
+            self.assertIsNone(self.dispatch.finish(request,job))
+            self.assertIs(self.dispatch.finish(second,job),receipt)
+            with self.assertRaises(OSError) as caught:self.dispatch.finish(request,future)
+            self.assertIs(caught.exception,lost)
+            self.assertIsNone(self.dispatch.finish(request,future))
+            self.assertEqual(self.db.load_games()['A']['id'],head)
+            self.assertEqual(self.session.model['A']['id'],self.old)

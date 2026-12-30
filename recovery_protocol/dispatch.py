@@ -45,10 +45,16 @@ def _run(db,request,raw,image,pins,invalid):
     return result
 
 
+class InvalidatedBackup(ValueError):
+    """Worker succeeded but the coordinator invalidated its context."""
+
+
 class Dispatcher:
     """UI must invalidate before changing waiting/conflicts/generation/context.
-    Never fence external writers by assumption. Adopt only via Session after
-    finish on the UI thread, without yielding between those two calls.
+    Serialize submit and finish on the session thread. In the same UI turn
+    (no yielding or dialogs), adopt the receipt or mark a conflict on worker
+    or adoption failure. Inspect durable state before retrying: a lost ACK
+    may follow commit. Never use a global save to resolve uncertainty.
     """
     def __init__(self):
         self._lock = Lock()
@@ -60,30 +66,30 @@ class Dispatcher:
             if flight and flight[0] is request:flight[1].set()
 
     def finish(self,request,future):
-        """Consume this exact result once. Stale callbacks cannot free a retry."""
+        """Consume once on the UI thread. Only stale callbacks return None.
+        A matching unfinished future stays reserved. Worker errors and
+        cancellation take priority over subsequent invalidation.
+        """
         key = request.ticket.identity,request.name
         with self._lock:
             flight = self._busy.get(key)
             if not flight or flight[0] is not request or flight[2] is not future:return None
             b.require(future.done())
-            del self._busy[key]
-            b.require(not flight[1].is_set())
-        return future.result()
+            try:
+                receipt = future.result()
+                if flight[1].is_set():raise InvalidatedBackup('backup context changed')
+                return receipt
+            finally:
+                del self._busy[key]
 
     def submit(self,executor,session,name):
-        """Call on the session thread. Success stays reserved until finish."""
+        """Call on the session thread. Every future stays reserved until finish."""
         db = session.db
         key = session.identity,name
         invalid = Event()
         with self._lock:
             if key in self._busy:raise BlockingIOError('backup busy')
             self._busy[key] = (None,invalid,None)
-
-        def release(future):
-            if future is not None and not future.cancelled() and future.exception() is None:return
-            with self._lock:
-                current = self._busy.get(key)
-                if current and current[1] is invalid:del self._busy[key]
 
         try:
             raw = session.before[name].get('exe')
@@ -97,8 +103,7 @@ class Dispatcher:
             b.require(_image(raw)==image and b.c.encode(_pin(row))==pins)
             future = executor.submit(_run,db,request,raw,image,pins,invalid)
         except BaseException:
-            release(None)
+            with self._lock:del self._busy[key]
             raise
         with self._lock:self._busy[key] = (request,invalid,future)
-        future.add_done_callback(release)
         return request,future
