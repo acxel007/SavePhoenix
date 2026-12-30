@@ -176,3 +176,82 @@ class Dispatch(unittest.TestCase):
             self.assertIsNone(self.dispatch.finish(request,future))
             self.assertEqual(self.db.load_games()['A']['id'],head)
             self.assertEqual(self.session.model['A']['id'],self.old)
+
+    def complete(self):
+        return self.dispatch.submit(self.pool,self.session,'A',complete=True)
+
+    def observed_backup(self):
+        rows = self.db.load_games()
+        rows['A']['pending_backup'] = True
+        self.db.save_games(rows)
+        self.session = Session(self.db)
+        probe = patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False})
+        probe.start()
+        self.addCleanup(probe.stop)
+        request,job = self.submit()
+        job.result(5)
+        receipt = self.dispatch.finish(request,job)
+        self.assertEqual(receipt.outcome,'created')
+        self.session.adopt_backup('A',receipt,ticket=request.ticket)
+        self.assertIs(self.session.model['A']['pending_backup'],True)
+        return request,job
+
+    def test_completion_receipts(self):
+        first,old = self.observed_backup()
+        rows = self.db.load_games()
+        rows['B']['device'] = 'peer'
+        self.db.save_games(rows)
+        with patch.object(d.b,'backup',side_effect=AssertionError):
+            request,job = self.complete()
+            result = job.result(5)
+        self.assertNotEqual(first.ticket,request.ticket)
+        self.assertIsNone(self.dispatch.finish(first,old))
+        with self.assertRaises(BlockingIOError):self.submit()
+        self.assertIs(self.dispatch.finish(request,job),result)
+        self.assertEqual(result.outcome,'completed')
+        self.session.adopt_backup('A',result,ticket=request.ticket)
+        rows['A']['pending_backup'] = False
+        self.assertEqual(self.db.load_games(),rows)
+        self.assertEqual(self.session.model['A'],rows['A'])
+
+    def test_completion_requires_pending(self):
+        with patch.object(self.pool,'submit') as submit:
+            for value in (True,1,0,None):
+                with self.assertRaises(ValueError):
+                    self.dispatch.submit(self.pool,self.session,'A',complete=value)
+            submit.assert_not_called()
+
+    def test_completion_invalidated_or_advanced(self):
+        self.observed_backup()
+        rows = self.db.load_games()
+        archives = set(self.cache.iterdir())
+        ready = Event()
+        self.pool.submit(ready.wait,3)
+        request,job = self.complete()
+        self.dispatch.invalidate(request)
+        ready.set()
+        job.exception(5)
+        with self.assertRaises(ValueError):self.dispatch.finish(request,job)
+        self.files[0].write_text('advanced')
+        with patch.object(d.b,'backup',side_effect=AssertionError):
+            request,job = self.complete()
+            job.exception(5)
+            with self.assertRaises(ValueError):self.dispatch.finish(request,job)
+        self.assertEqual(self.db.load_games(),rows)
+        self.assertEqual(set(self.cache.iterdir()),archives)
+        self.assertEqual(self.files[0].read_text(),'advanced')
+
+    def test_completion_lost_ack(self):
+        self.observed_backup()
+        cas = d.b._cas
+        def lost(*args,**kwargs):
+            cas(*args,**kwargs)
+            raise OSError('lost completion ack')
+        with patch.object(d.b,'_cas',lost):
+            request,job = self.complete()
+            job.exception(5)
+        with self.assertRaises(BlockingIOError):self.complete()
+        with self.assertRaisesRegex(OSError,'lost completion ack'):
+            self.dispatch.finish(request,job)
+        self.assertIs(self.db.load_games()['A']['pending_backup'],False)
+        self.assertIs(self.session.model['A']['pending_backup'],True)

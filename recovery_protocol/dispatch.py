@@ -21,7 +21,7 @@ def _image(raw):
     return pin, info
 
 
-def _run(db,request,raw,image,pins,invalid):
+def _run(db,request,raw,image,pins,invalid,complete):
     expected = request.expected()
     row = expected[0][request.name]
 
@@ -37,8 +37,11 @@ def _run(db,request,raw,image,pins,invalid):
         return b.c.encode((account,roots))==b.c.encode(request.ticket.owner) and physical()
 
     b.require(closed())
-    result = b.backup(db,request.name,expected=expected,guard=closed,
-                      observed=request.observed,receipt=True)
+    if complete:
+        result = b.complete_observation(db,request.name,expected=expected,guard=closed,receipt=True)
+    else:
+        result = b.backup(db,request.name,expected=expected,guard=closed,
+                          observed=request.observed,receipt=True)
     # Ordinary R2 CAS has no in-transaction callback. A late failure may
     # already be durable: inspect before retrying, never infer rollback.
     b.require(closed())
@@ -82,8 +85,10 @@ class Dispatcher:
             finally:
                 del self._busy[key]
 
-    def submit(self,executor,session,name):
+    def submit(self,executor,session,name,*,complete=False):
         """Call on the session thread. Every future stays reserved until finish."""
+        # Adopt any prior backup first. Completion always takes a fresh ticket.
+        b.require(type(complete) is bool)
         db = session.db
         key = session.identity,name
         invalid = Event()
@@ -98,10 +103,11 @@ class Dispatcher:
             pins = b.c.encode(session.pins[name])
             request = session.backup_request(name)
             b.require(type(request) is BackupRequest)
+            b.require(not complete or request.observed is True)
             row = request.expected()[0][name]
             b.require(row.get('exe')==raw and not row.get('trial') and row.get('mode')!='off')
             b.require(_image(raw)==image and b.c.encode(_pin(row))==pins)
-            future = executor.submit(_run,db,request,raw,image,pins,invalid)
+            future = executor.submit(_run,db,request,raw,image,pins,invalid,complete)
         except BaseException:
             with self._lock:del self._busy[key]
             raise
