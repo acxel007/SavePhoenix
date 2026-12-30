@@ -1,5 +1,6 @@
 """Experimental sequential local backup only. No UI, transfer or monitor callbacks."""
 from contextlib import closing, ExitStack
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
@@ -364,12 +365,26 @@ def complete_observation(db,name,*,expected,guard):
         return head
 
 
-def backup(db,name,*,expected,guard,observed=False):
+@dataclass(frozen=True,slots=True,repr=False)
+class BackupReceipt:
+    """Operation snapshot only. Never evidence of current state.
+    owner freezes restore_context's (device, name, account, relevant roots).
+    Session uses (account, all root triples) and needs a separate adapter.
+    """
+    version: str
+    outcome: str
+    row_json: str
+    owner: tuple
+    original_binding: str
+
+
+def backup(db,name,*,expected,guard,observed=False,receipt=False):
     """expected is ProfileDB.restore_context(name). Return (version, outcome).
     A retry with a prepared intent consumes only that intent, never later progress.
+    receipt=True returns a BackupReceipt instead of the pair.
     observed=True requires a durable pending flag and never clears it.
     """
-    require(type(observed) is bool)
+    require(type(observed) is bool and type(receipt) is bool)
     prefix = PREFIX+c.digest([db.device,name])
     with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn, ExitStack() as reads:
         shared = reads.enter_context(_interlock(db))
@@ -382,6 +397,11 @@ def backup(db,name,*,expected,guard,observed=False):
         check()
         context = _context(db,name,conn,observed=observed)
         games,owner,binding = context
+        def result(row,outcome):
+            if not receipt:return row['id'],outcome
+            frozen_owner = (*owner[:3],tuple(owner[3]))
+            return BackupReceipt(row['id'],outcome,c.encode(row),frozen_owner,binding)
+
         g = games[name]
         require(expected[0][name]==g and expected[1]==owner)
         if observed:require(c.encode(expected[0][name])==c.encode(g))
@@ -441,7 +461,8 @@ def backup(db,name,*,expected,guard,observed=False):
                 check_sources()
                 require(c.app.local_files(g)==files)
                 check_sources()
-                return g['id'],'unchanged'
+                if receipt:require(parent==g['id'])
+                return result(g,'unchanged')
             claims = [_chains(p) for p in [folder,*(p for p,_ in c.roots(g))]]
             intent = dict(profile=c.digest(owner[:2]),claims=claims,phase='reserved',binding=binding,roots=roots,cache=cache,
                           operation=uuid.uuid4().hex,created=datetime.now(timezone.utc).isoformat(),
@@ -527,4 +548,4 @@ def backup(db,name,*,expected,guard,observed=False):
         # checked under BEGIN IMMEDIATE before the final profile update.
         reads.close()
         _cas(db,name,key,old,None,context,conn,rev,stamps,updated)
-        return target.name,'reconciled' if resumed else 'created'
+        return result(updated,'reconciled' if resumed else 'created')

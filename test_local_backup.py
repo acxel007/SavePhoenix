@@ -192,6 +192,58 @@ class LocalBackup(unittest.TestCase):
         with patch.object(b,'_cas',race),self.assertRaises(ValueError):self.complete()
         self.assertEqual(self.db.load_games(),before)
 
+    def test_receipt_created_and_unchanged(self):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        expected=self.db.restore_context('A')
+        cas=b._cas
+        committed=[]
+        def race(*args,**kwargs):
+            cas(*args,**kwargs)
+            if args[4] is None:
+                peer=ProfileDB(self.db.path,self.home/'absent')
+                rows=peer.load_games()
+                committed.append(b.c.encode(rows['A']))
+                for name in ('A','B'):rows[name]['device']='peer'
+                peer.save_games(rows)
+        with patch.object(b,'_cas',race):
+            receipt=b.backup(self.db,'A',expected=expected,guard=lambda:True,observed=True,receipt=True)
+        self.assertEqual(receipt.outcome,'created')
+        self.assertEqual(committed,[receipt.row_json])
+        self.assertEqual(b.c.encode(receipt.owner),b.c.encode(expected[1]))
+        self.assertEqual(receipt.original_binding,b._binding(self.db,expected[1],expected[0]['A']))
+        with self.assertRaises(AttributeError):receipt.version='other'
+        current=self.db.restore_context('A')
+        self.assertNotEqual(receipt.row_json,b.c.encode(current[0]['A']))
+        self.assertEqual(current[0]['B']['device'],'peer')
+        self.assertIs(current[0]['A']['pending_backup'],True)
+        same=b.backup(self.db,'A',expected=current,guard=lambda:True,observed=True,receipt=True)
+        self.assertEqual(same.row_json,b.c.encode(current[0]['A']))
+        self.assertEqual((same.version,same.outcome),(receipt.version,'unchanged'))
+        self.assertEqual(self.observed(),(same.version,'unchanged'))
+
+    def test_receipt_reconciled_and_uncertain(self):
+        self.setup_store()
+        expected=self.db.restore_context('A')
+        with patch.object(b.archive,'_move',side_effect=OSError),self.assertRaises(OSError):
+            b.backup(self.db,'A',expected=expected,guard=lambda:True,receipt=True)
+        self.files[0].write_text('later')
+        self.restart()
+        receipt=b.backup(self.db,'A',expected=expected,guard=lambda:True,receipt=True)
+        row=self.db.load_games()['A']
+        self.assertEqual(receipt.outcome,'reconciled')
+        self.assertEqual(receipt.row_json,b.c.encode(row))
+        self.assertEqual(row['base'],b.c.app.info(self.cache/receipt.version)['files'])
+        self.assertNotEqual(row['base'],b.c.app.local_files(row))
+        cas=b._cas
+        def lost_ack(*args,**kwargs):
+            cas(*args,**kwargs)
+            if args[4] is None:raise sqlite3.OperationalError('lost ack')
+        with patch.object(b,'_cas',lost_ack),self.assertRaises(sqlite3.OperationalError):
+            b.backup(self.db,'A',expected=self.db.restore_context('A'),guard=lambda:True,receipt=True)
+
     def test_sql_failure_and_progress(self):
         for advanced in (False,True):
             self.setup_store(True)
