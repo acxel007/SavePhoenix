@@ -17,6 +17,7 @@ class Review:
     parent: str | None
     cache: Path
     evidence: str
+    observed: bool = field(default=False,kw_only=True)
     issued: float = field(default_factory=monotonic,compare=False)
 
 
@@ -30,9 +31,10 @@ class PartialReview(Review):
         return 'Residuo no verificado. No es un respaldo.'
 
 
-def _inspect(db,name,conn,partial=False):
+def _inspect(db,name,conn,partial=False,*,observed=False):
+    require(type(observed) is bool)
     revision = conn.execute('PRAGMA data_version').fetchone()
-    context = b._context(db,name,conn)
+    context = b._context(db,name,conn,observed=observed)
     games,owner,binding = context
     g = games[name]
     folder = Path(g['cloud'])
@@ -68,37 +70,37 @@ def _inspect(db,name,conn,partial=False):
             require(attrs and stat.S_ISDIR(attrs[0]) and b._chains(p)==intent['claims'][i])
     stamps.update(lineage._inventory(folder))
     require(b._history(g,excluded=excluded)==(intent['parent'],intent['history']))
-    require(b._context(db,name,conn)==context and b._raw(conn,key)==raw)
+    require(b._context(db,name,conn,observed=observed)==context and b._raw(conn,key)==raw)
     require(all(r._stamp(p)==stamp for p,stamp in stamps.items()))
     require(conn.execute('PRAGMA data_version').fetchone()==revision)
     fields = name,intent['operation'],intent['created'],intent['parent'],folder,c.digest(raw)
-    view = PartialReview(*fields,path=tmp,residue=residue) if partial else Review(*fields)
+    view = PartialReview(*fields,path=tmp,residue=residue,observed=observed) if partial else Review(*fields,observed=observed)
     return view,(db,name,key,raw,None,context,conn,revision,stamps),b._terminal(intent,residue)
 
 
-def _preliminary(db,name,conn,partial=False):
+def _preliminary(db,name,conn,partial=False,*,observed=False):
     # Acquire before collecting exclusions, and release before human consent.
     # The final inspection already holds this lock through the receipt CAS.
     with b._interlock(db):
-        return _inspect(db,name,conn,partial)[0]
+        return _inspect(db,name,conn,partial,observed=observed)[0]
 
 
-def review(db,name):
+def review(db,name,*,observed=False):
     """Read-only. Any uncertainty requires separate review, never cleanup."""
     try:
         with archive._reader(db) as conn:
-            return _preliminary(db,name,conn)
+            return _preliminary(db,name,conn,observed=observed)
     except BlockingIOError:
         raise
     except Exception as exc:
         raise b.ReviewRequired('no verified empty reservation') from exc
 
 
-def review_partial(db,name):
+def review_partial(db,name,*,observed=False):
     """Explicitly request the retain-in-place alternative, never an empty cancel."""
     try:
         with archive._reader(db) as conn:
-            return _preliminary(db,name,conn,True)
+            return _preliminary(db,name,conn,True,observed=observed)
     except BlockingIOError:
         raise
     except Exception as exc:
@@ -107,10 +109,10 @@ def review_partial(db,name):
 
 def recorded(db,view):
     """Check the exact receipt after uncertain commit. Never a backup permit."""
-    require(type(view) in (Review,PartialReview))
+    require(type(view) in (Review,PartialReview) and type(view.observed) is bool)
     with archive._reader(db) as conn:
         revision = conn.execute('PRAGMA data_version').fetchone()
-        games,owner,_ = b._context(db,view.name,conn)
+        games,owner,_ = b._context(db,view.name,conn,observed=view.observed)
         raw = b._raw(conn,b.EMPTY+view.operation)
         if raw is None:
             return False
@@ -145,16 +147,16 @@ def _retire(db,view,guard,confirm,partial):
     prefix = b.PREFIX+c.digest([db.device,view.name])
     with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn:
         require(guard() is True and 0<=monotonic()-view.issued<=120)
-        require(_preliminary(db,view.name,conn,partial)==view)
+        require(_preliminary(db,view.name,conn,partial,observed=view.observed)==view)
         require(confirm(view) is True and guard() is True)
         # Never hold the DB-wide interlock across human confirmation.
         with b._interlock(db) as shared:
-            fresh,args,terminal = _inspect(db,view.name,conn,partial)
+            fresh,args,terminal = _inspect(db,view.name,conn,partial,observed=view.observed)
             require(fresh==view and guard() is True)
             lock()
             shared()
             require(0<=monotonic()-view.issued<=120)
             b._cas(*args,terminal=terminal)
             require(b._raw(conn,terminal[0])==terminal[1] and b._raw(conn,args[2]) is None)
-            b._context(db,view.name,conn)
+            b._context(db,view.name,conn,observed=view.observed)
     return view.operation

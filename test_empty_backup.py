@@ -33,6 +33,60 @@ class EmptyBackup(unittest.TestCase):
     def cancel(self,view,guard=lambda:True,confirm=lambda _:True):
         return e.cancel(self.db,view,guard=guard,confirm=confirm)
 
+    def observed_cut(self,partial):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        def cut(game,tmp,*args):
+            if partial:tmp.write_bytes(b'unverified')
+            raise OSError()
+        with patch.object(b,'_write',cut),self.assertRaises(OSError):
+            f.LocalBackup.observed(self)
+        self.restart()
+        self.raw=self.pending()
+        self.tmp,_=b._paths(self.cache,json.loads(self.raw)[0])
+        inspect,finish=(e.review_partial,e.retain) if partial else (e.review,e.cancel)
+        with self.assertRaises(b.ReviewRequired):inspect(self.db,'A')
+        with self.assertRaises(b.ReviewRequired):inspect(self.db,'A',observed=1)
+        return inspect(self.db,'A',observed=True),finish
+
+    def test_observed_release(self):
+        for partial in (False,True):
+            view,finish=self.observed_cut(partial)
+            games=self.db.load_games()
+            self.assertIs(view.observed,True)
+            self.assertFalse(e.recorded(self.db,view))
+            with self.assertRaises(ValueError):finish(self.db,view,guard=lambda:True,confirm=lambda _:False)
+            self.assertEqual(self.pending(),self.raw)
+            self.assertEqual(finish(self.db,view,guard=lambda:True,confirm=lambda _:True),view.operation)
+            self.restart()
+            self.assertTrue(e.recorded(self.db,view))
+            self.assertEqual(self.db.load_games(),games)
+            self.assertIsNone(self.pending())
+            self.assertEqual(f.LocalBackup.observed(self)[1],'created')
+            self.assertIs(self.db.load_games()['A']['pending_backup'],True)
+            self.assertEqual(self.db.load_games()['B'],games['B'])
+            self.preserved()
+            if partial:self.assertEqual(self.tmp.read_bytes(),b'unverified')
+
+    def test_observed_consent_change(self):
+        for change in ('flag','owner','residue'):
+            view,finish=self.observed_cut(change!='flag')
+            def consent(_):
+                if change=='flag':
+                    games=self.db.load_games()
+                    games['A']['pending_backup']=False
+                    self.db.save_games(games)
+                elif change=='owner':self.db.remember_account('different')
+                else:self.tmp.write_bytes(b'changed')
+                return True
+            with self.assertRaises((ValueError,PermissionError)):
+                finish(self.db,view,guard=lambda:True,confirm=consent)
+            self.assertEqual(self.pending(),self.raw)
+            with self.db._connect() as conn:self.assertIsNone(b._raw(conn,b.EMPTY+view.operation))
+            self.preserved()
+
     def test_progress_and_restart(self):
         for multi in (False,True):
             view = self.reserve(multi)
