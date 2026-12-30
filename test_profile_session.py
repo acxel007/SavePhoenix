@@ -29,6 +29,62 @@ class ProfileWrites(unittest.TestCase):
         self.peer = ProfileDB(self.db.path,self.home/'absent')
         self.session = Session(self.db)
 
+    def test_backup_request_copies(self):
+        self.setup_pair()
+        rows=self.db.load_games()
+        rows['A'].pop('pending_backup',None)
+        self.db.save_games(rows)
+        self.db.remember_account('no-root')
+        s=Session(self.db)
+        rows['B']['device']='peer'
+        self.peer.save_games(rows)
+        with self.peer._connect() as conn:
+            revision=conn.execute('PRAGMA data_version').fetchone()
+            req=s.backup_request('A')
+            self.assertEqual(revision,conn.execute('PRAGMA data_version').fetchone())
+        self.assertIs(req.observed,False)
+        with self.assertRaises(AttributeError):req.name='B'
+        games,owner=req.expected()
+        games['A']['base'].clear()
+        owner[3].clear()
+        self.assertEqual(req.expected(),({'A':rows['A']},self.db.restore_context('A')[1]))
+        self.assertEqual(s.model['A'],rows['A'])
+        self.assertEqual(self.db.load_games(),rows)
+        self.assertNotEqual(s.before['B'],rows['B'])
+        for value in (True,False,1,None):
+            rows['A']['pending_backup']=value
+            self.peer.save_games(rows)
+            fresh=Session(self.db)
+            if type(value) is bool:self.assertIs(fresh.backup_request('A').observed,value)
+            else:
+                with self.assertRaises(ValueError):fresh.backup_request('A')
+
+    def test_backup_request_race(self):
+        from unittest.mock import patch
+        from recovery_protocol import session
+        read=session._read
+        for change in ('waiting','pending','owner','stale'):
+            self.setup_pair()
+            s=self.session
+            before=deepcopy(s.model)
+            def race(*args):
+                snapshot=read(*args)
+                if change=='waiting':s.waiting.add('A')
+                elif change=='pending':
+                    rows=self.peer.load_games()
+                    rows['A']['pending_backup']=True
+                    self.peer.save_games(rows)
+                return snapshot
+            if change=='owner':self.peer.remember_account('different')
+            if change=='stale':
+                rows=self.peer.load_games()
+                rows['A']['device']='changed'
+                self.peer.save_games(rows)
+            with patch.object(session,'_read',race),self.assertRaises(ValueError):
+                s.backup_request('A')
+            self.assertEqual(s.before,before)
+            self.assertEqual(s.model,before)
+
     def test_adopt_backup_ticket_scope(self):
         self.setup_pair()
         s=self.session

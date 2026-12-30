@@ -58,6 +58,26 @@ class BackupTicket:
     generation: int
 
 
+def _backup_owner(ticket,row):
+    active,roots = ticket.owner
+    folders = {a:(folder,title) for a,folder,title in roots}
+    accounts = sorted({row.get('account'),active[0] if active else None}-{None})
+    return ticket.identity[0],ticket.name,active,tuple((a,folders.get(a)) for a in accounts)
+
+
+@dataclass(frozen=True,slots=True,repr=False)
+class BackupRequest:
+    name: str
+    ticket: BackupTicket
+    row_json: str
+    owner: tuple
+    observed: bool
+
+    def expected(self):
+        """Fresh R2 inputs for one invocation. No shared mutable containers."""
+        return {self.name:json.loads(self.row_json)},(*self.owner[:3],list(self.owner[3]))
+
+
 class Session:
     def __init__(self,db):
         self.db = db
@@ -287,6 +307,22 @@ class Session:
             require(op._revision(reader)==revision)
         return ticket
 
+    def backup_request(self,name):
+        """Snapshot the session projection. R2 must still validate it at use."""
+        ticket = self._backup_ticket(name)
+        row = self.before[name]
+        observed = row.get('pending_backup',False)
+        require(type(observed) is bool)
+        request = BackupRequest(name,ticket,c.encode(row),_backup_owner(ticket,row),observed)
+        with archive._reader(self.db) as reader:
+            revision = op._revision(reader)
+            games,owner = _read(self.db,reader)
+            self._expected(name,games,owner)
+            require(request.row_json==c.encode(games[name]))
+            require(op._revision(reader)==revision)
+        require(ticket==self._backup_ticket(name) and request.row_json==c.encode(self.before[name]))
+        return request
+
     def adopt_backup(self,name,receipt,*,ticket):
         """Project a trusted in-process R2 result on the session thread only."""
         from nube import VERSION
@@ -294,10 +330,7 @@ class Session:
         require(type(ticket.generation) is int and ticket==self._backup_ticket(name))
         require(type(receipt) is b.BackupReceipt and type(receipt.row_json) is str)
         old = self.before[name]
-        active,roots = self.owner
-        folders = {a:(folder,title) for a,folder,title in roots}
-        accounts = sorted({old.get('account'),active[0] if active else None}-{None})
-        owner = self.db.device,name,active,tuple((a,folders.get(a)) for a in accounts)
+        owner = _backup_owner(ticket,old)
         require(receipt.owner==owner and receipt.original_binding==b._binding(self.db,owner,old))
         row = json.loads(receipt.row_json,object_pairs_hook=c.app._unique_fields)
         require(type(row) is dict and c.encode(row)==receipt.row_json)
