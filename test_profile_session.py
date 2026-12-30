@@ -29,13 +29,31 @@ class ProfileWrites(unittest.TestCase):
         self.peer = ProfileDB(self.db.path,self.home/'absent')
         self.session = Session(self.db)
 
+    def test_adopt_backup_ticket_scope(self):
+        self.setup_pair()
+        s=self.session
+        ticket=s.backup_ticket('A')
+        wrong=(s.ticket('A'),s.backup_ticket('B'),Session(self.peer).backup_ticket('A'))
+        with self.assertRaises(AttributeError):ticket.name='B'
+        self.assertIsInstance(ticket.owner[1],tuple)
+        before=deepcopy(s.model)
+        result=b.backup(self.db,'A',expected=self.db.restore_context('A'),receipt=True,guard=lambda:True)
+        for foreign in wrong:
+            with self.assertRaises(ValueError):s.adopt_backup('A',result,ticket=foreign)
+            self.assertEqual(s.before,before)
+            self.assertEqual(s.model,before)
+        s.adopt_backup('A',result,ticket=ticket)
+        self.assertEqual(s.model['A']['id'],result.version)
+        s.waiting.add('A')
+        with self.assertRaises(ValueError):s.backup_ticket('A')
+
     def test_adopt_backup(self):
         self.setup_pair()
         games=self.db.load_games()
         games['A']['pending_backup']=True
         self.db.save_games(games)
         s=Session(self.db)
-        ticket=s.ticket('A')
+        ticket=s.backup_ticket('A')
         result=b.backup(self.db,'A',expected=self.db.restore_context('A'),
                         observed=True,receipt=True,guard=lambda:True)
         self.assertEqual(result.outcome,'created')
@@ -48,10 +66,11 @@ class ProfileWrites(unittest.TestCase):
             self.assertEqual(revision,b.c.encode(conn.execute('PRAGMA data_version').fetchone()))
         self.assertEqual(s.model['B'],games['B'])
         self.assertEqual(s.before['A'],rows['A'])
+        fresh=s.backup_ticket('A')
         done=b.complete_observation(self.db,'A',expected=self.db.restore_context('A'),
                                     receipt=True,guard=lambda:True)
         with self.assertRaises(ValueError):s.adopt_backup('A',done,ticket=ticket)
-        ticket=s.ticket('A')
+        ticket=fresh
         for bad in (replace(done,outcome='unchanged'),replace(done,row_json=done.row_json+' '),
                     replace(done,owner=()),replace(done,original_binding='bad')):
             with self.assertRaises(ValueError):s.adopt_backup('A',bad,ticket=ticket)
@@ -71,7 +90,7 @@ class ProfileWrites(unittest.TestCase):
         for account in (False,True):
             self.setup_pair()
             s=self.session
-            ticket=s.ticket('A')
+            ticket=s.backup_ticket('A')
             before=deepcopy(s.before)
             result=b.backup(self.db,'A',expected=self.db.restore_context('A'),receipt=True,guard=lambda:True)
             if account:self.peer.remember_account('different')
@@ -82,7 +101,8 @@ class ProfileWrites(unittest.TestCase):
             with self.assertRaises(ValueError):s.adopt_backup('A',result,ticket=ticket)
             self.assertEqual(s.before,before)
             self.assertEqual(s.model,before)
-            self.assertEqual(s.ticket('A'),ticket)
+            self.assertEqual(s.generation['A'],ticket.generation)
+            with self.assertRaises(ValueError):s.backup_ticket('A')
 
     def test_local_and_stale_edits(self):
         self.setup_pair()

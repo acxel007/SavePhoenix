@@ -1,6 +1,7 @@
 """UI-thread projection and targeted writes. No engine dispatch or new tables."""
 from contextlib import closing, contextmanager
 from copy import deepcopy
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import sqlite3
@@ -48,11 +49,21 @@ def _local_gate(db,reader,games,name,prior=()):
     return reserved
 
 
+@dataclass(frozen=True,slots=True,repr=False)
+class BackupTicket:
+    name: str
+    nonce: object
+    identity: tuple
+    owner: tuple
+    generation: int
+
+
 class Session:
     def __init__(self,db):
         self.db = db
         self.path = Path(db.path).absolute()
         self.identity = self._identity()
+        self._backup_nonce = object()
         with archive._reader(db) as conn:
             self.before,self.owner = _read(db,conn)
         self.pins = {}
@@ -260,15 +271,29 @@ class Session:
             self.waiting.discard(name)
         else:self.model[name] = deepcopy(after)
 
+    def _backup_ticket(self,name):
+        require(name in self.before and name not in self.waiting and name not in self.conflicts)
+        require(name not in self.unconfirmed and c.encode(self.model[name])==c.encode(self.before[name]))
+        self._expected(name,self.before,self.owner)
+        account,roots = self.owner
+        return BackupTicket(name,self._backup_nonce,self.identity,(account,tuple(roots)),self.generation[name])
+
+    def backup_ticket(self,name):
+        """In-session correlation only. Cannot detect external change and exact reversal."""
+        ticket = self._backup_ticket(name)
+        with archive._reader(self.db) as reader:
+            revision = op._revision(reader)
+            self._expected(name,*_read(self.db,reader))
+            require(op._revision(reader)==revision)
+        return ticket
+
     def adopt_backup(self,name,receipt,*,ticket):
         """Project a trusted in-process R2 result on the session thread only."""
         from nube import VERSION
-        self.check_ticket(name,ticket)
-        require(type(ticket[1]) is int and name not in self.unconfirmed)
+        require(type(ticket) is BackupTicket and ticket.nonce is self._backup_nonce)
+        require(type(ticket.generation) is int and ticket==self._backup_ticket(name))
         require(type(receipt) is b.BackupReceipt and type(receipt.row_json) is str)
         old = self.before[name]
-        require(c.encode(self.model[name])==c.encode(old))
-        self._expected(name,self.before,self.owner)
         active,roots = self.owner
         folders = {a:(folder,title) for a,folder,title in roots}
         accounts = sorted({old.get('account'),active[0] if active else None}-{None})
@@ -294,9 +319,7 @@ class Session:
             revision = op._revision(reader)
             games,current = _read(self.db,reader)
             require(current==self.owner and c.encode(games.get(name))==receipt.row_json)
-            self._expected(name,self.before,current)
-            self.check_ticket(name,ticket)
-            require(name not in self.unconfirmed and c.encode(self.model[name])==c.encode(old))
+            require(ticket==self._backup_ticket(name))
             require(op._revision(reader)==revision)
         self.before[name] = row
         self.model[name] = deepcopy(row)
