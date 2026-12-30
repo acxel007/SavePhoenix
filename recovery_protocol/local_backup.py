@@ -305,9 +305,10 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             require(old is new is updated is terminal is None)
             require(games[name].get('pending_backup') is True)
             cleared = dict(games[name],pending_backup=False)
+            cleared_json = c.encode(cleared)
             require(guard() is True)
             conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
-                         (c.encode(cleared),db.device,name))
+                         (cleared_json,db.device,name))
             require(guard() is True)
             games = {**games,name:cleared}
         elif terminal is not None:
@@ -327,18 +328,21 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             conn.execute('UPDATE meta SET value=? WHERE key=? AND value=?',(new,key,old))
         require(conn.total_changes==(2 if updated is not None or terminal is not None else 1))
         check(games,new)
+    if completion is not None:return cleared_json
 
 
-def complete_observation(db,name,*,expected,guard):
+def complete_observation(db,name,*,expected,guard,receipt=False):
     """Clear only a durable observation covered by the current verified head.
+    Return the head, or the exact committed snapshot with receipt=True.
     The caller guards game closure. SQLite cannot fence external file writers.
     """
+    require(type(receipt) is bool)
     prefix = PREFIX+c.digest([db.device,name])
     with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, _interlock(db) as shared, archive._reader(db) as conn:
         require(guard() is True)
         revision = conn.execute('PRAGMA data_version').fetchone()
         context = _context(db,name,conn,observed=True)
-        games,owner,_ = context
+        games,owner,binding = context
         g = games[name]
         require(expected[1]==owner and c.encode(expected[0][name])==c.encode(g))
         require(g.get('id') and g.get('base'))
@@ -360,8 +364,11 @@ def complete_observation(db,name,*,expected,guard):
         lock()
         shared()
         require(_context(db,name,conn,observed=True)==context)
-        _cas(db,name,key,None,None,context,conn,revision,stamps,
-             completion=(sources,archives,excluded),guard=guard)
+        row = _cas(db,name,key,None,None,context,conn,revision,stamps,
+                   completion=(sources,archives,excluded),guard=guard)
+        if receipt:
+            require(row==c.encode(dict(g,pending_backup=False)))
+            return BackupReceipt(head,'completed',row,(*owner[:3],tuple(owner[3])),binding)
         return head
 
 

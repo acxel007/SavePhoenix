@@ -103,6 +103,54 @@ class LocalBackup(unittest.TestCase):
     def complete(self,expected=None,guard=lambda:True):
         return b.complete_observation(self.db,'A',expected=expected or self.db.restore_context('A'),guard=guard)
 
+    def test_completion_receipt(self):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        version,_=self.observed()
+        expected=self.db.restore_context('A')
+        rows,owner=expected
+        binding=b._binding(self.db,owner,rows['A'])
+        def finish(guard=lambda:True):
+            return b.complete_observation(self.db,'A',expected=expected,guard=guard,receipt=True)
+        with self.assertRaises(ValueError):finish(iter([True,True,False]).__next__)
+        self.assertEqual(self.db.restore_context('A'),expected)
+        cas=b._cas
+        def race(*args,**kwargs):
+            result=cas(*args,**kwargs)
+            peer=ProfileDB(self.db.path,self.home/'absent')
+            current=peer.load_games()
+            self.assertEqual(current,dict(rows,A=dict(rows['A'],pending_backup=False)))
+            current['A'].update(device='peer',pending_backup=True)
+            current['B']['device']='peer'
+            peer.save_games(current)
+            peer.remember_account('different')
+            return result
+        with patch.object(b,'_cas',race):receipt=finish()
+        self.assertEqual((receipt.version,receipt.outcome),(version,'completed'))
+        self.assertEqual(receipt.row_json,b.c.encode(dict(rows['A'],pending_backup=False)))
+        self.assertEqual(b.c.encode(receipt.owner),b.c.encode(owner))
+        self.assertEqual(receipt.original_binding,binding)
+        self.assertNotEqual(self.db.restore_context('A')[1],owner)
+        self.assertIs(self.db.load_games()['A']['pending_backup'],True)
+        with self.assertRaises(AttributeError):receipt.row_json='other'
+
+    def test_completion_lost_ack(self):
+        self.setup_store()
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        self.observed()
+        cas=b._cas
+        def lost(*args,**kwargs):
+            cas(*args,**kwargs)
+            raise sqlite3.OperationalError('lost ack')
+        with patch.object(b,'_cas',lost),self.assertRaises(sqlite3.OperationalError):
+            b.complete_observation(self.db,'A',expected=self.db.restore_context('A'),
+                                   guard=lambda:True,receipt=True)
+        self.assertIs(self.db.load_games()['A']['pending_backup'],False)
+
     def test_complete_observation(self):
         self.setup_store(True)
         games=self.db.load_games()
