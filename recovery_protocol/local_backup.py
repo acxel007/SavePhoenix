@@ -274,7 +274,7 @@ def _verify(g,path,intent):
     return proof,index['files']
 
 
-def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,terminal=None):
+def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,terminal=None,completion=None):
     games,owner,binding = context
     path = Path(db.path).absolute()
     with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True,timeout=.05)) as conn,conn:
@@ -287,12 +287,24 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
         def check(mapping,value):
             require(_raw(conn,key)==value and db._restore_context(conn,name)==(mapping,owner))
             require(_binding(db,owner,context[0][name])==binding)
+            if completion is not None:
+                sources,archives,excluded = completion
+                g = games[name]
+                require(_sources(g,excluded)==sources)
+                require(lineage._inventory(Path(g['cloud']))==archives)
             for p,stamp in stamps.items():
                 require(monotonic()-start<.15 and r._stamp(p)==stamp)
             require(monotonic()-start<.15)
 
         check(games,old)
-        if terminal is not None:
+        if completion is not None:
+            require(old is new is updated is terminal is None)
+            require(games[name].get('pending_backup') is True)
+            cleared = dict(games[name],pending_backup=False)
+            conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
+                         (c.encode(cleared),db.device,name))
+            games = {**games,name:cleared}
+        elif terminal is not None:
             require(old is not None and new is None and updated is None)
             conn.execute('INSERT INTO meta VALUES (?,?)',terminal)
             conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,old))
@@ -309,6 +321,42 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             conn.execute('UPDATE meta SET value=? WHERE key=? AND value=?',(new,key,old))
         require(conn.total_changes==(2 if updated is not None or terminal is not None else 1))
         check(games,new)
+
+
+def complete_observation(db,name,*,expected,guard):
+    """Clear only a durable observation covered by the current verified head.
+    The caller guards game closure. SQLite cannot fence external file writers.
+    """
+    prefix = PREFIX+c.digest([db.device,name])
+    with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, _interlock(db) as shared, archive._reader(db) as conn:
+        require(guard() is True)
+        revision = conn.execute('PRAGMA data_version').fetchone()
+        context = _context(db,name,conn,observed=True)
+        games,owner,_ = context
+        g = games[name]
+        require(expected[1]==owner and c.encode(expected[0][name])==c.encode(g))
+        require(g.get('id') and g.get('base'))
+        folder = Path(g['cloud'])
+        items = c.roots(g)
+        key = '/'.join([prefix,c.digest(c.canonical(folder)),*(c.digest(c.canonical(p)) for p,_ in items)])
+        require(_raw(conn,key) is None)
+        excluded = set()
+        stamps = _terminal_stamps(conn,owner,g,excluded=excluded)
+        stamps.update(_gate_stamps(db,owner,g))
+        archives = lineage._inventory(folder)
+        head,_ = _history(g,excluded=excluded)
+        require(head==g['id'] and lineage._inventory(folder)==archives)
+        require(all(p.is_file() for p,k in items if k=='file'))
+        sources = _sources(g,excluded)
+        require(len(sources)==len(g['base']) and c.app.local_files(g)==g['base'])
+        require(_sources(g,excluded)==sources)
+        require(guard() is True)
+        lock()
+        shared()
+        require(_context(db,name,conn,observed=True)==context)
+        _cas(db,name,key,None,None,context,conn,revision,stamps,
+             completion=(sources,archives,excluded))
+        return head
 
 
 def backup(db,name,*,expected,guard,observed=False):

@@ -100,6 +100,63 @@ class LocalBackup(unittest.TestCase):
         self.assertEqual(self.files[1].read_text(),'level3')
         self.assertIsNone(self.pending())
 
+    def complete(self,expected=None,guard=lambda:True):
+        return b.complete_observation(self.db,'A',expected=expected or self.db.restore_context('A'),guard=guard)
+
+    def test_complete_observation(self):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        stale=self.db.restore_context('A')
+        version,_=self.observed()
+        expected=self.db.restore_context('A')
+        games=self.db.load_games()
+        games['B']['device']='peer'
+        self.db.save_games(games)
+        copies={p:p.read_bytes() for p in self.cache.iterdir()}
+        with self.assertRaises(ValueError):self.complete(stale)
+        with self.assertRaises(ValueError):self.complete((expected[0],None))
+        with self.assertRaises(ValueError):self.complete(guard=lambda:1)
+        with self.assertRaises(ValueError):self.complete(guard=iter([True,False]).__next__)
+        self.assertEqual(self.db.load_games(),games)
+        self.assertEqual(self.complete(expected),version)
+        games['A']['pending_backup']=False
+        self.assertEqual(self.db.load_games(),games)
+        self.assertEqual(copies,{p:p.read_bytes() for p in self.cache.iterdir()})
+        with self.assertRaises(ValueError):self.complete()
+
+    def test_complete_rejects_intent_and_later_progress(self):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        with patch.object(b.archive,'_move',side_effect=OSError),self.assertRaises(OSError):
+            self.observed()
+        raw=self.pending()
+        with self.assertRaises(ValueError):self.complete()
+        self.assertEqual(self.pending(),raw)
+        self.files[1].write_text('later')
+        self.assertEqual(self.observed()[1],'reconciled')
+        with self.assertRaises(ValueError):self.complete()
+        self.assertIs(self.db.load_games()['A']['pending_backup'],True)
+        version,_=self.observed()
+        self.assertEqual(self.complete(),version)
+
+    def test_complete_late_inventory(self):
+        self.setup_store()
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        self.observed()
+        before=self.db.load_games()
+        cas=b._cas
+        def race(*args,**kwargs):
+            (self.files[0].parent/'late').write_text('new')
+            return cas(*args,**kwargs)
+        with patch.object(b,'_cas',race),self.assertRaises(ValueError):self.complete()
+        self.assertEqual(self.db.load_games(),before)
+
     def test_sql_failure_and_progress(self):
         for advanced in (False,True):
             self.setup_store(True)
