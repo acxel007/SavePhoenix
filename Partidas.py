@@ -1701,6 +1701,7 @@ def _window(cfg,marker):
     for n,g in games.items():
         g.setdefault('device',alias)
         g.setdefault('game_key',digest(n.strip().casefold().encode()))
+    edit_session.model=deepcopy(games)  # Include display defaults, keep durable before unchanged.
     ui=arcade.shell(root)
     frame=ui.log
     fixed=[]
@@ -4211,26 +4212,29 @@ def _window(cfg,marker):
             monitor_states.clear()
             monitor_states.update(dict.fromkeys(exes))
             watcher.update(monitor_states)
-            monitor_history(monitor_states)
-            show_monitor()
+            if not edit_session.waiting:
+                monitor_history(monitor_states)
+                show_monitor()
             raise
         monitor_states.clear()
         monitor_states.update(states)
         closed=set(watcher.update(states))
         now=time.monotonic()
-        changed=False
         for name,g in games.items():
             exe=g.get('exe')
             if not g.get('observe') or g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue
-            if states.get(exe) is True and not g.get('pending_backup'):
-                # One small journal write per run, also covers an app crash before close.
-                g['pending_backup']=True
-                changed=True
-            if exe in closed:
-                g['pending_backup']=True
-                retry_backup.pop(name,None)
-                changed=True
-        if changed:save_settings()
+            if (states.get(exe) is True or exe in closed) and not g.get('pending_backup'):
+                edit_session.waiting.add(name)
+            if exe in closed:retry_backup.pop(name,None)
+        # Keep observations across quiet samples. Never run legacy work
+        # while a write is busy or the observed identity is uncertain.
+        for name in tuple(edit_session.waiting):
+            try:
+                edit_session.commit(name,games[name],kind='observe')
+            except (sqlite3.Error,OSError,ValueError,KeyError):
+                break
+            games[name]['pending_backup']=True
+        if edit_session.waiting:return
         monitor_history(states)
         show_monitor()
         if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):

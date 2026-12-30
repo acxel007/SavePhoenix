@@ -86,6 +86,43 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
 
+    def test_observe_busy_after_close(self):
+        with self.monitor_window(False,pair=True) as (snapshot,backup,clock,tick,report,labels,key,cache,tmp):
+            peer=ProfileDB()
+            rows=peer.load_games()
+            rows['Second']['device']='External'
+            peer.save_games(rows)
+            with patch.object(ProfileDB,'save_games',side_effect=AssertionError('global write')) as bulk:
+                with peer._connect() as conn:
+                    conn.execute('BEGIN EXCLUSIVE')
+                    import sys
+                    calls=[]
+                    def trace(frame,event,arg):
+                        if event=='call' and frame.f_globals is vars(Partidas):
+                            calls.append(frame.f_code.co_name)
+                    previous=sys.getprofile()
+                    try:
+                        sys.setprofile(trace)
+                        for opened in (True,False):
+                            snapshot.return_value={key:opened}
+                            start=time.perf_counter()
+                            tick()
+                            elapsed=time.perf_counter()-start
+                            print('open' if opened else 'close',elapsed)
+                            self.assertLess(elapsed,.4)
+                    finally:
+                        sys.setprofile(previous)
+                    self.assertEqual(calls.count('monitor_frame_tick'),2)
+                    self.assertFalse(set(calls)&{'monitor_history','refresh','show_monitor',
+                                                'upload_in_background','transfer_zip','prepare_pending'})
+                    backup.assert_not_called()
+                self.assertEqual(peer.load_games(),rows)
+                tick()
+                rows['PrivateGame']['pending_backup']=True
+                self.assertEqual(peer.load_games(),rows)
+                bulk.assert_not_called()
+                backup.assert_not_called()
+
     def test_add_only_target(self):
         import arcade
         with self.monitor_window(False,pair=True) as (*_,tmp):
