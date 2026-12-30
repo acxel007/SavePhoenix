@@ -4348,6 +4348,20 @@ def _window(cfg,marker):
             if answer:
                 root.iconify()
                 return
+        if edit_session.waiting:
+            pending=frozenset(edit_session.waiting)
+            warning={
+                'es':'Hay detecciones sin guardar. Si salís, pueden perderse. ¿Salir igualmente?',
+                'en':'Some detections are unsaved and may be lost on exit. Exit anyway?',
+                'pt':'Há detecções não salvas que podem ser perdidas ao sair. Sair mesmo assim?',
+                'fr':'Des détections non enregistrées risquent d’être perdues. Quitter quand même ?',
+                'de':'Ungespeicherte Spielerkennungen können verloren gehen. Trotzdem beenden?',
+                'zh-CN':'退出可能导致尚未保存的游戏检测记录丢失。仍要退出吗？',
+                'ja':'未保存のゲーム検出記録が失われる可能性があります。終了しますか？',
+            }[idiomas.current]
+            if not msg.askyesno(tr('Detección en segundo plano'),', '.join(sorted(pending))+'\n'+warning,
+                                parent=root,default='no'):return
+            if zip_job or edit_session.waiting-pending:return
         root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
     def present_game():

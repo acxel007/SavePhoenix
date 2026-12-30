@@ -90,6 +90,49 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
 
+    def test_close_unpersisted_observation(self):
+        from recovery_protocol.session import Session
+        def capture(db):
+            self.session=Session(db)
+            return self.session
+        with patch('recovery_protocol.session.Session',side_effect=capture), self.monitor_window(False,True,True) as data:
+            snapshot,backup,_,tick,_,_,key,_,tmp=data
+            root=self.editor_root
+            def close():
+                root.tk.call(root.protocol('WM_DELETE_WINDOW'))
+            peer=ProfileDB()
+            rows=peer.load_games()
+            snapshot.return_value={key:True,str(Path(tmp)/'second.exe'):True}
+            with (patch.object(root,'destroy') as destroy,patch.object(root,'iconify') as mini,
+                  patch('tkinter.messagebox.askyesnocancel',side_effect=[None,True,False,False,False]),
+                  patch('tkinter.messagebox.askyesno',side_effect=[False,True]) as confirm):
+                with peer._connect() as conn:
+                    conn.execute('BEGIN EXCLUSIVE')
+                    tick()
+                    self.assertEqual(self.session.waiting,{'PrivateGame','Second'})
+                    with patch.object(sqlite3,'connect',side_effect=AssertionError('SQLite during close')) as sql:
+                        close()
+                        mini.assert_not_called()
+                        close()
+                        mini.assert_called_once()
+                        confirm.assert_not_called()
+                        close()
+                        destroy.assert_not_called()
+                        self.assertEqual(confirm.call_args.kwargs['default'],'no')
+                        self.assertIn('PrivateGame, Second\nHay detecciones sin guardar',confirm.call_args.args[1])
+                        close()
+                        destroy.assert_called_once()
+                        sql.assert_not_called()
+                        self.assertEqual(self.session.waiting,set(rows))
+                self.assertEqual(peer.load_games(),rows)
+                tick()
+                self.assertFalse(self.session.waiting)
+                self.assertTrue(all(g['pending_backup'] for g in peer.load_games().values()))
+                close()
+                self.assertEqual(destroy.call_count,2)
+                self.assertEqual(confirm.call_count,2)
+                backup.assert_not_called()
+
     def test_observe_conflict_does_not_starve_second(self):
         from recovery_protocol.session import Session
         class OrderedWaiting(set):
