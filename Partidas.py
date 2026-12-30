@@ -1894,7 +1894,9 @@ def _window(cfg,marker):
             if manual:raw_bar.pack_forget()
             elif not raw_bar.winfo_manager():raw_bar.pack(fill='x')
             ui.book.tab(ui.settings,state='disabled' if manual or pending or blocked else 'normal')
-            for w in game_only:w.config(state='disabled' if manual or pending or blocked else 'normal')
+            for w in game_only:
+                disabled=manual or pending or blocked or isinstance(w,ttk.Checkbutton)
+                w.config(state='disabled' if disabled else 'normal')
             for w in local_actions:
                 if blocked or pending or str(w.cget('state'))=='disabled':
                     w.config(state='disabled' if pending or blocked else 'normal')
@@ -3687,7 +3689,7 @@ def _window(cfg,marker):
             zip_job=False
             for w,state in states:w.config(state=state)
         def poll():
-            nonlocal deferred_refresh
+            nonlocal view_pending
             if not future.done():
                 root.after(40,poll)
                 return
@@ -3705,11 +3707,13 @@ def _window(cfg,marker):
                 return
             done('ok')
             release()
+            success=tr('Copia local verificada o sin cambios. ')
             if edit_session.waiting:
-                deferred_refresh=True
+                status.config(text=name+' · '+success)
+                view_pending=True
                 return
             if pick.get()==name:
-                status.config(text=tr('Copia local verificada o sin cambios. '))
+                status.config(text=success)
                 try:refresh()
                 except Exception:status.config(text=review)
         zip_job=True
@@ -4100,7 +4104,7 @@ def _window(cfg,marker):
             if key=='auto' and var.get():
                 # Explicitly re-enabling automatic restore resumes syncing before playing.
                 g.pop('manual_restore',None)
-        cb=ttk.Checkbutton(ui.settings,text=tr(title),variable=var,command=lambda:run(update))
+        cb=ttk.Checkbutton(ui.settings,text=tr(title),variable=var,state='disabled',command=lambda:run(update))
         cb.pack(anchor='w',pady=3)
         fixed.append((cb,title))
         controls.append(cb)
@@ -4192,6 +4196,18 @@ def _window(cfg,marker):
             ui.intro.redraw()
     empty_hint()
     if not games:game_only[0].config(state="disabled")
+    view_pending=False
+    def defer_view():
+        nonlocal view_pending,inventory_request,inventory_context,retained
+        if not edit_session.waiting:return False
+        view_pending=True
+        invalidate_row()
+        inventory_request=inventory_context=retained=None
+        versions.loading=False
+        ui.book.pack_forget()
+        title.config(text=pick.get() or tr('Mis partidas'))
+        monitor_note.config(text=', '.join(sorted(edit_session.waiting))+' · '+tr('Error del monitor. Se reintentará.'))
+        return True
     def switch(event):
         code=list(idiomas.names)[language.current()]
         try:
@@ -4207,6 +4223,7 @@ def _window(cfg,marker):
         for widget,key in fixed:
             if widget is summary and not games: continue
             widget.config(text=tr(key))
+        if defer_view():return
         show_account()
         try: refresh()
         except Exception as e: status.config(text=str(e))
@@ -4301,7 +4318,7 @@ def _window(cfg,marker):
         lock=history_lock(g,states)
         if lock!=shown_lock:refresh(lock=lock)
     def monitor_frame_tick():
-        nonlocal upload_job,connection,deferred_refresh
+        nonlocal upload_job,connection,deferred_refresh,view_pending,last_monitor_note
         if failed_backups:failed_backups.intersection_update(games)
         exes=set(observed())
         try:
@@ -4341,10 +4358,17 @@ def _window(cfg,marker):
             except (OSError,ValueError,KeyError):
                 continue
             games[name]['pending_backup']=True
-        if edit_session.conflicts:return
         if edit_session.waiting:
-            status.config(text=', '.join(sorted(edit_session.waiting))+' · '+tr('Error del monitor. Se reintentará.'))
+            last_monitor_note=None
+            monitor_note.config(text=', '.join(sorted(edit_session.waiting))+' · '+tr('Error del monitor. Se reintentará.'))
             return
+        if view_pending and not (active or zip_job or upload_job):
+            last_monitor_note=None
+            if not ui.book.winfo_manager():show_account()
+            refresh()
+            view_pending=False
+            return
+        if edit_session.conflicts:return
         monitor_history(states)
         show_monitor()
         if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
@@ -4513,7 +4537,7 @@ def _window(cfg,marker):
             backup_btn.config(state='normal')
         return True
     def selected_game():
-        if not present_game():return
+        if defer_view() or not present_game():return
         status.config(text=tr('Perfil seleccionado.'))
         try:refresh()
         except Exception as e:status.config(text=str(e))

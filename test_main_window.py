@@ -121,7 +121,7 @@ class MainWindow(unittest.TestCase):
                         and w.cget('text')=='Respaldar ahora')
             peer=ProfileDB()
             rows=peer.load_games()
-            rows['Second']['device']='peer'
+            if case!='waiting':rows['Second']['device']='peer'
             if case=='stale':rows['PrivateGame']['device']='external'
             peer.save_games(rows)
             cells=dict(zip(self.legacy_run.__code__.co_freevars,self.legacy_run.__closure__))
@@ -151,7 +151,7 @@ class MainWindow(unittest.TestCase):
                     button.invoke()
                     if case=='waiting':
                         snapshot.return_value={key:False,second:True}
-                        refresh=Mock()
+                        refresh=Mock(wraps=cells['refresh'].cell_contents)
                         cells['refresh'].cell_contents=refresh
                     if case=='open':snapshot.return_value={key:True}
                     tick()
@@ -177,6 +177,15 @@ class MainWindow(unittest.TestCase):
                     if case=='waiting':
                         self.assertEqual(session.waiting,{'Second'})
                         refresh.assert_not_called()
+                        success='Copia local verificada o sin cambios. '
+                        self.assertTrue(any(success in text for text in labels()))
+                        snapshot.return_value={key:False,second:False}
+                        tick()
+                        wait_history(root)
+                        self.assertFalse(session.waiting)
+                        self.assertIs(peer.load_games()['Second']['pending_backup'],True)
+                        self.assertTrue(any(success in text for text in labels()))
+                        self.assertTrue(refresh.called)
                     self.assertEqual(session.model[name],durable[name])
                     self.assertEqual(session.before[name],durable[name])
                 else:
@@ -204,6 +213,52 @@ class MainWindow(unittest.TestCase):
     def test_local_button_success(self):self.local_button_case('ok')
     def test_local_button_lost_ack(self):self.local_button_case('lost')
     def test_local_button_open(self):self.local_button_case('open')
+
+    def test_deferred_view(self):
+        with self.monitor_window(False,True) as data:
+            snapshot,_,_,tick,_,labels,key,_,_=data
+            root=self.editor_root
+            wait_history(root)
+            tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+            language=next(w for w in descendants(root) if isinstance(w,ttk.Combobox)
+                          and tuple(w.cget('values'))==tuple(idiomas.names.values()))
+            with ProfileDB()._connect() as conn:
+                conn.execute('BEGIN EXCLUSIVE')
+                snapshot.return_value={key:True}
+                tick()
+                with patch.object(sqlite3,'connect',side_effect=sqlite3.OperationalError()) as sql:
+                    tree.selection_set(tree.get_children()[1])
+                    root.update()
+                    language.current(list(idiomas.names).index('en'))
+                    language.event_generate('<<ComboboxSelected>>')
+                    root.update()
+                    sql.assert_not_called()
+                    self.assertEqual(tree.selection(),(tree.get_children()[1],))
+            snapshot.return_value={key:False}
+            tick()
+            wait_history(root)
+            self.assertEqual(tree.selection(),(tree.get_children()[1],))
+            self.assertIn('Second',labels())
+            self.assertEqual(idiomas.current,'en')
+            self.assertTrue(next(w for w in descendants(root) if isinstance(w,ttk.Notebook)).winfo_manager())
+
+    def test_legacy_toggles(self):
+        with self.monitor_window(False,True):
+            root=self.editor_root
+            wait_history(root)
+            tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+            checks=[w for w in descendants(root) if isinstance(w,ttk.Checkbutton)]
+            self.assertEqual(len(checks),3)
+            with patch.object(ProfileDB,'save_games') as save:
+                for name in ('PrivateGame','Second','PrivateGame'):
+                    tree.selection_set(tree.get_children()[int(name=='Second')])
+                    wait_history(root)
+                    for w in checks:
+                        before=w.instate(['selected'])
+                        w.invoke()
+                        self.assertEqual(w.instate(['selected']),before)
+                        self.assertTrue(w.instate(['disabled']))
+                save.assert_not_called()
 
     def test_run_waiting_observation(self):
         from unittest.mock import Mock
