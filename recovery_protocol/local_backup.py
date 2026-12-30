@@ -274,7 +274,7 @@ def _verify(g,path,intent):
     return proof,index['files']
 
 
-def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,terminal=None,completion=None):
+def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,terminal=None,completion=None,guard=None):
     games,owner,binding = context
     path = Path(db.path).absolute()
     with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True,timeout=.05)) as conn,conn:
@@ -288,12 +288,15 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             require(_raw(conn,key)==value and db._restore_context(conn,name)==(mapping,owner))
             require(_binding(db,owner,context[0][name])==binding)
             if completion is not None:
+                require(guard() is True)
                 sources,archives,excluded = completion
                 g = games[name]
                 require(_sources(g,excluded)==sources)
                 require(lineage._inventory(Path(g['cloud']))==archives)
+                require(guard() is True)
             for p,stamp in stamps.items():
                 require(monotonic()-start<.15 and r._stamp(p)==stamp)
+            if completion is not None:require(guard() is True)
             require(monotonic()-start<.15)
 
         check(games,old)
@@ -301,8 +304,10 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             require(old is new is updated is terminal is None)
             require(games[name].get('pending_backup') is True)
             cleared = dict(games[name],pending_backup=False)
+            require(guard() is True)
             conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
                          (c.encode(cleared),db.device,name))
+            require(guard() is True)
             games = {**games,name:cleared}
         elif terminal is not None:
             require(old is not None and new is None and updated is None)
@@ -355,7 +360,7 @@ def complete_observation(db,name,*,expected,guard):
         shared()
         require(_context(db,name,conn,observed=True)==context)
         _cas(db,name,key,None,None,context,conn,revision,stamps,
-             completion=(sources,archives,excluded))
+             completion=(sources,archives,excluded),guard=guard)
         return head
 
 

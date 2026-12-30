@@ -143,6 +143,41 @@ class LocalBackup(unittest.TestCase):
         version,_=self.observed()
         self.assertEqual(self.complete(),version)
 
+    def test_complete_reopen_during_cas(self):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        version,_=self.observed()
+        expected=self.db.restore_context('A')
+        def contents():
+            return {p:p.read_bytes() for p in [*self.files,*self.cache.iterdir()]}
+        before=contents()
+        cas,sources=b._cas,b._sources
+        for cut in (0,1,2):  # CAS entry, inventory before UPDATE, inventory after UPDATE
+            with self.subTest(cut=cut):
+                closed=True
+                calls=0
+                def inventory(*args):
+                    nonlocal calls,closed
+                    calls+=1
+                    if calls==cut:closed=False
+                    return sources(*args)
+                def race(*args,**kwargs):
+                    nonlocal closed
+                    if cut==0:closed=False
+                    with patch.object(b,'_sources',inventory):
+                        return cas(*args,**kwargs)
+                with patch.object(b,'_cas',race),self.assertRaises(ValueError):
+                    self.complete(expected,guard=lambda:closed)
+                self.assertEqual(calls,cut)
+                self.assertEqual(self.db.restore_context('A'),expected)
+                self.assertIs(self.db.load_games()['A']['pending_backup'],True)
+                self.assertEqual(contents(),before)
+        self.assertEqual(self.complete(expected),version)
+        self.assertIs(self.db.load_games()['A']['pending_backup'],False)
+        self.assertEqual(contents(),before)
+
     def test_complete_late_inventory(self):
         self.setup_store()
         games=self.db.load_games()
