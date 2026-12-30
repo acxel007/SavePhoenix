@@ -1,5 +1,7 @@
 """Real temporary files and independent SQLite connections. No GUI or network."""
 from copy import deepcopy
+from dataclasses import replace
+from recovery_protocol import local_backup as b
 from pathlib import Path
 import sqlite3
 import time
@@ -26,6 +28,61 @@ class ProfileWrites(unittest.TestCase):
         self.other()
         self.peer = ProfileDB(self.db.path,self.home/'absent')
         self.session = Session(self.db)
+
+    def test_adopt_backup(self):
+        self.setup_pair()
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        self.db.save_games(games)
+        s=Session(self.db)
+        ticket=s.ticket('A')
+        result=b.backup(self.db,'A',expected=self.db.restore_context('A'),
+                        observed=True,receipt=True,guard=lambda:True)
+        self.assertEqual(result.outcome,'created')
+        rows=self.peer.load_games()
+        rows['B']['device']='other'
+        self.peer.save_games(rows)
+        with self.peer._connect() as conn:
+            revision=b.c.encode(conn.execute('PRAGMA data_version').fetchone())
+            s.adopt_backup('A',result,ticket=ticket)
+            self.assertEqual(revision,b.c.encode(conn.execute('PRAGMA data_version').fetchone()))
+        self.assertEqual(s.model['B'],games['B'])
+        self.assertEqual(s.before['A'],rows['A'])
+        done=b.complete_observation(self.db,'A',expected=self.db.restore_context('A'),
+                                    receipt=True,guard=lambda:True)
+        with self.assertRaises(ValueError):s.adopt_backup('A',done,ticket=ticket)
+        ticket=s.ticket('A')
+        for bad in (replace(done,outcome='unchanged'),replace(done,row_json=done.row_json+' '),
+                    replace(done,owner=()),replace(done,original_binding='bad')):
+            with self.assertRaises(ValueError):s.adopt_backup('A',bad,ticket=ticket)
+        s.waiting.add('A')
+        with self.assertRaises(ValueError):s.adopt_backup('A',done,ticket=ticket)
+        s.waiting.clear()
+        s.model['A']['device']='unsaved'
+        with self.assertRaises(ValueError):s.adopt_backup('A',done,ticket=ticket)
+        self.assertIs(s.model['A']['pending_backup'],True)
+        s.model['A']=deepcopy(s.before['A'])
+        s.adopt_backup('A',done,ticket=ticket)
+        rows['A']['pending_backup']=False
+        self.assertEqual(s.model['A'],rows['A'])
+        self.assertEqual(self.peer.load_games(),rows)
+
+    def test_adopt_backup_late_changes(self):
+        for account in (False,True):
+            self.setup_pair()
+            s=self.session
+            ticket=s.ticket('A')
+            before=deepcopy(s.before)
+            result=b.backup(self.db,'A',expected=self.db.restore_context('A'),receipt=True,guard=lambda:True)
+            if account:self.peer.remember_account('different')
+            else:
+                rows=self.peer.load_games()
+                rows['A']['pending_backup']=True
+                self.peer.save_games(rows)
+            with self.assertRaises(ValueError):s.adopt_backup('A',result,ticket=ticket)
+            self.assertEqual(s.before,before)
+            self.assertEqual(s.model,before)
+            self.assertEqual(s.ticket('A'),ticket)
 
     def test_local_and_stale_edits(self):
         self.setup_pair()

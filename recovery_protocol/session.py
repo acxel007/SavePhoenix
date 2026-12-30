@@ -260,6 +260,48 @@ class Session:
             self.waiting.discard(name)
         else:self.model[name] = deepcopy(after)
 
+    def adopt_backup(self,name,receipt,*,ticket):
+        """Project a trusted in-process R2 result on the session thread only."""
+        from nube import VERSION
+        self.check_ticket(name,ticket)
+        require(type(ticket[1]) is int and name not in self.unconfirmed)
+        require(type(receipt) is b.BackupReceipt and type(receipt.row_json) is str)
+        old = self.before[name]
+        require(c.encode(self.model[name])==c.encode(old))
+        self._expected(name,self.before,self.owner)
+        active,roots = self.owner
+        folders = {a:(folder,title) for a,folder,title in roots}
+        accounts = sorted({old.get('account'),active[0] if active else None}-{None})
+        owner = self.db.device,name,active,tuple((a,folders.get(a)) for a in accounts)
+        require(receipt.owner==owner and receipt.original_binding==b._binding(self.db,owner,old))
+        row = json.loads(receipt.row_json,object_pairs_hook=c.app._unique_fields)
+        require(type(row) is dict and c.encode(row)==receipt.row_json)
+        require(type(receipt.version) is str and VERSION.fullmatch(receipt.version))
+        require(row.get('id')==receipt.version and type(row.get('base')) is dict and row['base'])
+        expected = dict(old)
+        if receipt.outcome=='completed':
+            require(old.get('pending_backup') is True)
+            expected['pending_backup'] = False
+        elif receipt.outcome in ('created','reconciled'):
+            require(old.get('id')!=receipt.version)
+            expected.update(id=receipt.version,base=row['base'])
+            expected.pop('manual_restore',None)
+            if 'account' in old or old.get('mirror'):expected['pending_upload'] = True
+        else:
+            require(receipt.outcome=='unchanged')
+        require(c.encode(expected)==receipt.row_json)
+        with archive._reader(self.db) as reader:
+            revision = op._revision(reader)
+            games,current = _read(self.db,reader)
+            require(current==self.owner and c.encode(games.get(name))==receipt.row_json)
+            self._expected(name,self.before,current)
+            self.check_ticket(name,ticket)
+            require(name not in self.unconfirmed and c.encode(self.model[name])==c.encode(old))
+            require(op._revision(reader)==revision)
+        self.before[name] = row
+        self.model[name] = deepcopy(row)
+        self.generation[name] += 1
+
     def accepted(self,name,exact,visible):
         """Adopt only the known output of another durable CAS, never a newer row."""
         self.conflicts.add(name)
