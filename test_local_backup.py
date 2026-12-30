@@ -447,10 +447,10 @@ cut = sys.argv[2]
 cas,move,write = b._cas,b.archive._move,b._write
 def stop(at):
     if cut==at:os._exit(79)
-def intercept(*args):
+def intercept(*args,**kwargs):
     phase = 'commit' if args[4] is None else 'prepare' if args[3] else 'reserve'
     stop('before-'+phase)
-    cas(*args)
+    cas(*args,**kwargs)
     stop(phase)
 def publish(*args):
     move(*args)
@@ -514,9 +514,9 @@ b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
     def test_owner_changes_at_final_cas(self):
         self.setup_store()
         original = b._cas
-        def race(*args):
+        def race(*args,**kwargs):
             if args[4] is None:self.db.remember_account('different')
-            original(*args)
+            original(*args,**kwargs)
         with patch.object(b,'_cas',race),self.assertRaises(ValueError):self.run_backup()
         self.assertTrue(self.pending())
         self.assertEqual(self.db.load_games()['A']['id'],self.old)
@@ -597,9 +597,9 @@ b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
     def test_late_marker(self):
         self.setup_store()
         original = b._cas
-        def inject(*args):
+        def inject(*args,**kwargs):
             if args[4] is None:b.c.app.restore_marker(self.files[0].parent).write_text('pending')
-            original(*args)
+            original(*args,**kwargs)
         with patch.object(b,'_cas',inject),self.assertRaises(ValueError):self.run_backup()
         self.assertTrue(self.pending())
         self.assertEqual(self.db.load_games()['A']['id'],self.old)
@@ -666,8 +666,8 @@ b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
     def test_marker_before_publish(self):
         self.setup_store()
         original = b._cas
-        def inject(*args):
-            original(*args)
+        def inject(*args,**kwargs):
+            original(*args,**kwargs)
             if args[3] is not None:
                 self.marker.write_text('pending')
         with patch.object(b,'_cas',inject),patch.object(b.archive,'_move',side_effect=AssertionError),self.assertRaises(ValueError):
@@ -781,3 +781,52 @@ b.backup(db,'A',expected=db.restore_context('A'),guard=lambda:True)
                 self.assertEqual(self.db.load_games()['A']['id'],self.old)
                 if case=='collision':self.assertEqual(target.read_bytes(),b'foreign')
                 self.preserved()
+
+    def test_transition_guard(self):
+        for phase,sql,denied in [('reserve',None,False),('reserve','INSERT INTO meta',1),
+                                 ('prepare','UPDATE meta',False),('final',None,False),
+                                 ('final','UPDATE games',1),('final','DELETE FROM meta',OSError)]:
+            with self.subTest(phase=phase,sql=sql):
+                self.setup_store()
+                expected = self.db.restore_context('A')
+                original,read = b._cas,self.db._restore_context
+                invalid = []
+                def guard():
+                    if not invalid:return True
+                    if denied is OSError:raise OSError('probe failed')
+                    return denied
+                def trace(statement):
+                    if statement.startswith(sql):invalid.append(statement)
+                def hook(conn,name):
+                    if conn.in_transaction:conn.set_trace_callback(trace)
+                    return read(conn,name)
+                def race(*args,**kwargs):
+                    current = 'final' if args[4] is None else 'prepare' if args[3] else 'reserve'
+                    if current!=phase:return original(*args,**kwargs)
+                    if sql is None:
+                        invalid.append(current)
+                        return original(*args,**kwargs)
+                    with patch.object(self.db,'_restore_context',hook):
+                        return original(*args,**kwargs)
+                def run():
+                    with patch.object(b,'_cas',race),self.assertRaises(OSError if denied is OSError else ValueError):
+                        b.backup(self.db,'A',expected=expected,guard=guard,receipt=True)
+                    self.assertTrue(invalid)
+                    self.assertEqual(expected,self.db.restore_context('A'))
+                    self.preserved()
+                run()
+                if phase=='reserve':
+                    self.assertIsNone(self.pending())
+                    self.assertEqual(set(self.cache.iterdir()),set(self.before))
+                elif phase=='prepare':
+                    self.assertIn('"phase":"reserved"',self.pending())
+                else:
+                    raw = self.pending()
+                    self.assertIn('"phase":"prepared"',raw)
+                    target, = set(self.cache.iterdir())-set(self.before)
+                    payload = target.read_bytes()
+                    invalid.clear()
+                    run()  # same CAS on reconciliation
+                    self.assertEqual(self.pending(),raw)
+                    self.assertEqual(self.run_backup(),(target.name,'reconciled'))
+                    self.assertEqual(target.read_bytes(),payload)

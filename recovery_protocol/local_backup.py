@@ -290,7 +290,12 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
         metadata._profile_store(conn,db.device)
         require(observer.execute('PRAGMA data_version').fetchone()==revision)
 
+        def ordinary_guard():
+            if terminal is None and completion is None:
+                require(guard() is True and monotonic()-start<.15)
+
         def check(mapping,value):
+            ordinary_guard()
             current = db._restore_context(conn,name)
             require(_raw(conn,key)==value and current==(mapping,owner))
             require(_same_profile(name,current,mapping,owner))
@@ -305,6 +310,7 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             for p,stamp in stamps.items():
                 require(monotonic()-start<.15 and r._stamp(p)==stamp)
             if completion is not None:require(guard() is True)
+            ordinary_guard()
             require(monotonic()-start<.15)
 
         check(games,old)
@@ -327,6 +333,7 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             require(new is None)
             conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
                          (c.encode(updated),db.device,name))
+            ordinary_guard()
             conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,old))
             games = {**games,name:updated}
         elif old is None:
@@ -475,6 +482,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
                 require(c.app.local_files(g)==files)
                 check_sources()
                 if receipt:require(parent==g['id'])
+                check()
                 return result(g,'unchanged')
             claims = [_chains(p) for p in [folder,*(p for p,_ in c.roots(g))]]
             intent = dict(profile=c.digest(owner[:2]),claims=claims,phase='reserved',binding=binding,roots=roots,cache=cache,
@@ -531,7 +539,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
             if location:
                 new = dict(new,proof=pair[0])
             value = _encode(new)
-            _cas(db,name,key,old,value,context,conn,rev,stamps)
+            _cas(db,name,key,old,value,context,conn,rev,stamps,guard=guard)
             old = value
             return new
 
@@ -550,6 +558,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
             require(all(r._stamp(p)==s for p,s in stamps.items()))
             exclusions()
             require(_same_profile(name,context,*db._restore_context(conn,name)))
+            check()
             archive._move(tmp,target)
         archive._sync(folder)
         rev,stamps,(_,base) = inspect_pair(target)
@@ -561,5 +570,5 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
         # No more payload reads. A later receipt commit changes data_version,
         # checked under BEGIN IMMEDIATE before the final profile update.
         reads.close()
-        _cas(db,name,key,old,None,context,conn,rev,stamps,updated)
+        _cas(db,name,key,old,None,context,conn,rev,stamps,updated,guard=guard)
         return result(updated,'reconciled' if resumed else 'created')
