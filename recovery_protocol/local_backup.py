@@ -182,6 +182,11 @@ def _binding(db,owner,g):
     return c.digest([owner,g,pins])
 
 
+def _same_profile(name,expected,games,owner):
+    return (expected[1]==owner and c.encode(expected[1])==c.encode(owner)
+            and c.encode(expected[0][name])==c.encode(games[name]))
+
+
 def _context(db,name,conn,*,observed=False):
     games,owner = db._restore_context(conn,name)
     g = games[name]
@@ -193,7 +198,7 @@ def _context(db,name,conn,*,observed=False):
     c.app.check_overlap(name,g,{k:v for k,v in games.items() if k!=name})
     _,folder = c.app.paths(g)
     require(g.get('game_key'))
-    require(g.get('pending_backup') is True if observed else not g.get('pending_backup'))
+    require(type(observed) is bool and g.get('pending_backup',False) is observed)
     if g.get('account') and owner[2] and owner[2][0]:
         require(g['account']==owner[2][0])
     return games,owner,_binding(db,owner,g)
@@ -286,7 +291,9 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
         require(observer.execute('PRAGMA data_version').fetchone()==revision)
 
         def check(mapping,value):
-            require(_raw(conn,key)==value and db._restore_context(conn,name)==(mapping,owner))
+            current = db._restore_context(conn,name)
+            require(_raw(conn,key)==value and current==(mapping,owner))
+            require(_same_profile(name,current,mapping,owner))
             require(_binding(db,owner,context[0][name])==binding)
             if completion is not None:
                 require(guard() is True)
@@ -410,8 +417,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
             return BackupReceipt(row['id'],outcome,c.encode(row),frozen_owner,binding)
 
         g = games[name]
-        require(expected[0][name]==g and expected[1]==owner)
-        if observed:require(c.encode(expected[0][name])==c.encode(g))
+        require(_same_profile(name,expected,games,owner))
         pins = None
         source_ids = set()
         baseline = set()
@@ -543,6 +549,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
             require(conn.execute('PRAGMA data_version').fetchone()==revision)
             require(all(r._stamp(p)==s for p,s in stamps.items()))
             exclusions()
+            require(_same_profile(name,context,*db._restore_context(conn,name)))
             archive._move(tmp,target)
         archive._sync(folder)
         rev,stamps,(_,base) = inspect_pair(target)

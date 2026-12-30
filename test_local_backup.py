@@ -53,6 +53,55 @@ class LocalBackup(unittest.TestCase):
         return b.backup(self.db,'A',expected=expected or self.db.restore_context('A'),
                         guard=lambda:True,observed=observed)
 
+    def test_exact_manual_flag(self):
+        self.setup_store()
+        peer=ProfileDB(self.db.path,self.home/'absent')
+        games=peer.load_games()
+        games['A']['pending_backup']=False
+        peer.save_games(games)
+        expected=self.db.restore_context('A')
+        games['A']['pending_backup']=0
+        peer.save_games(games)
+        with self.assertRaises(ValueError):self.run_backup(expected=expected)
+        with self.assertRaises(ValueError):self.run_backup()
+        self.assertIsNone(self.pending())
+        self.assertEqual(set(self.cache.iterdir()),set(self.before))
+        malformed=peer.restore_context('A')
+        games['A']['pending_backup']=False
+        games['B']['device']='peer'
+        peer.save_games(games)
+        with self.assertRaises(ValueError):self.run_backup(expected=malformed)
+        version,status=self.run_backup(expected=expected)
+        self.assertEqual(status,'created')
+        self.assertEqual(self.run_backup(),(version,'unchanged'))
+        self.assertEqual(peer.load_games()['B'],games['B'])
+        self.assertIs(peer.load_games()['A']['pending_backup'],False)
+
+    def test_exact_manual_cas(self):
+        self.setup_store()
+        games=self.db.load_games()
+        games['A']['pending_backup']=False
+        self.db.save_games(games)
+        read=self.db._restore_context
+        cas=b._cas
+        calls=[]
+        def race(conn,name):
+            calls.append(conn.in_transaction)
+            if len(calls)==2:  # post-INSERT check, before commit
+                row=dict(games[name],pending_backup=0)
+                conn.execute('UPDATE games SET profile=? WHERE name=? AND device_id=?',
+                             (b.c.encode(row),name,self.db.device))
+            return read(conn,name)
+        def intercept(*args,**kwargs):
+            with patch.object(self.db,'_restore_context',race):
+                return cas(*args,**kwargs)
+        with patch.object(b,'_cas',intercept),self.assertRaises(ValueError):
+            self.run_backup()
+        self.assertEqual(calls,[True,True])
+        self.assertEqual(b.c.encode(self.db.load_games()),b.c.encode(games))
+        self.assertIsNone(self.pending())
+        self.assertEqual(self.before,{p:p.read_bytes() for p in self.cache.iterdir()})
+
     def test_observed_requires_exact_pending(self):
         self.setup_store()
         games=self.db.load_games()
