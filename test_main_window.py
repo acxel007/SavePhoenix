@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False):
         import diagnostico
         try:
             root=tk.Tk()
@@ -70,6 +70,7 @@ class MainWindow(unittest.TestCase):
                 games['PrivateGame']['device']='Initial'
                 games['Second']=dict(save=str(Path(tmp)/'other'),cloud=str(Path(tmp)/'second-cache'),mode='manual')
                 for path in ('other','second-cache'):(Path(tmp)/path).mkdir()
+            if exact:games['PrivateGame']['game_key']='a'*64
             if both:
                 second=Path(tmp)/'second.exe'
                 second.touch()
@@ -89,6 +90,81 @@ class MainWindow(unittest.TestCase):
             with patch.object(Partidas,'time') as clock:
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
+
+    def local_button_case(self,case):
+        from threading import Event
+        from unittest.mock import Mock
+        from recovery_protocol import local_backup as engine
+        from recovery_protocol.session import Session
+        import metricas
+        sessions=[]
+        initialize=Session.__init__
+        def capture(session,db):
+            initialize(session,db)
+            sessions.append(session)
+        with patch.object(Session,'__init__',capture), self.monitor_window(False,True,exact=True) as data:
+            snapshot,automatic,_,tick,_,labels,key,cache,_=data
+            root=self.editor_root
+            wait_history(root)
+            button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                        and w.cget('text')=='Respaldar ahora')
+            peer=ProfileDB()
+            rows=peer.load_games()
+            rows['Second']['device']='peer'
+            peer.save_games(rows)
+            entered,release=Event(),Event()
+            record=Mock()
+            real=engine.backup
+            def worker(*args,**kwargs):
+                entered.set()
+                if not release.wait(4):raise TimeoutError()
+                result=real(*args,**kwargs)
+                if case=='lost':raise OSError('lost ack')
+                return result
+            with (patch.object(engine,'backup',side_effect=worker) as dispatch,
+                  patch.object(Partidas,'backup') as legacy,
+                  patch.object(ProfileDB,'save_games') as global_write,
+                  patch.object(metricas.Session,'start',return_value=record),
+                  patch('tkinter.messagebox.showerror') as dialog):
+                try:
+                    button.invoke()
+                    self.assertTrue(entered.wait(2),labels())
+                    button.invoke()
+                    if case=='open':snapshot.return_value={key:True}
+                    tick()
+                    self.assertFalse(record.called)
+                finally:release.set()
+                end=time.monotonic()+5
+                while not record.called and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                wait_history(root)
+                session=sessions[0]
+                name='PrivateGame'
+                durable=peer.load_games()
+                self.assertEqual(durable['Second'],rows['Second'])
+                if case=='open':
+                    self.assertIn(name,session.waiting)
+                    self.assertEqual(durable,rows)
+                    self.assertFalse(list(cache.iterdir()))
+                else:
+                    self.assertTrue((cache/durable[name]['id']).is_file())
+                    self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+                if case=='ok':
+                    self.assertEqual(session.model[name],durable[name])
+                    self.assertEqual(session.before[name],durable[name])
+                else:
+                    self.assertIn(name,session.conflicts)
+                    self.assertEqual(session.model[name],rows[name])
+                    button.invoke()
+                    tick()
+                record.assert_called_once_with('ok' if case=='ok' else 'error')
+                dispatch.assert_called_once()
+                for fn in (legacy,automatic,global_write,dialog):fn.assert_not_called()
+
+    def test_local_button_success(self):self.local_button_case('ok')
+    def test_local_button_lost_ack(self):self.local_button_case('lost')
+    def test_local_button_open(self):self.local_button_case('open')
 
     def test_run_waiting_observation(self):
         from unittest.mock import Mock
@@ -467,6 +543,12 @@ class MainWindow(unittest.TestCase):
             for private in ('PrivateGame',tmp,'private.exe','Traceback'):
                 self.assertNotIn(private,report())
     def test_backup_footer_and_window_modes(self):
+        self.footer_case(True)
+
+    def test_backup_footer_without_executable(self):
+        self.footer_case(False)
+
+    def footer_case(self,configured):
         try:
             root=tk.Tk()
         except tk.TclError as exc:
@@ -480,6 +562,8 @@ class MainWindow(unittest.TestCase):
         save.mkdir()
         cache.mkdir()
         (save/'level.txt').write_text('level 1')
+        exe=home/'demo.exe'
+        exe.touch()
         width,height=root.winfo_screenwidth(),root.winfo_screenheight()
 
         def settle():
@@ -502,10 +586,15 @@ class MainWindow(unittest.TestCase):
               patch.object(idiomas,'current','es'),patch.object(idiomas,'settings',home/'language'),
               patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),
               patch('nube.credentials_path',return_value=home/'absent'),
-              patch.object(Partidas,'monitor_supported',return_value=False),
+              patch.object(Partidas,'monitor_supported',return_value=True),
+              patch('vigilancia.snapshot',return_value={str(exe):False}),
               patch('tkinter.messagebox.askokcancel',return_value=True),
               patch('tkinter.messagebox.showerror') as error):
-            ProfileDB().save_games({'Demo':dict(save=str(save),cloud=str(cache),mode='manual',on_exit=False)})
+            profile=dict(save=str(save),cloud=str(cache),mode='manual',on_exit=False,
+                         device='fixture',game_key='a'*64)
+            if configured:profile['exe']=str(exe)
+            else:Partidas.backup(profile)  # existing history for the no-exe restore check
+            ProfileDB().save_games({'Demo':profile})
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
             settle()
@@ -518,8 +607,16 @@ class MainWindow(unittest.TestCase):
                 settle()
                 self.assertEqual(idiomas.current,code)
                 controls['Respaldar ahora'].invoke()
+                deadline=time.monotonic()+4
+                while controls['Respaldar ahora'].instate(['disabled']):
+                    if time.monotonic()>deadline:self.fail('backup timed out')
+                    root.update()
+                    time.sleep(.01)
+                wait_history(root)
+                expected_status=('Copia local verificada o sin cambios. ' if configured else
+                                 'El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.')
                 status=next(w for w in descendants(root) if isinstance(w,ttk.Label)
-                            and w.cget('text')==idiomas.tr('Copia local verificada o sin cambios. '))
+                            and w.cget('text')==idiomas.tr(expected_status))
                 for action in (None,'Pantalla completa · F11','Ventana media'):
                     if action:controls[action].invoke()
                     settle()
@@ -572,5 +669,5 @@ class MainWindow(unittest.TestCase):
                         controls['Restaurar versión seleccionada'].invoke()
                         self.assertEqual(slot.read_text(),expected)
                         self.assertEqual(confirm.call_args.kwargs['default'],'no')
-                        self.assertIn(closed,confirm.call_args.args[1])
+                        if not configured:self.assertIn(closed,confirm.call_args.args[1])
             error.assert_not_called()

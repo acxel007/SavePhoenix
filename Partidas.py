@@ -1691,11 +1691,18 @@ def _window(cfg,marker):
     db.open_profiles()
     from copy import deepcopy
     from recovery_protocol.session import Session
+    from concurrent.futures import ThreadPoolExecutor
+    from recovery_protocol.dispatch import Dispatcher
+    from recovery_protocol.classifier import encode as canonical_row
+    dispatcher=Dispatcher()
+    local_request=None
     edit_session=Session(db)
     games=deepcopy(edit_session.before)
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
     def save_settings():
+        if local_request or edit_session.conflicts:
+            raise ValueError(tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.'))
         db.save_games(games)
     alias=next((g['device'] for g in games.values() if g.get('device')),'PC-'+uuid.uuid4().hex[:5].upper())
     for n,g in games.items():
@@ -1979,6 +1986,11 @@ def _window(cfg,marker):
                 'ja':'ゲーム検出記録の保存待ちです。しばらくしてから再試行してください。',
             }[idiomas.current]
             status.config(text=warning)
+            return
+        # Legacy actions may write the whole collection. Only the isolated
+        # local CTA for a different profile can bypass that restriction.
+        if edit_session.conflicts and (fn is not local_action or pick.get() in edit_session.conflicts):
+            status.config(text=tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.'))
             return
         epoch=restoration_epoch
         if zip_job:return
@@ -2383,6 +2395,7 @@ def _window(cfg,marker):
     retry_folder={}
     def prepare_pending():
         nonlocal login_job
+        if edit_session.conflicts:return
         if (not connection or zip_job or login_job or upload_job or active
                 or root.grab_current() is not None or watcher and watcher.waiting
                 or not any(g.get('folder_pending') for g in games.values())):return
@@ -2528,6 +2541,7 @@ def _window(cfg,marker):
     login_timer=None
     def reconnect():
         nonlocal login_timer
+        if edit_session.conflicts:return
         login_timer=None
         login(False)
     def login(interactive=True):
@@ -3643,6 +3657,68 @@ def _window(cfg,marker):
             except (OSError,ValueError):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version,metrics,profiles=games.values())
+    def local_backup_action(done):
+        nonlocal zip_job,local_request
+        name=pick.get()
+        g=games.get(name)
+        review=tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
+        if (active or zip_job or login_job or upload_job is not None or closing_window
+                or root.grab_current() or watcher and watcher.waiting):
+            status.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            return 'cancel'
+        if (not g or manual_data(g) or g.get('trial') or g.get('mode')=='off'
+                or recovery_pending(g) or 'account' in g or any(g.get(k) for k in
+                    ('mirror','external','drive_root','drive_folder','pending_upload','pending_backup'))
+                or canonical_row(g)!=canonical_row(edit_session.model.get(name))):
+            status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
+            return 'error'
+        if not supported or not g.get('exe') or history_lock(g)[1]:
+            status.config(text=tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
+            return 'error'
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        def release():
+            nonlocal zip_job,local_request
+            local_request=None
+            zip_job=False
+            for w,state in states:w.config(state=state)
+        def poll():
+            if not future.done():
+                root.after(40,poll)
+                return
+            # Consume and adopt in one UI turn. Never retry on an uncertain ACK.
+            try:
+                receipt=dispatcher.finish(request,future)
+                if games.get(name) is not g or canonical_row(g)!=request.row_json:raise ValueError()
+                edit_session.adopt_backup(name,receipt,ticket=request.ticket)
+                games[name]=deepcopy(edit_session.model[name])
+            except Exception:
+                edit_session.conflicts.add(name)
+                done('error')
+                release()
+                status.config(text=name+' · '+review)
+                return
+            done('ok')
+            release()
+            if pick.get()==name:
+                status.config(text=tr('Copia local verificada o sin cambios. '))
+                try:refresh()
+                except Exception:status.config(text=review)
+        zip_job=True
+        try:
+            for w,_ in states:w.config(state='disabled')
+            status.config(text=tr('Verificando respaldos…')+' · '+name)
+            pool=ThreadPoolExecutor(max_workers=1)
+            try:
+                request,future=dispatcher.submit(pool,edit_session,name)
+                local_request=request
+            finally:pool.shutdown(wait=False)
+        except Exception:
+            release()
+            status.config(text=review)
+            return 'error'
+        root.after(40,poll)
+        return 'pending'
+
     def save(closing=False,done=metricas.noop):
         if game().get('trial'):
             status.config(text=tr('Prueba activa. El respaldo inicial sigue protegido. Terminá la prueba para guardar los cambios.'))
@@ -3972,7 +4048,8 @@ def _window(cfg,marker):
     monitor_note=label('',bar=ui.banner)
     monitor_note.config(foreground=arcade.GOLD,wraplength=620)
     bar=line()
-    backup_btn=button('Respaldar ahora',measured('backup',lambda done:save(done=done)),bar,'Action.TButton')
+    local_action=measured('backup',local_backup_action)
+    backup_btn=button('Respaldar ahora',local_action,bar,'Action.TButton',standalone=True)
     sync_btn=button('Sincronizar y actualizar historial',measured('sync',lambda done:sync()),bar,pack=False)
     game_only.append(sync_btn)
     def show_paths():
@@ -4220,17 +4297,21 @@ def _window(cfg,marker):
         try:
             states=vigilancia.snapshot(exes) if exes else {}
         except Exception:
+            if local_request:dispatcher.invalidate(local_request)
             # A missed sample breaks the confirmed quiet interval.
             monitor_states.clear()
             monitor_states.update(dict.fromkeys(exes))
             watcher.update(monitor_states)
-            if not edit_session.waiting:
+            if not local_request and not edit_session.waiting:
                 monitor_history(monitor_states)
                 show_monitor()
             raise
         monitor_states.clear()
         monitor_states.update(states)
         closed=set(watcher.update(states))
+        if local_request:
+            exe=games[local_request.name].get('exe')
+            if states.get(exe) is not False or exe in closed:dispatcher.invalidate(local_request)
         now=time.monotonic()
         for name,g in games.items():
             exe=g.get('exe')
@@ -4238,9 +4319,11 @@ def _window(cfg,marker):
             if (states.get(exe) is True or exe in closed) and not g.get('pending_backup'):
                 edit_session.waiting.add(name)
             if exe in closed:retry_backup.pop(name,None)
+        if local_request:return
         # Keep observations across quiet samples. Never run legacy work
         # while a write is busy or the observed identity is uncertain.
         for name in tuple(edit_session.waiting):
+            if name in edit_session.conflicts:continue
             try:
                 edit_session.commit(name,games[name],kind='observe')
             except sqlite3.Error:
@@ -4248,6 +4331,7 @@ def _window(cfg,marker):
             except (OSError,ValueError,KeyError):
                 continue
             games[name]['pending_backup']=True
+        if edit_session.conflicts:return
         if edit_session.waiting:
             status.config(text=', '.join(sorted(edit_session.waiting))+' · '+tr('Error del monitor. Se reintentará.'))
             return
