@@ -200,3 +200,26 @@ class ProfileWrites(unittest.TestCase):
         with self.assertRaises(ValueError):s.commit('A',candidate,kind='backup')
         self.assertEqual(self.peer.load_games(),before)
         self.assertEqual(s.before,before)
+
+    def test_add_checks_current_device_names_inside_cas(self):
+        self.setup_pair()
+        def profile(key):
+            save,cache = self.home/key,self.home/('cache-'+key)
+            save.mkdir()
+            cache.mkdir()
+            return dict(save=str(save),cloud=str(cache),mode='manual',game_key=key*64)
+        peer = Session(self.peer)
+        peer.commit('lowercase',profile('c'),kind='add')
+        peer.commit('Straße',profile('d'),kind='add')
+        candidate = profile('e')
+        before = self.peer.load_games()
+        for title in ('LOWERCASE','  STRASSE  ','straße '):
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                self.session.commit(title,candidate,kind='add')
+            self.assertEqual(self.peer.load_games(),before)
+            self.assertNotIn(title,self.session.before)
+        # Simulate pre-existing duplicates outside the new name.
+        before['LowerCase'] = profile('f')
+        self.peer.save_games(before)
+        self.session.commit('Independent',candidate,kind='add')
+        self.assertEqual(self.peer.load_games(),dict(before,Independent=candidate))

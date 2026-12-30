@@ -244,6 +244,9 @@ class Session:
                     conn.execute('UPDATE games SET profile=?,account_id=? WHERE device_id=? AND name=? AND profile=?',
                                  (raw,account,db.device,name,previous))
                 else:
+                    normalized = name.strip().casefold()
+                    names = conn.execute('SELECT name FROM games WHERE device_id=?',(db.device,))
+                    require(all(existing.strip().casefold()!=normalized for existing, in names))
                     conn.execute('INSERT INTO games SELECT ?,?,?,coalesce(max(position),-1)+1,? '
                                  'FROM games WHERE device_id=?',(db.device,name,account,raw,db.device))
                 require(_pin(after)==pin)
