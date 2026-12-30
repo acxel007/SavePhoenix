@@ -49,6 +49,57 @@ class LocalBackup(unittest.TestCase):
         new, = set(self.cache.glob('PG-*.zip'))-self.before.keys()
         return new
 
+    def observed(self,expected=None,observed=True):
+        return b.backup(self.db,'A',expected=expected or self.db.restore_context('A'),
+                        guard=lambda:True,observed=observed)
+
+    def test_observed_requires_exact_pending(self):
+        self.setup_store()
+        games=self.db.load_games()
+        for flag in (False,1,True):
+            games['A']['pending_backup']=flag
+            self.db.save_games(games)
+            if flag is not True:
+                with self.assertRaises(ValueError):self.observed()
+        snapshot,owner=self.db.restore_context('A')
+        with self.assertRaises(ValueError):self.run_backup()
+        with self.assertRaises(ValueError):self.observed(observed=1)
+        with self.assertRaises(ValueError):self.observed((snapshot,None))
+        for change in (dict(device='stale'),dict(pending_backup=1)):
+            with self.assertRaises(ValueError):self.observed((dict(snapshot,A=dict(snapshot['A'],**change)),owner))
+        self.assertIsNone(self.pending())
+        self.assertEqual(set(self.cache.iterdir()),set(self.before))
+        version,status=self.observed()
+        self.assertEqual(status,'created')
+        self.assertEqual(self.db.load_games()['A']['base'],b.c.app.info(self.cache/version)['files'])
+        self.assertEqual(self.observed(),(version,'unchanged'))
+        self.assertIs(self.db.load_games()['A']['pending_backup'],True)
+
+    def test_observed_prepared_retry(self):
+        self.setup_store(True)
+        games=self.db.load_games()
+        games['A']['pending_backup']=True
+        games['B'].update(save=str(self.home/'changed'),game_key='b'*64,mode='manual')
+        for k in ('save','cloud'):Path(games['B'][k]).mkdir()
+        (self.home/'changed'/'slot').write_text('B')
+        self.db.save_games(games)
+        expected=self.db.restore_context('A')
+        with patch.object(b.archive,'_move',side_effect=OSError),self.assertRaises(OSError):
+            self.observed()
+        self.restart()
+        self.files[1].write_text('level3')
+        self.assertEqual(self.run_backup('B')[1],'created')
+        self.assertEqual(self.db.load_games()['A'],expected[0]['A'])
+        with self.assertRaises(ValueError):self.run_backup()
+        version,status=self.observed(expected)
+        self.assertEqual(status,'reconciled')
+        game=self.db.load_games()['A']
+        self.assertIs(game['pending_backup'],True)
+        self.assertEqual(game['base'],b.c.app.info(self.cache/version)['files'])
+        self.assertNotEqual(game['base'],b.c.app.local_files(game))
+        self.assertEqual(self.files[1].read_text(),'level3')
+        self.assertIsNone(self.pending())
+
     def test_sql_failure_and_progress(self):
         for advanced in (False,True):
             self.setup_store(True)

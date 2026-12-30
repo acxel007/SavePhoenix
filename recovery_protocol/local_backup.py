@@ -181,7 +181,7 @@ def _binding(db,owner,g):
     return c.digest([owner,g,pins])
 
 
-def _context(db,name,conn):
+def _context(db,name,conn,*,observed=False):
     games,owner = db._restore_context(conn,name)
     g = games[name]
     index = pending.inspect(db,expected=games,expected_owner=owner[2][0] if owner[2] else None)
@@ -191,7 +191,8 @@ def _context(db,name,conn):
     c.isolated(games,name)
     c.app.check_overlap(name,g,{k:v for k,v in games.items() if k!=name})
     _,folder = c.app.paths(g)
-    require(g.get('game_key') and not g.get('pending_backup'))
+    require(g.get('game_key'))
+    require(g.get('pending_backup') is True if observed else not g.get('pending_backup'))
     if g.get('account') and owner[2] and owner[2][0]:
         require(g['account']==owner[2][0])
     return games,owner,_binding(db,owner,g)
@@ -310,10 +311,12 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
         check(games,new)
 
 
-def backup(db,name,*,expected,guard):
+def backup(db,name,*,expected,guard,observed=False):
     """expected is ProfileDB.restore_context(name). Return (version, outcome).
     A retry with a prepared intent consumes only that intent, never later progress.
+    observed=True requires a durable pending flag and never clears it.
     """
+    require(type(observed) is bool)
     prefix = PREFIX+c.digest([db.device,name])
     with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn, ExitStack() as reads:
         shared = reads.enter_context(_interlock(db))
@@ -324,10 +327,11 @@ def backup(db,name,*,expected,guard):
             shared()
 
         check()
-        context = _context(db,name,conn)
+        context = _context(db,name,conn,observed=observed)
         games,owner,binding = context
         g = games[name]
         require(expected[0][name]==g and expected[1]==owner)
+        if observed:require(c.encode(expected[0][name])==c.encode(g))
         pins = None
         source_ids = set()
         baseline = set()
@@ -379,7 +383,7 @@ def backup(db,name,*,expected,guard):
             require(files and len(source_ids)==len(files))
             if files==g.get('base'):
                 check()
-                require(_context(db,name,conn)==context and _raw(conn,key) is None)
+                require(_context(db,name,conn,observed=observed)==context and _raw(conn,key) is None)
                 require(_history(g,excluded=exclusions())==(parent,history))
                 check_sources()
                 require(c.app.local_files(g)==files)
@@ -394,7 +398,7 @@ def backup(db,name,*,expected,guard):
         def inspect_pair(location):
             check()
             revision = conn.execute('PRAGMA data_version').fetchone()
-            require(_context(db,name,conn)==context and _raw(conn,key)==old)
+            require(_context(db,name,conn,observed=observed)==context and _raw(conn,key)==old)
             stamps = lineage._inventory(folder)
             stamps.update(_gate_stamps(db,owner,g))
             stamps.update(_terminal_stamps(conn,owner,g,intent))
@@ -426,7 +430,7 @@ def backup(db,name,*,expected,guard):
                     if source_ids:
                         require(len(source_ids)==len(payload))
             check()
-            require(_context(db,name,conn)==context and _raw(conn,key)==old)
+            require(_context(db,name,conn,observed=observed)==context and _raw(conn,key)==old)
             require(conn.execute('PRAGMA data_version').fetchone()==revision)
             require(all(r._stamp(p)==s for p,s in stamps.items()))
             exclusions()
@@ -447,7 +451,7 @@ def backup(db,name,*,expected,guard):
         if not resumed:
             transition(None,intent)
             check()
-            require(_context(db,name,conn)==context and _raw(conn,key)==old)
+            require(_context(db,name,conn,observed=observed)==context and _raw(conn,key)==old)
             check_sources()
             _write(g,tmp,intent,files,check,pins)
             check_sources()
