@@ -4337,32 +4337,46 @@ def _window(cfg,marker):
                     status.config(text='')
         finally:
             if not closed:monitor_timer=root.after(3500,watch_tick)
+    closing_window=False
     def close():
-        if zip_job:
-            msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-            return
-        if active and not msg.askyesno(tr('Juego abierto'),tr('Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?')): return
-        if watcher and any(g.get('observe') for g in games.values()):
-            answer=msg.askyesnocancel(tr('Detección en segundo plano'),tr('¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.'))
-            if answer is None:return
-            if answer:
-                root.iconify()
+        nonlocal closing_window
+        if closing_window:return
+        closing_window=True
+        try:
+            if zip_job:
+                msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
                 return
-        if edit_session.waiting:
-            pending=frozenset(edit_session.waiting)
-            warning={
-                'es':'Hay detecciones sin guardar. Si salís, pueden perderse. ¿Salir igualmente?',
-                'en':'Some detections are unsaved and may be lost on exit. Exit anyway?',
-                'pt':'Há detecções não salvas que podem ser perdidas ao sair. Sair mesmo assim?',
-                'fr':'Des détections non enregistrées risquent d’être perdues. Quitter quand même ?',
-                'de':'Ungespeicherte Spielerkennungen können verloren gehen. Trotzdem beenden?',
-                'zh-CN':'退出可能导致尚未保存的游戏检测记录丢失。仍要退出吗？',
-                'ja':'未保存のゲーム検出記録が失われる可能性があります。終了しますか？',
-            }[idiomas.current]
-            if not msg.askyesno(tr('Detección en segundo plano'),', '.join(sorted(pending))+'\n'+warning,
-                                parent=root,default='no'):return
-            if zip_job or edit_session.waiting-pending:return
-        root.destroy()
+            accepted_active=active
+            if accepted_active and not msg.askyesno(tr('Juego abierto'),tr('Si salís ahora no se hará el respaldo al cierre. ¿Salir igualmente?')): return
+            if watcher and any(g.get('observe') for g in games.values()):
+                answer=msg.askyesnocancel(tr('Detección en segundo plano'),tr('¿Minimizar para seguir detectando juegos?\nSí · Minimizar. No · Salir y detener la detección.'))
+                if answer is None:return
+                if answer:
+                    root.iconify()
+                    return
+            if edit_session.waiting:
+                pending=frozenset(edit_session.waiting)
+                warning={
+                    'es':'Hay detecciones sin guardar. Si salís, pueden perderse. ¿Salir igualmente?',
+                    'en':'Some detections are unsaved and may be lost on exit. Exit anyway?',
+                    'pt':'Há detecções não salvas que podem ser perdidas ao sair. Sair mesmo assim?',
+                    'fr':'Des détections non enregistrées risquent d’être perdues. Quitter quand même ?',
+                    'de':'Ungespeicherte Spielerkennungen können verloren gehen. Trotzdem beenden?',
+                    'zh-CN':'退出可能导致尚未保存的游戏检测记录丢失。仍要退出吗？',
+                    'ja':'未保存のゲーム検出記録が失われる可能性があります。終了しますか？',
+                }[idiomas.current]
+                if not msg.askyesno(tr('Detección en segundo plano'),', '.join(sorted(pending))+'\n'+warning,
+                                    parent=root,default='no'):return
+                if edit_session.waiting-pending:return
+            if active and not accepted_active:
+                msg.showinfo('SavePhoenix',tr('Juego abierto')+' · '+tr('Reintentar'),parent=root)
+                return
+            if zip_job:
+                msg.showinfo('SavePhoenix',tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+                return
+            root.destroy()
+        finally:
+            closing_window=False
     root.protocol('WM_DELETE_WINDOW',close)
     def present_game():
         nonlocal deferred_refresh,inventory_request,inventory_context,retained

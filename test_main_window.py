@@ -90,6 +90,45 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
 
+    def test_close_dialog_reentry(self):
+        protocol=tk.Tk.protocol
+        cells={}
+        def register(root,name=None,func=None):
+            if getattr(func,'__name__','')=='close' and name=='WM_DELETE_WINDOW':
+                cells.update(zip(func.__code__.co_freevars,func.__closure__))
+            return protocol(root,name,func)
+        with patch.object(tk.Tk,'protocol',register), self.monitor_window(False,True):
+            root=self.editor_root
+            def close():
+                root.tk.call(root.protocol('WM_DELETE_WINDOW'))
+            steps=iter(['cancel','zip_job','active','exit'])
+            def dialog(*args):
+                step=next(steps)
+                if step=='cancel':return None
+                if step=='exit':close()
+                else:cells[step].cell_contents=True
+                return False
+            with (patch.object(root,'destroy') as destroy,
+                  patch('tkinter.messagebox.askyesnocancel',side_effect=dialog) as prompt,
+                  patch('tkinter.messagebox.askyesno',return_value=True) as confirm,
+                  patch('tkinter.messagebox.showinfo') as info,
+                  patch.object(sqlite3,'connect',side_effect=AssertionError('SQLite during close')) as sql,
+                  patch.object(root,'report_callback_exception') as error):
+                close()
+                close()
+                destroy.assert_not_called()
+                info.assert_called_once()
+                cells['zip_job'].cell_contents=False
+                close()
+                destroy.assert_not_called()
+                self.assertEqual(info.call_count,2)
+                close()
+                self.assertEqual(prompt.call_count,4)
+                confirm.assert_called_once()
+                destroy.assert_called_once()
+                sql.assert_not_called()
+                error.assert_not_called()
+
     def test_close_unpersisted_observation(self):
         from recovery_protocol.session import Session
         def capture(db):
