@@ -90,6 +90,51 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
 
+    def test_run_waiting_observation(self):
+        from unittest.mock import Mock
+        init=ttk.Button.__init__
+        action=Mock(return_value=None)
+        def cells(fn):
+            return dict(zip(fn.__code__.co_freevars,fn.__closure__))
+        def capture(button,*args,**kwargs):
+            init(button,*args,**kwargs)
+            if kwargs.get('text')=='Reportar fallo':
+                self.action_button=button
+                invoke=cells(kwargs['command'])
+                invoke['f'].cell_contents=action
+                self.run_cells=cells(invoke['run'].cell_contents)
+        with patch.object(ttk.Button,'__init__',capture), self.monitor_window(False,True) as data:
+            snapshot,_,_,tick,_,labels,key,_,_=data
+            snapshot.return_value={key:True}
+            peer=ProfileDB()
+            rows=peer.load_games()
+            waiting=self.run_cells['edit_session'].cell_contents.waiting
+            save=Mock()
+            refresh=Mock()
+            self.run_cells['save_settings'].cell_contents=save
+            self.run_cells['refresh'].cell_contents=refresh
+            with peer._connect() as conn:
+                conn.execute('BEGIN EXCLUSIVE')
+                tick()
+                self.assertEqual(waiting,{'PrivateGame'})
+                refresh.reset_mock()
+                with patch.object(sqlite3,'connect') as sql:
+                    self.action_button.invoke()
+                    sql.assert_not_called()
+                self.assertIn('Detecciones pendientes de guardar. Reintentá en un momento.',labels())
+                for fn in (action,save,refresh):fn.assert_not_called()
+            tick()
+            self.assertFalse(waiting)
+            rows['PrivateGame']['pending_backup']=True
+            self.assertEqual(peer.load_games(),rows)
+            refresh.reset_mock()
+            self.action_button.invoke()
+            for fn in (action,save,refresh):fn.assert_called_once()
+            action.side_effect=lambda:waiting.add('PrivateGame')
+            self.action_button.invoke()
+            self.assertEqual(action.call_count,2)
+            for fn in (save,refresh):fn.assert_called_once()
+
     def test_close_dialog_reentry(self):
         protocol=tk.Tk.protocol
         cells={}

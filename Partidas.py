@@ -1968,6 +1968,18 @@ def _window(cfg,marker):
         current_restore=RestoreCommit(db,pick.get(),game(),kind)
         return current_restore
     def run(fn, *, standalone=False):
+        if edit_session.waiting:
+            warning={
+                'es':'Detecciones pendientes de guardar. Reintentá en un momento.',
+                'en':'Detections are waiting to be saved. Try again shortly.',
+                'pt':'Detecções aguardando salvamento. Tente novamente em instantes.',
+                'fr':'Détections en attente d’enregistrement. Réessayez dans un instant.',
+                'de':'Spielerkennungen sind noch nicht gespeichert. Bitte gleich erneut versuchen.',
+                'zh-CN':'游戏检测记录尚未保存。请稍后重试。',
+                'ja':'ゲーム検出記録の保存待ちです。しばらくしてから再試行してください。',
+            }[idiomas.current]
+            status.config(text=warning)
+            return
         epoch=restoration_epoch
         if zip_job:return
         # Library operations manage their own commit.
@@ -1977,12 +1989,12 @@ def _window(cfg,marker):
             except StaleHistory as exc:
                 result='cancel'
                 status.config(text=str(exc))
-                if not zip_job:refresh()
+                if not zip_job and not edit_session.waiting:refresh()
                 return
             finally:
                 if epoch!=restoration_epoch and current_restore and not zip_job:
                     current_restore.reflect(games[current_restore.name])
-                if (epoch==restoration_epoch and result!='cancel' and not standalone and not zip_job
+                if (not edit_session.waiting and epoch==restoration_epoch and result!='cancel' and not standalone and not zip_job
                         and not (pick.get() and recovery_pending(games[pick.get()]))):save_settings()
             if result=='cancel':return
         except AuthorizationRequired as e:
@@ -1993,7 +2005,7 @@ def _window(cfg,marker):
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
-        if standalone or zip_job:return
+        if standalone or zip_job or edit_session.waiting:return
         try: refresh()
         except Exception as e: status.config(text=str(e))
     connection=None
