@@ -233,6 +233,10 @@ class MainWindow(unittest.TestCase):
             if case=='stale':rows[name]['pending_backup']=False
             peer.save_games(rows)
             results=[]
+            # Exercise the named entry separately while automatic admission is paused.
+            sample=tick
+            def tick():
+                with patch.object(root,'grab_current',return_value=root):sample()
             peer_write=peer.save_games
             start=lambda complete=False:self.start_named(name,results.append,observed_backup=True,complete=complete)
             session=cell(self.start_named,'edit_session')
@@ -353,6 +357,95 @@ class MainWindow(unittest.TestCase):
                     self.assertFalse(list(cache.iterdir()))
                 write.assert_not_called()
                 automatic.assert_not_called()
+
+    def monitor_dispatch_case(self,case):
+        import metricas
+        from unittest.mock import Mock
+        from recovery_protocol.dispatch import Dispatcher
+        from recovery_protocol import local_backup as engine
+        with self.monitor_window(case!='cycles',True,exact=True) as data:
+            snapshot,legacy,clock,tick,_,labels,key,cache,_=data
+            root=self.editor_root
+            tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+            tree.selection_set(tree.get_children()[1])
+            root.update()
+            wait_history(root)
+            peer=ProfileDB()
+            rows=peer.load_games()
+            rows['Second']['device']='peer'
+            peer.save_games(rows)
+            phases=[]
+            sessions=[]
+            submit=Dispatcher.submit
+            def dispatch(obj,pool,session,name,*,complete=False):
+                sessions.append(session)
+                phases.append((name,complete))
+                return submit(obj,pool,session,name,complete=complete)
+            finish=engine.complete_observation
+            def complete(*args,**kwargs):
+                receipt=finish(*args,**kwargs)
+                if case=='ack':raise OSError('lost ack')
+                return receipt
+            def sample(state=False):
+                snapshot.return_value={key:state}
+                clock.monotonic.return_value+=9
+                with patch('vigilancia.time',clock):tick()
+            def phase(final):
+                count=len(phases)
+                sample()
+                self.assertEqual(phases[count:],[('PrivateGame',final)],labels())
+                end=time.monotonic()+4
+                while time.monotonic()<end:
+                    root.update()
+                    if not any('Verificando respaldos' in t for t in labels()):break
+                    time.sleep(.01)
+                current=peer.load_games()
+                self.assertEqual(current['Second'],rows['Second'])
+                self.assertEqual(tree.selection(),(tree.get_children()[1],))
+                self.assertIs(current['PrivateGame']['pending_backup'],not final)
+                self.assertTrue((cache/current['PrivateGame']['id']).is_file())
+            record=Mock()
+            with (patch.object(Dispatcher,'submit',dispatch),patch.object(ProfileDB,'save_games') as write,
+                  patch.object(engine,'complete_observation',side_effect=complete),
+                  patch.object(metricas.Session,'start',return_value=record)):
+                if case=='cycles':sample(True)
+                sample()
+                self.assertFalse(phases)
+                phase(False)
+                record.assert_not_called()
+                if case in ('unknown','reopen'):
+                    sample(True if case=='reopen' else None)
+                    sample()
+                    self.assertEqual(len(phases),1)
+                    phase(False)
+                if case=='waiting':
+                    sessions[0].waiting.add('Second')
+                    with peer._connect() as con:
+                        con.execute('BEGIN EXCLUSIVE')
+                        sample()
+                        self.assertEqual(len(phases),1)
+                    sessions[0].waiting.remove('Second')
+                phase(True)
+                if case=='ack':
+                    self.assertIn('PrivateGame',sessions[0].conflicts)
+                    record.assert_called_once_with('error')
+                else:record.assert_called_once_with('ok')
+                if case=='cycles':
+                    sample(True)
+                    sample()
+                    phase(False)
+                    phase(True)
+                    self.assertEqual(record.call_count,2)
+                count=len(phases)
+                sample()
+                self.assertEqual(len(phases),count)
+                self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
+                legacy.assert_not_called()
+                write.assert_not_called()
+
+    def test_monitor_dispatch(self):
+        for case in ('cycles','unknown','reopen','waiting','ack'):
+            with self.subTest(case=case):self.monitor_dispatch_case(case)
 
     def test_observed_entry_completion(self):
         for case in ('finish','changed','peer','busy','ack','unknown','reopen','missed'):

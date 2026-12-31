@@ -4361,6 +4361,45 @@ def _window(cfg,marker):
         if not g or active or zip_job or pick.cget('state')=='disabled':return
         lock=history_lock(g,states)
         if lock!=shown_lock:refresh(lock=lock)
+    last_observed=None
+    def dispatch_observed(states,now):
+        nonlocal last_observed
+        from recovery_protocol import operations
+        if (not supported or edit_session.waiting or zip_job or active or watcher.waiting or touring
+                or login_job or upload_job is not None or closing_window or library_swap or root.grab_current()
+                or any(states.get(exe) is not False for exe in observed())):return
+        names=list(games)
+        offset=names.index(last_observed)+1 if last_observed in games else 0
+        for name in names[offset:]+names[:offset]:
+            g=games[name]
+            exe=g.get('exe')
+            if (name in edit_session.conflicts or name in edit_session.unconfirmed
+                    or g.get('pending_backup') is not True or g.get('observe') is not True
+                    or not exe or exe not in quiet_since or now<quiet_since[exe]+watcher.quiet_seconds
+                    or now<retry_backup.get(name,0) or g.get('mode') not in ('manual','auto','launcher')
+                    or manual_data(g) or g.get('trial') or recovery_pending(g) or 'account' in g
+                    or any(g.get(k) for k in ('mirror','external','drive_root','drive_folder','pending_upload','folder_pending'))):
+                continue
+            last_observed=name
+            # No automatic resolution of pre-existing intents or ambiguous acknowledgments.
+            view=operations.inspect(db,name)
+            if not view.fingerprint or view.reasons!={'pending-backup'}:
+                if view.reasons=={'busy'}:
+                    retry_backup[name]=now+30
+                    status.config(text=name+' · '+tr('Error del monitor. Se reintentará.'))
+                else:
+                    edit_session.conflicts.add(name)
+                    observed_proofs.pop(name,None)
+                    status.config(text=name+' · '+tr('Operación interrumpida. Revisá el historial antes de jugar.'))
+                return
+            final=name in observed_proofs
+            def phase(done):
+                return start_local_backup(name,done,observed_backup=True,complete=final)
+            # Count the cycle only at the second receipt. Never chain from poll.
+            result=measured('backup',phase)() if final else phase(metricas.noop)
+            if result!='pending':retry_backup[name]=now+30
+            return
+
     def monitor_frame_tick():
         nonlocal upload_job,connection,deferred_refresh,view_pending,last_monitor_note
         if failed_backups:failed_backups.intersection_update(games)
@@ -4424,13 +4463,17 @@ def _window(cfg,marker):
             refresh()
             view_pending=False
             return
+        if not legacy_writes_enabled:
+            if not edit_session.conflicts and not zip_job and not active:
+                monitor_history(states)
+                show_monitor()
+                if deferred_refresh and not login_job:refresh()
+            dispatch_observed(states,now)
+            return
         if edit_session.conflicts:return
         monitor_history(states)
         show_monitor()
         if zip_job or active or watcher.waiting or any(v is not False for v in states.values()):
-            return
-        if not legacy_writes_enabled:
-            if deferred_refresh and not login_job:refresh()
             return
         try: finished,version,failure,session,new_files=upload_outcomes.get_nowait()
         except queue.Empty:pass
