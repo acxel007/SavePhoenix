@@ -116,7 +116,8 @@ def review(db,name,version):
     return _review(db,name,uuid.uuid4().hex,version)[0]
 
 
-def _cas(db, view, intent, record, binding, lock, complete=None):
+def _cas(db, view, intent, record, binding, lock, complete=None, *, guard):
+    require(guard() is True)
     name, op, version = view.name, view.operation, view.version
     old = intent if complete else None
     with archive._reader(db) as observer:
@@ -145,6 +146,7 @@ def _cas(db, view, intent, record, binding, lock, complete=None):
         require(all(closure._stat(p.lstat())==closure._stat(st) for p,st in stats.items()))
         with r._validated_write(db,intent[1],retired) as conn:
             def check(expected):
+                require(guard() is True)
                 lock()
                 require(observer.execute('PRAGMA data_version').fetchone()==revision)
                 require(c.physical_path(Path(db.path).absolute())==dbpin)
@@ -156,6 +158,7 @@ def _cas(db, view, intent, record, binding, lock, complete=None):
                 require(all(r._stamp(p)==stamp for p,stamp in stamps.items()))
                 if complete:
                     c.check_notice(temp,notice_pin,op,installed)
+                require(guard() is True)
             check(old)
             if complete:
                 conn.execute("""UPDATE recovery_v2 SET phase=?,record=?,seal=?
@@ -165,6 +168,8 @@ def _cas(db, view, intent, record, binding, lock, complete=None):
                 conn.execute('INSERT INTO recovery_v2 VALUES (?,?,?,?,?,?)',new)
             require(conn.total_changes==1)
             check(new)
+        # A late cancellation cannot undo a committed row. Require inspection.
+        require(guard() is True)
 
 
 def _copy(game,source,items,stages,check,fingerprint):
@@ -247,7 +252,7 @@ def _stage(db, reviewed, guard, confirm, lock):
     view,intent,record,binding = _review(*args)
     require(view==reviewed and 0<=monotonic()-reviewed.issued<=120)
     try:
-        _cas(db,view,intent,record,binding,lock)
+        _cas(db,view,intent,record,binding,lock,guard=guard)
         def check():
             require(guard() is True)
             lock()
@@ -269,7 +274,7 @@ def _stage(db, reviewed, guard, confirm, lock):
         archive._sync(temp.parent)
         with archive._notice_lock(view.operation,temp):
             check()
-            _cas(db,view,intent,record,binding,lock,(complete,pin))
+            _cas(db,view,intent,record,binding,lock,(complete,pin),guard=guard)
             result = prepared.plan(db,view.name)
             require(result.operation==view.operation and result.notice=='temporary')
             return result

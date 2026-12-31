@@ -1,4 +1,5 @@
 """Only synthetic PG files, disposable SQLite and real process boundaries."""
+from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -147,6 +148,56 @@ class Staging(unittest.TestCase):
         self.source.write_bytes(b'bad')
         with self.assertRaises(s.zipfile.BadZipFile):
             s.review(self.db,'A',self.version)
+
+    def test_guard_at_cas_boundaries(self):
+        for sql in ('UPDATE','INSERT'):
+            for point in ('entry','BEFORE','AFTER','last-check','post-commit','lost-ack'):
+                with self.subTest(sql=sql,point=point):
+                    self.start()
+                    view = s.review(self.db,'A',self.version)
+                    temp,stages = r.staging(self.items,view.operation)
+                    final = sql=='UPDATE'
+                    allowed = True
+                    cas,write,unused = s._cas,r._validated_write,r._unused
+
+                    def cancel():
+                        nonlocal allowed
+                        allowed = 1 if point=='AFTER' else False
+
+                    def enter(*args,**kwargs):
+                        if point=='entry' and temp.exists()==final:cancel()
+                        return cas(*args,**kwargs)
+
+                    def validate(conn,*args):
+                        unused(conn,*args)
+                        if point=='last-check' and temp.exists()==final and conn.total_changes:
+                            cancel()
+
+                    @contextmanager
+                    def transaction(*args):
+                        target = temp.exists()==final
+                        with write(*args) as conn:
+                            if target and point in ('BEFORE','AFTER'):
+                                conn.create_function('cancel_stage',0,cancel)
+                                conn.execute(f'CREATE TEMP TRIGGER flip {point} {sql} ON recovery_v2 '
+                                             'BEGIN SELECT cancel_stage(); END')
+                            yield conn
+                        if target and point in ('post-commit','lost-ack'):
+                            cancel()
+                            if point=='lost-ack':raise OSError('lost ack')
+
+                    with patch.object(s,'_cas',enter), patch.object(r,'_validated_write',transaction), \
+                            patch.object(r,'_unused',validate), self.assertRaises(s.InspectPending):
+                        s.stage(self.db,view,guard=lambda:allowed,confirm=lambda _:True)
+                    self.assertIsNot(allowed,True)
+                    phase = 'staging' if final else None
+                    if point in ('post-commit','lost-ack'):phase = 'prepared' if final else 'staging'
+                    self.verify(phase)
+                    self.assertEqual(temp.exists(),final)
+                    self.assertEqual(stages[0].exists(),final)
+                    if final:
+                        self.assertEqual((stages[0]/'slot').read_text(),'first')
+                        self.assertTrue(temp.read_bytes())
 
     def test_failed_transition_no_bypass(self):
         self.start()
