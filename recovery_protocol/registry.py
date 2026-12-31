@@ -162,12 +162,14 @@ def prepare(db, name, operation, version, reviewed, notice_pin, *, guard=lambda:
     _persist(db, name, operation, version, reviewed, notice_pin, False, guard)
 
 
-def commit(db, name, operation, version, reviewed, notice_pin, *, guard=lambda: None):
-    """Reassess the installation now, even when the caller has an old verdict."""
-    _persist(db, name, operation, version, reviewed, notice_pin, True, guard)
+def commit(db, name, operation, version, reviewed, notice_pin, *, guard=lambda: None, cas_guard=lambda: True):
+    """Keep full validation outside SQL. cas_guard must be a short, read-only
+    probe returning exactly True. Legacy callers may omit the extra probe.
+    """
+    _persist(db, name, operation, version, reviewed, notice_pin, True, guard, cas_guard)
 
 
-def _persist(db, name, operation, version, reviewed, notice_pin, installed, guard):
+def _persist(db, name, operation, version, reviewed, notice_pin, installed, guard, cas_guard=None):
     db_pin = physical_path(Path(db.path).absolute())
     guard()
     snapshot, aliases, stamps, raw, target, retired = _inspect(
@@ -203,7 +205,7 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
         require([c.state(p,k) for p,(_,k) in zip(paths,items)] == record[key])
     require(c.state(Path(games[name]['cloud'])/version, 'file') == record['source'])
     # Only SQLite comparisons, path identities and the small fixed notice
-    # below. No callback, traversal of game trees, ZIP or content digest.
+    # below, plus the lightweight probe. No plan traversal or payload hashes.
     with _validated_write(db, slots, retired) as conn:
         def check(expected, evidence, profile_text):
             require(physical_path(Path(db.path).absolute()) == db_pin)
@@ -219,20 +221,26 @@ def _persist(db, name, operation, version, reviewed, notice_pin, installed, guar
             c.check_notice(marker, notice_pin, operation, record)
             require(retired_stages_clear(historical))
 
+        if installed:require(cas_guard() is True)
         check(games, rows, expected_profile)
         if installed:
+            require(cas_guard() is True)
             result = conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
                                   (updated, db.device, name))
+            require(cas_guard() is True)
             require(result.rowcount == 1)
+            require(cas_guard() is True)
             result = conn.execute("UPDATE recovery_v2 SET phase='committed',seal=? "
                                   "WHERE profile=? AND slots=? AND operation=? AND phase='prepared' "
                                   "AND record=? AND seal=?", (new[-1],profile,slots,operation,raw,rows[0][-1]))
+            require(cas_guard() is True)
         else:
             result = conn.execute('INSERT INTO recovery_v2 VALUES (?,?,?,?,?,?)', new)
         require(result.rowcount == 1)
         require(conn.total_changes == (2 if installed else 1))
         check({**games, name:target} if installed else games, [new],
               updated if installed else expected_profile)
+        if installed:require(cas_guard() is True)
 
 
 def _unused(conn, operation, profile, slots):

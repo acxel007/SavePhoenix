@@ -1,4 +1,5 @@
 """Synthetic PG archives and real process termination, never application profiles."""
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import subprocess
@@ -152,6 +153,64 @@ class Continuation(unittest.TestCase):
         self.assertEqual(self.files[0].read_text(),'later')
         self.assertEqual(c.read(self.db,'A')[2][0][3],'prepared')
         self.assertTrue(self.marker.exists())
+
+    def test_commit_guard_boundaries(self):
+        cases = [('entry',False), ('BEFORE games',None), ('AFTER games',False),
+                 ('BEFORE recovery_v2',1), ('AFTER recovery_v2',False),
+                 ('AFTER recovery_v2',OSError('probe')), ('last-check','yes'),
+                 ('before-commit',True), ('after-commit',True), ('after-commit',False)]
+        for point,value in cases:
+            with self.subTest(point=point,value=value):
+                self.start()
+                before = c.read(self.db,'A')
+                write,unused = registry._validated_write,registry._unused
+                invalid = False
+                installed = None
+                def flip():
+                    nonlocal invalid
+                    invalid = True
+                def closed():
+                    if not invalid:return True
+                    if isinstance(value,Exception):raise value
+                    return value
+                def check(conn,*args):
+                    unused(conn,*args)
+                    if point=='last-check' and conn.total_changes==2:flip()
+                @contextmanager
+                def race(*args):
+                    nonlocal installed
+                    installed = self.disk()
+                    with write(*args) as conn:
+                        if point=='entry':flip()
+                        if ' ' in point:
+                            when,table = point.split()
+                            conn.create_function('reopen',0,flip)
+                            conn.execute(f'CREATE TEMP TRIGGER interrupt {when} UPDATE ON {table} '
+                                         'BEGIN SELECT reopen(); END')
+                        yield conn
+                        if point=='before-commit':
+                            flip()
+                            raise OSError('commit failed')
+                    if point=='after-commit':
+                        flip()
+                        if value is True:raise OSError('lost ack')
+                with patch.object(registry,'_validated_write',race),patch.object(registry,'_unused',check), \
+                        self.assertRaises(x.UnverifiedRestore):
+                    self.resume(guard=closed)
+                self.assertTrue(invalid)
+                self.assertEqual(self.disk(),installed)
+                self.assertEqual(self.files[0].read_text(),'first')
+                self.assertEqual((self.old[0]/'slot').read_text(),'unsaved')
+                after = c.read(self.db,'A')
+                self.assertEqual(after[0]['B'],before[0]['B'])
+                if point=='after-commit':
+                    self.assertEqual(c.assess(after,'A'),c.COMMITTED)
+                    self.assertEqual(after[2][0][2:5],(self.op,'committed',before[2][0][4]))
+                    self.assertEqual(after[0]['A']['id'],self.version)
+                else:
+                    self.assertEqual(after,before)
+                    self.assertEqual(c.assess(after,'A'),c.INSTALLED)
+                    self.assertEqual(prepared.plan(self.db,'A').slots[0][-1],'installed')
 
     def test_rollback_then_lost_ack(self):
         self.start()

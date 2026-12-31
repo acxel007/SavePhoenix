@@ -76,11 +76,12 @@ def resume(db, name, reviewed, *, guard, confirm=None):
                 archive._sync(parent)
             guarded()
             attempted = True
-            registry.commit(db, name, op, expected.version, raw, notice_pin, guard=guarded)
+            registry.commit(db, name, op, expected.version, raw, notice_pin, guard=guarded, cas_guard=guard)
             after = c.read(db, name)
             require(c.physical_path(path) == pin and after[1] == owner)
             require(after[2][0][2:5] == (op, 'committed', raw))
             require(c.assess(after, name) == c.COMMITTED and c.read(db, name) == after)
+            require(guard() is True)
             return op
     except Exception as exc:
         if attempted:
