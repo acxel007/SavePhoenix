@@ -3666,7 +3666,7 @@ def _window(cfg,marker):
     def local_backup_action(done):
         return start_local_backup(pick.get(),done)
 
-    def start_local_backup(name,done,*,observed_backup=False,complete=False):
+    def start_local_backup(name,done,*,observed_backup=False,complete=False,fresh_only=False):
         nonlocal zip_job,local_request
         from dataclasses import replace
         if type(complete) is not bool or (complete and observed_backup is not True):return 'error'
@@ -3766,7 +3766,7 @@ def _window(cfg,marker):
             status.config(text=tr('Verificando respaldos…')+' · '+name)
             pool=ThreadPoolExecutor(max_workers=1)
             try:
-                request,future=dispatcher.submit(pool,edit_session,name,complete=complete)
+                request,future=dispatcher.submit(pool,edit_session,name,complete=complete,fresh_only=fresh_only)
                 local_request=request
             finally:pool.shutdown(wait=False)
         except Exception:
@@ -4394,7 +4394,7 @@ def _window(cfg,marker):
                 return
             final=name in observed_proofs
             def phase(done):
-                return start_local_backup(name,done,observed_backup=True,complete=final)
+                return start_local_backup(name,done,observed_backup=True,complete=final,fresh_only=not final)
             # Count the cycle only at the second receipt. Never chain from poll.
             result=measured('backup',phase)() if final else phase(metricas.noop)
             if result!='pending':retry_backup[name]=now+30

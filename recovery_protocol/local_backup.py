@@ -399,13 +399,14 @@ class BackupReceipt:
     original_binding: str
 
 
-def backup(db,name,*,expected,guard,observed=False,receipt=False):
+def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=False):
     """expected is ProfileDB.restore_context(name). Return (version, outcome).
     A retry with a prepared intent consumes only that intent, never later progress.
     receipt=True returns a BackupReceipt instead of the pair.
     observed=True requires a durable pending flag and never clears it.
+    fresh_only=True forbids taking over an intent left by another invocation.
     """
-    require(type(observed) is bool and type(receipt) is bool)
+    require(type(observed) is bool and type(receipt) is bool and type(fresh_only) is bool)
     prefix = PREFIX+c.digest([db.device,name])
     with coordination.exclusive(db,c.digest(prefix)[:32]) as lock, archive._reader(db) as conn, ExitStack() as reads:
         shared = reads.enter_context(_interlock(db))
@@ -416,6 +417,10 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
             shared()
 
         check()
+        # The monitor's earlier inspection cannot exclude a peer while queued.
+        if fresh_only and conn.execute("SELECT 1 FROM meta WHERE key GLOB ? LIMIT 1",
+                                       (prefix+'/*',)).fetchone():
+            raise ReviewRequired('existing local backup requires explicit review')
         context = _context(db,name,conn,observed=observed)
         games,owner,binding = context
         def result(row,outcome):
@@ -447,6 +452,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False):
         old = _raw(conn,key)
         resumed = old is not None
         if resumed:
+            require(not fresh_only)
             intent,_ = json.loads(old)
             if old!=_encode(intent) or intent['phase']!='prepared':
                 raise ReviewRequired('incomplete or invalid local backup')

@@ -377,10 +377,11 @@ class MainWindow(unittest.TestCase):
             phases=[]
             sessions=[]
             submit=Dispatcher.submit
-            def dispatch(obj,pool,session,name,*,complete=False):
+            def dispatch(obj,pool,session,name,*,complete=False,**options):
                 sessions.append(session)
                 phases.append((name,complete))
-                return submit(obj,pool,session,name,complete=complete)
+                if case in ('reserved','prepared'):pool.submit(release.wait,5)
+                return submit(obj,pool,session,name,complete=complete,**options)
             finish=engine.complete_observation
             def complete(*args,**kwargs):
                 receipt=finish(*args,**kwargs)
@@ -411,6 +412,43 @@ class MainWindow(unittest.TestCase):
                 if case=='cycles':sample(True)
                 sample()
                 self.assertFalse(phases)
+                if case in ('reserved','prepared'):
+                    from threading import Event
+                    release=Event()
+                    name='PrivateGame'
+                    expected=peer.restore_context(name)
+                    for invalid in (0,1,None):
+                        with self.assertRaises(ValueError):
+                            engine.backup(peer,name,expected=expected,guard=lambda:True,observed=True,fresh_only=invalid)
+                    def evidence():
+                        with peer._connect() as conn:
+                            meta=conn.execute('SELECT key,value FROM meta ORDER BY key').fetchall()
+                        return (peer.load_games(),meta,{p:p.read_bytes() for p in cache.iterdir()},
+                                (Path(rows[name]['save'])/'level').read_bytes())
+                    try:
+                        sample()
+                        self.assertEqual(phases,[(name,False)])
+                        fault=(engine.archive,'_move') if case=='prepared' else (engine,'_write')
+                        with patch.object(*fault,side_effect=OSError),self.assertRaises(OSError):
+                            engine.backup(peer,name,expected=expected,guard=lambda:True,observed=True)
+                        before=evidence()
+                        self.assertTrue(any(k.startswith(engine.PREFIX) and case in v for k,v in before[1]))
+                    finally:release.set()
+                    end=time.monotonic()+4
+                    while time.monotonic()<end:
+                        root.update()
+                        if not any('Verificando respaldos' in t for t in labels()):break
+                        time.sleep(.01)
+                    self.assertIn(name,sessions[0].conflicts)
+                    sample()
+                    self.assertEqual(phases,[(name,False)])
+                    self.assertEqual(evidence(),before)
+                    write.assert_not_called()
+                    record.assert_not_called()
+                    if case=='prepared':
+                        _,outcome=engine.backup(peer,name,expected=expected,guard=lambda:True,observed=True)
+                        self.assertEqual(outcome,'reconciled')
+                    return
                 phase(False)
                 record.assert_not_called()
                 if case in ('unknown','reopen'):
@@ -442,6 +480,10 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(len(list(cache.glob('PG-*.zip'))),1)
                 legacy.assert_not_called()
                 write.assert_not_called()
+
+    def test_monitor_dispatch_peer(self):
+        for case in ('prepared','reserved'):
+            with self.subTest(case=case):self.monitor_dispatch_case(case)
 
     def test_monitor_dispatch(self):
         for case in ('cycles','unknown','reopen','waiting','ack'):
