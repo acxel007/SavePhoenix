@@ -238,6 +238,35 @@ class Continuation(unittest.TestCase):
                 self.assertEqual(prior.read_text(),'changed' if previous else 'unsaved')
                 self.assertTrue(self.marker.exists())
 
+    def test_last_guard_evidence(self):
+        for case in ('previous','source','absent','active'):
+            with self.subTest(case=case):
+                self.start(multi=case!='previous',missing=case=='absent')
+                before = c.read(self.db,'A')
+                snapshots = []
+
+                def guard():
+                    if c.read(self.db,'A')[2][0][3]=='committed':
+                        if case=='absent':
+                            self.old[0].mkdir()
+                        else:
+                            target = {'previous':self.old[0]/'slot', 'active':self.files[0],
+                                      'source':Path(self.g['cloud'])/self.version}[case]
+                            with target.open('r+b') as f:
+                                byte = f.read(1)[0]
+                                f.seek(0)
+                                f.write(bytes([byte ^ 1]))
+                        snapshots.append(self.disk())
+                    return True
+
+                with self.assertRaises(x.UnverifiedRestore):
+                    self.resume(guard=guard)
+                self.assertEqual(snapshots,[self.disk()])
+                after = c.read(self.db,'A')
+                self.assertEqual(after[2][0][2:5],(self.op,'committed',before[2][0][4]))
+                self.assertEqual(after[0]['B'],before[0]['B'])
+                self.assertTrue(self.marker.exists())
+
     def test_gameplay_after_verified_return(self):
         self.start(multi=True)
         self.assertEqual(self.resume(),self.op)

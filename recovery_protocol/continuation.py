@@ -39,7 +39,7 @@ def resume(db, name, reviewed, *, guard, confirm=None):
     require(c.digest([pin, owner, games, rows[0]]) == expected.context)
     items = c.roots(games[name])
     op = expected.operation
-    marker = c.paths(items)[0]
+    marker, previous = c.paths(items)
     temp = registry.staging(items, op)[0]
     notice = temp if expected.notice == 'temporary' else marker
     notice_pin = c.physical_path(notice)
@@ -84,14 +84,19 @@ def resume(db, name, reviewed, *, guard, confirm=None):
             # Only this immediate acknowledgement requires the installed bytes.
             # Later inspection of COMMITTED must allow subsequent gameplay.
             record = json.loads(raw)
-            pins = [c.physical_path(p) for p,_ in items]
+            prior = [(p,k) for p,(_,k) in zip(previous, items, strict=True)]
+            source = Path(games[name]['cloud']) / expected.version
+            evidence = [*items, *prior, (source, 'file')]
+            states = [*record['installed'], *record['prior'], record['source']]
+            pins = [c.physical_path(p) for p,_ in evidence]
             stats = {}
-            require([c.state(p,k,stats=stats) for p,k in items] == record['installed'])
+            require([c.state(p,k,stats=stats) for p,k in evidence] == states)
             require(c.assess(after, name) == c.COMMITTED)
             require(guard() is True)
+            require([c.state(p,k) for p,k in evidence] == states)
             require(c.read(db, name) == after and c.physical_path(path) == pin)
             c.check_notice(marker, notice_pin, op, record)
-            require([c.physical_path(p) for p,_ in items] == pins)
+            require([c.physical_path(p) for p,_ in evidence] == pins)
             require(all(closure._stat(p.lstat()) == closure._stat(st) for p,st in stats.items()))
             return op
     except Exception as exc:
