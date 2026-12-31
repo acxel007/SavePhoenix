@@ -86,6 +86,12 @@ class MainWindow(unittest.TestCase):
                 (save/'level').write_text('later')
                 if history=='multi':extra.write_text('later')
             ProfileDB().save_games(games)
+            if history=='restart':
+                from recovery_protocol import registry, staging
+                db=ProfileDB()
+                registry.install_schema(db)
+                staging.stage(db,staging.review(db,'PrivateGame',games['PrivateGame']['id']),
+                              guard=lambda:True,confirm=lambda _:True)
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -200,6 +206,103 @@ class MainWindow(unittest.TestCase):
                     self.assertEqual(extra.read_text(),'later')
                     self.assertEqual(stages[extra].read_text(),'old')
             else:self.assertFalse(index.blocked(name))
+
+    def test_apply_prepared(self):
+        from recovery_protocol import archive, classifier as c, continuation, pending
+        for case in ('old','restart','cancel','changed','open','partial','ack','owner','peer','r2','v2'):
+            with self.subTest(case=case),self.monitor_window(False,True,exact=True,history=case) as data:
+                snapshot,_,_,tick,_,labels,key,cache,tmp=data
+                root=self.editor_root
+                wait_history(root)
+                if case=='restart':
+                    button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                                and w.cget('text')=='Aplicar versión preparada')
+                    with patch('vigilancia.time') as clock:
+                        for now,state in ((1,True),(2,False),(100,False)):
+                            clock.monotonic.return_value=now
+                            snapshot.return_value={key:state}
+                            tick()
+                            wait_history(root)
+                            self.assertEqual(button.instate(['disabled']),state)
+                db=ProfileDB()
+                games=db.load_games()
+                name='PrivateGame'
+                games['Second']['device']='peer'
+                db.save_games(games)
+                live=Path(tmp)/'save'/'level'
+                previous=c.paths(c.roots(games[name]))[1][0]/'level'
+                copies={p:p.read_bytes() for p in cache.iterdir()}
+                current=games[name]['id']
+                version=current if case=='restart' else next(p.name for p in copies if p.name!=current)
+                listing=next(w for w in descendants(root) if isinstance(w,tk.Listbox) and w.size()==2)
+                listing.selection_set(0 if case=='restart' else 1)
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                def click(label):
+                    button=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==label)
+                    button.invoke()
+                    end=time.monotonic()+8
+                    while time.monotonic()<end:
+                        root.update()
+                        if not any('Verificando respaldos' in t for t in labels()):break
+                        time.sleep(.01)
+                if case=='r2':
+                    from recovery_protocol import local_backup as b
+                    with patch.object(b,'_write',side_effect=OSError),self.assertRaises(OSError):
+                        b.backup(db,name,expected=db.restore_context(name),guard=lambda:True)
+                    with sqlite3.connect(db.path) as conn:
+                        intent=conn.execute('SELECT * FROM meta WHERE key GLOB ?',(b.PREFIX+'*',)).fetchone()
+                        conn.execute('DELETE FROM meta WHERE key=?',(intent[0],))
+                write=db.save_games
+                def consent(title,text,**kw):
+                    if case in ('r2','v2'):
+                        with sqlite3.connect(db.path) as conn:
+                            if case=='r2':conn.execute('INSERT INTO meta VALUES (?,?)',intent)
+                            else:conn.execute("UPDATE recovery_v2 SET seal='bad'")
+                    if case=='changed':live.write_text('changed')
+                    if case=='open':snapshot.return_value={key:True}
+                    if case=='owner':db.remember_account('other')
+                    if case=='peer':
+                        games[name]['device']='changed'
+                        write(games)
+                    return case!='cancel'
+                move,resume=archive._move,continuation.resume
+                def rename(src,dst):
+                    if case=='partial' and dst==live.parent:raise OSError()
+                    move(src,dst)
+                def apply(*args,**kwargs):
+                    value=resume(*args,**kwargs)
+                    if case=='ack':raise OSError()
+                    return value
+                with (patch.object(ProfileDB,'save_games') as global_write,patch.object(Partidas,'restore') as legacy,
+                      patch('tkinter.messagebox.askyesno',return_value=True) as confirm,
+                      patch('tkinter.messagebox.showerror'),patch.object(archive,'_move',rename),
+                      patch.object(continuation,'resume',apply)):
+                    if case!='restart':click('Restaurar versión seleccionada')
+                    confirm.reset_mock()
+                    confirm.side_effect=consent
+                    click('Aplicar versión preparada')
+                    self.assertEqual(confirm.call_count,1,labels())
+                    self.assertEqual(confirm.call_args.kwargs['default'],'no')
+                    for item in (name,version,str(live.parent)):self.assertIn(item,confirm.call_args.args[1])
+                    global_write.assert_not_called()
+                    legacy.assert_not_called()
+                success=case in ('old','restart')
+                self.assertEqual(any('Versión aplicada' in t for t in labels()),success,labels())
+                self.assertEqual(copies,{p:p.read_bytes() for p in cache.iterdir()})
+                self.assertEqual(db.load_games()['Second'],games['Second'])
+                self.assertTrue(pending.inspect(db).blocked(name))
+                if success or case=='ack':
+                    self.assertEqual(c.classify(db,name),c.COMMITTED)
+                    self.assertEqual(db.load_games()[name]['id'],version)
+                    self.assertEqual(live.read_text(),'current' if case=='restart' else 'old')
+                    self.assertEqual(previous.read_text(),'later')
+                elif case=='partial':
+                    self.assertFalse(live.exists())
+                    self.assertEqual(previous.read_text(),'later')
+                else:
+                    self.assertEqual(live.read_text(),'changed' if case=='changed' else 'later')
+                    self.assertEqual(db.load_games()[name],games[name])
 
     def test_restore_stage(self):
         for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
