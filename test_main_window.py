@@ -233,7 +233,9 @@ class MainWindow(unittest.TestCase):
             if case=='stale':rows[name]['pending_backup']=False
             peer.save_games(rows)
             results=[]
-            start=lambda:self.start_named(name,results.append,observed_backup=True)
+            peer_write=peer.save_games
+            start=lambda complete=False:self.start_named(name,results.append,observed_backup=True,complete=complete)
+            session=cell(self.start_named,'edit_session')
             release,entered=Event(),Event()
             real=engine.backup
             def worker(*args,**kwargs):
@@ -250,6 +252,9 @@ class MainWindow(unittest.TestCase):
                 clock.monotonic.return_value+=8
                 tick()
                 dispatch.assert_not_called()
+                self.assertEqual(start(True),'cancel')
+                self.assertEqual(start(1),'error')
+                initial=session.generation[name]
                 try:
                     if case=='stale':
                         self.assertEqual(start(),'error')
@@ -268,18 +273,90 @@ class MainWindow(unittest.TestCase):
                 durable=peer.load_games()
                 self.assertEqual(tree.selection(),(tree.get_children()[1],))
                 self.assertEqual(durable['Second'],rows['Second'])
-                if case=='ok':
+                if case not in ('open','stale'):
                     self.assertEqual(results,['ok'])
                     self.assertIs(durable[name]['pending_backup'],True)
                     self.assertEqual(cell(self.start_named,'games')[name],durable[name])
                     self.assertTrue((cache/durable[name]['id']).is_file())
                     self.assertTrue(any(name+' · Respaldo verificado · finalización pendiente' in t for t in labels()))
+                    self.assertEqual(session.generation[name],initial+1)
+                    if case in ('unknown','reopen','missed'):
+                        snapshot.return_value={key:True if case=='reopen' else None}
+                        if case=='missed':snapshot.side_effect=OSError()
+                        tick()
+                        snapshot.side_effect=None
+                        snapshot.return_value={key:False}
+                        with patch('vigilancia.time.monotonic',side_effect=[10,19]):
+                            tick()
+                            clock.monotonic.return_value+=9
+                            tick()
+                        self.assertEqual(start(True),'cancel')
+                        self.assertEqual(peer.load_games(),durable)
+                    elif case!='ok':
+                        if case=='changed':(Path(rows[name]['save'])/'level').write_text('later')
+                        if case=='peer':
+                            durable[name]['device']='changed'
+                            peer_write(durable)
+                        finish=engine.complete_observation
+                        def complete(*args,**kwargs):
+                            result=finish(*args,**kwargs)
+                            if case=='ack':raise OSError('lost ack')
+                            return result
+                        session.waiting.add('Second')
+                        self.assertEqual(start(True),'cancel')
+                        session.waiting.remove('Second')
+                        with patch.object(engine,'complete_observation',side_effect=complete) as final:
+                            if case=='busy':
+                                with peer._connect() as con:
+                                    con.execute('BEGIN EXCLUSIVE')
+                                    self.assertEqual(start(True),'error')
+                            elif case=='peer':self.assertEqual(start(True),'error')
+                            else:
+                                self.assertEqual(start(True),'pending')
+                                end=time.monotonic()+5
+                                while len(results)<2 and time.monotonic()<end:
+                                    root.update()
+                                    time.sleep(.01)
+                                final.assert_called_once()
+                        dispatch.assert_called_once()
+                        if case=='finish':
+                            self.assertEqual(results,['ok','ok'])
+                            self.assertEqual(session.generation[name],initial+2)
+                            self.assertIs(session.model[name]['pending_backup'],False)
+                            self.assertTrue(any('Respaldo verificado y finalizado' in t for t in labels()))
+                        else:
+                            self.assertIn(name,session.conflicts)
+                            self.assertIs(session.model[name]['pending_backup'],True)
+                            self.assertNotEqual(start(True),'pending')
+                        if case in ('finish','ack'):durable[name]['pending_backup']=False
+                        self.assertEqual(peer.load_games(),durable)
+                        if case=='finish':
+                            snapshot.return_value={key:True}
+                            tick()
+                            snapshot.return_value={key:False}
+                            with patch('vigilancia.time.monotonic',side_effect=[10,19]):
+                                tick()
+                                clock.monotonic.return_value+=9
+                                tick()
+                            self.assertIs(peer.load_games()[name]['pending_backup'],True)
+                            self.assertEqual(start(True),'cancel')
+                            self.assertEqual(start(),'pending')
+                            end=time.monotonic()+5
+                            while len(results)<3 and time.monotonic()<end:
+                                root.update()
+                                time.sleep(.01)
+                            self.assertEqual(results,['ok']*3)
+                            self.assertIs(peer.load_games()[name]['pending_backup'],True)
                 else:
                     self.assertEqual(results,[] if case=='stale' else ['error'])
                     self.assertEqual(durable,rows)
                     self.assertFalse(list(cache.iterdir()))
                 write.assert_not_called()
                 automatic.assert_not_called()
+
+    def test_observed_entry_completion(self):
+        for case in ('finish','changed','peer','busy','ack','unknown','reopen','missed'):
+            with self.subTest(case=case):self.observed_entry_case(case)
 
     def test_observed_entry_ok(self):self.observed_entry_case('ok')
     def test_observed_entry_open(self):self.observed_entry_case('open')

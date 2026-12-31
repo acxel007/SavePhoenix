@@ -1752,6 +1752,7 @@ def _window(cfg,marker):
     watcher=None
     monitor_states={}
     quiet_since={}
+    observed_proofs={}  # Only this session, between two explicit dispatches.
     retry_backup={}
     monitor_failed=False
     failed_backups=set()
@@ -3665,15 +3666,24 @@ def _window(cfg,marker):
     def local_backup_action(done):
         return start_local_backup(pick.get(),done)
 
-    def start_local_backup(name,done,*,observed_backup=False):
+    def start_local_backup(name,done,*,observed_backup=False,complete=False):
         nonlocal zip_job,local_request
+        from dataclasses import replace
+        if type(complete) is not bool or (complete and observed_backup is not True):return 'error'
+        if edit_session.waiting:
+            if name in edit_session.waiting:observed_proofs.pop(name,None)
+            return 'cancel'
         g=games.get(name)
         review=tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
         if (active or zip_job or login_job or upload_job is not None or closing_window
                 or root.grab_current() or watcher and watcher.waiting):
             status.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
             return 'cancel'
+        if name in edit_session.conflicts or name in edit_session.unconfirmed:
+            observed_proofs.pop(name,None)
+            return 'error'
         if g and canonical_row(g)!=canonical_row(edit_session.model.get(name)):
+            observed_proofs.pop(name,None)
             edit_session.conflicts.add(name)
             status.config(text=review)
             return 'error'
@@ -3689,6 +3699,8 @@ def _window(cfg,marker):
                     or time.monotonic()<max(since+watcher.quiet_seconds,retry_backup.get(name,0))):
                 return 'cancel'
         if not supported or not g.get('exe') or history_lock(g)[1]:
+            observed_proofs.pop(name,None)
+            if observed_backup:quiet_since.pop(g.get('exe'),None)
             status.config(text=tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
             return 'error'
         states=[(w,w.cget('state')) for w in [*controls,versions]]
@@ -3706,9 +3718,12 @@ def _window(cfg,marker):
             try:
                 receipt=dispatcher.finish(request,future)
                 if games.get(name) is not g or canonical_row(g)!=request.row_json:raise ValueError()
-                if request.observed is not observed_backup or receipt.outcome=='completed':raise ValueError()
+                if request.observed is not observed_backup or (receipt.outcome=='completed')!=complete:raise ValueError()
                 edit_session.adopt_backup(name,receipt,ticket=request.ticket)
                 games[name]=deepcopy(edit_session.model[name])
+                if observed_backup and not complete:
+                    ticket=replace(request.ticket,generation=edit_session.generation[name])
+                    observed_proofs[name]=(ticket,receipt.row_json)
             except Exception:
                 edit_session.conflicts.add(name)
                 done('error')
@@ -3718,7 +3733,12 @@ def _window(cfg,marker):
             done('ok')
             release()
             success=tr('Copia local verificada o sin cambios. ')
-            if observed_backup:
+            if complete:
+                success={'es':'Respaldo verificado y finalizado','en':'Backup verified and completed',
+                         'pt':'Backup verificado e concluído','fr':'Sauvegarde vérifiée et terminée',
+                         'de':'Sicherung geprüft und abgeschlossen','zh-CN':'备份已验证并完成',
+                         'ja':'バックアップの検証と処理が完了しました'}[idiomas.current]
+            elif observed_backup:
                 success={
                     'es':'Respaldo verificado · finalización pendiente',
                     'en':'Backup verified · completion pending',
@@ -3737,13 +3757,16 @@ def _window(cfg,marker):
                 status.config(text=success)
                 try:refresh()
                 except Exception:status.config(text=review)
+        proof=observed_proofs.pop(name,None)
+        if complete and proof is None:return 'cancel'
         zip_job=True
         try:
+            if complete and proof!=(edit_session.backup_ticket(name),canonical_row(g)):raise ValueError()
             for w,_ in states:w.config(state='disabled')
             status.config(text=tr('Verificando respaldos…')+' · '+name)
             pool=ThreadPoolExecutor(max_workers=1)
             try:
-                request,future=dispatcher.submit(pool,edit_session,name)
+                request,future=dispatcher.submit(pool,edit_session,name,complete=complete)
                 local_request=request
             finally:pool.shutdown(wait=False)
         except Exception:
@@ -4348,6 +4371,7 @@ def _window(cfg,marker):
             if local_request:dispatcher.invalidate(local_request)
             # A missed sample breaks the confirmed quiet interval.
             quiet_since.clear()
+            observed_proofs.clear()
             monitor_states.clear()
             monitor_states.update(dict.fromkeys(exes))
             watcher.update(monitor_states)
@@ -4358,6 +4382,12 @@ def _window(cfg,marker):
         monitor_states.clear()
         monitor_states.update(states)
         closed=set(watcher.update(states))
+        for name,(ticket,row) in tuple(observed_proofs.items()):
+            exe=games.get(name,{}).get('exe')
+            if (states.get(exe) is not False or exe in closed or name in edit_session.conflicts
+                    or ticket.generation!=edit_session.generation.get(name) or canonical_row(games.get(name))!=row
+                    or name in edit_session.waiting or name in edit_session.unconfirmed):
+                del observed_proofs[name]
         if local_request:
             exe=games[local_request.name].get('exe')
             if states.get(exe) is not False or exe in closed:dispatcher.invalidate(local_request)
@@ -4483,7 +4513,11 @@ def _window(cfg,marker):
         # Tk has consumed this timer. Its wrapper releases the command on return.
         monitor_timer=None
         try:
-            if touring or library_swap:return
+            if touring or library_swap:
+                quiet_since.clear()
+                observed_proofs.clear()
+                if local_request:dispatcher.invalidate(local_request)
+                return
             monitor_frame_tick()
         except Exception:
             if not monitor_failed:diagnostico.record('error_monitor')
