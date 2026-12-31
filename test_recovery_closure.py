@@ -141,6 +141,61 @@ class Closure(unittest.TestCase):
                     self.assertEqual(conn.execute('SELECT phase FROM recovery_v2').fetchone(),('committed',))
                     self.assertEqual(conn.execute('SELECT phase FROM retirement_v2').fetchone(),('open',))
 
+    def test_guard_inside_close(self):
+        original = r._write
+        for event,value in [('entry',False),('BEFORE UPDATE ON retirement_v2',False),
+                            ('AFTER UPDATE ON retirement_v2',1),('BEFORE DELETE ON recovery_v2',None),
+                            ('AFTER DELETE ON recovery_v2',False),('AFTER DELETE ON recovery_v2',OSError())]:
+            with self.subTest(event=event,value=value):
+                self.setup_archive()
+                before = self.disk(),self.db.load_games(),c.read(self.db,'A')
+                fired = []
+                def guard():
+                    if not fired:return True
+                    if isinstance(value,Exception):raise value
+                    return value
+                @contextmanager
+                def race(db):
+                    with original(db) as conn:
+                        if event=='entry':fired.append(True)
+                        else:
+                            conn.create_function('reopen',0,lambda:fired.append(True))
+                            conn.execute('CREATE TEMP TRIGGER race '+event+' BEGIN SELECT reopen(); END')
+                        yield conn
+                with patch.object(r,'_write',race),self.assertRaises(close.UncertainClose) as err:
+                    self.finish(guard=guard)
+                self.assertTrue(fired)
+                self.assertEqual(err.exception.phase,'open')
+                self.check_phase('open')
+                self.assertEqual(before,(self.disk(),self.db.load_games(),c.read(self.db,'A')))
+                self.archived = a.plan(self.db,'A')
+                self.assertEqual(self.finish(),self.op)
+
+    def test_change_before_ack(self):
+        original = r._write
+        for case in ('guard','nested','zip','owner','notice'):
+            with self.subTest(case=case):
+                self.setup_archive()
+                before = self.db.load_games()
+                committed = []
+                @contextmanager
+                def race(db):
+                    with original(db) as conn:yield conn
+                    committed.append(True)
+                def guard():
+                    if committed:
+                        if case=='guard':return False
+                        if case=='owner':self.db.remember_account('changed')
+                        if case=='nested':(self.archived.objects[1][1]/'slot').write_bytes(b'changed')
+                        if case=='zip':(self.home/'cache'/self.version).write_bytes(b'changed')
+                        if case=='notice':self.archived.objects[-1][1].write_bytes(b'changed')
+                    return True
+                with patch.object(r,'_write',race),self.assertRaises(close.UncertainClose) as err:
+                    self.finish(guard=guard)
+                self.assertEqual(err.exception.phase,'retired')
+                self.assertEqual(before,self.db.load_games())
+                self.check_phase('retired')
+
     def test_lost_acknowledgement_and_reappearance(self):
         self.setup_archive()
         original = r._write
@@ -188,7 +243,7 @@ class Closure(unittest.TestCase):
         self.finish()
         self.check_phase('retired')
 
-    def test_no_hash_or_callback_in_writer(self):
+    def test_no_hash_or_consent_in_writer(self):
         self.setup_archive()
         original = c.app.hash_file
         def unlocked(*args):
@@ -201,7 +256,7 @@ class Closure(unittest.TestCase):
             self.assertNotIn(Path(p),self.files)
             return original(p,*args,**kwargs)
         with patch.object(c.app,'hash_file',probe),patch.object(a,'_move',side_effect=AssertionError):
-            self.finish(guard=unlocked,confirm=unlocked)
+            self.finish(confirm=unlocked)
         self.check_phase('retired')
 
     def test_new_operation_same_profile_without_old_archives(self):
