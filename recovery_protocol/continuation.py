@@ -1,9 +1,10 @@
 """Experimental explicit PREPARED continuation. No staging, cleanup or retry."""
 from dataclasses import replace
+import json
 from pathlib import Path
 from time import monotonic
 
-from . import archive, classifier as c, prepared, registry
+from . import archive, classifier as c, closure, prepared, registry
 from .classifier import require
 
 
@@ -80,8 +81,18 @@ def resume(db, name, reviewed, *, guard, confirm=None):
             after = c.read(db, name)
             require(c.physical_path(path) == pin and after[1] == owner)
             require(after[2][0][2:5] == (op, 'committed', raw))
-            require(c.assess(after, name) == c.COMMITTED and c.read(db, name) == after)
+            # Only this immediate acknowledgement requires the installed bytes.
+            # Later inspection of COMMITTED must allow subsequent gameplay.
+            record = json.loads(raw)
+            pins = [c.physical_path(p) for p,_ in items]
+            stats = {}
+            require([c.state(p,k,stats=stats) for p,k in items] == record['installed'])
+            require(c.assess(after, name) == c.COMMITTED)
             require(guard() is True)
+            require(c.read(db, name) == after and c.physical_path(path) == pin)
+            c.check_notice(marker, notice_pin, op, record)
+            require([c.physical_path(p) for p,_ in items] == pins)
+            require(all(closure._stat(p.lstat()) == closure._stat(st) for p,st in stats.items()))
             return op
     except Exception as exc:
         if attempted:

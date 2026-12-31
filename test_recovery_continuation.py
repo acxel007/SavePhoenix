@@ -212,6 +212,39 @@ class Continuation(unittest.TestCase):
                     self.assertEqual(c.assess(after,'A'),c.INSTALLED)
                     self.assertEqual(prepared.plan(self.db,'A').slots[0][-1],'installed')
 
+    def test_commit_child_edit(self):
+        for previous in (False,True):
+            with self.subTest(previous=previous):
+                self.start()
+                before = c.read(self.db,'A')
+                active,prior = self.files[0],self.old[0]/'slot'
+                target = prior if previous else active
+                write = registry._validated_write
+
+                @contextmanager
+                def race(*args):
+                    with write(*args) as conn:
+                        conn.create_function('edit_child',0,lambda:target.write_text('changed' if previous else 'later'))
+                        conn.execute('CREATE TEMP TRIGGER edit AFTER UPDATE ON recovery_v2 '
+                                     'BEGIN SELECT edit_child(); END')
+                        yield conn
+
+                with patch.object(registry,'_validated_write',race), self.assertRaises(x.UnverifiedRestore):
+                    self.resume(guard=lambda:True)
+                after = c.read(self.db,'A')
+                self.assertEqual(after[2][0][2:5],(self.op,'committed',before[2][0][4]))
+                self.assertEqual(after[0]['B'],before[0]['B'])
+                self.assertEqual(active.read_text(),'first' if previous else 'later')
+                self.assertEqual(prior.read_text(),'changed' if previous else 'unsaved')
+                self.assertTrue(self.marker.exists())
+
+    def test_gameplay_after_verified_return(self):
+        self.start(multi=True)
+        self.assertEqual(self.resume(),self.op)
+        for p in self.files:p.write_text('later')
+        self.assertEqual(c.classify(self.db,'A'),c.COMMITTED)
+        self.assertTrue(all(p.read_text()=='later' for p in self.files))
+
     def test_rollback_then_lost_ack(self):
         self.start()
         with self.db._connect() as conn:
