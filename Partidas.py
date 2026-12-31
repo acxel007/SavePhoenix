@@ -1751,6 +1751,7 @@ def _window(cfg,marker):
     supported=monitor_supported()
     watcher=None
     monitor_states={}
+    quiet_since={}
     retry_backup={}
     monitor_failed=False
     failed_backups=set()
@@ -3662,8 +3663,10 @@ def _window(cfg,marker):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version,metrics,profiles=games.values())
     def local_backup_action(done):
+        return start_local_backup(pick.get(),done)
+
+    def start_local_backup(name,done,*,observed_backup=False):
         nonlocal zip_job,local_request
-        name=pick.get()
         g=games.get(name)
         review=tr('Lote detenido. Cerrá SavePhoenix y volvé a abrirlo para revisar los perfiles.')
         if (active or zip_job or login_job or upload_job is not None or closing_window
@@ -3675,10 +3678,16 @@ def _window(cfg,marker):
             status.config(text=review)
             return 'error'
         if (not g or manual_data(g) or g.get('trial') or g.get('mode')=='off'
+                or type(observed_backup) is not bool or g.get('pending_backup',False) is not observed_backup
                 or recovery_pending(g) or 'account' in g or any(g.get(k) for k in
-                    ('mirror','external','drive_root','drive_folder','pending_upload','pending_backup'))):
+                    ('mirror','external','drive_root','drive_folder','pending_upload'))):
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             return 'error'
+        if observed_backup:
+            since=quiet_since.get(g.get('exe'))
+            if (g.get('observe') is not True or not watcher or since is None
+                    or time.monotonic()<max(since+watcher.quiet_seconds,retry_backup.get(name,0))):
+                return 'cancel'
         if not supported or not g.get('exe') or history_lock(g)[1]:
             status.config(text=tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
             return 'error'
@@ -3697,6 +3706,7 @@ def _window(cfg,marker):
             try:
                 receipt=dispatcher.finish(request,future)
                 if games.get(name) is not g or canonical_row(g)!=request.row_json:raise ValueError()
+                if request.observed is not observed_backup or receipt.outcome=='completed':raise ValueError()
                 edit_session.adopt_backup(name,receipt,ticket=request.ticket)
                 games[name]=deepcopy(edit_session.model[name])
             except Exception:
@@ -3708,8 +3718,19 @@ def _window(cfg,marker):
             done('ok')
             release()
             success=tr('Copia local verificada o sin cambios. ')
-            if edit_session.waiting:
+            if observed_backup:
+                success={
+                    'es':'Respaldo verificado · finalización pendiente',
+                    'en':'Backup verified · completion pending',
+                    'pt':'Backup verificado · finalização pendente',
+                    'fr':'Sauvegarde vérifiée · finalisation en attente',
+                    'de':'Sicherung geprüft · Abschluss ausstehend',
+                    'zh-CN':'备份已验证 · 等待完成',
+                    'ja':'バックアップ検証済み · 完了処理待ち',
+                }[idiomas.current]
+            if edit_session.waiting or pick.get()!=name:
                 status.config(text=name+' · '+success)
+                if not edit_session.waiting:return
                 view_pending=True
                 return
             if pick.get()==name:
@@ -4326,6 +4347,7 @@ def _window(cfg,marker):
         except Exception:
             if local_request:dispatcher.invalidate(local_request)
             # A missed sample breaks the confirmed quiet interval.
+            quiet_since.clear()
             monitor_states.clear()
             monitor_states.update(dict.fromkeys(exes))
             watcher.update(monitor_states)
@@ -4340,6 +4362,10 @@ def _window(cfg,marker):
             exe=games[local_request.name].get('exe')
             if states.get(exe) is not False or exe in closed:dispatcher.invalidate(local_request)
         now=time.monotonic()
+        # A durable pending flag can predate this watcher, even on cold start.
+        for exe in exes | quiet_since.keys():
+            if exe in exes and states.get(exe) is False:quiet_since.setdefault(exe,now)
+            else:quiet_since.pop(exe,None)
         for name,g in games.items():
             exe=g.get('exe')
             if not g.get('observe') or g.get('trial') or g.get('mode')=='off' or recovery_pending(g):continue

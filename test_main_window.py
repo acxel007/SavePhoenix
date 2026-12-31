@@ -208,6 +208,83 @@ class MainWindow(unittest.TestCase):
                     report.assert_called_once()
                 self.assertEqual(peer.load_games(),durable)
 
+    def observed_entry_case(self,case):
+        from threading import Event
+        from recovery_protocol import local_backup as engine
+        init=ttk.Button.__init__
+        def cell(fn,key):
+            return dict(zip(fn.__code__.co_freevars,fn.__closure__))[key].cell_contents
+        def bind(widget,*args,**kwargs):
+            init(widget,*args,**kwargs)
+            if kwargs.get('text')=='Respaldar ahora':
+                action=cell(cell(kwargs['command'],'f'),'action')
+                self.start_named=cell(action,'start_local_backup')
+        with patch.object(ttk.Button,'__init__',bind),self.monitor_window(True,True,exact=True) as data:
+            snapshot,automatic,clock,tick,_,labels,key,cache,_=data
+            root=self.editor_root
+            tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+            tree.selection_set(tree.get_children()[1])
+            root.update()
+            wait_history(root)
+            name='PrivateGame'
+            peer=ProfileDB()
+            rows=peer.load_games()
+            rows['Second']['device']='peer'
+            if case=='stale':rows[name]['pending_backup']=False
+            peer.save_games(rows)
+            results=[]
+            start=lambda:self.start_named(name,results.append,observed_backup=True)
+            release,entered=Event(),Event()
+            real=engine.backup
+            def worker(*args,**kwargs):
+                entered.set()
+                if not release.wait(4):raise TimeoutError()
+                return real(*args,**kwargs)
+            with patch.object(ProfileDB,'save_games') as write,patch.object(engine,'backup',side_effect=worker) as dispatch:
+                snapshot.return_value={key:None}
+                tick()
+                self.assertEqual(start(),'cancel')
+                snapshot.return_value={key:False}
+                tick()
+                self.assertEqual(start(),'cancel')
+                clock.monotonic.return_value+=8
+                tick()
+                dispatch.assert_not_called()
+                try:
+                    if case=='stale':
+                        self.assertEqual(start(),'error')
+                        dispatch.assert_not_called()
+                    else:
+                        self.assertEqual(start(),'pending')
+                        self.assertTrue(entered.wait(2))
+                        if case=='open':
+                            snapshot.return_value={key:True}
+                            tick()
+                finally:release.set()
+                end=time.monotonic()+5
+                while case!='stale' and not results and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                durable=peer.load_games()
+                self.assertEqual(tree.selection(),(tree.get_children()[1],))
+                self.assertEqual(durable['Second'],rows['Second'])
+                if case=='ok':
+                    self.assertEqual(results,['ok'])
+                    self.assertIs(durable[name]['pending_backup'],True)
+                    self.assertEqual(cell(self.start_named,'games')[name],durable[name])
+                    self.assertTrue((cache/durable[name]['id']).is_file())
+                    self.assertTrue(any(name+' · Respaldo verificado · finalización pendiente' in t for t in labels()))
+                else:
+                    self.assertEqual(results,[] if case=='stale' else ['error'])
+                    self.assertEqual(durable,rows)
+                    self.assertFalse(list(cache.iterdir()))
+                write.assert_not_called()
+                automatic.assert_not_called()
+
+    def test_observed_entry_ok(self):self.observed_entry_case('ok')
+    def test_observed_entry_open(self):self.observed_entry_case('open')
+    def test_observed_entry_stale(self):self.observed_entry_case('stale')
+
     def test_local_button_stale(self):self.local_button_case('stale')
     def test_local_button_waiting(self):self.local_button_case('waiting')
     def test_local_button_success(self):self.local_button_case('ok')
