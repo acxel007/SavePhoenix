@@ -1650,6 +1650,40 @@ def main():
             marker.close(normal)
 
 
+def _finish_local_version(db,name,gate,image,guard,approved):
+    """One consent covers only these exact archive pairs and this operation."""
+    from time import monotonic
+    from recovery_protocol import archive, closure, retirement, classifier as c
+    from recovery_protocol.classifier import require
+    opened='archive-open' in gate.reasons
+    plan=(archive.plan if opened else retirement.plan)(db,name)
+    guard()
+    if approved is None:return plan,image
+    reviewed,exe=approved
+    require(image==exe and 0<=monotonic()-reviewed.issued<=120)
+    if not opened:
+        require((plan.operation,plan.objects,plan.evidence)==
+                (reviewed.operation,reviewed.objects,reviewed.evidence))
+        require(retirement.begin(db,name,reviewed,guard=guard,
+                                 confirm=lambda view:view==reviewed)==reviewed.operation)
+        plan=archive.plan(db,name)
+        require(plan.objects==tuple((src,dst,'origin' if present else 'absent')
+                                    for src,dst,present in reviewed.objects))
+    else:require(plan==reviewed)
+    require(plan.operation==reviewed.operation)
+    games,owner,_,_=c.read(db,name)
+    with archive._reader(db) as conn:
+        receipt=conn.execute('SELECT evidence,seal FROM retirement_v2 WHERE operation=?',(plan.operation,)).fetchone()
+    require(receipt and c.digest([owner,games,receipt])==plan.context)
+    require(opened or receipt[0]==reviewed.evidence)
+    archived=archive.archive(db,name,plan,guard=guard,confirm=lambda view:view==plan)
+    require(archived.operation==plan.operation and archived.context==plan.context)
+    require(0<=monotonic()-reviewed.issued<=120)
+    result=closure.close(db,name,archived,guard=guard,confirm=lambda view:view==archived)
+    require(result==reviewed.operation)
+    return result,receipt[0]
+
+
 def _apply_local_version(db,request,pin,inventory,gate,approved):
     """One worker pass per review or application. Consent happens between passes."""
     from recovery_protocol import prepared, continuation, operations as op, session
@@ -1667,6 +1701,7 @@ def _apply_local_version(db,request,pin,inventory,gate,approved):
             pin.verify(profile=profile)
             require(set(history(profile))==set(inventory) and
                     all(_same_archive(st,p.stat()) for p,st in inventory.items()))
+            if 'committed' in gate.reasons:require(session._pin(profile)==original_pin)
             verify_game_closed(profile)
             require(_image(profile['exe'])==image and
                     (db.device,op.c.physical_path(Path(db.path).absolute()))==identity)
@@ -1682,6 +1717,9 @@ def _apply_local_version(db,request,pin,inventory,gate,approved):
 
         guard()
         require(op.inspect(db,name)==gate and session._pin(profile)==original_pin)
+        if 'committed' in gate.reasons:
+            require(pin.path.name==profile['id'])
+            return _finish_local_version(db,name,gate,image,guard,approved)
         plan=prepared.plan(db,name)
         require(plan.version==pin.path.name)
         guard()
@@ -1787,7 +1825,7 @@ def _window(cfg,marker):
     from concurrent.futures import ThreadPoolExecutor
     from recovery_protocol.dispatch import Dispatcher
     from recovery_protocol.classifier import encode as canonical_row
-    from recovery_protocol import registry
+    from recovery_protocol import registry, retirement, archive as recovery_archive
     # Provision the V2 journal once at profile initialization, never on preview.
     from recovery_protocol import pending as recovery_index
     initial_index=recovery_index.inspect(db)
@@ -1802,6 +1840,9 @@ def _window(cfg,marker):
                 applicable[n]=json.loads(evidence[0][4])['version']
         except (ValueError,KeyError,TypeError,OSError,sqlite3.Error):pass
     committed_names={n for n,reasons in initial_index.reasons.items() if 'committed' in reasons}
+    if not initial_index.review:
+        with recovery_archive._reader(db) as conn:installed=registry.receipt_schema(conn)
+        if not installed:retirement.install_schema(db)
     staged_names.update(committed_names)
     stage_pin=None
     dispatcher=Dispatcher()
@@ -1809,6 +1850,8 @@ def _window(cfg,marker):
     edit_session=Session(db)
     edit_session.conflicts.update(staged_names)
     games=deepcopy(edit_session.before)
+    for n in committed_names:
+        if n in games:applicable[n]=games[n].get('id')
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
     # Experimental fence: migrate each legacy writer to targeted CAS before
@@ -4102,6 +4145,7 @@ def _window(cfg,marker):
         from recovery_protocol import operations, session
         name=pick.get()
         applying=name in applicable
+        finishing=name in committed_names
         g=game()
         context=inventory_context
         choice=versions.curselection()
@@ -4128,8 +4172,9 @@ def _window(cfg,marker):
             request=snapshot()
             gate=operations.inspect(db,name)
             if applying:
-                if (path.name!=applicable[name] or not gate.fingerprint or gate.excluded or not
-                        {'prepared'}<=gate.reasons<={'prepared','notice','previous','incomplete'}):raise ValueError()
+                valid=({'committed'}<=gate.reasons<={'committed','notice','previous','archive-open'}
+                       if finishing else {'prepared'}<=gate.reasons<={'prepared','notice','previous','incomplete'})
+                if path.name!=applicable[name] or not gate.fingerprint or gate.excluded or not valid:raise ValueError()
             elif (request.observed or request.row_json!=canonical_row(g)
                     or not gate.allows('restore') or gate.excluded):raise ValueError()
         except Exception:
@@ -4140,11 +4185,11 @@ def _window(cfg,marker):
         def release(result,text):
             nonlocal zip_job,stage_pin
             stage_pin=None
-            if applying and result!='cancel':applicable.pop(name,None)
+            if applying and (result=='error' or (finishing and result=='ok')):applicable.pop(name,None)
             zip_job=False
             for w,state in states:w.config(state=state)
             transfer_selection()
-            if result!='cancel':
+            if result!='cancel' and not (finishing and result=='ok'):
                 edit_session.conflicts.add(name)
                 if pick.get()==name:
                     if name not in applicable:restore_btn.config(state='disabled')
@@ -4171,7 +4216,8 @@ def _window(cfg,marker):
                     current()
                     if approved is None:
                         if operations.inspect(db,name)!=gate:raise ValueError()
-                        paths='\n'.join(str(slot[0]) for slot in (result[0].slots if applying else result.items))
+                        targets=roots(g) if finishing else (result[0].slots if applying else result.items)
+                        paths='\n'.join(str(slot[0]) for slot in targets)
                         prompt=(name+' · '+label+'\n'+path.name+'\n\n'+paths+'\n\n'
                                 '¿Preparar esta versión? Se conservará el estado anterior. '
                                 'La partida activa seguirá intacta. Aplicarla requerirá otra revisión. '
@@ -4180,13 +4226,33 @@ def _window(cfg,marker):
                             prompt=(name+' · '+label+'\n'+path.name+'\n\n'+paths+'\n\n'
                                     '¿Aplicar esta versión ahora? Se conservará la partida anterior si existía. '
                                     'Los respaldos seguirán pausados hasta la revisión final.')
-                        if confirm_restore(g,tr('Restaurar'),prompt) is not True:
+                        if finishing:
+                            copies='\n'.join(str(dst) for _,dst,state in result[0].objects[:-1]
+                                             if state and state!='absent')
+                            prompt=(name+' · '+label+'\n'+path.name+'\n\nPartida actual (no se modifica)\n'+paths+
+                                    '\n\n'+('Copia anterior conservada en\n'+copies if copies else 'No había partida anterior.')+
+                                    '\n\n¿Finalizar la restauración y volver a permitir respaldos?')
+                        if confirm_restore(g,'Finalizar restauración' if finishing else tr('Restaurar'),prompt) is not True:
                             release('cancel',tr('Cancelado'))
                             return
                         current()
                         work(result)
                         return
-                    if applying:
+                    if finishing:
+                        from recovery_protocol import closure
+                        result,evidence=result
+                        with recovery_archive._reader(db) as conn:
+                            if conn.execute('SELECT evidence FROM retirement_v2 WHERE operation=?',
+                                            (result,)).fetchone()!=(evidence,):raise ValueError()
+                        final=operations.inspect(db,name)
+                        if (result!=approved[0].operation or closure.outcome(db,result)!='retired'
+                                or not final.allows('backup') or final.excluded or not final.fingerprint
+                                or session._pin(g)!=request[-1] or edit_session._identity()!=request[1]):
+                            raise ValueError()
+                        edit_session.accepted(name,g,g)
+                        committed_names.remove(name)
+                        staged_names.remove(name)
+                    elif applying:
                         final=operations.inspect(db,name)
                         if final.excluded or not {'committed','notice'}<=final.reasons<={'committed','notice','previous'}:
                             raise ValueError()
@@ -4197,6 +4263,9 @@ def _window(cfg,marker):
                         games[name]=deepcopy(result)
                         committed_names.add(name)
                 except Exception:
+                    if finishing:
+                        release('error','No se pudo confirmar el cierre. Volvé a abrir SavePhoenix para revisar el estado.')
+                        return
                     if applying:
                         release('error','No se pudo confirmar la aplicación. Revisá la partida antes de jugar.')
                         return
@@ -4205,8 +4274,13 @@ def _window(cfg,marker):
                         if index.reasons.get(name,set()) & {'staging','prepared'}:staged_names.add(name)
                     release('error',failed+' No se aplicó la versión. Revisá el estado pendiente antes de continuar.')
                     return
+                if finishing:
+                    release('ok','Restauración finalizada. La partida actual sigue intacta.')
+                    refresh()
+                    return
                 staged_names.add(name)
                 if applying:
+                    applicable[name]=path.name
                     release('ok','Versión aplicada. Se conservó el progreso anterior si existía. Falta la revisión final.')
                     refresh()
                     return
@@ -4409,7 +4483,8 @@ def _window(cfg,marker):
                  and not active and not upload_job and not any(shown_lock) and pick.cget('state')!='disabled')
         allowed=available and pick.get() not in staged_names
         apply=pick.get() in applicable
-        restore_btn.config(text='Aplicar versión preparada' if apply else tr('Restaurar versión seleccionada'),
+        action='Finalizar restauración' if pick.get() in committed_names else 'Aplicar versión preparada'
+        restore_btn.config(text=action if apply else tr('Restaurar versión seleccionada'),
                            state='normal' if allowed or (available and apply and path.name==applicable[pick.get()]) else 'disabled')
         export_zip.config(state='normal' if allowed else 'disabled')
         resolve_btn.config(state='normal' if allowed and path.name in branch_names else 'disabled')

@@ -86,12 +86,23 @@ class MainWindow(unittest.TestCase):
                 (save/'level').write_text('later')
                 if history=='multi':extra.write_text('later')
             ProfileDB().save_games(games)
-            if history=='restart':
+            if history in ('restart','committed','interrupted','archived'):
                 from recovery_protocol import registry, staging
                 db=ProfileDB()
                 registry.install_schema(db)
                 staging.stage(db,staging.review(db,'PrivateGame',games['PrivateGame']['id']),
                               guard=lambda:True,confirm=lambda _:True)
+                if history!='restart':
+                    from recovery_protocol import continuation,prepared,retirement,archive
+                    args=dict(guard=lambda:True,confirm=lambda _:True)
+                    name='PrivateGame'
+                    continuation.resume(db,name,prepared.plan(db,name),**args)
+                    if history!='committed':
+                        retirement.install_schema(db)
+                        retirement.begin(db,name,retirement.plan(db,name),**args)
+                        plan=archive.plan(db,name)
+                        if history=='archived':archive.archive(db,name,plan,**args)
+                        else:archive._move(*plan.objects[0][:2])
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -297,12 +308,96 @@ class MainWindow(unittest.TestCase):
                     self.assertEqual(db.load_games()[name]['id'],version)
                     self.assertEqual(live.read_text(),'current' if case=='restart' else 'old')
                     self.assertEqual(previous.read_text(),'later')
+                    if case=='old':
+                        wait_history(root)
+                        with (patch('tkinter.messagebox.askyesno',return_value=True),
+                              patch.object(ProfileDB,'save_games') as writes):
+                            click('Finalizar restauración')
+                            writes.assert_not_called()
+                        self.assertTrue(any('Restauración finalizada' in t for t in labels()),labels())
+                        self.assertFalse(pending.inspect(db).blocked(name))
+                        self.assertEqual(db.load_games()['Second'],games['Second'])
                 elif case=='partial':
                     self.assertFalse(live.exists())
                     self.assertEqual(previous.read_text(),'later')
                 else:
                     self.assertEqual(live.read_text(),'changed' if case=='changed' else 'later')
                     self.assertEqual(db.load_games()[name],games[name])
+
+    def test_finish_restore(self):
+        from recovery_protocol import archive,closure,classifier as c,pending
+        for case in ('normal','interrupted','archived','cancel','owner','open','previous','v2','r2','stop','ack'):
+            history=case if case in ('interrupted','archived') else 'committed'
+            with self.subTest(case=case),self.monitor_window(False,True,exact=True,history=history) as data:
+                snapshot,_,_,_,_,labels,key,cache,tmp=data
+                root=self.editor_root
+                wait_history(root)
+                db=ProfileDB()
+                games=db.load_games()
+                games['Second']['device']='peer'
+                db.save_games(games)
+                name='PrivateGame'
+                game=games[name]
+                live=Path(game['save'])/'level'
+                live.write_text('advanced')
+                copies={p:p.read_bytes() for p in cache.iterdir()}
+                previous=c.paths(c.roots(game))[1][0]/'level'
+                op=c.read(db,name)[2][0][2]
+                saved=previous.parent.with_name('.savephoenix-v2-archive-'+op+'-'+previous.parent.name.split('-')[-1])/'level'
+                button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                            and w.cget('text')=='Finalizar restauración')
+                before=db.path.read_bytes()
+                def consent(*args,**kw):
+                    button.invoke()
+                    if case=='owner':db.remember_account('other')
+                    if case=='open':snapshot.return_value={key:True}
+                    if case=='previous':previous.write_text('external')
+                    if case in ('v2','r2'):
+                        with sqlite3.connect(db.path) as conn:
+                            if case=='v2':conn.execute("UPDATE recovery_v2 SET seal='bad'")
+                            else:conn.execute("INSERT INTO meta VALUES ('local-backup/v1/unknown','bad')")
+                    return case!='cancel'
+                move,close=archive._move,closure.close
+                def rename(src,dst):
+                    if case=='stop' and saved.exists():raise OSError()
+                    move(src,dst)
+                def finish(*args,**kwargs):
+                    result=close(*args,**kwargs)
+                    if case=='ack':raise OSError()
+                    return result
+                with (patch('tkinter.messagebox.askyesno',side_effect=consent) as confirm,
+                      patch('tkinter.messagebox.showerror'),patch.object(archive,'_move',rename),
+                      patch.object(closure,'close',finish),patch.object(ProfileDB,'save_games') as write,
+                      patch.object(Partidas,'restore') as legacy):
+                    button.invoke()
+                    end=time.monotonic()+8
+                    while time.monotonic()<end:
+                        root.update()
+                        if not any('Verificando respaldos' in t for t in labels()):break
+                        time.sleep(.01)
+                    self.assertEqual(confirm.call_count,1,labels())
+                    self.assertEqual(confirm.call_args.kwargs['default'],'no')
+                    for item in (name,game['id'],str(live.parent),str(saved.parent)):
+                        self.assertIn(item,confirm.call_args.args[1])
+                    write.assert_not_called()
+                    legacy.assert_not_called()
+                ok=case in ('normal','interrupted','archived')
+                self.assertEqual(any('Restauración finalizada' in t for t in labels()),ok,labels())
+                self.assertEqual(db.load_games(),games)
+                backup=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                            and w.cget('text')=='Respaldar ahora')
+                self.assertEqual(backup.instate(['disabled']),not ok)
+                self.assertEqual(live.read_text(),'advanced')
+                self.assertEqual(copies,{p:p.read_bytes() for p in cache.iterdir()})
+                if case=='cancel':self.assertEqual(db.path.read_bytes(),before)
+                if ok or case=='ack':
+                    self.assertEqual(closure.outcome(db,op),'retired')
+                    self.assertEqual(saved.read_text(),'later')
+                else:
+                    self.assertTrue(pending.inspect(db).blocked(name))
+                    if case=='stop':self.assertEqual(closure.outcome(db,op),'open')
+                    self.assertEqual((saved if case=='stop' else previous).read_text(),
+                                     'external' if case=='previous' else 'later')
 
     def test_restore_stage(self):
         for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
