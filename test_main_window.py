@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False,exact=False):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False):
         import diagnostico
         try:
             root=tk.Tk()
@@ -75,6 +75,16 @@ class MainWindow(unittest.TestCase):
                 second=Path(tmp)/'second.exe'
                 second.touch()
                 games['Second'].update(observe=True,exe=str(second))
+            if history:
+                if history=='multi':
+                    extra=Path(tmp)/'extra'
+                    games['PrivateGame']['locations']=[dict(path=str(save),kind='folder'),dict(path=str(extra),kind='file')]
+                for level in ('old','current'):
+                    (save/'level').write_text(level)
+                    if history=='multi':extra.write_text(level)
+                    Partidas.backup(games['PrivateGame'])
+                (save/'level').write_text('later')
+                if history=='multi':extra.write_text('later')
             ProfileDB().save_games(games)
             snapshot.return_value={key:False}
             with patch('first_use.pending', return_value=(False, False)):
@@ -90,6 +100,110 @@ class MainWindow(unittest.TestCase):
             with patch.object(Partidas,'time') as clock:
                 clock.monotonic.return_value=time.monotonic()+10
                 yield snapshot,backup,clock,tick,report,labels,key,cache,tmp
+
+    def restore_stage_case(self,case):
+        from recovery_protocol import prepared, pending, staging
+        with self.monitor_window(False,True,exact=True,history=case) as data:
+            snapshot,_,_,tick,_,labels,key,cache,tmp=data
+            root=self.editor_root
+            wait_history(root)
+            name='PrivateGame'
+            peer=ProfileDB()
+            rows=peer.load_games()
+            rows['Second']['device']='peer'
+            peer.save_games(rows)
+            original={p:p.read_bytes() for p in cache.iterdir()}
+            current=rows[name]['id']
+            chosen=current if case=='current' else next(p.name for p in original if p.name!=current)
+            listing=next(w for w in descendants(root) if isinstance(w,tk.Listbox) and w.size()==2)
+            button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                        and w.cget('text')=='Restaurar versión seleccionada')
+            def select(index):
+                listing.selection_clear(0,'end')
+                listing.selection_set(index)
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+            select(0 if chosen==current else 1)
+            save=Path(tmp)/'save'
+            def answer(title,text,**opts):
+                if case=='peer':
+                    rows[name]['device']='changed'
+                    peer_write(rows)
+                if case=='selection':
+                    listing.config(state='normal')
+                    select(0)
+                if case=='open':snapshot.return_value={key:True}
+                if case=='active':(save/'level').write_text('advanced')
+                if case=='owner':peer.remember_account('changed')
+                if case=='replace':
+                    replacement=cache/'replacement'
+                    replacement.write_bytes(original[cache/chosen])
+                    replacement.replace(cache/chosen)
+                tick()
+                return case!='cancel'
+            peer_write=peer.save_games
+            if case=='reserved':
+                from recovery_protocol import local_backup
+                with patch.object(local_backup,'_write',side_effect=OSError),self.assertRaises(OSError):
+                    local_backup.backup(peer,name,expected=peer.restore_context(name),guard=lambda:True)
+            if case=='prepared':
+                staging.stage(peer,staging.review(peer,name,chosen),guard=lambda:True,confirm=lambda _:True)
+            db_before=peer.path.read_bytes()
+            review=staging.review
+            def preview(db,n,v):
+                return review(db,n,current if case=='wrong' else v)
+            real=staging.stage
+            def stage(*args,**kwargs):
+                result=real(*args,**kwargs)
+                if case=='ack':raise OSError('lost ack')
+                return result
+            with (patch('tkinter.messagebox.askyesno',side_effect=answer) as confirm,
+                  patch('tkinter.messagebox.showerror') as error,patch.object(Partidas,'restore') as legacy,
+                  patch.object(staging,'review',side_effect=preview),
+                  patch.object(ProfileDB,'save_games') as write,patch.object(staging,'stage',side_effect=stage)):
+                button.invoke()
+                end=time.monotonic()+5
+                while time.monotonic()<end:
+                    root.update()
+                    if not any('Verificando respaldos' in t for t in labels()):break
+                    time.sleep(.01)
+                if case in ('reserved','prepared','wrong'):
+                    confirm.assert_not_called()
+                    legacy.assert_not_called()
+                    write.assert_not_called()
+                    self.assertEqual(db_before,peer.path.read_bytes())
+                    self.assertEqual((save/'level').read_text(),'later')
+                    return
+                if case=='cancel':self.assertEqual(db_before,peer.path.read_bytes())
+                self.assertEqual(confirm.call_count,1,(labels(),error.call_args))
+                self.assertEqual(confirm.call_args.kwargs['default'],'no')
+                self.assertIn(str(save),confirm.call_args.args[1])
+                self.assertIn(chosen,confirm.call_args.args[1])
+                legacy.assert_not_called()
+                write.assert_not_called()
+            self.assertEqual(peer.load_games(),rows)
+            self.assertEqual({p:p.read_bytes() for p in cache.iterdir()},original)
+            self.assertEqual((save/'level').read_text(),'advanced' if case=='active' else 'later')
+            index=pending.inspect(peer)
+            self.assertFalse(index.blocked('Second'))
+            success=case in ('old','current','multi')
+            self.assertEqual(any('Restauración preparada' in t for t in labels()),success,labels())
+            if success or case=='ack':
+                plan=prepared.plan(peer,name)
+                self.assertEqual(plan.version,chosen)
+                self.assertEqual(plan.notice,'temporary')
+                stages={slot[0]:slot[2] for slot in plan.slots}
+                self.assertEqual((stages[save]/'level').read_text(),'current' if case=='current' else 'old')
+                if case=='multi':
+                    extra=Path(tmp)/'extra'
+                    self.assertIn(str(extra),confirm.call_args.args[1])
+                    self.assertEqual(extra.read_text(),'later')
+                    self.assertEqual(stages[extra].read_text(),'old')
+            else:self.assertFalse(index.blocked(name))
+
+    def test_restore_stage(self):
+        for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
+            with self.subTest(case=case):self.restore_stage_case(case)
 
     def local_button_case(self,case):
         from threading import Event

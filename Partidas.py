@@ -1650,6 +1650,51 @@ def main():
             marker.close(normal)
 
 
+def _prepare_local_version(db,request,pin,inventory,gate,approved):
+    """Run review and preparation separately. Never hold a lease across consent."""
+    from recovery_protocol import staging, operations as op, session
+    from recovery_protocol.classifier import require, encode
+    from recovery_protocol.dispatch import _image
+    name=request.name
+    profile=request.expected()[0][name]
+    image=_image(profile['exe'])
+    key=op.c.digest(op.b.PREFIX+op.c.digest([db.device,name]))[:32]
+    # Same order as operations.admit. Its read lease cannot span our own
+    # STAGING -> PREPARED transition because that changes the pending index.
+    with op.coordination.exclusive(db,key) as lock, op.b._interlock(db) as shared:
+        def guard():
+            lock()
+            shared()
+            pin.verify(profile=profile)
+            require(set(history(profile))==set(inventory) and
+                    all(_same_archive(st,p.stat()) for p,st in inventory.items()))
+            verify_game_closed(profile)
+            require(_image(profile['exe'])==image)
+            require((db.device,op.c.physical_path(Path(db.path).absolute()))==request.ticket.identity)
+            with op.archive._reader(db) as reader:
+                games,owner=session._read(db,reader)
+            require(encode(owner)==encode(request.ticket.owner) and encode(games[name])==request.row_json)
+            return True
+
+        def check():
+            guard()
+            require(op.inspect(db,name)==gate and not gate.excluded and gate.allows('restore'))
+
+        check()
+        if approved is None:
+            review=staging.review(db,name,pin.path.name)
+            require(type(review) is staging.Review and review.name==name
+                    and review.version==pin.path.name and review.items==tuple(roots(profile)))
+            check()
+            return review
+        require(approved.name==name and approved.version==pin.path.name)
+        result=staging.stage(db,approved,guard=guard,confirm=lambda view:view==approved)
+        guard()
+        require(result.operation==approved.operation and result.version==approved.version
+                and result.notice=='temporary' and op.inspect(db,name).reasons=={'prepared'})
+        return result
+
+
 def _window(cfg,marker):
     import sqlite3
     import tkinter as tk
@@ -1694,9 +1739,17 @@ def _window(cfg,marker):
     from concurrent.futures import ThreadPoolExecutor
     from recovery_protocol.dispatch import Dispatcher
     from recovery_protocol.classifier import encode as canonical_row
+    from recovery_protocol import registry
+    # Provision the V2 journal once at profile initialization, never on preview.
+    from recovery_protocol import pending as recovery_index
+    initial_index=recovery_index.inspect(db)
+    if initial_index.schema=='absent':registry.install_schema(db)
+    staged_names={n for n,reasons in initial_index.reasons.items() if reasons & {'staging','prepared'}}
+    stage_pin=None
     dispatcher=Dispatcher()
     local_request=None
     edit_session=Session(db)
+    edit_session.conflicts.update(staged_names)
     games=deepcopy(edit_session.before)
     # A legacy fallback derived from a display name is not proof of a Drive link.
     inferred_keys={n for n,g in games.items() if g.get('drive_root') and 'game_key' not in g}
@@ -1902,6 +1955,7 @@ def _window(cfg,marker):
             for w in local_actions:
                 if blocked or pending or str(w.cget('state'))=='disabled':
                     w.config(state='disabled' if pending or blocked else 'normal')
+            if pick.get() in staged_names:backup_btn.config(state='disabled')
             resume_btn.config(state='disabled' if blocked else 'normal')
             resolve_btn.pack_forget()
             if pending:
@@ -3984,20 +4038,96 @@ def _window(cfg,marker):
             raise
 
     def recover(done):
-        context=inventory_context
-        if game().get("trial"): raise ValueError(tr("Terminá la prueba primero."))
+        nonlocal zip_job,stage_pin
+        from recovery_protocol import operations
+        name=pick.get()
         g=game()
+        context=inventory_context
+        choice=versions.curselection()
+        if (not choice or not supported or not g.get('exe') or manual_data(g) or g.get('trial')
+                or active or zip_job or upload_job is not None or login_job or closing_window
+                or root.grab_current() or watcher and watcher.waiting or edit_session.waiting
+                or 'account' in g or any(g.get(k) for k in ('mirror','external','drive_root','drive_folder','pending_upload'))):
+            status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
+            return 'cancel'
         guard_restore(g)
-        p=rows[versions.curselection()[0]] if versions.curselection() else None
-        if not p:raise ValueError(tr('Seleccioná una versión.'))
-        pin=checked_row(g,p,context)
-        if manual_data(g):return manual_job(pick.get(),g,'restore',p,done,pin)
-        prompt=preview(g,p,pin)+'\n'+tr('Se sustituirán las ubicaciones configuradas desde {folder} con {copy}. Se conservará el estado anterior.').format(folder=g['save'],copy=p.name)
-        if confirm_restore(g,tr('Restaurar'),prompt):
-            checked_row(g,p,context)
-            status.config(text=tr('Carpeta anterior en ')+str(restore(g,p,manual=True,require_closed=lambda:guard_restore(g),source_pin=pin,transaction=admit())))
-            return 'ok'
-        return 'cancel'
+        path=rows[choice[0]]
+        label=row_labels[choice[0]]
+        pin=checked_row(g,path,context)
+        inventory=inventory_files.copy()
+        failed=tr('Operación interrumpida. Revisá el historial antes de jugar.')
+        try:
+            request=edit_session.backup_request(name)
+            gate=operations.inspect(db,name)
+            if (request.observed or request.row_json!=canonical_row(g)
+                    or not gate.allows('restore') or gate.excluded):raise ValueError()
+        except Exception:
+            edit_session.conflicts.add(name)
+            status.config(text=name+' · '+failed)
+            return 'error'
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        def release(result,text):
+            nonlocal zip_job,stage_pin
+            stage_pin=None
+            zip_job=False
+            for w,state in states:w.config(state=state)
+            transfer_selection()
+            if result!='cancel':
+                edit_session.conflicts.add(name)
+                if pick.get()==name:
+                    restore_btn.config(state='disabled')
+                    backup_btn.config(state='disabled')
+            status.config(text=name+' · '+text)
+            done(result)
+        def current():
+            if (edit_session.waiting or pick.get()!=name or versions.curselection()!=choice
+                    or edit_session.backup_request(name)!=request or canonical_row(g)!=request.row_json
+                    or rows[choice[0]]!=path or checked_row(g,path,context)!=pin):
+                raise ValueError()
+            guard_restore(g)
+        def work(approved=None):
+            status.config(text=tr('Verificando respaldos…')+' · '+name)
+            pool=ThreadPoolExecutor(max_workers=1)
+            try:future=pool.submit(_prepare_local_version,db,request,pin,inventory,gate,approved)
+            finally:pool.shutdown(wait=False)
+            def poll():
+                if not future.done():
+                    root.after(40,poll)
+                    return
+                try:
+                    result=future.result()
+                    current()
+                    if approved is None:
+                        if operations.inspect(db,name)!=gate:raise ValueError()
+                        paths='\n'.join(str(p) for p,_ in result.items)
+                        prompt=(name+' · '+label+'\n'+path.name+'\n\n'+paths+'\n\n'
+                                '¿Preparar esta versión? Se conservará el estado anterior. '
+                                'La partida activa seguirá intacta. Aplicarla requerirá otra revisión. '
+                                'Hasta entonces, los respaldos quedarán pausados.')
+                        if confirm_restore(g,tr('Restaurar'),prompt) is not True:
+                            release('cancel',tr('Cancelado'))
+                            return
+                        current()
+                        work(result)
+                        return
+                except Exception:
+                    if approved is not None:
+                        index=recovery_index.inspect(db)
+                        if index.reasons.get(name,set()) & {'staging','prepared'}:staged_names.add(name)
+                    release('error',failed+' No se aplicó la versión. Revisá el estado pendiente antes de continuar.')
+                    return
+                staged_names.add(name)
+                release('ok','Restauración preparada · falta revisar y aplicar. La partida activa sigue intacta.')
+                show_monitor()
+            root.after(40,poll)
+        zip_job=True
+        stage_pin=pin
+        try:
+            for w,_ in states:w.config(state='disabled')
+            work()
+        except Exception:
+            release('error',failed)
+        return 'pending'
     def choose():
         context=inventory_context
         g=game()
@@ -4181,7 +4311,7 @@ def _window(cfg,marker):
         if path!=selected_path:
             invalidate_row()
             selected_path=path
-        allowed=(path is not None and inventory_context is not None and not zip_job
+        allowed=(path is not None and inventory_context is not None and not zip_job and pick.get() not in staged_names
                  and not active and not upload_job and not any(shown_lock) and pick.cget('state')!='disabled')
         for widget in (restore_btn,export_zip):
             widget.config(state='normal' if allowed else 'disabled')
@@ -4218,7 +4348,8 @@ def _window(cfg,marker):
     versions.pack(fill='both',expand=True)
     versions.bind('<<ListboxSelect>>',transfer_selection)
     ui.book.bind('<<NotebookTabChanged>>',transfer_selection)
-    restore_btn=button('Restaurar versión seleccionada',measured('restore',recover),actions)
+    # Preparation alone must not count as a completed restore.
+    restore_btn=button('Restaurar versión seleccionada',lambda:recover(metricas.noop),actions,standalone=True)
     resolve_btn=button('Restaurar esta rama',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
     retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)
@@ -4283,7 +4414,9 @@ def _window(cfg,marker):
         blocked=g and shown_game is g and shown_lock and shown_lock[1]
         if blocked and (not g.get('observe') or pending or monitor_states.get(exe) is False):
             notes.append(tr('El juego está abierto o no se pudo comprobar su estado. Cerralo antes de continuar.'))
-        if pending:
+        if name in staged_names:
+            notes.append(tr('Restauración interrumpida · recuperación pendiente'))
+        elif pending:
             notes.append(tr('Hay una restauración pendiente. Revisá la carpeta de partidas.'))
         elif notes:
             pass  # Do not suggest a manual action while the game is running.
@@ -4408,13 +4541,14 @@ def _window(cfg,marker):
             states=vigilancia.snapshot(exes) if exes else {}
         except Exception:
             if local_request:dispatcher.invalidate(local_request)
+            if stage_pin:stage_pin.cancelled.set()
             # A missed sample breaks the confirmed quiet interval.
             quiet_since.clear()
             observed_proofs.clear()
             monitor_states.clear()
             monitor_states.update(dict.fromkeys(exes))
             watcher.update(monitor_states)
-            if not local_request and not edit_session.waiting:
+            if not stage_pin and not local_request and not edit_session.waiting:
                 monitor_history(monitor_states)
                 show_monitor()
             raise
@@ -4441,6 +4575,10 @@ def _window(cfg,marker):
             if (states.get(exe) is True or exe in closed) and not g.get('pending_backup'):
                 edit_session.waiting.add(name)
             if exe in closed:retry_backup.pop(name,None)
+        if stage_pin:
+            if edit_session.waiting or any(states.get(exe) is not False for exe in exes):
+                stage_pin.cancelled.set()
+            return
         if local_request:return
         # Keep observations across quiet samples. Never run legacy work
         # while a write is busy or the observed identity is uncertain.
@@ -4560,6 +4698,7 @@ def _window(cfg,marker):
                 quiet_since.clear()
                 observed_proofs.clear()
                 if local_request:dispatcher.invalidate(local_request)
+                if stage_pin:stage_pin.cancelled.set()
                 return
             monitor_frame_tick()
         except Exception:
