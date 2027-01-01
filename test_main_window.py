@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False):
         import diagnostico
         try:
             root=tk.Tk()
@@ -89,7 +89,7 @@ class MainWindow(unittest.TestCase):
                     g=games['PrivateGame']
                     old=next(p.name for p in cache.glob('PG-*.zip') if p.name!=g['id'])
                     Partidas.backup(dict(g,id=old))
-            ProfileDB().save_games(games)
+            if not empty:ProfileDB().save_games(games)
             if interruption:
                 from recovery_protocol import local_backup as b
                 peer=ProfileDB()
@@ -708,6 +708,77 @@ class MainWindow(unittest.TestCase):
                             wait_history(root)
                             copy.assert_not_called()
                             self.assertTrue(any(isinstance(w,tk.Listbox) and w.size()==3 for w in descendants(root)))
+
+    def test_usb_independent_local_adds(self):
+        import arcade
+        from recovery_protocol import staging
+        def button(parent,text):
+            return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w.cget('text')==text)
+        def add(win):
+            try:
+                next(w for w in descendants(win) if type(w) is ttk.Entry).insert(0,title)
+                button(win,'...').invoke()
+                button(win,'+ Carpeta').invoke()
+                button(win,'Guardar configuración').invoke()
+            finally:
+                if win.winfo_exists():win.destroy()
+        def run_button(label):
+            action=button(root,label)
+            action.invoke()
+            end=time.monotonic()+5
+            while action.instate(['disabled']) and time.monotonic()<end:
+                root.update()
+                time.sleep(.01)
+            self.assertFalse(action.instate(['disabled']))
+            wait_history(root)
+        title='Luna'
+        with tempfile.TemporaryDirectory() as tmp:
+            usb=Path(tmp)
+            for pc in ('PC1','PC2'):
+                with self.monitor_window(False,pair=True,empty=True) as data:
+                    root=self.editor_root
+                    db=ProfileDB()
+                    self.assertEqual(db.load_games(),{})
+                    save=Path(data[-1])/pc
+                    save.mkdir()
+                    (save/'slot').write_text(pc)
+                    with (patch.object(root,'wait_window',side_effect=add),
+                          patch('arcade.fd.askdirectory',return_value=str(save)),
+                          patch('arcade.fd.askopenfilename',return_value=data[6]),
+                          patch('arcade.msg.showerror') as error):
+                        button(root,'Agregar').invoke()
+                        error.assert_not_called()
+                    wait_history(root)
+                    game=db.load_games()[title]
+                    self.assertEqual(game['save'],str(save))
+                    self.assertEqual(game['exe'],data[6])
+                    if pc=='PC1':
+                        run_button('Respaldar ahora')
+                        version=db.load_games()[title]['id']
+                        first=game
+                    book=next(w for w in descendants(root) if isinstance(w,ttk.Notebook))
+                    book.select(next(t for t in book.tabs() if book.tab(t,'text')=='Recuperación y USB'))
+                    root.update()
+                    if pc=='PC1':
+                        with (patch.object(Partidas,'_usb_drives',return_value=([],False)),
+                              patch('tkinter.filedialog.askdirectory',return_value=str(usb)),
+                              patch('tkinter.messagebox.askyesno',return_value=True)):
+                            root.after(10,lambda:button(root.grab_current(),'Explorar otra carpeta').invoke())
+                            run_button('Copiar historial')
+                        source=next(usb.rglob(version))
+                        self.assertEqual(source.read_bytes(),(Path(game['cloud'])/version).read_bytes())
+                    else:
+                        self.assertEqual(first['game_key'],game['game_key'])
+                        self.assertNotEqual(first['cloud'],game['cloud'])
+                        with (patch('tkinter.filedialog.askopenfilename',return_value=str(source)),
+                              patch('tkinter.messagebox.askyesno',return_value=True) as ask):
+                            run_button('Revisar historial USB')
+                            ask.assert_called_once()
+                            self.assertEqual(ask.call_args.kwargs['default'],'no')
+                        self.assertEqual((Path(game['cloud'])/version).read_bytes(),source.read_bytes())
+                        self.assertEqual(db.load_games()[title],game)
+                        self.assertEqual(staging.review(db,title,version).version,version)
+                    self.assertEqual((save/'slot').read_text(),pc)
 
     def test_import_history_button(self):
         from recovery_protocol import portable as p,operations,staging
