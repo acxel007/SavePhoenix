@@ -245,3 +245,119 @@ class PortableHistory(unittest.TestCase):
         p.review_history(self.db,view,game,pin,guard=lambda:True,receipt=True).recheck()
         rewrite(0o120777)
         with self.assertRaises(ValueError):p.review_history(self.db,view,game,pin,guard=lambda:True)
+
+
+class PortableImport(unittest.TestCase):
+    fixture=PortableHistory.fixture
+    setup_store=PortableHistory.setup_store
+    run_backup=PortableHistory.run_backup
+    export=PortableHistory.export
+
+    def setUp(self):
+        from perfil_db import ProfileDB
+        PortableHistory.setUp(self)
+        self.library=self.export()[0]
+        self.pc=ProfileDB(self.home/'pc2.db',self.home/'none')
+        self.target=self.home/'history2'
+        self.live=self.home/'live2'
+        self.target.mkdir()
+        self.live.mkdir()
+        (self.live/'level').write_bytes(b'local progress')
+        self.pc.save_games({'Second':dict(save=str(self.live),cloud=str(self.target),game_key='a'*64,mode='manual'),
+                            'B':dict(save=str(self.home/'b'),cloud=str(self.home/'bc'))})
+        p.registry.install_schema(self.pc)
+        self.view=p.operations.inspect(self.pc,'Second')
+        self.preview=self.review()
+
+    def review(self):
+        return p.review_history(self.pc,self.view,self.library,p.destination(self.library),
+                                guard=lambda:True,selected=self.old,receipt=True)
+
+    def apply(self,preview=None,consent=lambda _:True):
+        return p.import_history(self.pc,self.view,preview or self.preview,consent=consent,guard=lambda:True)
+
+    def tearDown(self):
+        self.assertEqual((self.live/'level').read_bytes(),b'local progress')
+        self.assertFalse(self.pc.load_games()['Second'].get('id'))
+
+    def test_import(self):
+        from recovery_protocol import staging
+        self.assertEqual(p.c.app.history(self.pc.load_games()['Second']),[])
+        with self.assertRaises(ValueError):self.apply(consent=lambda _:False)
+        rows=self.pc.load_games()
+        rows['B']['device']='peer'
+        self.pc.save_games(rows)
+        before=self.pc.path.read_bytes()
+        self.assertEqual(self.apply(),(self.target,3,0))
+        self.assertEqual(self.apply(self.review()),(self.target,0,3))
+        self.files[0].write_text('advance')
+        self.run_backup()
+        self.export()
+        self.assertEqual(self.apply(self.review()),(self.target,1,3))
+        self.assertEqual(self.pc.path.read_bytes(),before)
+        self.assertEqual({f.name:f.read_bytes() for f in self.target.iterdir()},
+                         {f.name:f.read_bytes() for f in self.cache.iterdir()})
+        self.assertEqual(len(p.c.app.history(rows['Second'])),4)
+        for path in p.c.app.history(rows['Second']):
+            self.assertEqual(staging.review(self.pc,'Second',path.name).version,path.name)
+        self.assertEqual(self.pc.load_games(),rows)
+
+    def test_drift(self):
+        src=next(self.library.rglob('*.zip'))
+        data=src.read_bytes()
+        src.write_bytes(data+b'bad')
+        with self.assertRaises(ValueError):self.apply()
+        src.write_bytes(data)
+        with self.assertRaises(ValueError):self.apply()
+        self.library.rename(self.home/'offline')
+        with self.assertRaises((OSError,ValueError)):self.apply()
+        self.assertFalse(list(self.target.iterdir()))
+
+    def test_divergent(self):
+        path=self.target/self.old
+        path.write_bytes(b'foreign')
+        with self.assertRaises(p.HistoryConflict):self.apply(self.review())
+        self.assertEqual(list(self.target.iterdir()),[path])
+        self.assertEqual(path.read_bytes(),b'foreign')
+
+    def test_interrupted(self):
+        move=p.archive._move
+        def lost(src,dst):
+            move(src,dst)
+            raise OSError('lost ACK')
+        with patch.object(p.archive,'_move',lost),self.assertRaises(OSError):self.apply()
+        first,=self.target.glob('PG-*.zip')
+        self.assertIsNone(p.c.app.info(first)['parent'])
+        stamp=p.registry._stamp(first)
+        retry=self.review()
+        with patch.object(p.archive,'_move',side_effect=OSError),self.assertRaises(OSError):self.apply(retry)
+        partial,=self.target.glob('*.partial')
+        self.assertEqual(self.apply(self.review()),(self.target,2,1))
+        self.assertTrue(partial.exists())
+        self.assertEqual(p.registry._stamp(first),stamp)
+
+    def test_peer_branch(self):
+        game=self.pc.load_games()['Second']
+        p.c.app.backup(game)
+        first,=self.target.iterdir()
+        data=first.read_bytes()
+        with self.assertRaises(ValueError):self.apply()
+        with self.assertRaises(p.HistoryConflict):self.apply(self.review())
+        self.assertEqual(list(self.target.iterdir()),[first])
+        self.assertEqual(first.read_bytes(),data)
+
+    def test_collision(self):
+        move=p.archive._move
+        def peer(src,dst):
+            dst.write_bytes(b'peer')
+            move(src,dst)
+        with patch.object(p.archive,'_move',peer),self.assertRaises(OSError):self.apply()
+        first,=self.target.glob('PG-*.zip')
+        self.assertEqual(first.read_bytes(),b'peer')
+
+    def test_context(self):
+        def switch(_):
+            self.pc.remember_account('different')
+            return True
+        with self.assertRaises(ValueError):self.apply(consent=switch)
+        self.assertFalse(list(self.target.iterdir()))

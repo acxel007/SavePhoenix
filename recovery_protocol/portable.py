@@ -230,6 +230,8 @@ class ReviewReceipt(NamedTuple):
     folder: Path
     pin: tuple
     stamps: tuple
+    context: tuple
+    local: tuple
 
     def recheck(self):
         """Metadata check for display only. Never an import permit."""
@@ -245,6 +247,25 @@ class ReviewReceipt(NamedTuple):
 
 def review_history(db,view,folder,pin,*,guard,selected=None,receipt=False):
     """Review one SavePhoenix/profile/game folder. Selection never grants write access."""
+    return _review(db,view,folder,pin,guard,selected,receipt,None)
+
+
+class HistoryConflict(ValueError):
+    """Keep the current history and the portable library separate."""
+
+
+def import_history(db,view,preview,*,consent,guard):
+    """Copy only to an unbound local history. No restoration or profile write.
+
+    Consent runs before acquiring the lease. After any exception review again:
+    complete parents and unpublished .partial files are deliberately preserved.
+    """
+    require(type(preview) is ReviewReceipt and preview.summary[-1] is not None)
+    require(guard() is True and consent(preview) is True)
+    return _review(db,view,preview.folder,preview.pin,guard,preview.summary[-1],True,preview)
+
+
+def _review(db,view,folder,pin,guard,selected,receipt,approved):
     import nube
     import zipfile
     folder=Path(folder)
@@ -317,5 +338,57 @@ def review_history(db,view,folder,pin,*,guard,selected=None,receipt=False):
         safe()
         require(set(folder.iterdir())==entries and all(registry._stamp(f)==s for f,s in stamps.items()))
         summary=profile,Path(game['cloud']),tuple(versions),tuple(heads),selected
-        if receipt:return ReviewReceipt(summary,folder,pin,tuple(stamps.items()))
-        return summary
+        if not receipt:return summary
+        cache=summary[1]
+        local=lineage._inventory(cache)
+        preview=ReviewReceipt(summary,folder,pin,tuple(stamps.items()),
+                              (view.name,view.fingerprint,destination(cache)),tuple(sorted(local.items())))
+        if approved is None:return preview
+        require(approved==preview and not game.get('pending_backup') and 'account' not in game)
+        require(not any(game.get(k) for k in ('mirror','external','drive_root','drive_folder','pending_upload','trial')))
+        def checkpoint():
+            safe()
+            preview.recheck()
+            require(destination(cache)==preview.context[2] and lineage._inventory(cache)==local)
+        return _copy_history(game,preview,local,view.excluded,guard,checkpoint)
+
+
+def _copy_history(game,preview,local,excluded,guard,checkpoint):
+    from graphlib import TopologicalSorter
+    _,cache,versions,_,_=preview.summary
+    graph={name:parents for name,parents,_ in versions}
+    hashes={name:sha for name,_,sha in versions}
+    stamps=dict(preview.stamps)
+    existing={p.name for p in local}
+    missing=graph.keys()-existing
+    if existing-graph.keys() or (missing and any(game.get(k) for k in ('id','base','local_branch','manual_restore'))):
+        raise HistoryConflict()
+    checkpoint()
+    for path,stamp in local.items():
+        if not set(graph[path.name])<=existing or _stream(path,stamp,excluded,guard)!=hashes[path.name]:
+            raise HistoryConflict()
+    def source(name):
+        return preview.folder/Path(name).stem/name
+    required=sum(stamps[source(name)][1][1]+4096 for name in missing)
+    if shutil.disk_usage(cache).free<required:raise OSError('insufficient space')
+    for name in TopologicalSorter(graph).static_order():
+        if name not in missing:continue
+        checkpoint()
+        src=source(name)
+        tmp=cache/('.usb-'+uuid.uuid4().hex+'.partial')
+        dst=cache/name
+        with _new_file(tmp,preview.context[2]) as write:
+            require(_stream(src,stamps[src],excluded,guard,write)==hashes[name])
+        staged=registry._stamp(tmp)
+        require(_stream(tmp,staged,excluded,guard)==hashes[name])
+        checkpoint()
+        require(registry._stamp(tmp)==staged)
+        archive._move(tmp,dst)
+        archive._sync(cache)
+        local[dst]=registry._stamp(dst)
+        require(local[dst][0]==staged[0])
+        checkpoint()
+    for path,stamp in local.items():
+        require(_stream(path,stamp,excluded,guard)==hashes[path.name])
+    checkpoint()
+    return cache,len(missing),len(existing)
