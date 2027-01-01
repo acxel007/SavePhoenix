@@ -3877,7 +3877,8 @@ def _window(cfg,marker):
                 return 'error'
             return start_local_backup(name,done,fresh_only=True)
         observed=games[name].get('pending_backup') is True
-        if not view.prepared_version or view.reasons!=({'r2-prepared','pending-backup'} if observed else {'r2-prepared'}):
+        phase='r2-prepared' if view.prepared_version else 'r2-reserved'
+        if view.reasons!=({phase,'pending-backup'} if observed else {phase}):
             status.config(text=tr('Respaldo incompleto. Conservá la carpeta y pedí ayuda antes de continuar.')+' '+games[name]['cloud'])
             return 'error'
         return start_local_backup(name,done,observed_backup=observed,reviewed=view)
@@ -3926,6 +3927,58 @@ def _window(cfg,marker):
             local_request=None
             zip_job=False
             for w,state in states:w.config(state=state)
+        def reservation_flow():
+            from recovery_protocol import empty_backup as empty
+            cancelled=stage_pin.cancelled
+            pins=canonical_row(edit_session.pins[name])
+            guard=dispatch._closed_guard(db,before,g['exe'],image,pins,cancelled)
+            pool=ThreadPoolExecutor(max_workers=1)
+            def current(expected):
+                if (cancelled.is_set() or edit_session.waiting or pick.get()!=name
+                        or games.get(name) is not g or canonical_row(g)!=before.row_json
+                        or history_lock(g)[1] or guard() is not True or edit_session.backup_request(name)!=before
+                        or operations.inspect(db,name)!=expected):raise ValueError()
+            def finish(result,text):
+                nonlocal stage_pin
+                pool.shutdown(wait=False)
+                stage_pin=None
+                release()
+                # Resolving a reservation never counts as a successful backup.
+                done('error' if result=='error' else 'cancel')
+                status.config(text=name+' · '+text)
+                if result=='resolved':
+                    try:refresh()
+                    except Exception:status.config(text=review)
+            def receive(future,choice=None):
+                if not future.done():
+                    root.after(40,receive,future,choice)
+                    return
+                try:
+                    result=future.result()
+                    if choice is None:
+                        current(reviewed)
+                        partial=isinstance(result,empty.PartialReview)
+                        prompt=tr('Quedó un archivo incompleto. No sirve para restaurar. ¿Conservarlo en su lugar y permitir otro respaldo?' if partial else
+                                  'El respaldo se interrumpió antes de crear archivos. ¿Cancelar la reserva sin cambiar la partida?')
+                        path=result.path if partial else result.cache
+                        consent=msg.askyesno(tr('Revisar respaldo'),f'{name}\n{path}\n\n{prompt}',parent=root,default='no')
+                        if consent is not True:
+                            finish('cancel',tr('Sin cambios. El respaldo sigue interrumpido.'))
+                            return
+                        current(reviewed)
+                        job=pool.submit(dispatch.resolve_reservation,db,before,reviewed,guard,result,consent=consent)
+                        root.after(40,receive,job,result)
+                        return
+                    current(result)
+                    if not empty.recorded(db,choice):raise ValueError()
+                except Exception:
+                    edit_session.conflicts.add(name)
+                    finish('error',tr('No se pudo confirmar el resultado. Reiniciá SavePhoenix y revisá el historial.'))
+                    return
+                finish('resolved',tr('Interrupción resuelta. No se creó ninguna copia nueva.'))
+            status.config(text=tr('Verificando respaldos…')+' · '+name)
+            root.after(40,receive,pool.submit(dispatch.review_reservation,db,before,reviewed,guard))
+            return 'pending'
         def poll():
             nonlocal view_pending
             if not future.done():
@@ -3990,6 +4043,7 @@ def _window(cfg,marker):
                 image=dispatch._image(g['exe'])
                 if before.row_json!=canonical_row(g) or operations.inspect(db,name)!=reviewed:raise ValueError()
                 stage_pin=SimpleNamespace(cancelled=threading.Event())
+                if not reviewed.prepared_version:return reservation_flow()
                 try:
                     prompt=tr('¿Verificar y registrar esta copia interrumpida? La partida actual no se modifica ni se incluye.')
                     if msg.askyesno(tr('Revisar respaldo'),f"{name}\n{reviewed.prepared_version}\n{g['cloud']}\n\n{prompt}",
@@ -4008,6 +4062,7 @@ def _window(cfg,marker):
                 local_request=request
             finally:pool.shutdown(wait=False)
         except Exception:
+            stage_pin=None
             edit_session.conflicts.add(name)
             release()
             status.config(text=review)

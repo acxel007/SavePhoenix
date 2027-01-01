@@ -1,4 +1,44 @@
 {
+  "Sin cambios. El respaldo sigue interrumpido.": {
+    "en": "No changes. The backup is still interrupted.",
+    "pt": "Sem alterações. O backup continua interrompido.",
+    "fr": "Aucun changement. La sauvegarde reste interrompue.",
+    "de": "Keine Änderungen. Die Sicherung ist weiterhin unterbrochen.",
+    "ja": "変更はありません。バックアップは中断したままです。",
+    "zh-CN": "未做更改。备份仍处于中断状态。"
+  },
+  "Interrupción resuelta. No se creó ninguna copia nueva.": {
+    "en": "Interruption resolved. No new backup was created.",
+    "pt": "Interrupção resolvida. Nenhum backup novo foi criado.",
+    "fr": "Interruption résolue. Aucune nouvelle copie créée.",
+    "de": "Unterbrechung behoben. Keine neue Sicherung erstellt.",
+    "ja": "中断を解消しました。新しいバックアップは作成されていません。",
+    "zh-CN": "中断已处理。未创建新备份。"
+  },
+  "No se pudo confirmar el resultado. Reiniciá SavePhoenix y revisá el historial.": {
+    "en": "Could not confirm the result. Restart SavePhoenix and check history.",
+    "pt": "Não foi possível confirmar o resultado. Reinicie o SavePhoenix e confira o histórico.",
+    "fr": "Résultat incertain. Redémarrez SavePhoenix et vérifiez l’historique.",
+    "de": "Ergebnis unklar. Starte SavePhoenix neu und prüfe den Verlauf.",
+    "ja": "結果を確認できませんでした。SavePhoenix を再起動して履歴を確認してください。",
+    "zh-CN": "无法确认结果。请重启 SavePhoenix 并检查历史记录。"
+  },
+  "Quedó un archivo incompleto. No sirve para restaurar. ¿Conservarlo en su lugar y permitir otro respaldo?": {
+    "en": "An incomplete file remains. It cannot be restored. Keep it in place and allow another backup?",
+    "pt": "Restou um arquivo incompleto. Ele não permite restauração. Mantê-lo no local e permitir outro backup?",
+    "fr": "Le fichier incomplet ne permet pas de restauration. Le conserver sur place et autoriser une nouvelle sauvegarde ?",
+    "de": "Die unvollständige Datei kann nicht wiederhergestellt werden. Datei hier behalten und eine neue Sicherung erlauben?",
+    "ja": "未完成のファイルは復元に使えません。そのまま残し、新たなバックアップを許可しますか？",
+    "zh-CN": "残留的文件不完整，无法用于恢复。是否原地保留并允许再次备份？"
+  },
+  "El respaldo se interrumpió antes de crear archivos. ¿Cancelar la reserva sin cambiar la partida?": {
+    "en": "Backup stopped before creating any files. Cancel the reservation without changing your save?",
+    "pt": "O backup parou antes de criar arquivos. Cancelar a reserva sem alterar a partida?",
+    "fr": "La sauvegarde s’est arrêtée avant de créer des fichiers. Annuler la réservation sans modifier la partie ?",
+    "de": "Die Sicherung wurde vor dem Erstellen von Dateien unterbrochen. Reservierung aufheben und Spielstand unverändert lassen?",
+    "ja": "ファイルの作成前にバックアップが中断されました。セーブデータを変更せずに予約を取り消しますか？",
+    "zh-CN": "备份在创建文件前中断。是否取消预留并保持存档不变？"
+  },
   "Revisar respaldo": {
     "en": "Review backup",
     "pt": "Revisar backup",

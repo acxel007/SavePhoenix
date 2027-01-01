@@ -488,9 +488,99 @@ class MainWindow(unittest.TestCase):
         for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
             with self.subTest(case=case):self.restore_stage_case(case)
 
+    def test_reserved_backup_button(self):
+        from recovery_protocol import empty_backup as empty,operations
+        for phase in ('reserved','partial'):
+            for case in ('no','nonbool','manual','observed','open','owner','drift','ack'):
+                observed=case=='observed'
+                with self.subTest(phase=phase,case=case),self.monitor_window(observed,True,exact=True,interruption=phase) as data:
+                    snapshot,legacy,clock,tick,_,labels,key,cache,tmp=data
+                    root=self.editor_root
+                    db=ProfileDB()
+                    name='PrivateGame'
+                    rows=db.load_games()
+                    rows['Second']['device']='peer'
+                    db.save_games(rows)
+                    live=Path(tmp)/'save'/'level'
+                    if observed:
+                        with patch('vigilancia.time',clock):
+                            tick()
+                            clock.monotonic.return_value+=60
+                            tick()
+                    wait_history(root)
+                    button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                                and w.cget('text')=='Revisar respaldo')
+                    view=operations.inspect(db,name)
+                    path=cache/f'.savephoenix-backup-{view.operation}.partial'
+                    stamp=empty.r._stamp(path)
+                    def consent(title,text,**kwargs):
+                        self.assertEqual(kwargs['default'],'no')
+                        self.assertIn(name,text)
+                        self.assertIn(str(path if phase=='partial' else cache),text)
+                        self.assertIn('No sirve para restaurar' if phase=='partial' else 'Cancelar la reserva',text)
+                        button.invoke()
+                        if case=='owner':db.remember_account('other')
+                        if case=='open':snapshot.return_value={key:True}
+                        if case=='drift':path.write_bytes(b'changed externally')
+                        return 1 if case=='nonbool' else case!='no'
+                    def settle():
+                        end=time.monotonic()+6
+                        while time.monotonic()<end:
+                            root.update()
+                            if not any('Verificando respaldos' in t for t in labels()):break
+                            time.sleep(.01)
+                        else:self.fail('timeout')
+                        wait_history(root)
+                    original=empty._retire
+                    def retire(*a,**kw):
+                        result=original(*a,**kw)
+                        if case=='ack':raise OSError('lost ACK')
+                        return result
+                    opened=[]
+                    real=Path.open
+                    def track(p,*a,**kw):
+                        if p==path and case!='drift':opened.append(p)
+                        return real(p,*a,**kw)
+                    with (patch('tkinter.messagebox.askyesno',side_effect=consent) as ask,
+                          patch.object(ProfileDB,'save_games') as writes,patch.object(Path,'open',track),
+                          patch.object(empty,'_retire',retire)):
+                        button.invoke()
+                        settle()
+                        ask.assert_called_once()
+                        self.assertEqual(db.load_games(),rows)
+                        self.assertEqual(live.read_text(),'advanced')
+                        if case!='drift':self.assertEqual(empty.r._stamp(path),stamp)
+                        ok=case in ('manual','observed')
+                        self.assertEqual(any('Interrupción resuelta' in t for t in labels()),ok,labels())
+                        with db._connect() as conn:
+                            self.assertEqual(empty.b._raw(conn,empty.b.EMPTY+view.operation) is not None,ok or case=='ack')
+                        if ok:
+                            self.assertEqual(button.cget('text'),'Respaldar ahora')
+                            if observed:
+                                with patch('vigilancia.time',clock):
+                                    for final in (False,True):
+                                        clock.monotonic.return_value+=30
+                                        tick()
+                                        settle()
+                                        self.assertIs(db.load_games()[name]['pending_backup'],not final)
+                            else:
+                                button.invoke()
+                                settle()
+                            current=db.load_games()
+                            self.assertTrue((cache/current[name]['id']).is_file())
+                            self.assertEqual(current['Second'],rows['Second'])
+                            self.assertEqual(empty.r._stamp(path),stamp)
+                        elif case=='ack':
+                            button.invoke()
+                            ask.assert_called_once()
+                            self.assertEqual(db.load_games(),rows)
+                        self.assertFalse(opened)
+                        legacy.assert_not_called()
+                        writes.assert_not_called()
+
     def test_interrupted_backup_button(self):
         from recovery_protocol import local_backup as b,operations
-        for case in ('cancel','resume','published','observed','reserved','partial','drift','open','ack','queued','corrupt'):
+        for case in ('cancel','resume','published','observed','drift','open','ack','queued','corrupt'):
             with self.subTest(case=case),self.monitor_window(case=='observed',True,exact=True,interruption=case) as data:
                 snapshot,_,clock,tick,_,labels,key,cache,tmp=data
                 root=self.editor_root
@@ -540,7 +630,7 @@ class MainWindow(unittest.TestCase):
                     wait_history(root)
                     writes.assert_not_called()
                     error.assert_not_called()
-                    self.assertEqual(ask.call_count,int(case not in ('reserved','partial')))
+                    ask.assert_called_once()
                 rows=db.load_games()
                 self.assertEqual(rows['Second'],games['Second'])
                 self.assertEqual(live.read_text(),'advanced')

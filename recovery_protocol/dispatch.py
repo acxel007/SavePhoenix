@@ -21,7 +21,7 @@ def _image(raw):
     return pin, info
 
 
-def _run(db,request,raw,image,pins,invalid,complete,fresh_only,reviewed):
+def _closed_guard(db,request,raw,image,pins,invalid):
     expected = request.expected()
     row = expected[0][request.name]
 
@@ -36,6 +36,38 @@ def _run(db,request,raw,image,pins,invalid,complete,fresh_only,reviewed):
             _,_,_,account,_,roots,_ = b.metadata._snapshot(conn,db.device)
         return b.c.encode((account,roots))==b.c.encode(request.ticket.owner) and physical()
 
+    return closed
+
+
+def review_reservation(db,request,gate,guard):
+    from . import operations, empty_backup as empty
+    name=request.name
+    b.require(guard() is True and operations.inspect(db,name)==gate)
+    try:
+        choice=empty.review(db,name,observed=request.observed)
+    except b.ReviewRequired:
+        choice=empty.review_partial(db,name,observed=request.observed)
+    b.require(choice.operation==gate.operation and guard() is True and operations.inspect(db,name)==gate)
+    return choice
+
+
+def resolve_reservation(db,request,gate,guard,choice,*,consent=False):
+    from . import operations, empty_backup as empty
+    name=request.name
+    b.require(consent is True and choice.name==name and choice.observed is request.observed and choice.operation==gate.operation)
+    action=empty.retain if type(choice) is empty.PartialReview else empty.cancel
+    def confirm(fresh):
+        return fresh==choice and operations.inspect(db,name)==gate
+    b.require(action(db,choice,guard=guard,confirm=confirm)==choice.operation)
+    b.require(guard() is True and empty.recorded(db,choice))
+    final=operations.inspect(db,name)
+    b.require(final.fingerprint and final.reasons==({'pending-backup'} if request.observed else set()))
+    return final
+
+
+def _run(db,request,raw,image,pins,invalid,complete,fresh_only,reviewed):
+    expected=request.expected()
+    closed=_closed_guard(db,request,raw,image,pins,invalid)
     b.require(closed())
     if complete:
         result = b.complete_observation(db,request.name,expected=expected,guard=closed,receipt=True)
