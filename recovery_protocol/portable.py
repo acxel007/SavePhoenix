@@ -4,6 +4,8 @@ The caller chooses an existing local folder, pins it before dispatch and passes
 the reviewed operations.View. A failure may leave complete versions or a
 .partial directory. Neither is removed or overwritten on retry.
 """
+from contextlib import contextmanager
+import stat
 import hashlib
 import json
 import os
@@ -26,6 +28,36 @@ def destination(folder):
     return pin
 
 
+_ANCHORED = os.open in os.supports_dir_fd and hasattr(os, 'O_NOFOLLOW')
+
+
+@contextmanager
+def _new_file(path,pin):
+    """Anchor creation where supported and check the open handle on every write."""
+    folder = path.parent
+    require(destination(folder)==pin)
+    directory = None
+    try:
+        if _ANCHORED:
+            directory = os.open(folder,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            st = os.fstat(directory)
+            require((st.st_dev,st.st_ino)==pin[-1])
+            fd = os.open(path.name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=directory)
+            stream = os.fdopen(fd,'wb',buffering=0)
+        else:
+            stream = path.open('xb',buffering=0)
+        with stream:
+            def write(data):
+                st = os.fstat(stream.fileno())
+                require(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and st.st_size==stream.tell())
+                require(c.physical_path(path)==pin+((st.st_dev,st.st_ino),))
+                require(stream.write(data)==len(data))
+            yield write
+            os.fsync(stream.fileno())
+    finally:
+        if directory is not None:os.close(directory)
+
+
 def _stream(path,stamp,excluded,guard,out=None):
     require(b._residue(stamp)[0] not in excluded and registry._stamp(path)==stamp)
     digest = hashlib.sha256()
@@ -34,7 +66,7 @@ def _stream(path,stamp,excluded,guard,out=None):
         while chunk:=source.read(1024*1024):
             require(guard() is True)
             digest.update(chunk)
-            if out is not None:require(out.write(chunk)==len(chunk))
+            if out is not None:out(chunk)
     require(registry._stamp(path)==stamp)
     return digest.hexdigest()
 
@@ -134,15 +166,10 @@ def export_history(db,view,folder,pin,alias,*,guard):
             directories[temp] = destination(temp)
             sha,data = records[path]
             require(check(path)==sources[path] and destination(temp)==directories[temp])
-            with (temp/path.name).open('xb') as out:
-                require(_stream(path,sources[path],view.excluded,guard,out)==sha)
-                out.flush()
-                os.fsync(out.fileno())
-            require(destination(temp)==directories[temp])
-            with (temp/'version.json').open('xb') as out:
-                require(out.write(data)==len(data))
-                out.flush()
-                os.fsync(out.fileno())
+            with _new_file(temp/path.name,directories[temp]) as write:
+                require(_stream(path,sources[path],view.excluded,guard,write)==sha)
+            with _new_file(temp/'version.json',directories[temp]) as write:
+                write(data)
             archive._sync(temp)
             pins = verify(temp,path)
             safe()

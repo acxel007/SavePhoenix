@@ -133,3 +133,32 @@ class PortableHistory(unittest.TestCase):
         self.folder.mkdir()
         with self.assertRaises(ValueError):self.export()
         self.assertFalse(list(self.folder.iterdir()))
+
+    def test_swap_without_dir_fd(self):
+        with patch.object(p,'_ANCHORED',False):
+            self.test_swap_before_create()
+
+    def test_swap_before_create(self):
+        import os
+        original,create=Path.open,os.open
+        for suffix in ('.zip','.json'):
+            with self.subTest(suffix=suffix):
+                self.folder=self.home/('target'+suffix)
+                self.folder.mkdir()
+                replaced=[]
+                def swap():
+                    temp=next(self.folder.rglob('*.partial'))
+                    temp.rename(self.home/('saved'+suffix))
+                    temp.mkdir()
+                    replaced.append(temp)
+                def intercept(path,mode='r',*args,**kw):
+                    if mode=='xb' and path.suffix==suffix:swap()
+                    return original(path,mode,*args,**kw)
+                def anchored(path,flags,*args,**kw):
+                    if flags & os.O_CREAT and Path(path).suffix==suffix:swap()
+                    return create(path,flags,*args,**kw)
+                with patch.object(Path,'open',intercept),patch.object(os,'open',anchored):
+                    with self.assertRaises((ValueError,OSError)):self.export()
+                self.assertEqual(len(replaced),1)
+                self.assertEqual(sum(p.stat().st_size for p in replaced[0].iterdir()),0)
+                self.assertEqual({x:x.read_bytes() for x in self.cache.iterdir()},self.originals)
