@@ -1879,7 +1879,7 @@ def _history_folder(root):
     return folder,pin
 
 
-def _window(cfg,marker):
+def _window(cfg,marker,*,connection=None):
     import sqlite3
     import tkinter as tk
     from tkinter import ttk,filedialog as fd,messagebox as msg,simpledialog
@@ -2306,7 +2306,6 @@ def _window(cfg,marker):
             diagnostico.record('error_inesperado')
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             msg.showerror('SavePhoenix',str(e) if type(e) is ValueError else tr('Operación interrumpida. Revisá el historial antes de jugar.')+' ('+type(e).__name__+')')
-    connection=None
     label('Usuario actual',16,ui.profile.panel).config(foreground=arcade.TEXT)
     display_name=label('',bar=ui.profile.panel)
     display_name.config(wraplength=320,foreground=arcade.AQUA)
@@ -2526,6 +2525,84 @@ def _window(cfg,marker):
             configure_client()
         elif change and connection and connection[1]['permissionId']==owner:
             choose_cloud_root()
+
+    def configure_private_root():
+        nonlocal zip_job,stage_pin
+        from recovery_protocol import drive_root,operations,session
+        from recovery_protocol.classifier import require
+        from types import SimpleNamespace
+        if not connection:
+            status.config(text=tr('Se necesita una sesión de Google activa.'))
+            return
+        if pick.get() not in games:
+            status.config(text=tr('Agregá un juego primero.'))
+            return
+        if active or zip_job or login_job or upload_job is not None or closing_window or root.grab_current():
+            status.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+            return
+        name=pick.get()
+        link=connection
+        uid=link[1]['permissionId']
+        failure=tr('No se pudo confirmar la carpeta. Volvé a revisarla en Usuario actual.')
+        try:
+            guard_idle()
+            request=edit_session.backup_request(name)
+            require(request.ticket.owner[0]==(uid,))
+            view=operations.inspect(db,name)
+            require(view.allows('transfer') and 'account' not in games[name])
+        except Exception:
+            status.config(text=failure)
+            return
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        cancelled=threading.Event()
+        zip_job=True
+        stage_pin=SimpleNamespace(cancelled=cancelled)
+        for w,_ in states:w.config(state='disabled')
+        status.config(text=tr('Verificando carpeta de Drive…'))
+        def valid():
+            return not cancelled.is_set() and connection is link and link[1].get('permissionId')==uid
+        def current(result,inserted=False):
+            guard_idle()
+            require(type(result) is drive_root.Review and result.account==uid and pick.get()==name
+                    and not edit_session.waiting and edit_session._backup_ticket(name)==request.ticket
+                    and canonical_row(games[name])==request.row_json)
+            expected=request.ticket.owner
+            if inserted:
+                expected=(expected[0],tuple(sorted((*expected[1],(uid,result.folder,result.name)))))
+            require(operations.inspect(db,name)==result.view and (inserted or result.view==view))
+            with recovery_archive._reader(db) as reader:
+                rows,owner=session._read(db,reader)
+            require(canonical_row(rows[name])==request.row_json and canonical_row(owner)==canonical_row(expected)
+                    and edit_session._identity()==request.ticket.identity and valid())
+            return owner
+        def finish(result,approved=None):
+            nonlocal zip_job,stage_pin
+            try:
+                owner=current(result,approved is not None)
+                if approved is not None:
+                    require(result.configured and result.folder and result.name==approved.name
+                            and approved.folder in (None,result.folder))
+                    edit_session.owner=owner
+                    observed_proofs.clear()
+                elif not result.configured:
+                    question=tr('¿Usar esta carpeta privada de Drive?') if result.folder else tr('¿Crear una carpeta privada en Drive?')
+                    text='\n'.join((link[1].get('emailAddress') or uid,name,question,result.name,result.folder or ''))
+                    if msg.askyesno(tr('Configurar carpeta de Drive'),text,parent=root,default='no') is True:
+                        current(result)
+                        background(lambda:drive_root.bind(db,result,link,consent=lambda choice:choice is result,
+                                   guard=valid),lambda value:finish(value,result))
+                        return
+                    status.config(text=tr('Sin carpeta elegida.'))
+                if result.configured:
+                    account.config(text=(link[1].get('emailAddress') or tr('Google Drive conectado.'))+'\n'+result.name)
+                    status.config(text=tr('Carpeta de Drive lista.')+' '+result.name)
+            except Exception:
+                status.config(text=failure)
+            stage_pin=None
+            zip_job=False
+            for w,state in states:w.config(state=state)
+        try:background(lambda:drive_root.review(db,view,link,guard=valid),finish)
+        except Exception:finish(None)
 
     def choose_cloud_root(*,for_game=False,listing=False):
         nonlocal zip_job
@@ -4752,6 +4829,7 @@ def _window(cfg,marker):
         controls.append(w)
         return w
     button('Editar nombre',edit_name,ui.profile.panel,standalone=True)
+    button('Configurar carpeta de Drive',configure_private_root,ui.profile.panel,standalone=True)
     link_drive=button('Conectar con Google',login,ui.profile.panel,standalone=True)
     retry_drive=button('Reintentar conexión',lambda:login(False),ui.profile.panel,pack=False,standalone=True)
     switch_drive=button('Cambiar de cuenta de Google',login,ui.profile.panel,pack=False,standalone=True)

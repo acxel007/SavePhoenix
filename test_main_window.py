@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False,connected=None):
         import diagnostico
         try:
             root=tk.Tk()
@@ -125,7 +125,10 @@ class MainWindow(unittest.TestCase):
                         if history=='archived':archive.archive(db,name,plan,**args)
                         else:archive._move(*plan.objects[0][:2])
             snapshot.return_value={key:False}
-            with patch('first_use.pending', return_value=(False, False)):
+            window=Partidas._window
+            if connected:ProfileDB().remember_account(connected[1]['permissionId'])
+            with patch.object(Partidas,'_window',side_effect=lambda *a:window(*a,connection=connected)), \
+                    patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
             root.update_idletasks()
             def labels():
@@ -708,6 +711,86 @@ class MainWindow(unittest.TestCase):
                             wait_history(root)
                             copy.assert_not_called()
                             self.assertTrue(any(isinstance(w,tk.Listbox) and w.size()==3 for w in descendants(root)))
+
+    def private_folder(self,case):
+        from test_drive_export import Service
+        import drive_folders
+        service=Service()
+        link=service,dict(permissionId='owner')
+        if case=='existing':drive_folders.create_root(link,'SavePhoenix',default=True)
+        if case=='ack':service.lose=drive_folders.FILES
+        with self.monitor_window(False,True,exact=True,empty=case=='empty',connected=link if case!='offline' else None) as data:
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            rows=db.load_games()
+            if rows:rows['Second']['device']='peer'
+            db.save_games(rows)
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def invoke(answer):
+                button('Usuario actual').invoke()
+                root.update()
+                action=button('Configurar carpeta de Drive')
+                self.assertTrue(action.winfo_viewable())
+                def confirm(*args,**kw):
+                    self.assertEqual(kw['default'],'no')
+                    action.invoke()
+                    if case=='drift':link[1]['permissionId']='other'
+                    return answer
+                with patch('tkinter.messagebox.askyesno',side_effect=confirm) as ask,patch.object(ProfileDB,'save_games') as writes:
+                    action.invoke()
+                    end=time.monotonic()+4
+                    while action.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    self.assertFalse(action.instate(['disabled']))
+                    writes.assert_not_called()
+                    self.assertEqual(rows,db.load_games())
+                    self.assertEqual((Path(data[-1])/'save'/'level').read_text(),'1')
+                    return ask.call_count
+            if case=='empty':
+                self.assertEqual(invoke(True),0)
+                self.assertIn('Agregá un juego primero.',data[5]())
+                self.assertFalse(service.calls)
+                return
+            if case=='late':
+                from recovery_protocol import drive_root
+                bind=drive_root.bind
+                def switched(*args,**kwargs):
+                    result=bind(*args,**kwargs)
+                    db.remember_account('other')
+                    return result
+                with patch.object(drive_root,'bind',switched):
+                    self.assertEqual(invoke(True),1)
+                self.assertIn('No se pudo confirmar la carpeta. Volvé a revisarla en Usuario actual.',data[5]())
+                self.assertEqual(list(service.entries),[db.root_for('owner')['id']])
+                self.assertIsNone(db.root_for('other'))
+                return
+            if case=='offline':
+                self.assertEqual(invoke(True),0)
+                self.assertIn('Se necesita una sesión de Google activa.',data[5]())
+                return
+            if case=='new':
+                for answer in (False,1):
+                    self.assertEqual(invoke(answer),1)
+                    self.assertFalse(service.entries)
+                    self.assertIsNone(db.root_for('owner'))
+            self.assertEqual(invoke(True),1)
+            if case in ('ack','drift'):
+                self.assertIsNone(db.root_for('owner'))
+                self.assertIn('No se pudo confirmar la carpeta. Volvé a revisarla en Usuario actual.',data[5]())
+                if case=='drift':
+                    self.assertFalse(service.entries)
+                    return
+                self.assertEqual(invoke(True),1)
+            self.assertIn('Carpeta de Drive lista. SavePhoenix',data[5]())
+            self.assertEqual(invoke(True),0)
+            self.assertEqual(list(service.entries),[db.root_for('owner')['id']])
+
+    def test_private_drive_root(self):
+        for case in ('new','existing','drift','ack','offline','empty','late'):
+            with self.subTest(case=case):self.private_folder(case)
 
     def test_usb_independent_local_adds(self):
         import arcade

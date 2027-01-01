@@ -1,4 +1,52 @@
 {
+  "Configurar carpeta de Drive": {
+    "en": "Set up Drive folder",
+    "pt": "Configurar pasta do Drive",
+    "fr": "Configurer le dossier Drive",
+    "de": "Drive-Ordner einrichten",
+    "ja": "Drive フォルダを設定",
+    "zh-CN": "设置云端硬盘文件夹"
+  },
+  "Se necesita una sesión de Google activa.": {
+    "en": "An active Google session is required.",
+    "pt": "É preciso estar conectado ao Google.",
+    "fr": "Une session Google active est nécessaire.",
+    "de": "Eine aktive Google-Sitzung ist erforderlich.",
+    "ja": "Google にログインしてください。",
+    "zh-CN": "需要登录 Google。"
+  },
+  "No se pudo confirmar la carpeta. Volvé a revisarla en Usuario actual.": {
+    "en": "Could not confirm the folder. Check it again under Current user.",
+    "pt": "Não foi possível confirmar a pasta. Confira em Usuário atual.",
+    "fr": "Dossier non confirmé. Vérifiez dans Utilisateur actuel.",
+    "de": "Ordner nicht bestätigt. Unter Aktueller Benutzer erneut prüfen.",
+    "ja": "フォルダを確認できません。「現在のユーザー」で再確認してください。",
+    "zh-CN": "无法确认文件夹。请在当前用户中重新检查。"
+  },
+  "Verificando carpeta de Drive…": {
+    "en": "Checking Drive folder…",
+    "pt": "Verificando pasta do Drive…",
+    "fr": "Vérification du dossier Drive…",
+    "de": "Drive-Ordner wird geprüft…",
+    "ja": "Drive フォルダを確認中…",
+    "zh-CN": "正在检查云端硬盘文件夹…"
+  },
+  "¿Usar esta carpeta privada de Drive?": {
+    "en": "Use this private Drive folder?",
+    "pt": "Usar esta pasta privada do Drive?",
+    "fr": "Utiliser ce dossier Drive privé ?",
+    "de": "Diesen privaten Drive-Ordner verwenden?",
+    "ja": "この非公開の Drive フォルダを使いますか？",
+    "zh-CN": "使用此云端硬盘私人文件夹？"
+  },
+  "¿Crear una carpeta privada en Drive?": {
+    "en": "Create a private folder in Drive?",
+    "pt": "Criar uma pasta privada no Drive?",
+    "fr": "Créer un dossier privé dans Drive ?",
+    "de": "Privaten Ordner in Drive erstellen?",
+    "ja": "Drive に非公開フォルダを作成しますか？",
+    "zh-CN": "在云端硬盘中创建私人文件夹？"
+  },
   "Importación confirmada. Usá «Reintentar lectura» en Historial.": {
     "en": "Import confirmed. Retry reading the list in History.",
     "pt": "Importação confirmada. Tente ler a lista novamente no Histórico.",
