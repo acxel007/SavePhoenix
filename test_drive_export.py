@@ -143,3 +143,41 @@ class DriveExport(unittest.TestCase):
         self.originals[path]=b'bad'
         with self.assertRaises(export.zipfile.BadZipFile):self.send()
         self.assertEqual(len(self.service.payloads),3)
+
+    def test_last_page_drift(self):
+        parent,_,_=self.send()
+        service=self.service
+        tag=next(iter(service.payloads))
+        get=service.get
+        pages=[]
+        def change(url,params,**kw):
+            reply=get(url,params,**kw)
+            if url==drive.FILES and params.get('pageToken'):
+                pages.append(params['pageToken'])
+                if len(pages)==2:
+                    service.payloads[tag]=b'x'*len(service.payloads[tag])
+            return reply
+        with patch.object(service,'get',change),patch.object(service,'post') as post:
+            with self.assertRaises(ValueError):self.send()
+            self.assertEqual(len(pages),2)
+            post.assert_not_called()
+        self.assertEqual(service.entries[tag]['parents'],[parent])
+
+    def test_exact_readback(self):
+        parent,_,_=self.send()
+        service=self.service
+        tag=next(iter(service.payloads))
+        get=service.get
+        for target,field,value in ((tag,'id','wrong'),(tag,'parents',['other']),(tag,'ownedByMe',False),
+                                   (tag,'sha256Checksum','0'*64),(tag,'shared',True),(tag,'trashed',True),
+                                   (tag,'name','other'),(tag,'appProperties',{}),(tag,'size','1'),
+                                   (parent,'parents',['wrong']),(parent,'shared',True)):
+            def drift(url,params,**kw):
+                reply=get(url,params,**kw)
+                if url==drive.FILES+'/'+target:
+                    self.assertNotIn('alt',params)
+                    reply.value={**reply.value,field:value}
+                return reply
+            with self.subTest(field=field,target=target),patch.object(service,'get',drift),patch.object(service,'post') as post:
+                with self.assertRaises(ValueError):self.send()
+                post.assert_not_called()

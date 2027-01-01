@@ -3,7 +3,9 @@
 Requires the already selected application root. Only multipart-sized versions.
 Retry with a fresh view after any exception. Persist generated IDs *before*
 create so even a stale Drive listing cannot duplicate an unacknowledged POST
-on this store. No global uniqueness guarantee between disconnected devices.
+on this store. Final metadata GETs verify each ID once after pagination.
+This is not an atomic snapshot: changes after each last GET can go unseen.
+No global uniqueness guarantee between disconnected devices.
 """
 from contextlib import closing
 from graphlib import TopologicalSorter
@@ -22,9 +24,20 @@ from .classifier import require
 from ubicaciones import check_private_name
 
 
+_FIELDS=drive.FIELDS+',ownedByMe,size,sha256Checksum,shared'
+
+
+def _exact(session,tag):
+    with closing(session.get(drive.FILES+'/'+tag,params={'fields':_FIELDS},timeout=30)) as reply:
+        reply.raise_for_status()
+        row=reply.json()
+    require(row['id']==tag and row['ownedByMe'] is True and row['shared'] is False and row['trashed'] is False)
+    return row
+
+
 def _list(session,query,check):
     params=dict(q='trashed=false and '+query,fields='nextPageToken,incompleteSearch,files('+
-                drive.FIELDS+',ownedByMe,size,sha256Checksum,shared)')
+                _FIELDS+')')
     tokens=set()
     while True:
         check()
@@ -113,11 +126,8 @@ def export_history(db,view,connection,*,guard):
                                      params={'fields':'user(permissionId)'},timeout=20)) as reply:
                 reply.raise_for_status()
                 require(reply.json()['user']['permissionId']==account)
-            with closing(session.get(drive.FILES+'/'+root,params={'fields':drive.FIELDS+',ownedByMe,shared'},timeout=30)) as reply:
-                reply.raise_for_status()
-                row=reply.json()
-            require(row['id']==root and row['ownedByMe'] is True and row['shared'] is False and
-                    row['trashed'] is False and drive._writable(row) and
+            row=_exact(session,root)
+            require(drive._writable(row) and
                     row['appProperties']=={'sp_root':'1','sp_default':drive._default_marker(account)})
             live()
 
@@ -159,14 +169,18 @@ def export_history(db,view,connection,*,guard):
             _post(session,dict(id=parent,name='SavePhoenix '+key[:16],mimeType=drive.FOLDER,
                                parents=[root],appProperties={'sp_game':scope}))
 
+        def verify(row,name):
+            require(name in hashes and row['name']==name and row['parents']==[parent] and
+                    row['mimeType']=='application/zip' and row['appProperties']=={'pg':key} and
+                    row['size']==str(local[cache/name][1][1]) and row['sha256Checksum']==hashes[name])
+
         def inventory():
             require(folder()==parent)
             result={}
             for row in _list(session,f"'{parent}' in parents",live):
                 name=row['name']
-                require(name in hashes and name not in result and row['parents']==[parent] and
-                        row['mimeType']=='application/zip' and row['appProperties']=={'pg':key} and
-                        row['size']==str(local[cache/name][1][1]) and row['sha256Checksum']==hashes[name])
+                require(name not in result)
+                verify(row,name)
                 result[name]=row['id']
             return result
 
@@ -185,6 +199,12 @@ def export_history(db,view,connection,*,guard):
                                appProperties={'pg':key}),buf.getvalue())
             existing[name]=ids[name]
         require(inventory()==ids)
+        for name,tag in ids.items():
+            live()
+            verify(_exact(session,tag),name)
+        live()
+        item=_exact(session,parent)
+        require(drive._writable(item) and item['parents']==[root] and item['appProperties']['sp_game']==scope)
         remote()
         for name,tag in {**ids,'folder':parent}.items():
             slot='drive-export-v1/'+c.digest([scope,name])
