@@ -322,12 +322,12 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
         metadata._profile_store(conn,db.device)
         require(observer.execute('PRAGMA data_version').fetchone()==revision)
 
-        def ordinary_guard():
-            if terminal is None and completion is None:
+        def write_guard():
+            if completion is None:
                 require(guard() is True and monotonic()-start<.15)
 
         def check(mapping,value):
-            ordinary_guard()
+            write_guard()
             current = db._restore_context(conn,name)
             require(_raw(conn,key)==value and current==(mapping,owner))
             require(_same_profile(name,current,mapping,owner))
@@ -342,7 +342,7 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             for p,stamp in stamps.items():
                 require(monotonic()-start<.15 and r._stamp(p)==stamp)
             if completion is not None:require(guard() is True)
-            ordinary_guard()
+            write_guard()
             require(monotonic()-start<.15)
 
         check(games,old)
@@ -358,14 +358,17 @@ def _cas(db,name,key,old,new,context,observer,revision,stamps,updated=None,*,ter
             games = {**games,name:cleared}
         elif terminal is not None:
             require(old is not None and new is None and updated is None)
+            write_guard()
             conn.execute('INSERT INTO meta VALUES (?,?)',terminal)
+            write_guard()
             conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,old))
+            write_guard()
             require(_raw(conn,terminal[0])==terminal[1])
         elif updated is not None:
             require(new is None)
             conn.execute('UPDATE games SET profile=? WHERE device_id=? AND name=?',
                          (c.encode(updated),db.device,name))
-            ordinary_guard()
+            write_guard()
             conn.execute('DELETE FROM meta WHERE key=? AND value=?',(key,old))
             games = {**games,name:updated}
         elif old is None:

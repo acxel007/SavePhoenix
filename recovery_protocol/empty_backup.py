@@ -156,7 +156,10 @@ def _retire(db,view,guard,confirm,partial):
             lock()
             shared()
             require(0<=monotonic()-view.issued<=120)
-            b._cas(*args,terminal=terminal)
+            b._cas(*args,terminal=terminal,guard=guard)
+            # After commit, any failure requires recorded() inspection, never a retry.
+            require(guard() is True)
             require(b._raw(conn,terminal[0])==terminal[1] and b._raw(conn,args[2]) is None)
             b._context(db,view.name,conn,observed=view.observed)
+            require(guard() is True)
     return view.operation

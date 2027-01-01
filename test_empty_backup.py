@@ -51,6 +51,53 @@ class EmptyBackup(unittest.TestCase):
         with self.assertRaises(b.ReviewRequired):inspect(self.db,'A',observed=1)
         return inspect(self.db,'A',observed=True),finish
 
+    def test_terminal_guard_and_ack(self):
+        connect,cas=sqlite3.connect,b._cas
+        for partial in (False,True):
+            for point in ('entry','BEFORE INSERT','AFTER INSERT','BEFORE DELETE','AFTER DELETE',
+                          'nonbool','exception','lost ack','reopened after commit'):
+                with self.subTest(partial=partial,point=point):
+                    view,finish=self.observed_cut(partial)
+                    games=self.db.load_games()
+                    stamp=b.r._stamp(self.tmp)
+                    fired=[]
+                    def reopen():
+                        fired.append(point)
+                    def guard():
+                        if not fired:return True
+                        if point=='exception':raise OSError('probe unavailable')
+                        return 1 if point=='nonbool' else False
+                    class Connection(sqlite3.Connection):
+                        def __exit__(conn,*args):
+                            result=super().__exit__(*args)
+                            if args[0] is None and conn.total_changes==2:
+                                if point=='lost ack':
+                                    reopen()
+                                    raise OSError('lost ack')
+                                if point=='reopened after commit':reopen()
+                            return result
+                    def hook(*args,**kwargs):
+                        if 'mode=rw' not in str(args[0]):return connect(*args,**kwargs)
+                        conn=connect(*args,**kwargs,factory=Connection)
+                        if point.startswith(('BEFORE','AFTER')) or point in ('nonbool','exception'):
+                            event='AFTER INSERT' if point in ('nonbool','exception') else point
+                            conn.create_function('reopen',0,reopen)
+                            conn.execute(f'CREATE TEMP TRIGGER flip {event} ON meta BEGIN SELECT reopen(); END')
+                        return conn
+                    def race(*args,**kwargs):
+                        if point=='entry':reopen()
+                        with patch.object(sqlite3,'connect',hook):return cas(*args,**kwargs)
+                    with patch.object(b,'_cas',race),self.assertRaises((ValueError,OSError)):
+                        finish(self.db,view,guard=guard,confirm=lambda _:True)
+                    self.assertEqual(fired,[point])
+                    self.restart()
+                    committed=point in ('lost ack','reopened after commit')
+                    self.assertEqual(e.recorded(self.db,view),committed)
+                    self.assertEqual(self.pending(),None if committed else self.raw)
+                    self.assertEqual(self.db.load_games(),games)
+                    self.assertEqual(b.r._stamp(self.tmp),stamp)
+                    self.preserved()
+
     def test_observed_release(self):
         for partial in (False,True):
             view,finish=self.observed_cut(partial)
