@@ -1,6 +1,8 @@
 """Explicit local PG export via the signed-in drive.file session.
 
-Requires the already selected application root. Only multipart-sized versions.
+Requires the already selected application root. Above 5 MB use a
+private temporary snapshot and resumable PUTs. Session URLs stay in memory
+for one attempt only. On interruption restart with the same reserved ID.
 Retry with a fresh view after any exception. Persist generated IDs *before*
 create so even a stale Drive listing cannot duplicate an unacknowledged POST
 on this store. Final metadata GETs verify each ID once after pagination.
@@ -15,6 +17,9 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import tempfile
+import re
+from urllib.parse import urlsplit, parse_qs
 import zipfile
 
 import drive_folders as drive
@@ -98,6 +103,53 @@ def _post(session,meta,data=None):
         require(response.json()['id']==meta['id'])
 
 
+_MULTIPART=5_000_000
+_CHUNK=4*1024*1024
+
+
+def _large(session,meta,body,total,check):
+    # Never propagate an HTTP exception containing a resumable session URL.
+    check()
+    try:
+        with closing(session.post(nube.UPLOAD,params={'uploadType':'resumable','fields':'id'},
+                data=c.encode(meta).encode(),headers={'Content-Type':'application/json; charset=UTF-8',
+                'X-Upload-Content-Type':'application/zip','X-Upload-Content-Length':str(total)},
+                timeout=(20,30),allow_redirects=False)) as reply:
+            require(reply.status_code==200)
+            url=reply.headers['Location']
+            require(0<len(url)<=8192 and url.isascii() and url.isprintable() and ' ' not in url)
+            dest=urlsplit(url)
+            require(dest.scheme=='https' and dest.netloc in ('www.googleapis.com','content.googleapis.com')
+                    and dest.path=='/upload/drive/v3/files' and not dest.fragment)
+            query=parse_qs(dest.query,strict_parsing=True,keep_blank_values=True)
+            require(query.get('uploadType')==['resumable'] and len(query.get('upload_id',()))==1
+                    and query['upload_id'][0])
+    except Exception:
+        raise OSError('Drive session unverified') from None
+    start=0
+    # Allow a few partial acknowledgements, never spin on missing progress.
+    for _ in range((total+_CHUNK-1)//_CHUNK+4):
+        body.seek(start)
+        chunk=body.read(min(_CHUNK,total-start))
+        end=start+len(chunk)
+        require(end==min(start+_CHUNK,total))
+        check()
+        try:
+            with closing(session.put(url,data=chunk,timeout=(20,120),allow_redirects=False,
+                    headers={'Content-Length':str(len(chunk)),'Content-Type':'application/zip',
+                             'Content-Range':f'bytes {start}-{end-1}/{total}'})) as reply:
+                if reply.status_code==308:
+                    match=re.fullmatch(r'bytes=0-([0-9]{1,16})',reply.headers.get('Range',''))
+                    require(match and start<=int(match[1])<min(end,total-1))
+                    start=int(match[1])+1
+                else:
+                    require(reply.status_code in (200,201) and end==total and reply.json()['id']==meta['id'])
+                    return
+        except Exception:
+            raise OSError('Drive upload unconfirmed') from None
+    raise OSError('Drive upload incomplete')
+
+
 def export_history(db,view,connection,*,guard):
     """Return (Drive game folder ID, created, verified existing) after readback."""
     session,user=connection
@@ -113,7 +165,7 @@ def export_history(db,view,connection,*,guard):
         scope=drive._scope(account,root,key)
         cache=Path(game['cloud'])
         local=lineage._inventory(cache)
-        require(local and all(0<s[1][1]<=5_000_000 for s in local.values()))
+        require(local and all(0<s[1][1]<=16*1024**3 for s in local.values()))
 
         def live():
             require(guard() is True and user['permissionId']==account)
@@ -137,21 +189,24 @@ def export_history(db,view,connection,*,guard):
         for path,stamp in local.items():
             require(check(path)==stamp)
             # Inspect the very same byte sequence later authorized for upload.
-            snapshot=io.BytesIO()
-            hashes[path.name]=portable._stream(path,stamp,view.excluded,guard,snapshot.write)
-            require(snapshot.getvalue().startswith(b'PK\x03\x04') and
-                    snapshot.getvalue()[-22:-18]==b'PK\x05\x06')
-            index=c.app.info(snapshot)
-            require(set(index)<={'created','device','layout','game_key','files','parent','parents'})
-            for field in ('device','created'):
-                require(not any(x in index.get(field,'') for x in '/\\'))
-            for rel in index['files']:
-                for part in rel.split('/'):check_private_name(part)
-            graph[path.name]=index.get('parents',[index['parent']] if index.get('parent') else [])
-            with zipfile.ZipFile(snapshot) as z:
-                require(not z.comment and all(not i.comment and not i.extra and i.orig_filename==i.filename
-                        and (i.external_attr>>16)&0o170000 in (0,0o100000) for i in z.infolist()))
-            c.app.verify_cloud_zip(snapshot,key,lambda:require(guard() is True))
+            with tempfile.SpooledTemporaryFile(max_size=_MULTIPART) as snapshot:
+                hashes[path.name]=portable._stream(path,stamp,view.excluded,guard,snapshot.write)
+                require(snapshot.tell()==stamp[1][1])
+                snapshot.seek(0)
+                require(snapshot.read(4)==b'PK\x03\x04')
+                snapshot.seek(-22,2)
+                require(snapshot.read(4)==b'PK\x05\x06')
+                index=c.app.info(snapshot)
+                require(set(index)<={'created','device','layout','game_key','files','parent','parents'})
+                for field in ('device','created'):
+                    require(not any(x in index.get(field,'') for x in '/\\'))
+                for rel in index['files']:
+                    for part in rel.split('/'):check_private_name(part)
+                graph[path.name]=index.get('parents',[index['parent']] if index.get('parent') else [])
+                with zipfile.ZipFile(snapshot) as z:
+                    require(not z.comment and all(not i.comment and not i.extra and i.orig_filename==i.filename
+                            and (i.external_attr>>16)&0o170000 in (0,0o100000) for i in z.infolist()))
+                c.app.verify_cloud_zip(snapshot,key,lambda:require(guard() is True))
             require(check(path)==stamp)
 
         def folder():
@@ -191,12 +246,23 @@ def export_history(db,view,connection,*,guard):
         for name in TopologicalSorter(graph).static_order():
             if name in existing:continue
             path=cache/name
-            buf=io.BytesIO()
-            require(portable._stream(path,local[path],view.excluded,guard,buf.write)==hashes[name])
-            require(inventory()==existing)
-            remote()
-            _post(session,dict(id=ids[name],name=name,parents=[parent],mimeType='application/zip',
-                               appProperties={'pg':key}),buf.getvalue())
+            meta=dict(id=ids[name],name=name,parents=[parent],mimeType='application/zip',
+                      appProperties={'pg':key})
+            def ready():
+                remote()
+                item=_exact(session,parent)
+                require(drive._writable(item) and item['parents']==[root] and item['appProperties']['sp_game']==scope)
+                live()
+            with tempfile.SpooledTemporaryFile(max_size=_MULTIPART) as buf:
+                require(portable._stream(path,local[path],view.excluded,guard,buf.write)==hashes[name])
+                size=buf.tell()
+                require(size==local[path][1][1] and inventory()==existing)
+                if size>_MULTIPART:
+                    _large(session,meta,buf,size,ready)
+                else:
+                    buf.seek(0)
+                    ready()
+                    _post(session,meta,buf.read())
             existing[name]=ids[name]
         require(inventory()==ids)
         for name,tag in ids.items():

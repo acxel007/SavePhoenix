@@ -181,3 +181,104 @@ class DriveExport(unittest.TestCase):
             with self.subTest(field=field,target=target),patch.object(service,'get',drift),patch.object(service,'post') as post:
                 with self.assertRaises(ValueError):self.send()
                 post.assert_not_called()
+
+
+class Resumable(Service):
+    fault=None
+
+    def __init__(self):
+        super().__init__()
+        self.attempts=[]
+        self.ranges=[]
+
+    def post(self,url,params,timeout,json=None,data=None,headers=None,allow_redirects=True):
+        if params.get('uploadType')!='resumable':
+            return super().post(url,params,timeout,json,data,headers)
+        assert url==nube.UPLOAD and not allow_redirects
+        self.meta=self._json(data)
+        self.total=int(headers['X-Upload-Content-Length'])
+        self.body=bytearray()
+        self.attempts.append(self.meta['id'])
+        self.url=nube.UPLOAD+'?uploadType=resumable&upload_id=test'+str(len(self.attempts))
+        reply=fake.Reply()
+        reply.status_code=200
+        reply.headers={'Location':self.url if self.fault!='url' else self.url.replace('.com/', '.com.invalid/')}
+        return reply
+
+    def put(self,url,data,headers,timeout,allow_redirects):
+        assert url==self.url and not allow_redirects
+        start=len(self.body)
+        end=start+len(data)
+        assert headers['Content-Range']==f'bytes {start}-{end-1}/{self.total}'
+        assert len(data)<=4*1024*1024 and (end==self.total or len(data)%262144==0)
+        self.ranges.append((start,end))
+        reply=fake.Reply()
+        if self.fault=='expired':
+            reply.status_code=404
+            return reply
+        if self.fault=='partial' and not start:data=data[:262144]
+        self.body.extend(data)
+        if len(self.body)<self.total:
+            reply.status_code=308
+            reply.headers={'Range':f'bytes=0-{len(self.body)-1}'}
+            if self.fault=='range':reply.headers['Range']=f'bytes=0-{end}'
+            if callable(self.fault):self.fault()
+            return reply
+        m=self.meta
+        assert m['id'] not in self.entries
+        reply.value=self.archive(m['id'],m['name'],bytes(self.body),m['appProperties']['pg'],m['parents'][0])
+        if self.fault=='ack':raise OSError(self.url)
+        reply.status_code=201
+        return reply
+
+
+class LargeExport(unittest.TestCase):
+    fixture=DriveExport.fixture
+    setup_store=DriveExport.setup_store
+    run_backup=DriveExport.run_backup
+    send=DriveExport.send
+
+    def setUp(self):
+        import random
+        DriveExport.setUp(self)
+        self.files[0].write_bytes(random.Random(3).randbytes(6000000))
+        self.run_backup()
+        self.view=operations.inspect(self.db,'A')
+        self.large=self.cache/self.db.load_games()['A']['id']
+        self.assertGreater(self.large.stat().st_size,5_000_000)
+        service=Resumable()
+        service.entries=self.service.entries
+        self.service=service
+        self.connection=(service,dict(permissionId='owner'))
+
+    def test_partial_and_peer(self):
+        rows=self.db.load_games()
+        rows['B']['device']='changed'
+        self.db.save_games(rows)
+        self.service.fault='partial'
+        self.assertEqual(self.send()[1:],(4,0))
+        self.assertEqual(self.service.ranges[1][0],262144)
+        tag,=self.service.attempts
+        self.assertEqual(self.service.payloads[tag],self.large.read_bytes())
+        self.assertEqual(self.db.load_games(),rows)
+        self.assertEqual(self.send()[1:],(0,4))
+        self.assertEqual(self.service.attempts,[tag])
+
+    def test_restart(self):
+        for fault in ('url','expired','range','ack'):
+            self.service.fault=fault
+            with self.assertRaises(OSError) as err:self.send()
+            self.assertNotIn('upload_id',str(err.exception))
+            if fault=='url':self.assertFalse(self.service.ranges)
+        self.assertEqual(len(set(self.service.attempts)),1)
+        self.assertEqual(self.send()[1:],(0,4))
+        self.assertEqual(len(self.service.attempts),4)
+
+    def test_drift(self):
+        self.service.fault=lambda:setattr(self.service,'account','other')
+        with self.assertRaises(ValueError):self.send()
+        self.service.account='owner'
+        self.service.fault=lambda:self.large.touch()
+        with self.assertRaises(ValueError):self.send()
+        self.assertEqual(len(self.service.ranges),2)
+        self.assertEqual(len(self.service.payloads),3)
