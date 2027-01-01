@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from typing import NamedTuple
 import re
 import shutil
 import uuid
@@ -224,7 +225,25 @@ class IncompleteHistory(ValueError):pass
 class DifferentGame(ValueError):pass
 
 
-def review_history(db,view,folder,pin,*,guard,selected=None):
+class ReviewReceipt(NamedTuple):
+    summary: tuple
+    folder: Path
+    pin: tuple
+    stamps: tuple
+
+    def recheck(self):
+        """Metadata check for display only. Never an import permit."""
+        require(destination(self.folder)==self.pin)
+        entries={}
+        for path,stamp in self.stamps:
+            entries.setdefault(path.parent,set()).add(path.name)
+            require(registry._stamp(path)==stamp)
+        for directory,names in entries.items():
+            require({p.name for p in directory.iterdir()}==names)
+        require(destination(self.folder)==self.pin)
+
+
+def review_history(db,view,folder,pin,*,guard,selected=None,receipt=False):
     """Review one SavePhoenix/profile/game folder. Selection never grants write access."""
     import nube
     import zipfile
@@ -282,6 +301,9 @@ def review_history(db,view,folder,pin,*,guard,selected=None):
                     require(set(index)<={'created','device','layout','game_key','files','parent','parents'})
                     require(sum(i.file_size for i in z.infolist())<=16*1024**3)
                     for rel in index['files']:
+                        member=z.getinfo('data/'+rel)
+                        require(member.orig_filename==member.filename and
+                                (member.external_attr>>16)&0o170000 in (0,0o100000))
                         for part in rel.split('/'):check_private_name(part)
                 stream.seek(0)
                 c.app.verify_cloud_zip(stream,key,lambda:require(guard() is True))
@@ -294,4 +316,6 @@ def review_history(db,view,folder,pin,*,guard,selected=None):
         require(selected is None or selected in nodes)
         safe()
         require(set(folder.iterdir())==entries and all(registry._stamp(f)==s for f,s in stamps.items()))
-        return profile,Path(game['cloud']),tuple(versions),tuple(heads),selected
+        summary=profile,Path(game['cloud']),tuple(versions),tuple(heads),selected
+        if receipt:return ReviewReceipt(summary,folder,pin,tuple(stamps.items()))
+        return summary

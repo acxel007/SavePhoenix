@@ -614,6 +614,30 @@ class MainWindow(unittest.TestCase):
                     info.assert_called_once()
                     self.assertIn('→ '+source.name,info.call_args.args[1])
                     self.assertIn(str(cache),info.call_args.args[1])
+                    from recovery_protocol import portable
+                    original=portable.review_history
+                    sibling=next(p for p in folder.rglob('*.zip') if p!=source)
+                    for target,remove in ((source,False),(sibling,False),(source.parent/'version.json',False),(sibling,True)):
+                        with self.subTest(file=target.name,removed=remove):
+                            raw=target.read_bytes()
+                            info.reset_mock()
+                            changed=[]
+                            def drift(*args,**kwargs):
+                                result=original(*args,**kwargs)
+                                if remove:target.unlink()
+                                else:target.write_bytes(bytes([raw[0]^1])+raw[1:])
+                                changed.append(True)
+                                return result
+                            with patch.object(portable,'review_history',drift):
+                                review.invoke()
+                                end=time.monotonic()+4
+                                while review.instate(['disabled']) and time.monotonic()<end:
+                                    root.update()
+                                    time.sleep(.01)
+                            target.write_bytes(raw)
+                            self.assertEqual(changed,[True])
+                            info.assert_not_called()
+                            self.assertIn('Falló la verificación.',data[5]())
                 writes.assert_not_called()
             self.assertEqual(db.load_games(),games)
             self.assertEqual({p.name:p.read_bytes() for p in cache.iterdir()},

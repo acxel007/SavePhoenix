@@ -4241,12 +4241,13 @@ def _window(cfg,marker):
                 if portable.destination(folder)!=pin:raise ValueError()
                 if review:
                     if physical_path(source)!=source_pin:raise ValueError()
-                    alias,target,items,heads,chosen=result
+                    alias,target,items,heads,chosen=result.summary
                     text=tr('Solo revisión · No se importó nada')
                     lines=[text,name+' · '+alias,'→ '+chosen,'⇒ '+str(target),'',str(len(items))+' ZIP']
                     others=[version for version,_,_ in items if version!=chosen]
                     lines.extend(others[:8])
                     if len(others)>8:lines.append('…')
+                    result.recheck()
                     msg.showinfo(tr('Revisar historial USB'),'\n'.join(lines),parent=root)
                 else:
                     directory,added,kept=result
@@ -4280,7 +4281,7 @@ def _window(cfg,marker):
             pool=ThreadPoolExecutor(max_workers=1)
             try:
                 if review:
-                    job=pool.submit(portable.review_history,db,view,folder,pin,selected=source.name,
+                    job=pool.submit(portable.review_history,db,view,folder,pin,selected=source.name,receipt=True,
                                     guard=lambda:not cancelled.is_set())
                 else:job=pool.submit(portable.export_history,db,view,folder,pin,profile,
                                 guard=lambda:not cancelled.is_set())

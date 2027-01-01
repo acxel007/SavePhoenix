@@ -221,3 +221,27 @@ class PortableHistory(unittest.TestCase):
         with self.assertRaises(p.DifferentGame):review()
         game.rename(self.home/'offline')
         with self.assertRaises((OSError,ValueError)):review()
+
+    def test_review_member_type(self):
+        import hashlib,zipfile
+        game=self.export()[0]
+        path=next(game.rglob('*.zip'))
+        meta=path.parent/'version.json'
+        view=p.operations.inspect(self.db,'A')
+        pin=p.destination(game)
+        with zipfile.ZipFile(path) as z:
+            members=[(m,z.read(m)) for m in z.infolist()]
+        def rewrite(mode):
+            with zipfile.ZipFile(path,'w') as z:
+                for m,data in members:
+                    if m.filename.startswith('data/'):
+                        m.create_system=3
+                        m.external_attr=mode<<16
+                    z.writestr(m,data)
+            descriptor=json.loads(meta.read_bytes())
+            descriptor.update(size=path.stat().st_size,sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+            meta.write_bytes(p.c.encode(descriptor).encode())
+        rewrite(0o100600)
+        p.review_history(self.db,view,game,pin,guard=lambda:True,receipt=True).recheck()
+        rewrite(0o120777)
+        with self.assertRaises(ValueError):p.review_history(self.db,view,game,pin,guard=lambda:True)
