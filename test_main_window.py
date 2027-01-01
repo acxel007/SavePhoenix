@@ -749,6 +749,22 @@ class MainWindow(unittest.TestCase):
                     self.assertEqual(rows,db.load_games())
                     self.assertEqual((Path(data[-1])/'save'/'level').read_text(),'1')
                     return ask.call_count
+            if case in ('foreign','invented','nonbool','hidden'):
+                from recovery_protocol import drive_root
+                if case!='invented':self.assertEqual(invoke(True),1)
+                before=db.root_for('owner')
+                review=drive_root.review
+                def inconsistent(*args,**kwargs):
+                    result=review(*args,**kwargs)
+                    if case=='nonbool':return result._replace(configured=1)
+                    if case=='hidden':return result._replace(configured=False)
+                    return result._replace(configured=True,folder='foreign',name='Other')
+                with patch.object(drive_root,'review',inconsistent),patch.object(service,'post') as post:
+                    self.assertEqual(invoke(False),0)
+                    post.assert_not_called()
+                self.assertEqual(db.root_for('owner'),before)
+                self.assertIn('No se pudo confirmar la carpeta. Volvé a revisarla en Usuario actual.',data[5]())
+                return
             if case=='empty':
                 self.assertEqual(invoke(True),0)
                 self.assertIn('Agregá un juego primero.',data[5]())
@@ -789,7 +805,7 @@ class MainWindow(unittest.TestCase):
             self.assertEqual(list(service.entries),[db.root_for('owner')['id']])
 
     def test_private_drive_root(self):
-        for case in ('new','existing','drift','ack','offline','empty','late'):
+        for case in ('new','existing','drift','ack','offline','empty','late','foreign','invented','nonbool','hidden'):
             with self.subTest(case=case):self.private_folder(case)
 
     def test_usb_independent_local_adds(self):

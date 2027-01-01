@@ -2566,12 +2566,21 @@ def _window(cfg,marker,*,connection=None):
             require(type(result) is drive_root.Review and result.account==uid and pick.get()==name
                     and not edit_session.waiting and edit_session._backup_ticket(name)==request.ticket
                     and canonical_row(games[name])==request.row_json)
+            require(type(result.configured) is bool and type(result.name) is str
+                    and drive_folders._name(result.name)==result.name and result.name.isprintable()
+                    and '/' not in result.name and '\\' not in result.name)
+            if result.folder is None:
+                require(not result.configured and result.name=='SavePhoenix')
+            else:
+                drive_folders._id(result.folder)
             expected=request.ticket.owner
             if inserted:
                 expected=(expected[0],tuple(sorted((*expected[1],(uid,result.folder,result.name)))))
             require(operations.inspect(db,name)==result.view and (inserted or result.view==view))
             with recovery_archive._reader(db) as reader:
                 rows,owner=session._read(db,reader)
+            bound=[row for row in owner[1] if row[0]==uid]
+            require(bound==([(uid,result.folder,result.name)] if result.configured else []))
             require(canonical_row(rows[name])==request.row_json and canonical_row(owner)==canonical_row(expected)
                     and edit_session._identity()==request.ticket.identity and valid())
             return owner
