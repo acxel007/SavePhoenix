@@ -162,4 +162,12 @@ def _retire(db,view,guard,confirm,partial):
             require(b._raw(conn,terminal[0])==terminal[1] and b._raw(conn,args[2]) is None)
             b._context(db,view.name,conn,observed=view.observed)
             require(guard() is True)
+            # Final ACK snapshot after the last callback. A disjoint B may have changed.
+            revision = conn.execute('PRAGMA data_version').fetchone()
+            _,_,key,_,_,expected,_,_,stamps = args
+            games,owner,binding = b._context(db,view.name,conn,observed=view.observed)
+            require(binding==expected[2] and b._same_profile(view.name,expected,games,owner))
+            require(b._raw(conn,terminal[0])==terminal[1] and b._raw(conn,key) is None)
+            require(all(r._stamp(p)==stamp for p,stamp in stamps.items()))
+            require(conn.execute('PRAGMA data_version').fetchone()==revision)
     return view.operation

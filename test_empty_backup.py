@@ -51,6 +51,56 @@ class EmptyBackup(unittest.TestCase):
         with self.assertRaises(b.ReviewRequired):inspect(self.db,'A',observed=1)
         return inspect(self.db,'A',observed=True),finish
 
+    def test_last_terminal_guard_drift(self):
+        cas=b._cas
+        for observed in (False,True):
+            for partial in (False,True):
+                for change in ('tmp','owner','A','receipt','reservation','B'):
+                    with self.subTest(observed=observed,partial=partial,change=change):
+                        if observed:
+                            view,finish=self.observed_cut(partial)
+                        else:
+                            view,finish=self.reserve(True),e.cancel
+                            if partial:
+                                self.tmp.write_bytes(b'unverified')
+                                view,finish=e.review_partial(self.db,'A'),e.retain
+                        games=self.db.load_games()
+                        committed=[]
+                        def mark(*args,**kwargs):
+                            cas(*args,**kwargs)
+                            committed.append(args[2])
+                        calls=[]
+                        def guard():
+                            if committed:
+                                calls.append(True)
+                                if len(calls)==2:
+                                    if change=='tmp':self.tmp.write_bytes(b'late external change')
+                                    elif change=='owner':self.db.remember_account('other')
+                                    else:
+                                        with self.db._connect() as conn:
+                                            if change=='receipt':
+                                                conn.execute('DELETE FROM meta WHERE key=?',(b.EMPTY+view.operation,))
+                                            elif change=='reservation':
+                                                conn.execute('INSERT INTO meta VALUES (?,?)',(committed[0],self.raw))
+                                            else:
+                                                games[change]['device']='peer'
+                                                conn.execute('UPDATE games SET profile=? WHERE name=?',
+                                                             (json.dumps(games[change]),change))
+                            return True
+                        def run():
+                            return finish(self.db,view,guard=guard,confirm=lambda _:True)
+                        with patch.object(b,'_cas',mark):
+                            if change=='B':self.assertEqual(run(),view.operation)
+                            else:
+                                with self.assertRaises(ValueError):run()
+                        self.assertEqual(len(calls),2)
+                        self.restart()
+                        self.assertEqual(self.db.load_games(),games)
+                        self.assertEqual(self.pending(),self.raw if change=='reservation' else None)
+                        with self.db._connect() as conn:
+                            self.assertEqual(b._raw(conn,b.EMPTY+view.operation) is None,change=='receipt')
+                        self.preserved()
+
     def test_terminal_guard_and_ack(self):
         connect,cas=sqlite3.connect,b._cas
         for partial in (False,True):
