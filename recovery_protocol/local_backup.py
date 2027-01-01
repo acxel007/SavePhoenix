@@ -431,7 +431,7 @@ class BackupReceipt:
     original_binding: str
 
 
-def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=False):
+def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=False,reviewed=None):
     """expected is ProfileDB.restore_context(name). Return (version, outcome).
     A retry with a prepared intent consumes only that intent, never later progress.
     receipt=True returns a BackupReceipt instead of the pair.
@@ -483,9 +483,15 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=Fals
         key = '/'.join([prefix,cache,*roots])
         old = _raw(conn,key)
         resumed = old is not None
+        if reviewed is not None:
+            # Bind consent under the same locks as publication. Never fall back to a fresh copy.
+            from . import operations
+            require(resumed and type(reviewed) is operations.View and reviewed.prepared_version)
+            require(operations._inspect(db,name,conn)==reviewed)
         if resumed:
             require(not fresh_only)
             intent,_ = json.loads(old)
+            if reviewed is not None:require(intent['operation']==reviewed.operation)
             if old!=_encode(intent) or intent['phase']!='prepared':
                 raise ReviewRequired('incomplete or invalid local backup')
             fields = {'claims','profile','phase','binding','roots','cache','operation','created',

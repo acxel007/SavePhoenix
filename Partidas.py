@@ -2086,6 +2086,9 @@ def _window(cfg,marker):
             for w in local_actions:
                 if blocked or pending or str(w.cget('state'))=='disabled':
                     w.config(state='disabled' if pending or blocked else 'normal')
+            from recovery_protocol import operations
+            interrupted=operations.inspect(db,pick.get()).operation if not pending and not manual else None
+            backup_btn.config(text=tr('Revisar respaldo' if interrupted else 'Respaldar ahora'))
             if pick.get() in staged_names:backup_btn.config(state='disabled')
             resume_btn.config(state='disabled' if blocked else 'normal')
             resolve_btn.pack_forget()
@@ -3865,10 +3868,22 @@ def _window(cfg,marker):
                 diagnostico.record('error_lectura')
         report_ui.open_report(root,app_version,metrics,profiles=games.values())
     def local_backup_action(done):
-        return start_local_backup(pick.get(),done)
+        from recovery_protocol import operations
+        name=pick.get()
+        view=operations.inspect(db,name)
+        if not view.operation:
+            if not view.fingerprint or backup_btn.cget('text')==tr('Revisar respaldo'):
+                status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
+                return 'error'
+            return start_local_backup(name,done,fresh_only=True)
+        observed=games[name].get('pending_backup') is True
+        if not view.prepared_version or view.reasons!=({'r2-prepared','pending-backup'} if observed else {'r2-prepared'}):
+            status.config(text=tr('Respaldo incompleto. Conservá la carpeta y pedí ayuda antes de continuar.')+' '+games[name]['cloud'])
+            return 'error'
+        return start_local_backup(name,done,observed_backup=observed,reviewed=view)
 
-    def start_local_backup(name,done,*,observed_backup=False,complete=False,fresh_only=False):
-        nonlocal zip_job,local_request
+    def start_local_backup(name,done,*,observed_backup=False,complete=False,fresh_only=False,reviewed=None):
+        nonlocal zip_job,local_request,stage_pin
         from dataclasses import replace
         if type(complete) is not bool or (complete and observed_backup is not True):return 'error'
         if edit_session.waiting:
@@ -3898,6 +3913,7 @@ def _window(cfg,marker):
             since=quiet_since.get(g.get('exe'))
             if (g.get('observe') is not True or not watcher or since is None
                     or time.monotonic()<max(since+watcher.quiet_seconds,retry_backup.get(name,0))):
+                if reviewed:status.config(text=tr('Esperá a que el juego esté cerrado y volvé a intentar.'))
                 return 'cancel'
         if not supported or not g.get('exe') or history_lock(g)[1]:
             observed_proofs.pop(name,None)
@@ -3920,9 +3936,10 @@ def _window(cfg,marker):
                 receipt=dispatcher.finish(request,future)
                 if games.get(name) is not g or canonical_row(g)!=request.row_json:raise ValueError()
                 if request.observed is not observed_backup or (receipt.outcome=='completed')!=complete:raise ValueError()
+                if reviewed and (receipt.outcome!='reconciled' or receipt.version!=reviewed.prepared_version):raise ValueError()
                 edit_session.adopt_backup(name,receipt,ticket=request.ticket)
                 games[name]=deepcopy(edit_session.model[name])
-                if observed_backup and not complete:
+                if observed_backup and not complete and not reviewed:
                     ticket=replace(request.ticket,generation=edit_session.generation[name])
                     observed_proofs[name]=(ticket,receipt.row_json)
             except Exception:
@@ -3949,6 +3966,8 @@ def _window(cfg,marker):
                     'zh-CN':'备份已验证 · 等待完成',
                     'ja':'バックアップ検証済み · 完了処理待ち',
                 }[idiomas.current]
+            if reviewed:
+                success=tr('Copia recuperada. Los avances posteriores necesitan otro respaldo.')
             if edit_session.waiting or pick.get()!=name:
                 status.config(text=name+' · '+success)
                 if not edit_session.waiting:return
@@ -3964,10 +3983,28 @@ def _window(cfg,marker):
         try:
             if complete and proof!=(edit_session.backup_ticket(name),canonical_row(g)):raise ValueError()
             for w,_ in states:w.config(state='disabled')
+            if reviewed:
+                from types import SimpleNamespace
+                from recovery_protocol import operations,dispatch
+                before=edit_session.backup_request(name)
+                image=dispatch._image(g['exe'])
+                if before.row_json!=canonical_row(g) or operations.inspect(db,name)!=reviewed:raise ValueError()
+                stage_pin=SimpleNamespace(cancelled=threading.Event())
+                try:
+                    prompt=tr('¿Verificar y registrar esta copia interrumpida? La partida actual no se modifica ni se incluye.')
+                    if msg.askyesno(tr('Revisar respaldo'),f"{name}\n{reviewed.prepared_version}\n{g['cloud']}\n\n{prompt}",
+                                    parent=root,default='no') is not True:
+                        release()
+                        return 'cancel'
+                    if (stage_pin.cancelled.is_set() or edit_session.waiting or pick.get()!=name
+                            or history_lock(g)[1] or dispatch._image(g['exe'])!=image or games.get(name) is not g
+                            or canonical_row(g)!=before.row_json or edit_session.backup_request(name)!=before
+                            or operations.inspect(db,name)!=reviewed):raise ValueError()
+                finally:stage_pin=None
             status.config(text=tr('Verificando respaldos…')+' · '+name)
             pool=ThreadPoolExecutor(max_workers=1)
             try:
-                request,future=dispatcher.submit(pool,edit_session,name,complete=complete,fresh_only=fresh_only)
+                request,future=dispatcher.submit(pool,edit_session,name,complete=complete,fresh_only=fresh_only,reviewed=reviewed)
                 local_request=request
             finally:pool.shutdown(wait=False)
         except Exception:
@@ -4736,6 +4773,9 @@ def _window(cfg,marker):
             last_observed=name
             # No automatic resolution of pre-existing intents or ambiguous acknowledgments.
             view=operations.inspect(db,name)
+            if view.operation:
+                observed_proofs.pop(name,None)
+                continue
             if not view.fingerprint or view.reasons!={'pending-backup'}:
                 if view.reasons=={'busy'}:
                     retry_backup[name]=now+30

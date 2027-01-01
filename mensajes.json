@@ -1,4 +1,44 @@
 {
+  "Revisar respaldo": {
+    "en": "Review backup",
+    "pt": "Revisar backup",
+    "fr": "Vérifier la copie",
+    "de": "Sicherung prüfen",
+    "ja": "バックアップを確認",
+    "zh-CN": "检查备份"
+  },
+  "Respaldo incompleto. Conservá la carpeta y pedí ayuda antes de continuar.": {
+    "en": "Incomplete backup. Keep the folder and get help before continuing.",
+    "pt": "Backup incompleto. Preserve a pasta e peça ajuda antes de continuar.",
+    "fr": "Copie incomplète. Conservez le dossier et demandez de l’aide avant de continuer.",
+    "de": "Sicherung unvollständig. Ordner behalten und vor dem Fortfahren Hilfe anfordern.",
+    "ja": "バックアップが未完了です。フォルダーを保持し、続行前にサポートにご相談ください。",
+    "zh-CN": "备份不完整。请保留文件夹并寻求帮助后再继续。"
+  },
+  "Esperá a que el juego esté cerrado y volvé a intentar.": {
+    "en": "Wait for the game to close and try again.",
+    "pt": "Aguarde o jogo fechar e tente novamente.",
+    "fr": "Attendez la fermeture du jeu et réessayez.",
+    "de": "Warte, bis das Spiel geschlossen ist, und versuche es erneut.",
+    "ja": "ゲームが終了してから再試行してください。",
+    "zh-CN": "请等待游戏关闭后重试。"
+  },
+  "Copia recuperada. Los avances posteriores necesitan otro respaldo.": {
+    "en": "Backup recovered. Later progress needs a separate backup.",
+    "pt": "Backup recuperado. O progresso posterior precisa de outro backup.",
+    "fr": "Copie récupérée. Sauvegardez séparément la progression ultérieure.",
+    "de": "Sicherung wiederhergestellt. Spätere Fortschritte separat sichern.",
+    "ja": "バックアップを回収しました。その後の進行状況は別途バックアップしてください。",
+    "zh-CN": "已找回备份。后续进度需要另行备份。"
+  },
+  "¿Verificar y registrar esta copia interrumpida? La partida actual no se modifica ni se incluye.": {
+    "en": "Verify and register this interrupted backup? Your current save will not be changed or copied.",
+    "pt": "Verificar e registrar este backup interrompido? A partida atual não será alterada nem copiada.",
+    "fr": "Vérifier et enregistrer cette copie interrompue ? La partie actuelle ne sera ni modifiée ni copiée.",
+    "de": "Unterbrochene Sicherung prüfen und registrieren? Der aktuelle Spielstand wird weder geändert noch kopiert.",
+    "ja": "中断したバックアップを検証して登録しますか？現在のセーブデータは変更もコピーもされません。",
+    "zh-CN": "验证并登记此中断的备份？不会修改或复制当前存档。"
+  },
   "Base activa · otras copias conservadas": {
     "en": "Active base · other copies preserved",
     "pt": "Base ativa · outras cópias preservadas",

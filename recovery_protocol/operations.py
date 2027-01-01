@@ -22,6 +22,7 @@ class View:
     operation: str | None = None
     excluded: frozenset = frozenset()
     connected: bool = False
+    prepared_version: str | None = None
 
     def allows(self, action, operation=None):
         if action == 'diagnose':
@@ -125,7 +126,8 @@ def _inspect(db,name,conn):
     return View(name,frozenset(reasons),c.digest([owner,g,pins,intent,stamps]),
                 intent and intent['operation'],excluded,
                 bool(root and root[0] and root[0]==g.get('drive_root') and
-                     g.get('account')==index.owner and g.get('drive_folder')))
+                     g.get('account')==index.owner and g.get('drive_folder')),
+                b._paths(Path(g['cloud']),intent)[1].name if intent and intent['phase']=='prepared' else None)
 
 
 def inspect(db,name):

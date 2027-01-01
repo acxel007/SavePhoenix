@@ -21,7 +21,7 @@ def _image(raw):
     return pin, info
 
 
-def _run(db,request,raw,image,pins,invalid,complete,fresh_only):
+def _run(db,request,raw,image,pins,invalid,complete,fresh_only,reviewed):
     expected = request.expected()
     row = expected[0][request.name]
 
@@ -41,7 +41,7 @@ def _run(db,request,raw,image,pins,invalid,complete,fresh_only):
         result = b.complete_observation(db,request.name,expected=expected,guard=closed,receipt=True)
     else:
         result = b.backup(db,request.name,expected=expected,guard=closed,
-                          observed=request.observed,receipt=True,fresh_only=fresh_only)
+                          observed=request.observed,receipt=True,fresh_only=fresh_only,reviewed=reviewed)
     # Ordinary R2 CAS has no in-transaction callback. A late failure may
     # already be durable: inspect before retrying, never infer rollback.
     b.require(closed())
@@ -85,10 +85,11 @@ class Dispatcher:
             finally:
                 del self._busy[key]
 
-    def submit(self,executor,session,name,*,complete=False,fresh_only=False):
+    def submit(self,executor,session,name,*,complete=False,fresh_only=False,reviewed=None):
         """Call on the session thread. Every future stays reserved until finish."""
         # Adopt any prior backup first. Completion always takes a fresh ticket.
         b.require(type(complete) is bool and type(fresh_only) is bool and not (complete and fresh_only))
+        b.require(reviewed is None or not (complete or fresh_only))
         db = session.db
         key = session.identity,name
         invalid = Event()
@@ -107,7 +108,7 @@ class Dispatcher:
             row = request.expected()[0][name]
             b.require(row.get('exe')==raw and not row.get('trial') and row.get('mode')!='off')
             b.require(_image(raw)==image and b.c.encode(_pin(row))==pins)
-            future = executor.submit(_run,db,request,raw,image,pins,invalid,complete,fresh_only)
+            future = executor.submit(_run,db,request,raw,image,pins,invalid,complete,fresh_only,reviewed)
         except BaseException:
             with self._lock:del self._busy[key]
             raise

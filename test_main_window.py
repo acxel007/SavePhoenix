@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None):
         import diagnostico
         try:
             root=tk.Tk()
@@ -90,6 +90,23 @@ class MainWindow(unittest.TestCase):
                     old=next(p.name for p in cache.glob('PG-*.zip') if p.name!=g['id'])
                     Partidas.backup(dict(g,id=old))
             ProfileDB().save_games(games)
+            if interruption:
+                from recovery_protocol import local_backup as b
+                peer=ProfileDB()
+                def cut(*args):
+                    if interruption=='partial':args[1].write_bytes(b'not a backup')
+                    raise OSError()
+                fault=(b,'_write') if interruption in ('reserved','partial') else (b.archive,'_move')
+                if interruption=='published':
+                    fault=(b.archive,'_sync')
+                    sync=b.archive._sync
+                    def cut(folder):
+                        if list(folder.glob('PG-*.zip')):raise OSError()
+                        sync(folder)
+                with patch.object(*fault,side_effect=cut),self.assertRaises(OSError):
+                    b.backup(peer,'PrivateGame',expected=peer.restore_context('PrivateGame'),
+                             observed=pending,guard=lambda:True)
+                (save/'level').write_text('advanced')
             if history in ('restart','committed','interrupted','archived'):
                 from recovery_protocol import registry, staging
                 db=ProfileDB()
@@ -470,6 +487,74 @@ class MainWindow(unittest.TestCase):
     def test_restore_stage(self):
         for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
             with self.subTest(case=case):self.restore_stage_case(case)
+
+    def test_interrupted_backup_button(self):
+        from recovery_protocol import local_backup as b,operations
+        for case in ('cancel','resume','published','observed','reserved','partial','drift','open','ack','queued','corrupt'):
+            with self.subTest(case=case),self.monitor_window(case=='observed',True,exact=True,interruption=case) as data:
+                snapshot,_,clock,tick,_,labels,key,cache,tmp=data
+                root=self.editor_root
+                wait_history(root)
+                db=ProfileDB()
+                name='PrivateGame'
+                live=Path(tmp)/'save'/'level'
+                games=db.load_games()
+                games['Second']['device']='peer'
+                db.save_games(games)
+                if case=='corrupt':next(cache.iterdir()).write_bytes(b'broken')
+                files={p:p.read_bytes() for p in cache.iterdir()}
+                view=operations.inspect(db,name)
+                if case=='observed':
+                    with patch('vigilancia.time',clock):
+                        tick()
+                        clock.monotonic.return_value+=60
+                        tick()
+                    wait_history(root)
+                button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                            and w.cget('text') in ('Revisar respaldo','Respaldar ahora'))
+                def answer(title,text,**kw):
+                    self.assertEqual(kw['default'],'no')
+                    self.assertIn(name,text)
+                    self.assertIn('PG-',text)
+                    button.invoke()
+                    if case=='open':snapshot.return_value={key:True}
+                    if case=='drift':db.remember_account('other')
+                    return case!='cancel'
+                original=b.backup
+                def work(*a,**kw):
+                    if case=='queued':
+                        with db._connect() as conn:conn.execute('DELETE FROM meta WHERE key GLOB ?',(b.PREFIX+'*',))
+                    result=original(*a,**kw)
+                    if case=='ack':raise OSError('lost ACK')
+                    return result
+                with (patch('tkinter.messagebox.askyesno',side_effect=answer) as ask,
+                      patch('tkinter.messagebox.showerror') as error,
+                      patch.object(ProfileDB,'save_games') as writes,
+                      patch.object(b,'backup',side_effect=work)):
+                    button.invoke()
+                    end=time.monotonic()+5
+                    while time.monotonic()<end:
+                        root.update()
+                        if not any('Verificando respaldos' in t for t in labels()):break
+                        time.sleep(.01)
+                    wait_history(root)
+                    writes.assert_not_called()
+                    error.assert_not_called()
+                    self.assertEqual(ask.call_count,int(case not in ('reserved','partial')))
+                rows=db.load_games()
+                self.assertEqual(rows['Second'],games['Second'])
+                self.assertEqual(live.read_text(),'advanced')
+                success=case in ('resume','observed','published')
+                self.assertEqual(any('Copia recuperada' in t for t in labels()),success,labels())
+                if success or case=='ack':
+                    self.assertEqual(len(list(cache.iterdir())),1)
+                    self.assertEqual((cache/rows[name]['id']).read_bytes(),next(iter(files.values())))
+                    self.assertIs(rows[name]['pending_backup'],case=='observed')
+                    self.assertIsNone(operations.inspect(db,name).operation)
+                else:
+                    self.assertEqual(rows,games)
+                    self.assertEqual({p:p.read_bytes() for p in cache.iterdir()},files)
+                    if case not in ('drift','queued'):self.assertEqual(operations.inspect(db,name),view)
 
     def local_button_case(self,case):
         from threading import Event
