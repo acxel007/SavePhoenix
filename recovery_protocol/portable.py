@@ -269,7 +269,7 @@ class ImportReceipt(NamedTuple):
 
 
 def import_history(db,view,preview,*,consent,guard,receipt=False,boundary=None):
-    """Copy only to an unbound local history. No restoration or profile write.
+    """Copy into an unbound history or extend a verified linear prefix. No restoration or profile write.
 
     Consent runs before acquiring the lease. After any exception review again:
     complete parents and unpublished .partial files are deliberately preserved.
@@ -311,6 +311,7 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved,boundary=None):
         entries=set(folder.iterdir())
         if not entries:raise IncompleteHistory()
         nodes,stamps,versions={},{},[]
+        assigned_base=None
         for base in sorted(entries):
             if base.name.endswith('.partial'):raise IncompleteHistory()
             path=base/(base.name+'.zip')
@@ -345,6 +346,7 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved,boundary=None):
                 c.app.verify_cloud_zip(stream,key,lambda:require(guard() is True))
             parents=index.get('parents',[index['parent']] if index.get('parent') else [])
             require(len(parents)==len(set(parents)) and (not index.get('parent') or index['parent'] in parents))
+            if path.name==game.get('id'):assigned_base=index['files']
             nodes[path.name]={'parents':parents}
             versions.append((path.name,tuple(parents),sha))
         if any(set(node['parents'])-nodes.keys() for node in nodes.values()):raise IncompleteHistory()
@@ -365,12 +367,12 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved,boundary=None):
             safe()
             preview.recheck()
             require(destination(cache)==preview.context[2] and lineage._inventory(cache)==local)
-        result=_copy_history(game,preview,local,view.excluded,guard,checkpoint)
+        result=_copy_history(game,preview,local,view.excluded,guard,checkpoint,conn,owner,assigned_base)
         if receipt:return ImportReceipt(preview,tuple(sorted(local.items())))
         return result
 
 
-def _copy_history(game,preview,local,excluded,guard,checkpoint):
+def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assigned_base):
     from graphlib import TopologicalSorter
     _,cache,versions,_,_=preview.summary
     graph={name:parents for name,parents,_ in versions}
@@ -378,12 +380,25 @@ def _copy_history(game,preview,local,excluded,guard,checkpoint):
     stamps=dict(preview.stamps)
     existing={p.name for p in local}
     missing=graph.keys()-existing
-    if existing-graph.keys() or (missing and any(game.get(k) for k in ('id','base','local_branch','manual_restore'))):
+    if existing-graph.keys():
         raise HistoryConflict()
     checkpoint()
     for path,stamp in local.items():
         if not set(graph[path.name])<=existing or _stream(path,stamp,excluded,guard)!=hashes[path.name]:
             raise HistoryConflict()
+    if missing and (game.get('id') or game.get('base') or 'local_branch' in game or game.get('manual_restore')):
+        # The verified DAG has no missing parents. One tip and no merges make
+        # every parent-closed local subset a prefix, even after a lost move ACK.
+        current=game.get('id')
+        if (not isinstance(current,str) or current not in existing or 'local_branch' in game or len(preview.summary[3])!=1
+                or any(len(parents)>1 for parents in graph.values())
+                or c.encode(game.get('base'))!=c.encode(assigned_base)):
+            raise HistoryConflict()
+        checkpoint()
+        if 'manual_restore' in game and (game['manual_restore'] is not True or
+                not b._restored(conn,owner,game,c.state(cache/current,'file'))):
+            raise HistoryConflict()
+        checkpoint()
     def source(name):
         return preview.folder/Path(name).stem/name
     required=sum(stamps[source(name)][1][1]+4096 for name in missing)

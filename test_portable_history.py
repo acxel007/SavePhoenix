@@ -1,5 +1,6 @@
 """Synthetic SQLite stores and ordinary folders, no removable device required."""
 import json
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -361,3 +362,116 @@ class PortableImport(unittest.TestCase):
             return True
         with self.assertRaises(ValueError):self.apply(consent=switch)
         self.assertFalse(list(self.target.iterdir()))
+
+
+class RoundTrip(unittest.TestCase):
+    def setUp(self):
+        from perfil_db import ProfileDB
+        from recovery_protocol import session,retirement
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        home=Path(temp.name)
+        self.usb=home/'USB'
+        self.usb.mkdir()
+        self.pcs=[]
+        for device in ('one','two'):
+            db=ProfileDB(home/(device+'.db'),home/'absent',device=device)
+            p.registry.install_schema(db)
+            retirement.install_schema(db)
+            for name in ('Luna','Other'):
+                save,cache=[home/(device+name+x) for x in ('save','cache')]
+                save.mkdir()
+                cache.mkdir()
+                (save/'slot').write_text(device)
+                session.Session(db).commit(name,dict(game_name=name,mode='manual',save=str(save),
+                    cloud=str(cache),game_key=p.c.app.digest(name.casefold().encode())),kind='add')
+            self.pcs.append(db)
+        self.one,self.two=self.pcs
+        first=self.play(self.one,'start')
+        self.receive(self.two,self.send(self.one),first)
+        self.restore(self.two,first)
+
+    def play(self,db,text):
+        g=db.load_games()['Luna']
+        (Path(g['save'])/'slot').write_text(text)
+        p.b.backup(db,'Luna',expected=db.restore_context('Luna'),guard=lambda:True)
+        return db.load_games()['Luna']['id']
+
+    def send(self,db):
+        return p.export_history(db,p.operations.inspect(db,'Luna'),self.usb,p.destination(self.usb),
+                                'Player',guard=lambda:True)[0]
+
+    def receive(self,db,library,version):
+        rows=db.load_games()
+        game=rows['Luna']
+        slot=Path(game['save'])/'slot'
+        before=slot.read_bytes()
+        originals={f:f.read_bytes() for f in Path(game['cloud']).glob('*.zip')}
+        view=p.operations.inspect(db,'Luna')
+        preview=p.review_history(db,view,library,p.destination(library),selected=version,
+                                 guard=lambda:True,receipt=True)
+        try:
+            receipt=p.import_history(db,view,preview,consent=lambda _:True,guard=lambda:True,receipt=True)
+            receipt.recheck()
+        finally:
+            self.assertEqual(db.load_games(),rows)
+            self.assertEqual(slot.read_bytes(),before)
+            for path,data in originals.items():self.assertEqual(path.read_bytes(),data)
+
+    def restore(self,db,version):
+        from recovery_protocol import staging,continuation,prepared,retirement,archive,closure
+        args=dict(guard=lambda:True,confirm=lambda _:True)
+        name='Luna'
+        slot=Path(db.load_games()[name]['save'])/'slot'
+        before=slot.read_bytes()
+        staging.stage(db,staging.review(db,name,version),**args)
+        continuation.resume(db,name,prepared.plan(db,name),**args)
+        retirement.begin(db,name,retirement.plan(db,name),**args)
+        archived=archive.archive(db,name,archive.plan(db,name),**args)
+        closure.close(db,name,archived,**args)
+        self.assertEqual((archived.objects[0][1]/'slot').read_bytes(),before)
+        self.assertEqual(db.load_games()[name]['id'],version)
+
+    def test_return(self):
+        for sender,target in ((self.two,self.one),(self.one,self.two)):
+            version=self.play(sender,'next '+sender.device)
+            library=self.send(sender)
+            slot=Path(target.load_games()['Luna']['save'])/'slot'
+            slot.write_text('unsaved')
+            self.receive(target,library,version)
+            self.receive(target,library,version)
+            self.restore(target,version)
+            self.assertEqual(slot.read_text(),'next '+sender.device)
+
+    def test_partial_return_ack(self):
+        self.play(self.two,'intermediate')
+        final=self.play(self.two,'final')
+        library=self.send(self.two)
+        move=p.archive._move
+        def lost(src,dst):
+            move(src,dst)
+            raise OSError('lost ACK')
+        with patch.object(p.archive,'_move',lost),self.assertRaises(OSError):
+            self.receive(self.one,library,final)
+        cache=Path(self.one.load_games()['Luna']['cloud'])
+        self.assertEqual(len(list(cache.glob('*.zip'))),2)
+        self.receive(self.one,library,final)
+        self.assertEqual(len(list(cache.glob('*.zip'))),3)
+
+    def test_conflicts(self):
+        child=self.play(self.two,'child')
+        library=self.send(self.two)
+        local=self.one.load_games()
+        game=local['Luna']
+        cache=Path(game['cloud'])
+        self.one.save_games(dict(local,Luna=dict(game,base={})))
+        with self.assertRaises(p.HistoryConflict):self.receive(self.one,library,child)
+        self.one.save_games(local)
+        self.restore(self.two,game['id'])
+        sibling=self.play(self.two,'sibling')
+        library=self.send(self.two)
+        with self.assertRaises(p.HistoryConflict):self.receive(self.one,library,sibling)
+        self.assertEqual({f.name for f in cache.iterdir()},{game['id']})
+        self.play(self.one,'independent')
+        with self.assertRaises(p.HistoryConflict):self.receive(self.one,library,sibling)
+        self.assertEqual(len(list(cache.iterdir())),2)
