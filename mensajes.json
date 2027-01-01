@@ -1,4 +1,12 @@
 {
+  "Importación confirmada. Usá «Reintentar lectura» en Historial.": {
+    "en": "Import confirmed. Retry reading the list in History.",
+    "pt": "Importação confirmada. Tente ler a lista novamente no Histórico.",
+    "fr": "Importation confirmée. Relancez la lecture dans l’historique.",
+    "de": "Import bestätigt. Liste im Verlauf erneut laden.",
+    "ja": "インポートを確認しました。履歴で一覧を再読み込みしてください。",
+    "zh-CN": "导入已确认。请在历史记录中重新读取列表。"
+  },
   "Importar al historial": {
     "en": "Import into history",
     "pt": "Importar para o histórico",

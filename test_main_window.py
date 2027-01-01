@@ -644,6 +644,71 @@ class MainWindow(unittest.TestCase):
                              {p.name:p.read_bytes() for p in folder.rglob('*.zip')})
             self.assertEqual((Path(tmp)/'save'/'level').read_text(),'later')
 
+    def test_import_finish(self):
+        import sys
+        from recovery_protocol import portable as p
+        from test_portable_history import PortableHistory
+        fixture=PortableHistory()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        source=next(fixture.export()[0].rglob('*.zip'))
+        for phase,change in (('receipt','A'),('refresh','busy'),('refresh','owner'),
+                             ('receipt','B'),('refresh','B'),('refresh','A'),('receipt','owner')):
+            with self.subTest(phase=phase,change=change),self.monitor_window(False,True,exact=True) as data:
+                root=self.editor_root
+                wait_history(root)
+                peer=ProfileDB()
+                rows=peer.load_games()
+                cache=data[-2]
+                button=next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                            and w.cget('text')=='Revisar historial USB')
+                original=p.ImportReceipt.recheck
+                account=ProfileDB.last_account
+                fired=[]
+                def inject(point):
+                    if point!=phase or fired:return
+                    fired.append(point)
+                    if change=='busy':raise sqlite3.OperationalError('busy')
+                    if change=='owner':peer.remember_account('other')
+                    else:
+                        if change=='A':
+                            other=cache.with_name('other-history')
+                            other.mkdir()
+                            rows['PrivateGame']['cloud']=str(other)
+                        else:rows['Second']['device']='changed'
+                        peer.save_games(rows)
+                def recheck(receipt):
+                    inject('receipt')
+                    original(receipt)
+                def read(db):
+                    if sys._getframe(1).f_code.co_name=='inventory_key':inject('refresh')
+                    return account(db)
+                with (patch.object(p.ImportReceipt,'recheck',recheck),patch.object(ProfileDB,'last_account',read),
+                      patch('tkinter.filedialog.askopenfilename',return_value=str(source)),
+                      patch('tkinter.messagebox.askyesno',return_value=True),
+                      patch.object(root,'report_callback_exception') as error):
+                    button.invoke()
+                    end=time.monotonic()+5
+                    while button.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    self.assertEqual(fired,[phase])
+                    self.assertFalse(button.instate(['disabled']))
+                    self.assertEqual({f.name:f.read_bytes() for f in cache.iterdir()},
+                                     {f.name:f.read_bytes() for f in fixture.cache.iterdir()})
+                    self.assertEqual(peer.load_games(),rows)
+                    expected={'busy':'Importación confirmada','B':'Copias nuevas: 3'}.get(change,'Importación sin confirmar')
+                    self.assertTrue(any(expected in t for t in data[5]()),data[5]())
+                    error.assert_not_called()
+                    if change=='busy':
+                        retry=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')=='Reintentar lectura')
+                        self.assertTrue(retry.winfo_viewable())
+                        with patch.object(p,'import_history') as copy:
+                            retry.invoke()
+                            wait_history(root)
+                            copy.assert_not_called()
+                            self.assertTrue(any(isinstance(w,tk.Listbox) and w.size()==3 for w in descendants(root)))
+
     def test_import_history_button(self):
         from recovery_protocol import portable as p,operations,staging
         with self.monitor_window(False,True,exact=True) as data:

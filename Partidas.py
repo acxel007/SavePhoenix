@@ -4246,7 +4246,7 @@ def _window(cfg,marker):
             return portable.import_history(db,view,approved,consent=lambda candidate:candidate is approved,
                                            guard=lambda:not cancelled.is_set(),boundary=boundary,receipt=True)
         def finish(approved=None):
-            nonlocal job
+            nonlocal job,inventory_request,inventory_context
             if not job.done():
                 root.after(60,finish,approved)
                 return
@@ -4257,6 +4257,7 @@ def _window(cfg,marker):
                 if approved is not None:
                     if type(result) is not portable.ImportReceipt or result.approved!=approved:raise ValueError()
                     result.recheck()
+                    current()
                     added=len(result.local)-len(approved.local)
                     text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=added,k=len(approved.local))
                     text+=' · '+tr('Elegí una versión en Historial para restaurarla.')
@@ -4291,7 +4292,25 @@ def _window(cfg,marker):
             else:
                 if approved is not None:
                     release()
-                    refresh()
+                    reload_failed=False
+                    try:
+                        try:refresh()
+                        except Exception:reload_failed=True
+                        result.recheck()
+                        current()
+                        if reload_failed:
+                            text=tr('Importación confirmada. Usá «Reintentar lectura» en Historial.')
+                            retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
+                    except Exception:
+                        text=uncertain
+                        reload_failed=True
+                    if reload_failed:
+                        inventory_request=inventory_context=None
+                        inventory_files.clear()
+                        versions.loading=False
+                        restore_btn.config(state='disabled')
+                        export_zip.config(state='disabled')
+                        summary.config(text=text)
                     status.config(text=text)
                     return
             release()
