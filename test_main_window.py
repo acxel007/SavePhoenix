@@ -491,8 +491,8 @@ class MainWindow(unittest.TestCase):
     def test_reserved_backup_button(self):
         from recovery_protocol import empty_backup as empty,operations
         for phase in ('reserved','partial'):
-            for case in ('no','nonbool','manual','observed','open','owner','drift','ack'):
-                observed=case=='observed'
+            for case in ('no','nonbool','manual','observed','open','owner','drift','ack','late-reserve','late-receipt','late-open','late-owner','late-A'):
+                observed=case in ('observed','late-reserve')
                 with self.subTest(phase=phase,case=case),self.monitor_window(observed,True,exact=True,interruption=phase) as data:
                     snapshot,legacy,clock,tick,_,labels,key,cache,tmp=data
                     root=self.editor_root
@@ -531,6 +531,26 @@ class MainWindow(unittest.TestCase):
                             time.sleep(.01)
                         else:self.fail('timeout')
                         wait_history(root)
+                    from threading import current_thread,main_thread
+                    with db._connect() as conn:
+                        reservation=conn.execute('SELECT key,value FROM meta WHERE key GLOB ?',(empty.b.PREFIX+'*',)).fetchone()
+                    recorded=empty.recorded
+                    diagnostics=[]
+                    def diagnose(store,choice):
+                        if current_thread()!=main_thread():return recorded(store,choice)
+                        if case=='late-reserve':
+                            with db._connect() as conn:conn.execute('INSERT INTO meta VALUES (?,?)',reservation)
+                        result=recorded(store,choice)
+                        diagnostics.append(result)
+                        if case=='late-receipt':
+                            with db._connect() as conn:conn.execute('DELETE FROM meta WHERE key=?',(empty.b.EMPTY+view.operation,))
+                        if case=='late-open':snapshot.return_value={key:True}
+                        if case=='late-owner':db.remember_account('other')
+                        if case=='late-A':
+                            rows[name]['device']='external'
+                            with db._connect() as conn:
+                                conn.execute('UPDATE games SET profile=? WHERE name=?',(empty.c.encode(rows[name]),name))
+                        return result
                     original=empty._retire
                     def retire(*a,**kw):
                         result=original(*a,**kw)
@@ -543,7 +563,7 @@ class MainWindow(unittest.TestCase):
                         return real(p,*a,**kw)
                     with (patch('tkinter.messagebox.askyesno',side_effect=consent) as ask,
                           patch.object(ProfileDB,'save_games') as writes,patch.object(Path,'open',track),
-                          patch.object(empty,'_retire',retire)):
+                          patch.object(empty,'_retire',retire),patch.object(empty,'recorded',diagnose)):
                         button.invoke()
                         settle()
                         ask.assert_called_once()
@@ -553,7 +573,9 @@ class MainWindow(unittest.TestCase):
                         ok=case in ('manual','observed')
                         self.assertEqual(any('Interrupción resuelta' in t for t in labels()),ok,labels())
                         with db._connect() as conn:
-                            self.assertEqual(empty.b._raw(conn,empty.b.EMPTY+view.operation) is not None,ok or case=='ack')
+                            self.assertEqual(empty.b._raw(conn,empty.b.EMPTY+view.operation) is not None,
+                                             ok or case=='ack' or case.startswith('late-') and case!='late-receipt')
+                            if case=='late-reserve':self.assertEqual(empty.b._raw(conn,reservation[0]),reservation[1])
                         if ok:
                             self.assertEqual(button.cget('text'),'Respaldar ahora')
                             if observed:
@@ -570,7 +592,9 @@ class MainWindow(unittest.TestCase):
                             self.assertTrue((cache/current[name]['id']).is_file())
                             self.assertEqual(current['Second'],rows['Second'])
                             self.assertEqual(empty.r._stamp(path),stamp)
-                        elif case=='ack':
+                        elif case=='ack' or case.startswith('late-'):
+                            if case!='ack':self.assertEqual(diagnostics,[True])
+                            self.assertTrue(any('No se pudo confirmar el resultado' in t for t in labels()),labels())
                             button.invoke()
                             ask.assert_called_once()
                             self.assertEqual(db.load_games(),rows)

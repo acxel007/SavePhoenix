@@ -3969,8 +3969,14 @@ def _window(cfg,marker):
                         job=pool.submit(dispatch.resolve_reservation,db,before,reviewed,guard,result,consent=consent)
                         root.after(40,receive,job,result)
                         return
-                    current(result)
-                    if not empty.recorded(db,choice):raise ValueError()
+                    # recorded() verifies the receipt, not the absence of a new reservation.
+                    key=empty.b.EMPTY+choice.operation
+                    with empty.archive._reader(db) as conn:
+                        raw=empty.b._raw(conn,key)
+                        if raw is None or empty.recorded(db,choice) is not True:raise ValueError()
+                        revision=operations._revision(conn)
+                        current(result)
+                        if empty.b._raw(conn,key)!=raw or operations._revision(conn)!=revision:raise ValueError()
                 except Exception:
                     edit_session.conflicts.add(name)
                     finish('error',tr('No se pudo confirmar el resultado. Reiniciá SavePhoenix y revisá el historial.'))
