@@ -603,6 +603,17 @@ class MainWindow(unittest.TestCase):
                         time.sleep(.01)
                     self.assertTrue(any(f'Copias nuevas: {added} · Ya verificadas: {kept}' in t for t in data[5]()),data[5]())
                 self.assertEqual(ask.call_count,1)
+                review=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')=='Revisar historial USB')
+                source=next(folder.rglob('*.zip'))
+                with patch('tkinter.filedialog.askopenfilename',return_value=str(source)),patch('tkinter.messagebox.showinfo') as info:
+                    review.invoke()
+                    end=time.monotonic()+4
+                    while not info.called and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    info.assert_called_once()
+                    self.assertIn('→ '+source.name,info.call_args.args[1])
+                    self.assertIn(str(cache),info.call_args.args[1])
                 writes.assert_not_called()
             self.assertEqual(db.load_games(),games)
             self.assertEqual({p.name:p.read_bytes() for p in cache.iterdir()},

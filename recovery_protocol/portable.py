@@ -218,3 +218,80 @@ def export_history(db,view,folder,pin,alias,*,guard):
         require(set(game.iterdir())=={game/p.stem for p in sources})
         require(all(registry._stamp(p)==s for p,s in verified.items()))
         return game,len(missing),len(present)
+
+
+class IncompleteHistory(ValueError):pass
+class DifferentGame(ValueError):pass
+
+
+def review_history(db,view,folder,pin,*,guard,selected=None):
+    """Review one SavePhoenix/profile/game folder. Selection never grants write access."""
+    import nube
+    import zipfile
+    folder=Path(folder)
+    profile=folder.parent.name
+    require(folder.parent.parent.name=='SavePhoenix' and destination(folder)==pin)
+    require(re.fullmatch(r'[\w -]{1,24}-[a-f0-9]{12}',profile))
+    require(c.app.export_alias(profile[:-13])==profile[:-13])
+    with operations.admit(db,view,'usb') as check, archive._reader(db) as conn:
+        games,owner=db._restore_context(conn,view.name)
+        game=games[view.name]
+        key=game['game_key']
+        require(re.fullmatch('[a-f0-9]{64}',key) and not c.app.manual_data(game))
+        if not folder.name.endswith('-'+key[:16]):raise DifferentGame()
+        def safe():
+            require(guard() is True)
+            check()
+            require(destination(folder)==pin)
+            current,who=db._restore_context(conn,view.name)
+            require(b._same_profile(view.name,(games,owner),current,who))
+            source=b._chains(folder)
+            b._separate([source],[b._chains(Path(db.path).absolute())])
+            for other in current.values():b._separate([source],b._configured(other))
+            for prefix in (b.PREFIX,b.EMPTY):
+                for raw, in conn.execute('SELECT value FROM meta WHERE key GLOB ?',(prefix+'*',)):
+                    row=json.loads(raw)[0]
+                    b._separate([source],(row if prefix==b.PREFIX else row['reservation'])['claims'])
+        safe()
+        entries=set(folder.iterdir())
+        if not entries:raise IncompleteHistory()
+        nodes,stamps,versions={},{},[]
+        for base in sorted(entries):
+            if base.name.endswith('.partial'):raise IncompleteHistory()
+            path=base/(base.name+'.zip')
+            meta=base/'version.json'
+            require(nube.VERSION.fullmatch(path.name))
+            stamps[base]=registry._stamp(base)
+            require(destination(base)[:-1]==pin)
+            if set(base.iterdir())!={meta,path}:raise IncompleteHistory()
+            for file in (path,meta):
+                stamps[file]=registry._stamp(file)
+                require(b._residue(stamps[file])[0] not in view.excluded)
+            safe()
+            sha=_stream(path,stamps[path],view.excluded,guard)
+            desc=c.encode(dict(format='savephoenix-local-v1',game_key=key,profile=profile,
+                               version=path.name,sha256=sha,size=stamps[path][1][1])).encode()
+            require(stamps[meta][1][1]==len(desc))
+            require(_stream(meta,stamps[meta],view.excluded,guard)==hashlib.sha256(desc).hexdigest())
+            require(registry._stamp(path)==stamps[path])
+            with path.open('rb') as stream:
+                require(os.path.samestat(os.fstat(stream.fileno()),path.lstat()) and registry._stamp(path)==stamps[path])
+                with zipfile.ZipFile(stream) as z:
+                    index=c.app._read_index(z)
+                    if index.get('game_key')!=key or index.get('layout')!=c.app.layout(game):raise DifferentGame()
+                    require(set(index)<={'created','device','layout','game_key','files','parent','parents'})
+                    require(sum(i.file_size for i in z.infolist())<=16*1024**3)
+                    for rel in index['files']:
+                        for part in rel.split('/'):check_private_name(part)
+                stream.seek(0)
+                c.app.verify_cloud_zip(stream,key,lambda:require(guard() is True))
+            parents=index.get('parents',[index['parent']] if index.get('parent') else [])
+            require(len(parents)==len(set(parents)) and (not index.get('parent') or index['parent'] in parents))
+            nodes[path.name]={'parents':parents}
+            versions.append((path.name,tuple(parents),sha))
+        if any(set(node['parents'])-nodes.keys() for node in nodes.values()):raise IncompleteHistory()
+        heads,_=c.app.archive_graph([Path(k) for k in nodes],lambda p:nodes[p.name])
+        require(selected is None or selected in nodes)
+        safe()
+        require(set(folder.iterdir())==entries and all(registry._stamp(f)==s for f,s in stamps.items()))
+        return profile,Path(game['cloud']),tuple(versions),tuple(heads),selected

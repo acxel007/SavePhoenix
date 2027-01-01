@@ -4204,7 +4204,7 @@ def _window(cfg,marker):
                 retry_external.pop(pick.get(),None)
         finally:
             zip_job=False
-    def export_history():
+    def export_history(review=False):
         nonlocal zip_job,stage_pin
         from types import SimpleNamespace
         from recovery_protocol import operations,portable
@@ -4213,7 +4213,7 @@ def _window(cfg,marker):
         g=game()
         guard_closed(g)
         view=operations.inspect(db,name)
-        if not view.allows('usb') or manual_data(g) or not g.get('id'):
+        if not view.allows('usb') or manual_data(g) or (not review and not g.get('id')):
             status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
             return
         request=edit_session.backup_request(name)
@@ -4230,16 +4230,29 @@ def _window(cfg,marker):
             if (cancelled.is_set() or edit_session.waiting or pick.get()!=name or games.get(name) is not g
                     or canonical_row(g)!=request.row_json or edit_session.backup_request(name)!=request
                     or saved_name(db.last_account())!=profile or operations.inspect(db,name)!=view):raise ValueError()
-        failure=tr('Exportación sin confirmar. Revisá la carpeta, la conexión y el espacio disponible.')
+        failure=tr('Falló la verificación.') if review else tr('Exportación sin confirmar. Revisá la carpeta, la conexión y el espacio disponible.')
         def finish():
             if not job.done():
                 root.after(60,finish)
                 return
             try:
-                directory,added,kept=job.result()
+                result=job.result()
                 current()
                 if portable.destination(folder)!=pin:raise ValueError()
-                text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=added,k=kept)+' · '+directory.name
+                if review:
+                    if physical_path(source)!=source_pin:raise ValueError()
+                    alias,target,items,heads,chosen=result
+                    text=tr('Solo revisión · No se importó nada')
+                    lines=[text,name+' · '+alias,'→ '+chosen,'⇒ '+str(target),'',str(len(items))+' ZIP']
+                    others=[version for version,_,_ in items if version!=chosen]
+                    lines.extend(others[:8])
+                    if len(others)>8:lines.append('…')
+                    msg.showinfo(tr('Revisar historial USB'),'\n'.join(lines),parent=root)
+                else:
+                    directory,added,kept=result
+                    text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=added,k=kept)+' · '+directory.name
+            except portable.IncompleteHistory:text=tr('Historial incompleto. Sincronizá las copias faltantes.')
+            except portable.DifferentGame:text=tr('Otro juego o ubicaciones incompatibles')
             except Exception:text=failure
             finally:release()
             status.config(text=text)
@@ -4248,16 +4261,28 @@ def _window(cfg,marker):
         try:
             for w,_ in states:w.config(state='disabled')
             current()
-            choice=_history_folder(root)
+            if review:
+                path=fd.askopenfilename(parent=root,title=tr('Revisar historial USB'),filetypes=[('SavePhoenix','PG-*.zip')])
+                choice=None
+                if path:
+                    source=Path(path)
+                    folder=source.parent.parent
+                    if source.parent.name!=source.stem or source.suffix!='.zip':raise ValueError()
+                    source_pin=physical_path(source)
+                    choice=folder,portable.destination(folder)
+            else:choice=_history_folder(root)
             if not choice:
                 release()
                 return
             folder,pin=choice
             current()
-            status.config(text=tr('Exportando…')+' · '+name)
+            status.config(text=tr('Verificando respaldos…' if review else 'Exportando…')+' · '+name)
             pool=ThreadPoolExecutor(max_workers=1)
             try:
-                job=pool.submit(portable.export_history,db,view,folder,pin,profile,
+                if review:
+                    job=pool.submit(portable.review_history,db,view,folder,pin,selected=source.name,
+                                    guard=lambda:not cancelled.is_set())
+                else:job=pool.submit(portable.export_history,db,view,folder,pin,profile,
                                 guard=lambda:not cancelled.is_set())
             finally:pool.shutdown(wait=False)
             root.after(60,finish)
@@ -4776,7 +4801,8 @@ def _window(cfg,marker):
         else:export_hint.config(text=tr('Elegí una versión en Historial para copiarla a una carpeta o USB.'))
     library_out=transfer_row(ui.transfers)
     history_export=transfer_action(library_out,'Copiar historial',export_history)
-    hint(library_out,'Carpeta o USB · verifica las copias y agrega las que faltan.')
+    history_review=button('Revisar historial USB',lambda:export_history(True),library_out,pack=False,standalone=True)
+    history_review.grid(row=0,column=1,sticky='ew')
     out=transfer_row(ui.transfers)
     export_zip=transfer_action(out,'Exportar respaldo',transfer_zip)
     export_hint=hint(out,'')
@@ -4811,7 +4837,7 @@ def _window(cfg,marker):
     resolve_btn=button('Restaurar esta rama',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
     retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)
-    local_actions=(backup_btn,restore_btn,export_zip,import_zip,history_export)
+    local_actions=(backup_btn,restore_btn,export_zip,import_zip,history_export,history_review)
     resume_btn=button('Revisar recuperación',resume_restore,actions,'Ready.TButton',False,standalone=True)
     offer=ttk.Frame(ui.foot)
     offer.pack(fill='x')

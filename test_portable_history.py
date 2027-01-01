@@ -185,3 +185,39 @@ class PortableHistory(unittest.TestCase):
             self.assertEqual(self.export()[1:],(3,0))
             self.assertTrue((self.folder/'SavePhoenix').is_dir())
             self.assertEqual(self.export()[1:],(0,3))
+
+    def test_review_pc2(self):
+        from perfil_db import ProfileDB
+        game=self.export()[0]
+        db=ProfileDB(self.home/'second.db',self.home/'none')
+        live=self.home/'live2'
+        cache=self.home/'cache2'
+        live.mkdir()
+        cache.mkdir()
+        db.save_games({'Second':dict(save=str(live),cloud=str(cache),game_key='a'*64,mode='manual')})
+        def review():
+            return p.review_history(db,p.operations.inspect(db,'Second'),game,pin,guard=lambda:True,selected=self.old)
+        pin=p.destination(game)
+        before=db.path.read_bytes()
+        profile,target,versions,heads,chosen=review()
+        self.assertEqual((target,len(versions),heads,chosen),(cache,3,(self.db.load_games()['A']['id'],),self.old))
+        self.assertEqual(before,db.path.read_bytes())
+        self.assertFalse(list(cache.iterdir())+list(live.iterdir()))
+        alternate=self.export(alias='Sol')[0]
+        self.assertNotEqual(profile,p.review_history(db,p.operations.inspect(db,'Second'),alternate,p.destination(alternate),guard=lambda:True)[0])
+        base=next(game.iterdir())
+        for f in base.iterdir():
+            data=f.read_bytes()
+            f.write_bytes(data+b'x')
+            with self.assertRaises(ValueError):review()
+            f.write_bytes(data)
+        meta=base/'version.json'
+        meta.rename(self.home/'lost')
+        with self.assertRaises(p.IncompleteHistory):review()
+        (self.home/'lost').rename(meta)
+        rows=db.load_games()
+        rows['Second']['game_key']='b'*64
+        db.save_games(rows)
+        with self.assertRaises(p.DifferentGame):review()
+        game.rename(self.home/'offline')
+        with self.assertRaises((OSError,ValueError)):review()

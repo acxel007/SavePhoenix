@@ -1,4 +1,28 @@
 {
+  "Revisar historial USB": {
+    "en": "Review USB history",
+    "pt": "Revisar histórico USB",
+    "fr": "Vérifier l’historique USB",
+    "de": "USB-Verlauf prüfen",
+    "ja": "USB 履歴を確認",
+    "zh-CN": "检查 USB 历史记录"
+  },
+  "Solo revisión · No se importó nada": {
+    "en": "Review only · Nothing imported",
+    "pt": "Apenas revisão · Nada importado",
+    "fr": "Vérification uniquement · Aucun import",
+    "de": "Nur Prüfung · Nichts importiert",
+    "ja": "確認のみ・インポートなし",
+    "zh-CN": "仅检查 · 未导入"
+  },
+  "Otro juego o ubicaciones incompatibles": {
+    "en": "Different game or incompatible locations",
+    "pt": "Outro jogo ou locais incompatíveis",
+    "fr": "Autre jeu ou emplacements incompatibles",
+    "de": "Anderes Spiel oder inkompatible Speicherorte",
+    "ja": "別のゲームまたは非対応の保存場所",
+    "zh-CN": "游戏不同或位置不兼容"
+  },
   "Usar esta unidad": {
     "en": "Use this drive",
     "pt": "Usar esta unidade",
