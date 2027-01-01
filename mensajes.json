@@ -1,4 +1,44 @@
 {
+  "Importar al historial": {
+    "en": "Import into history",
+    "pt": "Importar para o histórico",
+    "fr": "Importer dans l’historique",
+    "de": "In den Verlauf importieren",
+    "ja": "履歴にインポート",
+    "zh-CN": "导入历史记录"
+  },
+  "¿Importar todas las versiones? La partida activa no cambia. Podés restaurar después.": {
+    "en": "Import all versions? Your active save stays unchanged. You can restore later.",
+    "pt": "Importar todas as versões? A partida atual não muda. Você pode restaurar depois.",
+    "fr": "Importer toutes les versions ? La sauvegarde active reste intacte. Vous pourrez restaurer plus tard.",
+    "de": "Alle Versionen importieren? Der aktive Spielstand bleibt unverändert. Eine Wiederherstellung ist später möglich.",
+    "ja": "すべてのバージョンをインポートしますか？現在のセーブデータは変更されません。後から復元できます。",
+    "zh-CN": "导入所有版本？当前存档保持不变，稍后可自行恢复。"
+  },
+  "Importación sin confirmar. Revisá el historial antes de volver a intentarlo.": {
+    "en": "Import unconfirmed. Check history before retrying.",
+    "pt": "Importação não confirmada. Confira o histórico antes de tentar novamente.",
+    "fr": "Importation non confirmée. Vérifiez l’historique avant de réessayer.",
+    "de": "Import nicht bestätigt. Vor erneutem Versuch Verlauf prüfen.",
+    "ja": "インポートを確認できません。再試行の前に履歴を確認してください。",
+    "zh-CN": "无法确认导入结果。请先检查历史记录再重试。"
+  },
+  "Elegí una versión en Historial para restaurarla.": {
+    "en": "Choose a version in History to restore it.",
+    "pt": "Escolha uma versão no Histórico para restaurá-la.",
+    "fr": "Choisissez une version dans l’historique pour la restaurer.",
+    "de": "Zum Wiederherstellen eine Version im Verlauf wählen.",
+    "ja": "履歴で復元するバージョンを選択してください。",
+    "zh-CN": "请在历史记录中选择要恢复的版本。"
+  },
+  "El historial local es diferente. Se conservaron ambas bibliotecas.": {
+    "en": "Local history differs. Both libraries were preserved.",
+    "pt": "O histórico local é diferente. As duas bibliotecas foram preservadas.",
+    "fr": "L’historique local diffère. Les deux bibliothèques sont conservées.",
+    "de": "Der lokale Verlauf weicht ab. Beide Bibliotheken bleiben erhalten.",
+    "ja": "ローカル履歴が異なります。両方のライブラリを保持しました。",
+    "zh-CN": "本地历史记录不同。两个库均已保留。"
+  },
   "Revisar historial USB": {
     "en": "Review USB history",
     "pt": "Revisar histórico USB",

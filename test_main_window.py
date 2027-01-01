@@ -605,7 +605,7 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(ask.call_count,1)
                 review=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')=='Revisar historial USB')
                 source=next(folder.rglob('*.zip'))
-                with patch('tkinter.filedialog.askopenfilename',return_value=str(source)),patch('tkinter.messagebox.showinfo') as info:
+                with patch('tkinter.filedialog.askopenfilename',return_value=str(source)),patch('tkinter.messagebox.askyesno',return_value=False) as info:
                     review.invoke()
                     end=time.monotonic()+4
                     while not info.called and time.monotonic()<end:
@@ -643,6 +643,117 @@ class MainWindow(unittest.TestCase):
             self.assertEqual({p.name:p.read_bytes() for p in cache.iterdir()},
                              {p.name:p.read_bytes() for p in folder.rglob('*.zip')})
             self.assertEqual((Path(tmp)/'save'/'level').read_text(),'later')
+
+    def test_import_history_button(self):
+        from recovery_protocol import portable as p,operations,staging
+        with self.monitor_window(False,True,exact=True) as data:
+            snapshot,_,_,_,_,labels,exe,cache,tmp=data
+            root=self.editor_root
+            wait_history(root)
+            home=Path(tmp)
+            live,original,usb=[home/n for n in ('PC1','archives','USB')]
+            for folder in (live,original,usb):folder.mkdir()
+            pc1=ProfileDB(home/'pc1.db',home/'absent')
+            pc1.save_games({'A':dict(game_key='a'*64,save=str(live),cloud=str(original),mode='manual')})
+            def advance(level):
+                (live/'slot').write_text(level)
+                p.b.backup(pc1,'A',expected=pc1.restore_context('A'),guard=lambda:True)
+                p.export_history(pc1,operations.inspect(pc1,'A'),usb,p.destination(usb),'Luna',guard=lambda:True)
+            advance('one')
+            oldest=pc1.load_games()['A']['id']
+            advance('two')
+            source=next(usb.rglob('*.zip'))
+            pc2=ProfileDB()
+            rows=pc2.load_games()
+            rows['Second']['device']='peer'
+            pc2.save_games(rows)
+            book=next(w for w in descendants(root) if isinstance(w,ttk.Notebook))
+            book.select(next(t for t in book.tabs() if book.tab(t,'text')=='Recuperación y USB'))
+            root.update()
+            button=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')=='Revisar historial USB')
+            self.assertTrue(button.winfo_viewable())
+            def invoke(answer=True):
+                with (patch('tkinter.filedialog.askopenfilename',return_value=str(source)),
+                      patch('tkinter.messagebox.askyesno',return_value=answer) as ask,
+                      patch.object(ProfileDB,'save_games') as write,patch.object(Partidas,'restore') as legacy):
+                    button.invoke()
+                    end=time.monotonic()+5
+                    while button.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    wait_history(root)
+                    self.assertFalse(button.instate(['disabled']))
+                    ask.assert_called_once()
+                    self.assertEqual(ask.call_args.kwargs['default'],'no')
+                    self.assertIn(str(cache),ask.call_args.args[1])
+                    write.assert_not_called()
+                    legacy.assert_not_called()
+                self.assertEqual(rows,pc2.load_games())
+                self.assertEqual((home/'save'/'level').read_text(),'1')
+            for answer in (False,1):
+                invoke(answer)
+                self.assertFalse(list(cache.iterdir()))
+            real=p.import_history
+            def disconnected(*a,**kw):
+                usb.rename(home/'offline')
+                return real(*a,**kw)
+            with patch.object(p,'import_history',disconnected):invoke()
+            self.assertFalse(list(cache.iterdir()))
+            (home/'offline').rename(usb)
+            def reopen(*a,**kw):
+                snapshot.return_value={exe:True}
+                return real(*a,**kw)
+            with patch.object(p,'import_history',reopen):invoke()
+            self.assertFalse(list(cache.iterdir()))
+            snapshot.return_value={exe:False}
+            def lost(*a,**kw):
+                real(*a,**kw)
+                raise OSError('ACK')
+            with patch.object(p,'import_history',lost):invoke()
+            self.assertTrue(any('Importación sin confirmar' in t for t in labels()),labels())
+            for n,k in ((0,2),(1,2)):
+                if n:advance('three')
+                invoke()
+                self.assertTrue(any(f'Copias nuevas: {n} · Ya verificadas: {k}' in t for t in labels()),labels())
+                self.assertTrue(any(isinstance(w,tk.Listbox) and w.size()==n+k for w in descendants(root)))
+            self.assertEqual({f.name:f.read_bytes() for f in cache.iterdir()},
+                             {f.name:f.read_bytes() for f in original.iterdir()})
+            p.registry.install_schema(pc2)
+            self.assertEqual(staging.review(pc2,'PrivateGame',source.name).version,source.name)
+            def late(*a,**kw):
+                result=real(*a,**kw)
+                (cache/source.name).write_bytes(b'changed')
+                return result
+            with patch.object(p,'import_history',late):invoke()
+            self.assertTrue(any('Importación sin confirmar' in t for t in labels()),labels())
+            invoke()
+            self.assertTrue(any('historial local es diferente' in t for t in labels()),labels())
+
+            (cache/source.name).write_bytes(source.read_bytes())
+            invoke()
+            book.select(0)
+            root.update()
+            listing=next(w for w in descendants(root) if isinstance(w,tk.Listbox) and w.size()==3)
+            listing.selection_clear(0,'end')
+            listing.selection_set(2)  # UI sorts by full creation timestamp, not filename.
+            listing.event_generate('<<ListboxSelect>>')
+            root.update()
+            with patch('tkinter.messagebox.askyesno',return_value=True) as confirm,patch('tkinter.messagebox.showerror'):
+                for label in ('Restaurar versión seleccionada','Aplicar versión preparada'):
+                    action=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==label)
+                    action.invoke()
+                    end=time.monotonic()+5
+                    while time.monotonic()<end:
+                        root.update()
+                        if not any('Verificando respaldos' in t for t in labels()):break
+                        time.sleep(.01)
+                    wait_history(root)
+                self.assertEqual(confirm.call_count,2,labels())
+            restored=pc2.load_games()
+            self.assertEqual(restored['Second'],rows['Second'])
+            self.assertEqual(restored['PrivateGame']['id'],oldest)
+            self.assertIn(oldest,confirm.call_args.args[1])
+            self.assertEqual((home/'save'/'slot').read_text(),'one')
 
     def test_reserved_backup_button(self):
         from recovery_protocol import empty_backup as empty,operations

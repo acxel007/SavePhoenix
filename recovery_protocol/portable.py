@@ -233,6 +233,10 @@ class ReviewReceipt(NamedTuple):
     context: tuple
     local: tuple
 
+    def check_local(self):
+        cache=self.summary[1]
+        require(destination(cache)==self.context[2] and lineage._inventory(cache)==dict(self.local))
+
     def recheck(self):
         """Metadata check for display only. Never an import permit."""
         require(destination(self.folder)==self.pin)
@@ -254,7 +258,17 @@ class HistoryConflict(ValueError):
     """Keep the current history and the portable library separate."""
 
 
-def import_history(db,view,preview,*,consent,guard):
+class ImportReceipt(NamedTuple):
+    approved: ReviewReceipt
+    local: tuple
+
+    def recheck(self):
+        self.approved.recheck()
+        self.approved._replace(local=self.local).check_local()
+        require({path.name for path,_ in self.local}=={v[0] for v in self.approved.summary[2]})
+
+
+def import_history(db,view,preview,*,consent,guard,receipt=False,boundary=None):
     """Copy only to an unbound local history. No restoration or profile write.
 
     Consent runs before acquiring the lease. After any exception review again:
@@ -262,10 +276,10 @@ def import_history(db,view,preview,*,consent,guard):
     """
     require(type(preview) is ReviewReceipt and preview.summary[-1] is not None)
     require(guard() is True and consent(preview) is True)
-    return _review(db,view,preview.folder,preview.pin,guard,preview.summary[-1],True,preview)
+    return _review(db,view,preview.folder,preview.pin,guard,preview.summary[-1],receipt,preview,boundary)
 
 
-def _review(db,view,folder,pin,guard,selected,receipt,approved):
+def _review(db,view,folder,pin,guard,selected,receipt,approved,boundary=None):
     import nube
     import zipfile
     folder=Path(folder)
@@ -281,6 +295,7 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved):
         if not folder.name.endswith('-'+key[:16]):raise DifferentGame()
         def safe():
             require(guard() is True)
+            if boundary is not None:require(boundary() is True)
             check()
             require(destination(folder)==pin)
             current,who=db._restore_context(conn,view.name)
@@ -338,7 +353,7 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved):
         safe()
         require(set(folder.iterdir())==entries and all(registry._stamp(f)==s for f,s in stamps.items()))
         summary=profile,Path(game['cloud']),tuple(versions),tuple(heads),selected
-        if not receipt:return summary
+        if approved is None and not receipt:return summary
         cache=summary[1]
         local=lineage._inventory(cache)
         preview=ReviewReceipt(summary,folder,pin,tuple(stamps.items()),
@@ -350,7 +365,9 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved):
             safe()
             preview.recheck()
             require(destination(cache)==preview.context[2] and lineage._inventory(cache)==local)
-        return _copy_history(game,preview,local,view.excluded,guard,checkpoint)
+        result=_copy_history(game,preview,local,view.excluded,guard,checkpoint)
+        if receipt:return ImportReceipt(preview,tuple(sorted(local.items())))
+        return result
 
 
 def _copy_history(game,preview,local,excluded,guard,checkpoint):

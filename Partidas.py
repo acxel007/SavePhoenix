@@ -4231,31 +4231,70 @@ def _window(cfg,marker):
                     or canonical_row(g)!=request.row_json or edit_session.backup_request(name)!=request
                     or saved_name(db.last_account())!=profile or operations.inspect(db,name)!=view):raise ValueError()
         failure=tr('Falló la verificación.') if review else tr('Exportación sin confirmar. Revisá la carpeta, la conexión y el espacio disponible.')
-        def finish():
+        uncertain=tr('Importación sin confirmar. Revisá el historial antes de volver a intentarlo.')
+        def copy(approved):
+            from recovery_protocol import archive,session
+            frozen=json.loads(request.row_json)
+            def boundary():
+                if cancelled.is_set():return False
+                if frozen.get('exe'):verify_game_closed(frozen)
+                with archive._reader(db) as reader:
+                    rows,owner=session._read(db,reader)
+                return (not cancelled.is_set() and canonical_row(rows[name])==request.row_json
+                        and canonical_row(owner)==canonical_row(request.ticket.owner)
+                        and (db.device,physical_path(Path(db.path).absolute()))==request.ticket.identity)
+            return portable.import_history(db,view,approved,consent=lambda candidate:candidate is approved,
+                                           guard=lambda:not cancelled.is_set(),boundary=boundary,receipt=True)
+        def finish(approved=None):
+            nonlocal job
             if not job.done():
-                root.after(60,finish)
+                root.after(60,finish,approved)
                 return
             try:
                 result=job.result()
                 current()
                 if portable.destination(folder)!=pin:raise ValueError()
-                if review:
+                if approved is not None:
+                    if type(result) is not portable.ImportReceipt or result.approved!=approved:raise ValueError()
+                    result.recheck()
+                    added=len(result.local)-len(approved.local)
+                    text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=added,k=len(approved.local))
+                    text+=' · '+tr('Elegí una versión en Historial para restaurarla.')
+                elif review:
                     if physical_path(source)!=source_pin:raise ValueError()
                     alias,target,items,heads,chosen=result.summary
                     text=tr('Solo revisión · No se importó nada')
-                    lines=[text,name+' · '+alias,'→ '+chosen,'⇒ '+str(target),'',str(len(items))+' ZIP']
+                    lines=[name+' · '+alias+' · '+str(len(items))+' ZIP','→ '+chosen,'⇒ '+str(target)]
                     others=[version for version,_,_ in items if version!=chosen]
                     lines.extend(others[:8])
                     if len(others)>8:lines.append('…')
+                    lines.extend(['',tr('¿Importar todas las versiones? La partida activa no cambia. Podés restaurar después.')])
+                    result.check_local()
                     result.recheck()
-                    msg.showinfo(tr('Revisar historial USB'),'\n'.join(lines),parent=root)
+                    if msg.askyesno(tr('Importar al historial'),'\n'.join(lines),parent=root,default='no') is True:
+                        current()
+                        result.check_local()
+                        result.recheck()
+                        status.config(text=tr('Importando…')+' · '+name)
+                        pool=ThreadPoolExecutor(max_workers=1)
+                        try:job=pool.submit(copy,result)
+                        finally:pool.shutdown(wait=False)
+                        root.after(60,finish,result)
+                        return
                 else:
                     directory,added,kept=result
                     text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=added,k=kept)+' · '+directory.name
-            except portable.IncompleteHistory:text=tr('Historial incompleto. Sincronizá las copias faltantes.')
-            except portable.DifferentGame:text=tr('Otro juego o ubicaciones incompatibles')
-            except Exception:text=failure
-            finally:release()
+            except portable.HistoryConflict:text=tr('El historial local es diferente. Se conservaron ambas bibliotecas.')
+            except portable.IncompleteHistory:text=uncertain if approved else tr('Historial incompleto. Sincronizá las copias faltantes.')
+            except portable.DifferentGame:text=uncertain if approved else tr('Otro juego o ubicaciones incompatibles')
+            except Exception:text=uncertain if approved else failure
+            else:
+                if approved is not None:
+                    release()
+                    refresh()
+                    status.config(text=text)
+                    return
+            release()
             status.config(text=text)
         zip_job=True
         stage_pin=SimpleNamespace(cancelled=cancelled)
