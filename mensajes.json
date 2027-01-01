@@ -1,4 +1,12 @@
 {
+  "Usar esta unidad": {
+    "en": "Use this drive",
+    "pt": "Usar esta unidade",
+    "fr": "Utiliser ce lecteur",
+    "de": "Dieses Laufwerk verwenden",
+    "ja": "このドライブを使用",
+    "zh-CN": "使用此驱动器"
+  },
   "No se pudieron detectar todas las unidades USB.": {
     "en": "USB drive detection was incomplete.",
     "pt": "Não foi possível detectar todas as unidades USB.",

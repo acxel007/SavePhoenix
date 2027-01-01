@@ -162,3 +162,26 @@ class PortableHistory(unittest.TestCase):
                 self.assertEqual(len(replaced),1)
                 self.assertEqual(sum(p.stat().st_size for p in replaced[0].iterdir()),0)
                 self.assertEqual({x:x.read_bytes() for x in self.cache.iterdir()},self.originals)
+
+    def test_usb_root(self):
+        from pathlib import PureWindowsPath
+        with (patch.object(p,'Path',PureWindowsPath),
+              patch.object(p,'usb_volume',return_value=False) as usb,
+              patch.object(p.c,'physical_path',return_value=((1,2),)),
+              patch.object(PureWindowsPath,'is_dir',create=True,return_value=True)):
+            with self.assertRaises(ValueError):p.destination('E:/')
+            usb.return_value=True
+            self.assertEqual(p.destination('E:/'),((1,2),))
+        with (patch.object(p,'_volume_root',side_effect=lambda x:x==self.folder),
+              patch.object(p,'usb_volume',return_value=True)):
+            games=self.db.load_games()
+            old=games['B']['save']
+            games['B']['save']=str(self.folder/'SavePhoenix'/'other')
+            self.db.save_games(games)
+            with self.assertRaises((ValueError,PermissionError)):self.export()
+            self.assertFalse((self.folder/'SavePhoenix').exists())
+            games['B']['save']=old
+            self.db.save_games(games)
+            self.assertEqual(self.export()[1:],(3,0))
+            self.assertTrue((self.folder/'SavePhoenix').is_dir())
+            self.assertEqual(self.export()[1:],(0,3))

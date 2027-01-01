@@ -1800,11 +1800,11 @@ def _prepare_local_version(db,request,pin,inventory,gate,approved):
 
 
 def _usb_drives(api=None):
-    """Windows removable volumes only. Fixed USB disks remain browsable."""
+    from recovery_protocol.portable import usb_volume
     import ctypes
     if api is None:
         if os.name!='nt':raise OSError()
-        api=ctypes.windll.kernel32
+        api=ctypes.WinDLL("kernel32")
     mask=api.GetLogicalDrives()
     if not mask:raise OSError()
     drives=[]
@@ -1812,11 +1812,9 @@ def _usb_drives(api=None):
     for n in range(26):
         if not mask & (1<<n):continue
         path=chr(65+n)+':\\'
-        kind=api.GetDriveTypeW(path)
-        if kind in (0,1):failed=True
-        if kind!=2:continue
         root=Path(path)
         try:
+            if not usb_volume(path,api):continue
             pin=physical_path(root)
             if not pin[-1] or not root.is_dir():raise OSError()
             label=ctypes.create_unicode_buffer(261)
@@ -1841,8 +1839,8 @@ def _history_folder(root):
     panel=ttk.Frame(win,padding=16)
     panel.pack(fill='both',expand=True)
     selected=[]
-    def choose(item):
-        selected.append(item)
+    def choose(item,direct=False):
+        selected.append((item,direct))
         win.destroy()
     if failed or not drives:
         key='No se pudieron detectar todas las unidades USB.' if failed else 'No se detectaron unidades USB extraíbles.'
@@ -1855,6 +1853,7 @@ def _history_folder(root):
         box=ttk.Combobox(panel,state='readonly',values=labels,width=48)
         box.current(0)
         box.pack(fill='x',pady=5)
+        ttk.Button(panel,text=tr('Usar esta unidad'),command=lambda:choose(drives[box.current()],True)).pack(fill='x',pady=4)
         ttk.Button(panel,text=tr('Elegir carpeta en la unidad'),command=lambda:choose(drives[box.current()])).pack(fill='x')
     ttk.Button(panel,text=tr('Explorar otra carpeta'),command=lambda:choose(None)).pack(fill='x',pady=6)
     ttk.Button(panel,text=tr('Cancelar'),command=win.destroy).pack(anchor='e')
@@ -1862,15 +1861,15 @@ def _history_folder(root):
     win.grab_set()
     root.wait_window(win)
     if not selected:return None
-    usb=selected[0]
+    usb,direct=selected[0]
     def check_drive():
         if usb and physical_path(usb[0])!=usb[1]:raise ValueError()
     check_drive()
-    path=fd.askdirectory(parent=root,title=tr('Elegí una subcarpeta o creá una nueva'),
+    path=usb[0] if direct else fd.askdirectory(parent=root,title=tr('Elegí una subcarpeta o creá una nueva'),
                          **({'initialdir':str(usb[0])} if usb else {}))
     if not path:return None
     folder=Path(path)
-    if usb and usb[0] not in folder.parents:raise ValueError()
+    if usb and folder!=usb[0] and usb[0] not in folder.parents:raise ValueError()
     pin=portable.destination(folder)
     check_drive()
     if msg.askyesno(tr('Copiar historial'),tr('¿Copiar el historial a esta carpeta?')+'\n'+str(folder/'SavePhoenix'),

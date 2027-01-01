@@ -495,9 +495,23 @@ class MainWindow(unittest.TestCase):
         with self.assertRaises(OSError):Partidas._usb_drives(api)
         api.GetLogicalDrives.return_value=4
         api.GetDriveTypeW.return_value=3
+        api.CreateFileW.return_value=123
+        def descriptor(handle,code,query,size,out,capacity,count,overlap):
+            self.assertEqual(code,0x2d1400)
+            count._obj.value=36
+            out[4]=36
+            out[28]=bus
+            return True
+        bus=11  # SATA
+        api.DeviceIoControl.side_effect=descriptor
         self.assertEqual(Partidas._usb_drives(api),([],False))
         api.GetLogicalDrives.return_value=28
-        api.GetDriveTypeW.side_effect=[3,2,2]
+        api.GetDriveTypeW.side_effect=[3,4,3]
+        api.DeviceIoControl.side_effect=[False,False]
+        self.assertEqual(Partidas._usb_drives(api)[1],True)
+        api.GetDriveTypeW.side_effect=[4,2,3]
+        api.DeviceIoControl.side_effect=descriptor
+        bus=7
         def volume(path,buffer,*args):
             buffer.value='Travel'
             return 1
@@ -571,7 +585,7 @@ class MainWindow(unittest.TestCase):
             def choose(**kwargs):
                 button.invoke()
                 return str(folder)
-            drive=Path(tmp)
+            drive=folder
             def click(label):
                 win=root.grab_current()
                 next(w for w in descendants(win) if isinstance(w,ttk.Button) and w.cget('text')==label).invoke()
@@ -581,14 +595,14 @@ class MainWindow(unittest.TestCase):
                   patch.object(ProfileDB,'save_games') as writes,
                   patch.object(Partidas,'local_files',side_effect=AssertionError('active save read'))):
                 for added,kept in ((2,0),(0,2)):
-                    root.after(10,click,'Elegir carpeta en la unidad' if added else 'Explorar otra carpeta')
+                    root.after(10,click,'Usar esta unidad' if added else 'Explorar otra carpeta')
                     button.invoke()
                     end=time.monotonic()+5
                     while button.instate(['disabled']) and time.monotonic()<end:
                         root.update()
                         time.sleep(.01)
                     self.assertTrue(any(f'Copias nuevas: {added} · Ya verificadas: {kept}' in t for t in data[5]()),data[5]())
-                self.assertEqual(ask.call_count,2)
+                self.assertEqual(ask.call_count,1)
                 writes.assert_not_called()
             self.assertEqual(db.load_games(),games)
             self.assertEqual({p.name:p.read_bytes() for p in cache.iterdir()},

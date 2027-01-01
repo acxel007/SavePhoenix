@@ -19,9 +19,42 @@ from . import archive, classifier as c, lineage, local_backup as b, operations, 
 from .classifier import require
 
 
+def usb_volume(path,api=None):
+    """Drive letters only. For DRIVE_FIXED ask STORAGE_DEVICE_DESCRIPTOR.BusType."""
+    import ctypes as ct
+    if not re.fullmatch(r'[A-Za-z]:\\',path):return False
+    if api is None:
+        if os.name!='nt':return False
+        api=ct.WinDLL('kernel32')
+    kind=api.GetDriveTypeW(path)
+    if kind in (0,1):raise OSError()
+    if kind!=3:return kind==2
+    api.CreateFileW.restype=ct.c_void_p
+    handle=api.CreateFileW('\\\\.\\'+path[:2],0,3,None,3,0,None)
+    if handle in (None,ct.c_void_p(-1).value):raise OSError()
+    handle=ct.c_void_p(handle)
+    try:
+        query=ct.create_string_buffer(12)  # StorageDeviceProperty, PropertyStandardQuery
+        buf=ct.create_string_buffer(4096)
+        count=ct.c_uint32()
+        if not api.DeviceIoControl(handle,0x2d1400,query,len(query),buf,len(buf),ct.byref(count),None):
+            raise OSError()
+        if count.value<32 or int.from_bytes(buf.raw[4:8],'little')<32:raise OSError()
+        bus=int.from_bytes(buf.raw[28:32],'little')
+        if not bus:raise OSError()
+        return bus==7  # BusTypeUsb
+    finally:
+        api.CloseHandle(handle)
+
+
+def _volume_root(folder):
+    return folder==folder.parent
+
+
 def destination(folder):
     folder = Path(folder)
-    require(folder.is_absolute() and folder.name and '..' not in folder.parts)
+    require(folder.is_absolute() and '..' not in folder.parts)
+    if _volume_root(folder):require(usb_volume(str(folder)))
     require(not any(p.casefold().startswith('.savephoenix-v2-') for p in folder.parts))
     pin = c.physical_path(folder)
     require(pin[-1] and folder.is_dir())
@@ -101,7 +134,8 @@ def export_history(db,view,folder,pin,alias,*,guard):
             current,who = db._restore_context(conn,name)
             require(b._same_profile(name,(games,owner),current,who))
             validate_feedback_path(folder/'index.json',current.values(),removable=True)
-            dest = b._chains(folder)
+            # A volume has no leaf. Reserve the whole library subtree there.
+            dest = b._chains(shared if _volume_root(folder) else folder)
             b._separate([dest],[b._chains(Path(db.path).absolute())])
             for other in current.values():
                 b._separate([dest],b._configured(other))
