@@ -4124,6 +4124,68 @@ def _window(cfg,marker):
                 retry_external.pop(pick.get(),None)
         finally:
             zip_job=False
+    def export_history():
+        nonlocal zip_job,stage_pin
+        from types import SimpleNamespace
+        from recovery_protocol import operations,portable
+        if active or zip_job or login_job or upload_job is not None or closing_window or root.grab_current():return
+        name=pick.get()
+        g=game()
+        guard_closed(g)
+        view=operations.inspect(db,name)
+        if not view.allows('usb') or manual_data(g) or not g.get('id'):
+            status.config(text=tr('Operación interrumpida. Revisá el historial antes de jugar.'))
+            return
+        request=edit_session.backup_request(name)
+        profile=saved_name(db.last_account())
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        cancelled=threading.Event()
+        def release():
+            nonlocal zip_job,stage_pin
+            stage_pin=None
+            zip_job=False
+            for w,state in states:w.config(state=state)
+        def current():
+            guard_closed(g)
+            if (cancelled.is_set() or edit_session.waiting or pick.get()!=name or games.get(name) is not g
+                    or canonical_row(g)!=request.row_json or edit_session.backup_request(name)!=request
+                    or saved_name(db.last_account())!=profile or operations.inspect(db,name)!=view):raise ValueError()
+        failure=tr('Exportación sin confirmar. Revisá la carpeta, la conexión y el espacio disponible.')
+        def finish():
+            if not job.done():
+                root.after(60,finish)
+                return
+            try:
+                directory,added,kept=job.result()
+                current()
+                if portable.destination(folder)!=pin:raise ValueError()
+                text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=added,k=kept)+' · '+directory.name
+            except Exception:text=failure
+            finally:release()
+            status.config(text=text)
+        zip_job=True
+        stage_pin=SimpleNamespace(cancelled=cancelled)
+        try:
+            for w,_ in states:w.config(state='disabled')
+            current()
+            path=fd.askdirectory(parent=root,title=tr('Elegí una carpeta local o en USB'),mustexist=True)
+            if not path:
+                release()
+                return
+            folder=Path(path)
+            pin=portable.destination(folder)
+            current()
+            status.config(text=tr('Exportando…')+' · '+name)
+            pool=ThreadPoolExecutor(max_workers=1)
+            try:
+                job=pool.submit(portable.export_history,db,view,folder,pin,profile,
+                                guard=lambda:not cancelled.is_set())
+            finally:pool.shutdown(wait=False)
+            root.after(60,finish)
+        except Exception:
+            release()
+            status.config(text=failure)
+
     def transfer_zip(importing=False,*,external_name=None,done=metricas.noop):
         nonlocal zip_job
         from copy import deepcopy
@@ -4605,7 +4667,7 @@ def _window(cfg,marker):
         row.columnconfigure(1,weight=1)
         return row
     def transfer_action(row,key,fn):
-        w=button(key,fn,row,pack=False,standalone=fn is transfer_zip)
+        w=button(key,fn,row,pack=False,standalone=fn in (transfer_zip,export_history))
         w.grid(row=0,column=0,sticky='ew',padx=(0,12),pady=5)
         row.columnconfigure(0,minsize=298)
         return w
@@ -4633,6 +4695,9 @@ def _window(cfg,marker):
         if path is not None:
             export_hint.config(text=tr('Copiar a una carpeta o USB')+'\n'+row_labels[choice[0]])
         else:export_hint.config(text=tr('Elegí una versión en Historial para copiarla a una carpeta o USB.'))
+    library_out=transfer_row(ui.transfers)
+    history_export=transfer_action(library_out,'Copiar historial',export_history)
+    hint(library_out,'Carpeta o USB · verifica las copias y agrega las que faltan.')
     out=transfer_row(ui.transfers)
     export_zip=transfer_action(out,'Exportar respaldo',transfer_zip)
     export_hint=hint(out,'')
@@ -4667,7 +4732,7 @@ def _window(cfg,marker):
     resolve_btn=button('Restaurar esta rama',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
     retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)
-    local_actions=(backup_btn,restore_btn,export_zip,import_zip)
+    local_actions=(backup_btn,restore_btn,export_zip,import_zip,history_export)
     resume_btn=button('Revisar recuperación',resume_restore,actions,'Ready.TButton',False,standalone=True)
     offer=ttk.Frame(ui.foot)
     offer.pack(fill='x')

@@ -1,4 +1,44 @@
 {
+  "Copiar historial": {
+    "en": "Copy history",
+    "pt": "Copiar histórico",
+    "fr": "Copier l’historique",
+    "de": "Verlauf kopieren",
+    "ja": "履歴をコピー",
+    "zh-CN": "复制历史记录"
+  },
+  "Carpeta o USB · verifica las copias y agrega las que faltan.": {
+    "en": "Folder or USB · verify backups and add missing ones.",
+    "pt": "Pasta ou USB · verifica os backups e adiciona os que faltam.",
+    "fr": "Dossier ou USB · vérifier les copies et ajouter celles qui manquent.",
+    "de": "Ordner oder USB · Sicherungen prüfen und fehlende ergänzen.",
+    "ja": "フォルダーまたは USB にあるバックアップを検証し、不足分を追加します。",
+    "zh-CN": "验证文件夹或 USB 中的备份并补充缺少的版本。"
+  },
+  "Elegí una carpeta local o en USB": {
+    "en": "Choose a local or USB folder",
+    "pt": "Escolha uma pasta local ou no USB",
+    "fr": "Choisissez un dossier local ou USB",
+    "de": "Lokalen Ordner oder USB-Ordner wählen",
+    "ja": "ローカルまたは USB のフォルダーを選択",
+    "zh-CN": "选择本地或 USB 文件夹"
+  },
+  "Exportación sin confirmar. Revisá la carpeta, la conexión y el espacio disponible.": {
+    "en": "Export unconfirmed. Check the folder, connection and free space.",
+    "pt": "Exportação não confirmada. Confira a pasta, a conexão e o espaço livre.",
+    "fr": "Exportation non confirmée. Vérifiez le dossier, la connexion et l’espace libre.",
+    "de": "Export unbestätigt. Ordner, Verbindung und freien Speicher prüfen.",
+    "ja": "エクスポートを確認できません。フォルダー、接続、空き容量を確認してください。",
+    "zh-CN": "无法确认导出结果。请检查文件夹、连接和可用空间。"
+  },
+  "Copias nuevas: {n} · Ya verificadas: {k}": {
+    "en": "New backups: {n} · Existing verified: {k}",
+    "pt": "Novos backups: {n} · Existentes verificados: {k}",
+    "fr": "Nouvelles copies : {n} · Existantes vérifiées : {k}",
+    "de": "Neue Kopien: {n} · Vorhandene geprüft: {k}",
+    "ja": "新規：{n} 件 · 既存の検証済み：{k} 件",
+    "zh-CN": "新备份：{n} · 已验证的已有备份：{k}"
+  },
   "Sin cambios. El respaldo sigue interrumpido.": {
     "en": "No changes. The backup is still interrupted.",
     "pt": "Sem alterações. O backup continua interrompido.",

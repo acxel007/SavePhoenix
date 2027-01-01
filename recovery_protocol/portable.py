@@ -1,0 +1,159 @@
+"""Local R2 history export. Each version and its descriptor publish together.
+
+The caller chooses an existing local folder, pins it before dispatch and passes
+the reviewed operations.View. A failure may leave complete versions or a
+.partial directory. Neither is removed or overwritten on retry.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import uuid
+
+from ubicaciones import validate_feedback_path, check_private_name
+from . import archive, classifier as c, lineage, local_backup as b, operations, registry
+from .classifier import require
+
+
+def destination(folder):
+    folder = Path(folder)
+    require(folder.is_absolute() and folder.name and '..' not in folder.parts)
+    require(not any(p.casefold().startswith('.savephoenix-v2-') for p in folder.parts))
+    pin = c.physical_path(folder)
+    require(pin[-1] and folder.is_dir())
+    return pin
+
+
+def _stream(path,stamp,excluded,guard,out=None):
+    require(b._residue(stamp)[0] not in excluded and registry._stamp(path)==stamp)
+    digest = hashlib.sha256()
+    with path.open('rb') as source:
+        require(os.path.samestat(os.fstat(source.fileno()),path.lstat()) and registry._stamp(path)==stamp)
+        while chunk:=source.read(1024*1024):
+            require(guard() is True)
+            digest.update(chunk)
+            if out is not None:require(out.write(chunk)==len(chunk))
+    require(registry._stamp(path)==stamp)
+    return digest.hexdigest()
+
+
+def export_history(db,view,folder,pin,alias,*,guard):
+    """Return (game directory, added, already verified) only after final checks."""
+    folder = Path(folder)
+    alias = c.app.export_alias(alias)
+    name = view.name
+    require(guard() is True and destination(folder)==pin)
+    with operations.admit(db,view,'usb') as check, archive._reader(db) as conn:
+        games,owner = db._restore_context(conn,name)
+        g = games[name]
+        key = g['game_key']
+        require(re.fullmatch('[a-f0-9]{64}',key) and not c.app.manual_data(g))
+        require('account' not in g and not any(g.get(k) for k in ('mirror','external','drive_root','drive_folder','pending_upload')))
+        cache = Path(g['cloud'])
+        sources = lineage._inventory(cache)
+        require(sources)
+        profile = alias+'-'+c.digest(owner[2] or db.device)[:12]
+        title = re.sub(r'[^\w -]','_',name)[:30].strip() or 'Game'
+        shared = folder/'SavePhoenix'
+        game = shared/profile/(title+'-'+key[:16])
+        directories = {}
+        verified = {}
+        def safe():
+            require(guard() is True)
+            check()
+            require(destination(folder)==pin)
+            require(all(c.physical_path(p)==s for p,s in directories.items()))
+            require(lineage._inventory(cache)==sources)
+            current,who = db._restore_context(conn,name)
+            require(b._same_profile(name,(games,owner),current,who))
+            validate_feedback_path(folder/'index.json',current.values(),removable=True)
+            dest = b._chains(folder)
+            b._separate([dest],[b._chains(Path(db.path).absolute())])
+            for other in current.values():
+                b._separate([dest],b._configured(other))
+            for raw, in conn.execute('SELECT value FROM meta WHERE key GLOB ?',(b.PREFIX+'*',)):
+                b._separate([dest],json.loads(raw)[0]['claims'])
+            for raw, in conn.execute('SELECT value FROM meta WHERE key GLOB ?',(b.EMPTY+'*',)):
+                b._separate([dest],json.loads(raw)[0]['reservation']['claims'][:1])
+        safe()
+        b._history(g,excluded=view.excluded,conn=conn,owner=owner)
+        records = {}
+        for path,stamp in sources.items():
+            require(check(path)==stamp)
+            index = c.app.info(path)
+            require(set(index)<={'created','device','layout','game_key','files','parent','parents'})
+            for field in ('device','created'):
+                require(not re.search(r'[/\\:]' if field=='device' else r'[/\\]',index.get(field,'')))
+            for rel in index['files']:
+                for part in rel.split('/'):
+                    check_private_name(part)
+                    require(not c.app.private_part(part))
+            sha = _stream(path,stamp,view.excluded,guard)
+            descriptor = dict(format='savephoenix-local-v1',game_key=key,profile=profile,
+                              version=path.name,sha256=sha,size=stamp[1][1])
+            records[path] = sha,c.encode(descriptor).encode()
+        for p in (shared,game.parent,game):
+            safe()
+            if c.physical_path(p)[-1] is None:
+                p.mkdir()
+                archive._sync(p.parent)
+            directories[p] = destination(p)
+
+        def verify(base,path):
+            pins = {}
+            sha,data = records[path]
+            require(destination(base)==directories[base])
+            require({p.name for p in base.iterdir()}=={path.name,'version.json'})
+            for target,size,expected in ((base/path.name,sources[path][1][1],sha),
+                                         (base/'version.json',len(data),hashlib.sha256(data).hexdigest())):
+                stamp = registry._stamp(target)
+                require(stamp[1] and stamp[1][1]==size)
+                require(_stream(target,stamp,view.excluded,guard)==expected)
+                pins[target] = stamp
+            require(destination(base)==directories[base])
+            return pins
+
+        safe()
+        present = set(game.iterdir())
+        require(present<={game/p.stem for p in sources})
+        missing = []
+        for path in sources:
+            base = game/path.stem
+            if base in present:
+                directories[base] = destination(base)
+                verify(base,path)
+            else:missing.append(path)
+        required = sum(sources[p][1][1]+len(records[p][1])+8192 for p in missing)
+        if shutil.disk_usage(game).free<required:raise OSError('insufficient space')
+        for path in missing:
+            safe()
+            temp = game/('.'+uuid.uuid4().hex+'.partial')
+            temp.mkdir()
+            directories[temp] = destination(temp)
+            sha,data = records[path]
+            require(check(path)==sources[path] and destination(temp)==directories[temp])
+            with (temp/path.name).open('xb') as out:
+                require(_stream(path,sources[path],view.excluded,guard,out)==sha)
+                out.flush()
+                os.fsync(out.fileno())
+            require(destination(temp)==directories[temp])
+            with (temp/'version.json').open('xb') as out:
+                require(out.write(data)==len(data))
+                out.flush()
+                os.fsync(out.fileno())
+            archive._sync(temp)
+            pins = verify(temp,path)
+            safe()
+            require(set(temp.iterdir())==set(pins) and all(registry._stamp(p)==s for p,s in pins.items()))
+            base = game/path.stem
+            archive._move(temp,base)
+            directories[base] = directories.pop(temp)
+            archive._sync(game)
+        safe()
+        for path in sources:verified.update(verify(game/path.stem,path))
+        safe()
+        require(set(game.iterdir())=={game/p.stem for p in sources})
+        require(all(registry._stamp(p)==s for p,s in verified.items()))
+        return game,len(missing),len(present)

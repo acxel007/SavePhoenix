@@ -488,6 +488,42 @@ class MainWindow(unittest.TestCase):
         for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
             with self.subTest(case=case):self.restore_stage_case(case)
 
+    def test_copy_history(self):
+        with self.monitor_window(False,True,exact=True,history='local') as data:
+            root=self.editor_root
+            cache,tmp=data[-2:]
+            wait_history(root)
+            db=ProfileDB()
+            games=db.load_games()
+            games['Second']['device']='peer'
+            db.save_games(games)
+            folder=Path(tmp)/'USB'
+            folder.mkdir()
+            book=next(w for w in descendants(root) if isinstance(w,ttk.Notebook))
+            book.select(next(t for t in book.tabs() if book.tab(t,'text')=='Recuperación y USB'))
+            root.update()
+            button=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')=='Copiar historial')
+            self.assertTrue(button.winfo_viewable())
+            def choose(**kwargs):
+                button.invoke()
+                return str(folder)
+            with (patch('tkinter.filedialog.askdirectory',side_effect=choose) as ask,
+                  patch.object(ProfileDB,'save_games') as writes,
+                  patch.object(Partidas,'local_files',side_effect=AssertionError('active save read'))):
+                for added,kept in ((2,0),(0,2)):
+                    button.invoke()
+                    end=time.monotonic()+5
+                    while button.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    self.assertTrue(any(f'Copias nuevas: {added} · Ya verificadas: {kept}' in t for t in data[5]()),data[5]())
+                self.assertEqual(ask.call_count,2)
+                writes.assert_not_called()
+            self.assertEqual(db.load_games(),games)
+            self.assertEqual({p.name:p.read_bytes() for p in cache.iterdir()},
+                             {p.name:p.read_bytes() for p in folder.rglob('*.zip')})
+            self.assertEqual((Path(tmp)/'save'/'level').read_text(),'later')
+
     def test_reserved_backup_button(self):
         from recovery_protocol import empty_backup as empty,operations
         for phase in ('reserved','partial'):

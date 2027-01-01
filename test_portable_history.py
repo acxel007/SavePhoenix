@@ -1,0 +1,135 @@
+"""Synthetic SQLite stores and ordinary folders, no removable device required."""
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+import test_local_backup as fixtures
+from recovery_protocol import portable as p
+
+
+class PortableHistory(unittest.TestCase):
+    fixture=fixtures.LocalBackup.fixture
+    setup_store=fixtures.LocalBackup.setup_store
+    run_backup=fixtures.LocalBackup.run_backup
+
+    def setUp(self):
+        self.setup_store()
+        self.run_backup()
+        self.folder=self.home/'USB'
+        self.folder.mkdir()
+        self.originals={x:x.read_bytes() for x in self.cache.iterdir()}
+
+    def export(self,name='A',alias='Luna',guard=lambda:True):
+        return p.export_history(self.db,p.operations.inspect(self.db,name),self.folder,
+                                  p.destination(self.folder),alias,guard=guard)
+
+    def test_incremental(self):
+        rows=self.db.load_games()
+        self.files[0].write_text('newer')
+        game,count,existing=self.export()
+        self.assertEqual((count,existing),(3,0))
+        self.assertEqual(game.parents[1],self.folder/'SavePhoenix')
+        snapshots={}
+        for src,data in self.originals.items():
+            base=game/src.stem
+            self.assertEqual((base/src.name).read_bytes(),data)
+            meta=(base/'version.json').read_text()
+            self.assertNotIn(str(self.home),meta)
+            self.assertEqual(json.loads(meta)['version'],src.name)
+            snapshots.update({f:p.registry._stamp(f) for f in base.iterdir()})
+        self.assertEqual(self.export(),(game,0,3))
+        self.assertEqual(self.db.load_games(),rows)
+        self.assertEqual(self.files[0].read_text(),'newer')
+        self.run_backup()
+        self.assertEqual(self.export(),(game,1,3))
+        self.assertEqual({f:p.registry._stamp(f) for f in snapshots},snapshots)
+
+    def test_other(self):
+        game=self.export()[0]
+        self.assertNotEqual(self.export(alias='Sol')[0].parent,game.parent)
+        rows=self.db.load_games()
+        other=rows['B']
+        other.update(game_key='b'*64,mode='manual')
+        for key in ('cloud','save'):Path(other[key]).mkdir()
+        (Path(other['save'])/'level').write_text('B')
+        self.db.save_games(rows)
+        self.run_backup('B')
+        target,n,kept=self.export('B')
+        self.assertEqual((n,kept,target.parent),(1,0,game.parent))
+        self.assertNotEqual(game,target)
+        self.assertEqual(self.export(),(game,0,3))
+
+    def test_corruption(self):
+        game=self.export()[0]
+        folder=next(game.iterdir())
+        for file in folder.iterdir():
+            original=file.read_bytes()
+            bad=bytes([original[0]^1])+original[1:]
+            file.write_bytes(bad)
+            with self.assertRaises(ValueError):self.export()
+            self.assertEqual(file.read_bytes(),bad)
+            file.write_bytes(original)
+        next(iter(self.originals)).write_bytes(b'corrupt')
+        with self.assertRaises((ValueError,p.c.app.zipfile.BadZipFile)):self.export()
+
+    def test_space_and_interruption(self):
+        with patch.object(p.shutil,'disk_usage') as usage:
+            usage.return_value.free=0
+            with self.assertRaises(OSError):self.export()
+        with patch.object(p.archive,'_move',side_effect=OSError),self.assertRaises(OSError):self.export()
+        partial=next(self.folder.rglob('*.partial'))
+        with self.assertRaises(ValueError):self.export()
+        self.assertTrue(partial.is_dir())
+        self.assertEqual({x:x.read_bytes() for x in self.cache.iterdir()},self.originals)
+
+    def test_collision(self):
+        move=p.archive._move
+        def collision(src,dst):
+            dst.mkdir()
+            (dst/'keep').write_text('foreign')
+            move(src,dst)
+        with patch.object(p.archive,'_move',collision),self.assertRaises(OSError):self.export()
+        self.assertEqual(next(self.folder.rglob('keep')).read_text(),'foreign')
+
+    def test_destination(self):
+        original=p.destination(self.folder)
+        view=p.operations.inspect(self.db,'A')
+        self.folder.rename(self.home/'lost')
+        self.folder.mkdir()
+        with self.assertRaises(ValueError):p.export_history(self.db,view,self.folder,original,'Luna',guard=lambda:True)
+        for path in (self.cache,self.files[0].parent):
+            self.folder=path
+            with self.assertRaises((ValueError,PermissionError)):self.export()
+            self.assertFalse((path/'SavePhoenix').exists())
+
+    def test_loss_after_publication(self):
+        move=p.archive._move
+        def lost(src,dst):
+            move(src,dst)
+            raise OSError('disconnected')
+        with patch.object(p.archive,'_move',lost),self.assertRaises(OSError):self.export()
+        first=next(self.folder.rglob('*.zip'))
+        stamp=p.registry._stamp(first)
+        self.assertEqual(self.export()[1:],(2,1))
+        self.assertEqual(p.registry._stamp(first),stamp)
+
+    def test_destination_becomes_another_save(self):
+        def change():
+            if list(self.folder.rglob('*.partial')):
+                games=self.db.load_games()
+                games['B']['save']=str(self.folder)
+                self.db.save_games(games)
+            return True
+        with self.assertRaises((PermissionError,ValueError)):self.export(guard=change)
+        self.assertFalse(list(self.folder.rglob('PG-*/*.zip')))
+
+    def test_reserved_and_cancel(self):
+        with self.assertRaises(ValueError):self.export(guard=lambda:1)
+        with self.assertRaises(ValueError):self.export(guard=lambda:not list(self.folder.rglob('*.partial')))
+        self.assertFalse(list(self.folder.rglob('PG-*/*.zip')))
+        self.files[0].write_text('changed')
+        with patch.object(p.b,'_write',side_effect=OSError),self.assertRaises(OSError):self.run_backup()
+        self.folder=self.home/'alternative'
+        self.folder.mkdir()
+        with self.assertRaises(ValueError):self.export()
+        self.assertFalse(list(self.folder.iterdir()))
