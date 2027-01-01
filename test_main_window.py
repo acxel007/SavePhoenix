@@ -488,6 +488,70 @@ class MainWindow(unittest.TestCase):
         for case in ('old','current','cancel','peer','selection','active','open','ack','owner','replace','reserved','prepared','wrong','multi'):
             with self.subTest(case=case):self.restore_stage_case(case)
 
+    def test_usb_detection(self):
+        from unittest.mock import Mock
+        api=Mock()
+        api.GetLogicalDrives.return_value=0
+        with self.assertRaises(OSError):Partidas._usb_drives(api)
+        api.GetLogicalDrives.return_value=4
+        api.GetDriveTypeW.return_value=3
+        self.assertEqual(Partidas._usb_drives(api),([],False))
+        api.GetLogicalDrives.return_value=28
+        api.GetDriveTypeW.side_effect=[3,2,2]
+        def volume(path,buffer,*args):
+            buffer.value='Travel'
+            return 1
+        api.GetVolumeInformationW.side_effect=volume
+        with (patch.object(Partidas,'physical_path',return_value=((1,2),)),
+              patch.object(Path,'is_dir',return_value=True),
+              patch.object(Partidas.shutil,'disk_usage',side_effect=[Mock(free=120),OSError()])):
+            drives,error=Partidas._usb_drives(api)
+        self.assertFalse(error)
+        self.assertEqual([(str(p),title,free) for p,_,title,free in drives],
+                         [('D:\\','Travel',120),('E:\\','Travel',None)])
+
+    def test_usb_picker(self):
+        with self.monitor_window(False,True,exact=True,history='local') as data:
+            root=self.editor_root
+            drives=[]
+            for label in ('Red','Blue'):
+                drive=Path(data[-1])/label
+                (drive/'copies').mkdir(parents=True)
+                drives.append((drive,Partidas.physical_path(drive),label,2**30 if not drives else None))
+            def pick(action,index=0):
+                win=root.grab_current()
+                for w in descendants(win):
+                    if isinstance(w,ttk.Combobox):w.current(index)
+                    if isinstance(w,ttk.Label):seen.append(w.cget('text'))
+                    if isinstance(w,ttk.Button) and w.cget('text')==action:
+                        w.invoke()
+                        return
+                win.destroy()
+            for available,error,message in (([],None,'No se detectaron'),([],OSError(),'No se pudieron')):
+                seen=[]
+                with patch.object(Partidas,'_usb_drives',return_value=(available,False),side_effect=error),patch('tkinter.filedialog.askdirectory') as ask:
+                    root.after(10,pick,'Cancelar')
+                    self.assertIsNone(Partidas._history_folder(root))
+                    self.assertTrue(seen[0].startswith(message))
+                    ask.assert_not_called()
+            drive=drives[1][0]
+            folder=drive/'copies'
+            with patch.object(Partidas,'_usb_drives',return_value=(drives,False)),patch('tkinter.filedialog.askdirectory',return_value=str(folder)) as ask,patch('tkinter.messagebox.askyesno',return_value=False) as yes:
+                for consent in (False,True):
+                    root.after(10,pick,'Elegir carpeta en la unidad',1)
+                    yes.return_value=consent
+                    result=Partidas._history_folder(root)
+                    self.assertEqual(ask.call_args.kwargs['initialdir'],str(drive))
+                    self.assertEqual(yes.call_args.kwargs['default'],'no')
+                    self.assertEqual(result,(folder,Partidas.physical_path(folder)) if consent else None)
+                def remove(*args,**kwargs):
+                    drive.rename(drive.with_name('lost'))
+                    folder.mkdir(parents=True)
+                    return True
+                yes.side_effect=remove
+                root.after(10,pick,'Elegir carpeta en la unidad',1)
+                with self.assertRaises(ValueError):Partidas._history_folder(root)
+
     def test_copy_history(self):
         with self.monitor_window(False,True,exact=True,history='local') as data:
             root=self.editor_root
@@ -507,10 +571,17 @@ class MainWindow(unittest.TestCase):
             def choose(**kwargs):
                 button.invoke()
                 return str(folder)
+            drive=Path(tmp)
+            def click(label):
+                win=root.grab_current()
+                next(w for w in descendants(win) if isinstance(w,ttk.Button) and w.cget('text')==label).invoke()
             with (patch('tkinter.filedialog.askdirectory',side_effect=choose) as ask,
+                  patch.object(Partidas,'_usb_drives',side_effect=[([(drive,Partidas.physical_path(drive),'Test',2**30)],False),OSError()]),
+                  patch('tkinter.messagebox.askyesno',return_value=True),
                   patch.object(ProfileDB,'save_games') as writes,
                   patch.object(Partidas,'local_files',side_effect=AssertionError('active save read'))):
                 for added,kept in ((2,0),(0,2)):
+                    root.after(10,click,'Elegir carpeta en la unidad' if added else 'Explorar otra carpeta')
                     button.invoke()
                     end=time.monotonic()+5
                     while button.instate(['disabled']) and time.monotonic()<end:

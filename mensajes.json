@@ -1,4 +1,60 @@
 {
+  "No se pudieron detectar todas las unidades USB.": {
+    "en": "USB drive detection was incomplete.",
+    "pt": "Não foi possível detectar todas as unidades USB.",
+    "fr": "Certaines unités USB n’ont pas pu être détectées.",
+    "de": "USB-Laufwerke konnten nicht vollständig erkannt werden.",
+    "ja": "USB ドライブの検出が完了しませんでした。",
+    "zh-CN": "未能检测到所有 USB 驱动器。"
+  },
+  "No se detectaron unidades USB extraíbles.": {
+    "en": "No removable USB drives detected.",
+    "pt": "Nenhuma unidade USB removível detectada.",
+    "fr": "Aucun support USB amovible détecté.",
+    "de": "Keine USB-Wechseldatenträger erkannt.",
+    "ja": "取り外し可能な USB ドライブが見つかりません。",
+    "zh-CN": "未检测到可移动 USB 驱动器。"
+  },
+  "{n} GiB libres": {
+    "en": "{n} GiB free",
+    "pt": "{n} GiB livres",
+    "fr": "{n} Gio libres",
+    "de": "{n} GiB frei",
+    "ja": "空き {n} GiB",
+    "zh-CN": "可用 {n} GiB"
+  },
+  "Elegir carpeta en la unidad": {
+    "en": "Choose folder on drive",
+    "pt": "Escolher pasta na unidade",
+    "fr": "Choisir un dossier sur le disque",
+    "de": "Ordner auf Laufwerk wählen",
+    "ja": "ドライブのフォルダーを選択",
+    "zh-CN": "选择驱动器上的文件夹"
+  },
+  "Explorar otra carpeta": {
+    "en": "Browse for another folder",
+    "pt": "Procurar outra pasta",
+    "fr": "Parcourir un autre dossier",
+    "de": "Anderen Ordner suchen",
+    "ja": "別のフォルダーを参照",
+    "zh-CN": "浏览其他文件夹"
+  },
+  "Elegí una subcarpeta o creá una nueva": {
+    "en": "Choose or create a subfolder",
+    "pt": "Escolha ou crie uma subpasta",
+    "fr": "Choisissez ou créez un sous-dossier",
+    "de": "Unterordner wählen oder erstellen",
+    "ja": "サブフォルダーを選択または作成",
+    "zh-CN": "选择或创建子文件夹"
+  },
+  "¿Copiar el historial a esta carpeta?": {
+    "en": "Copy history to this folder?",
+    "pt": "Copiar o histórico para esta pasta?",
+    "fr": "Copier l’historique dans ce dossier ?",
+    "de": "Verlauf in diesen Ordner kopieren?",
+    "ja": "このフォルダーに履歴をコピーしますか？",
+    "zh-CN": "将历史记录复制到此文件夹吗？"
+  },
   "Copiar historial": {
     "en": "Copy history",
     "pt": "Copiar histórico",
