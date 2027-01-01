@@ -663,9 +663,27 @@ def local_inventory(g):
     except ValueError:damaged=True
     return (None if damaged else heads),entries
 
-def _inventory_worker(profile,out):
+def _branch_inventory(db,request,profile):
+    # Read-only: an exact R2 branch is a display hint, never an action permit.
+    from recovery_protocol import operations as op
+    name=request.name
+    view=op.inspect(db,name)
+    with op.admit(db,view,'history') as check, op.archive._reader(db) as conn:
+        games,owner=db._restore_context(conn,name)
+        g=games[name]
+        op.require(op.b._same_profile(name,request.expected(),games,owner))
+        op.require(not view.excluded and not g.get('manual_restore'))
+        heads,entries=local_inventory(profile)
+        if heads and len(heads)>1 and g['id'] in heads:
+            parent,_,branch=op.b._history(g,conn=conn,owner=owner)
+            check()
+            if branch and parent==g['id']:return heads,entries,view
+        return heads,entries
+
+
+def _inventory_worker(profile,out,branch=None):
     # No widget references, callbacks or exception frames cross this boundary.
-    try:result=local_inventory(profile)
+    try:result=_branch_inventory(*branch,profile) if branch else local_inventory(profile)
     except Exception:result=(None,{})
     out.put(result)
 
@@ -1968,7 +1986,7 @@ def _window(cfg,marker):
         out=queue.SimpleQueue()
         inventory_result=(request,out)
         try:
-            threading.Thread(target=_inventory_worker,args=(request[1],out),
+            threading.Thread(target=_inventory_worker,args=(request[1],out,request[2]),
                              daemon=True,name='SavePhoenix-History').start()
         except RuntimeError:out.put((None,{}))
         inventory_timer=root.after(15,poll_inventory)
@@ -1987,7 +2005,19 @@ def _window(cfg,marker):
         else:
             try:
                 if request[0]!=inventory_key():refresh()
-                else:refresh(prepared=out.get_nowait())
+                else:
+                    result=out.get_nowait()
+                    if len(result)==3:
+                        from recovery_protocol import operations
+                        heads,entries,view=result
+                        try:
+                            ticket=request[2][1]
+                            if (ticket!=edit_session.backup_request(pick.get()) or ticket.row_json!=canonical_row(game())
+                                    or operations.inspect(db,pick.get())!=view or set(history(game()))!=set(entries)
+                                    or any(not _same_archive(st,p.stat()) for p,(_,st) in entries.items())):
+                                result=(None,{})
+                        except (ValueError,KeyError,OSError,sqlite3.Error):result=(None,{})
+                    refresh(prepared=result)
             except sqlite3.Error:
                 inventory_files.clear()
                 versions.loading=False
@@ -2085,11 +2115,20 @@ def _window(cfg,marker):
                 transfer_selection()
                 summary.config(text=tr('Restauración interrumpida · recuperación pendiente') if pending
                                else tr('Leyendo historial local…'))
-                inventory_request=(inventory_key(),deepcopy({k:v for k,v in g.items() if k!='base'}))
+                branch=None
+                if ('local_branch' in g and not manual and not pending and not blocked
+                        and not g.get('pending_backup') and not g.get('pending_upload')
+                        and pick.get() not in staged_names):
+                    try:
+                        ticket=edit_session.backup_request(pick.get())
+                        if ticket.row_json==canonical_row(g):branch=(db,ticket)
+                    except (ValueError,KeyError,OSError,sqlite3.Error):pass
+                inventory_request=(inventory_key(),deepcopy({k:v for k,v in g.items() if k!='base'}),branch)
                 if inventory_result is None:start_inventory()
                 return
             inventory_context=inventory_key()
-            heads,entries=(None,{}) if isinstance(prepared,Exception) else prepared
+            verified_branch=isinstance(prepared,tuple) and len(prepared)==3
+            heads,entries=(None,{}) if isinstance(prepared,Exception) else prepared[:2]
             inventory_files.update((p,stat) for p,(_,stat) in entries.items())
             retained=None
             copies=list(entries)
@@ -2097,6 +2136,8 @@ def _window(cfg,marker):
             def file_stat(p):return entries[p][1]
             if pending:
                 summary.config(text=tr('Restauración interrumpida · recuperación pendiente'))
+            elif verified_branch:
+                summary.config(text=tr('Base activa · otras copias conservadas'))
             elif heads is None:
                 diagnostico.record('error_lectura')
                 retry_read.pack(side='left',fill='x',expand=True,pady=3,padx=2)
@@ -2121,10 +2162,13 @@ def _window(cfg,marker):
                 stamp=_history_stamp(date(p))
                 tag=tr('   • Rama') if len(heads)>1 and p.name in heads else ''
                 if p.name==g.get('id'): tag+=tr('   • Base local')
+                if verified_branch:
+                    tag='   • '+tr('Base activa' if p.name==g['id'] else 'Conservada')
                 try: device=str(metadata(p).get('device','—'))[:20]
                 except Exception: device='?'
                 row_labels.append(f'#{len(rows)-number:02d}   {stamp}')
-                versions.insert('end',f'  {row_labels[-1]}    {device[:14]}    {file_stat(p).st_size/1024:.1f} KB{tag}')
+                line=f'  {row_labels[-1]}    {device[:14]}    {file_stat(p).st_size/1024:.1f} KB'
+                versions.insert('end',tag+'  '+line if verified_branch else line+tag)
             if pick.get() in applicable:
                 selected=next((p for p in rows if p.name==applicable[pick.get()]),None)
             if selected in rows:
@@ -2132,7 +2176,7 @@ def _window(cfg,marker):
                 versions.selection_set(index)
                 versions.activate(index)
                 versions.see(index)
-            if not pending and not manual and len(heads)>1 and not g.get('trial'):
+            if not verified_branch and not pending and not manual and len(heads)>1 and not g.get('trial'):
                 branch_names.update(heads)
                 resolve_btn.pack(side='left',fill='x',expand=True,pady=3,padx=2)
             transfer_selection()

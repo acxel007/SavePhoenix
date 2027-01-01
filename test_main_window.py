@@ -85,6 +85,10 @@ class MainWindow(unittest.TestCase):
                     Partidas.backup(games['PrivateGame'])
                 (save/'level').write_text('later')
                 if history=='multi':extra.write_text('later')
+                if history=='conflict':
+                    g=games['PrivateGame']
+                    old=next(p.name for p in cache.glob('PG-*.zip') if p.name!=g['id'])
+                    Partidas.backup(dict(g,id=old))
             ProfileDB().save_games(games)
             if history in ('restart','committed','interrupted','archived'):
                 from recovery_protocol import registry, staging
@@ -316,6 +320,19 @@ class MainWindow(unittest.TestCase):
                             writes.assert_not_called()
                         self.assertTrue(any('Restauración finalizada' in t for t in labels()),labels())
                         self.assertFalse(pending.inspect(db).blocked(name))
+                        def check_branch():
+                            wait_history(root)
+                            self.assertIn('Base activa · otras copias conservadas',labels())
+                            items=listing.get(0,'end')
+                            self.assertEqual(sum('Base activa' in t for t in items),1)
+                            other=next(i for i,t in enumerate(items) if 'Conservada' in t)
+                            listing.selection_clear(0,'end')
+                            listing.selection_set(other)
+                            listing.event_generate('<<ListboxSelect>>')
+                            root.update()
+                            self.assertEqual(listing.get(0,'end'),items)
+                            self.assertFalse(any(w.winfo_manager() for w in descendants(root)
+                                if isinstance(w,ttk.Button) and w.cget('text')=='Restaurar esta rama'))
                         parent=version
                         for progress in ('continued','later again'):
                             wait_history(root)
@@ -327,6 +344,40 @@ class MainWindow(unittest.TestCase):
                             self.assertEqual(Partidas.info(cache/child)['parent'],parent)
                             self.assertEqual(set(Partidas.graph(games[name])[0]),{current,child})
                             parent=child
+                            check_branch()
+                        for progress in ('auto one','auto two'):
+                            live.write_text(progress)
+                            with patch('vigilancia.time',data[2]),patch.object(ProfileDB,'save_games') as writes:
+                                for state in (True,False,False,False):
+                                    snapshot.return_value={key:state}
+                                    data[2].monotonic.return_value+=10
+                                    tick()
+                                    end=time.monotonic()+5
+                                    while time.monotonic()<end:
+                                        root.update()
+                                        if not any('Verificando respaldos' in t for t in labels()):break
+                                        time.sleep(.01)
+                                writes.assert_not_called()
+                            row=db.load_games()[name]
+                            self.assertIs(row['pending_backup'],False)
+                            self.assertEqual(Partidas.info(cache/row['id'])['parent'],parent)
+                            parent=row['id']
+                            check_branch()
+                        tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+                        tree.selection_set(tree.get_children()[1])
+                        wait_history(root)
+                        real=Partidas._branch_inventory
+                        def changed(*args):
+                            result=real(*args)
+                            p=cache/current
+                            st=p.stat()
+                            os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns+1000000000))
+                            return result
+                        with patch.object(Partidas,'_branch_inventory',side_effect=changed) as drift:
+                            tree.selection_set(tree.get_children()[0])
+                            wait_history(root)
+                            drift.assert_called_once()
+                        self.assertIn('Historial incompleto o dañado · revisá las copias',labels())
                         for p,data in copies.items():self.assertEqual(p.read_bytes(),data)
                         self.assertEqual(db.load_games()['Second'],games['Second'])
                 elif case=='partial':
@@ -335,6 +386,11 @@ class MainWindow(unittest.TestCase):
                 else:
                     self.assertEqual(live.read_text(),'changed' if case=='changed' else 'later')
                     self.assertEqual(db.load_games()[name],games[name])
+
+    def test_unresolved_branches(self):
+        with self.monitor_window(False,True,exact=True,history='conflict') as data:
+            wait_history(self.editor_root)
+            self.assertIn('Conflicto · elegí una rama',data[5]())
 
     def test_finish_restore(self):
         from recovery_protocol import archive,closure,classifier as c,pending

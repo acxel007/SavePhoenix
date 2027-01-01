@@ -1,4 +1,28 @@
 {
+  "Base activa · otras copias conservadas": {
+    "en": "Active base · other copies preserved",
+    "pt": "Base ativa · outras cópias preservadas",
+    "fr": "Base active · autres copies conservées",
+    "de": "Aktive Basis · weitere Kopien behalten",
+    "ja": "現在の基準 · 他のコピーも保持",
+    "zh-CN": "当前基准 · 其他副本已保留"
+  },
+  "Base activa": {
+    "en": "Active base",
+    "pt": "Base ativa",
+    "fr": "Base active",
+    "de": "Aktive Basis",
+    "ja": "現在の基準",
+    "zh-CN": "当前基准"
+  },
+  "Conservada": {
+    "en": "Preserved",
+    "pt": "Preservada",
+    "fr": "Conservée",
+    "de": "Beibehalten",
+    "ja": "保存済み",
+    "zh-CN": "已保留"
+  },
   "Restaurar esta rama": {
     "en": "Restore this branch",
     "pt": "Restaurar este ramo",
