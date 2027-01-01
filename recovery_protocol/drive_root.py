@@ -116,10 +116,15 @@ def bind(db,choice,connection,*,consent,guard):
             conn.execute('BEGIN IMMEDIATE')
             registry._profile_store(conn,db.device)
             validate(conn)
-            require(guard() is True)
+            check()
             conn.execute('INSERT INTO drive_roots(account_id,folder_id,name) VALUES(?,?,?)',(account,target,name))
-            require(conn.total_changes==1 and guard() is True)
-            lease()
+            # The lease still sees the committed preimage. Check the new
+            # owner binding on the writer after the last guard callback.
+            check()
+            rows,who=db._restore_context(conn,view.name)
+            require(conn.total_changes==1 and who==(*owner[:3],[(account,(target,name))]))
+            require(c.encode(rows[view.name])==c.encode(games[view.name]) and
+                    operations._pins(db,rows[view.name])==pins and connection[1]['permissionId']==account)
         expected=Review(view,account,target,name,True)
         fresh=operations.inspect(db,view.name)
         result=review(db,fresh,connection,guard=guard)

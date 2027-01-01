@@ -117,3 +117,37 @@ class PrivateRoot(unittest.TestCase):
         self.db.save_games(self.rows)
         with self.assertRaises(ValueError):self.bind(choice)
         self.assertFalse(self.service.entries)
+
+    def test_switch_before_insert(self):
+        self.switch_at_insert('before')
+
+    def test_switch_after_insert(self):
+        self.switch_at_insert('after')
+
+    def switch_at_insert(self,phase):
+        self.existing()
+        choice=self.review()
+        connect=root.sqlite3.connect
+        reached=[]
+        def traced(*args,**kwargs):
+            conn=connect(*args,**kwargs)
+            def trace(sql):
+                if not conn.in_transaction:return
+                if sql.startswith("SELECT value FROM meta WHERE key='drive-export-v1/"):
+                    reached.append('before')
+                if sql.startswith('INSERT INTO drive_roots'):
+                    reached.append('after')
+            conn.set_trace_callback(trace)
+            return conn
+        def switch():
+            if reached and reached[-1]==phase:
+                self.connection[1]['permissionId']='other'
+            return True
+        with patch.object(root.sqlite3,'connect',traced),self.assertRaises(ValueError):
+            root.bind(self.db,choice,self.connection,consent=lambda _:True,guard=switch)
+        self.assertIn(phase,reached)
+        self.assertEqual(self.connection[1]['permissionId'],'other')
+        self.connection[1]['permissionId']='owner'
+        self.assertIsNone(self.db.root_for('owner'))
+        self.assertIsNone(self.db.root_for('other'))
+        self.assertTrue(self.bind(choice).configured)
