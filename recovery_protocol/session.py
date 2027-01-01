@@ -3,6 +3,7 @@ from contextlib import closing, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 import json
+import re
 from pathlib import Path
 import sqlite3
 
@@ -168,6 +169,7 @@ class Session:
         old = self.before.get(name)
         require((old is None)==(kind=='add'))
         if kind=='add':
+            require('local_branch' not in after)
             require(after.get('id') in (None,'') and after.get('base') in (None,{}))
         if name in self.unconfirmed:
             require(kind=='backup' and after==self.unconfirmed[name])
@@ -180,8 +182,9 @@ class Session:
             require(old and old.get('pending_backup') is True)
         if kind in ('update','edit'):
             require(all((k in old)==(k in after) and c.encode(old.get(k))==c.encode(after.get(k))
-                        for k in ('id','base')))
+                        for k in ('id','base','local_branch')))
         if kind=='backup':
+            require('local_branch' not in old and 'local_branch' not in after)
             require(after.get('id') and 'base' in after and not after.get('pending_backup'))
             require(all(old.get(k)==after.get(k) for k in
                         ('save','locations','cloud','account','exe','observe','mode','drive_folder','drive_root')))
@@ -344,6 +347,11 @@ class Session:
             require(old.get('id')!=receipt.version)
             expected.update(id=receipt.version,base=row['base'])
             expected.pop('manual_restore',None)
+            if old.get('manual_restore') is True or 'local_branch' in old:
+                expected.pop('local_branch',None)
+                if 'local_branch' in row:
+                    require(type(row['local_branch']) is str and re.fullmatch('[0-9a-f]{64}',row['local_branch']))
+                    expected['local_branch'] = row['local_branch']
             if 'account' in old or old.get('mirror'):expected['pending_upload'] = True
         else:
             require(receipt.outcome=='unchanged')

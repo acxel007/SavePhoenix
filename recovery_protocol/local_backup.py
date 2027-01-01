@@ -221,7 +221,27 @@ def _sources(g,excluded):
     return pins
 
 
-def _history(g,exclude=None,*,excluded=()):
+def _restored(conn,owner,g,source):
+    # Only a completed V2 restore proves a deliberate non-head selection.
+    # Observation may have added the pending bit since that exact commit.
+    items = c.roots(g)
+    profile,slots = c.keys(owner,items)
+    require(metadata.receipt_schema(conn))
+    # Completing an unchanged observation can also materialize False.
+    candidates = (dict(g,pending_backup=False),{k:v for k,v in g.items() if k!='pending_backup'})
+    contexts = {c.context(owner,items,candidate) for candidate in candidates}
+    for receipt in conn.execute("SELECT * FROM retirement_v2 WHERE profile=? AND slots=? AND phase='retired'",
+                                (profile,slots)):
+        evidence,row = metadata._receipt(*receipt)
+        if evidence['format']!='retirement-v2':continue
+        record = json.loads(row[4])
+        if (record['version']==g['id'] and record['source']==source and
+                record['after'] in contexts):
+            return True
+    return False
+
+
+def _history(g,exclude=None,*,excluded=(),conn,owner):
     folder = Path(g['cloud'])
     archives = lineage._inventory(folder)
     archives.pop(exclude,None)
@@ -241,11 +261,23 @@ def _history(g,exclude=None,*,excluded=()):
     current = g.get('id')
     if not nodes:
         require(not current and not g.get('base'))
-        return None,c.digest({})
-    require(len(heads)==1 and current in nodes and nodes[current]['files']==g.get('base'))
-    parent = heads[0] if c.app.manual_data(g) else current
-    require(parent==heads[0])
-    return parent,c.digest(proofs)
+        require('local_branch' not in g)
+        return None,c.digest({}),False
+    require(current in nodes and c.encode(nodes[current]['files'])==c.encode(g.get('base')))
+    branch = len(heads)!=1 or current!=heads[0]
+    if c.app.manual_data(g):
+        require(len(heads)==1 and 'local_branch' not in g)
+        return heads[0],c.digest(proofs),False
+    if branch or 'local_branch' in g:
+        require('account' not in g and not any(g.get(k) for k in ('mirror','external','drive_root','drive_folder')))
+        if g.get('manual_restore') is True:
+            require(_restored(conn,owner,g,proofs[current]))
+        else:
+            # Bind the selected child and every preserved ZIP, including sibling tips.
+            others = {k:v for k,v in proofs.items() if k!=current}
+            require(branch and current in heads and
+                    g.get('local_branch')==c.digest([current,proofs[current],c.digest(others)]))
+    return current,c.digest(proofs),branch
 
 
 def _write(g,tmp,intent,files,check,pins):
@@ -368,7 +400,7 @@ def complete_observation(db,name,*,expected,guard,receipt=False):
         stamps = _terminal_stamps(conn,owner,g,excluded=excluded)
         stamps.update(_gate_stamps(db,owner,g))
         archives = lineage._inventory(folder)
-        head,_ = _history(g,excluded=excluded)
+        head,_,_ = _history(g,excluded=excluded,conn=conn,owner=owner)
         require(head==g['id'] and lineage._inventory(folder)==archives)
         require(all(p.is_file() for p,k in items if k=='file'))
         sources = _sources(g,excluded)
@@ -470,7 +502,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=Fals
             require(set(intent)==fields)
             require(intent['binding']==binding and intent['cache']==cache and intent['roots']==roots)
         else:
-            parent,history = _history(g,excluded=exclusions())
+            parent,history,branch = _history(g,excluded=exclusions(),conn=conn,owner=owner)
             pins = _sources(g,exclusions())
             source_ids.update(c.digest(chain[-1]) for _,(chain,_) in pins.values())
             for p,k in c.roots(g):
@@ -483,7 +515,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=Fals
             if files==g.get('base'):
                 check()
                 require(_context(db,name,conn,observed=observed)==context and _raw(conn,key) is None)
-                require(_history(g,excluded=exclusions())==(parent,history))
+                require(_history(g,excluded=exclusions(),conn=conn,owner=owner)==(parent,history,branch))
                 check_sources()
                 require(c.app.local_files(g)==files)
                 check_sources()
@@ -522,7 +554,8 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=Fals
             for p in (folder,tmp,target):
                 stamps[p] = r._stamp(p)
             require(all(bool(stamps[p][1])==(p==location) for p in (tmp,target)))
-            require(_history(g,target,excluded=exclusions())==(intent['parent'],intent['history']))
+            parent,history,branch = _history(g,target,excluded=exclusions(),conn=conn,owner=owner)
+            require((parent,history)==(intent['parent'],intent['history']))
             if location:
                 require(c.digest(stamps[location][0][-1]) not in exclusions())
                 proof,payload = _verify(g,location,intent)
@@ -537,7 +570,7 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=Fals
             exclusions()
             if pins is not None and location!=target:
                 check_sources()
-            return revision,stamps,(proof,payload) if location else None
+            return revision,stamps,(proof,payload,branch) if location else None
 
         def transition(location,new):
             nonlocal old
@@ -567,9 +600,11 @@ def backup(db,name,*,expected,guard,observed=False,receipt=False,fresh_only=Fals
             check()
             archive._move(tmp,target)
         archive._sync(folder)
-        rev,stamps,(_,base) = inspect_pair(target)
+        rev,stamps,(proof,base,branch) = inspect_pair(target)
         updated = dict(g,id=target.name,base=base)
         updated.pop('manual_restore',None)
+        if branch:updated['local_branch'] = c.digest([target.name,proof,intent['history']])
+        else:updated.pop('local_branch',None)
         if 'account' in g or g.get('mirror'):
             updated['pending_upload'] = True
         exclusions()

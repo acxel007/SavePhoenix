@@ -316,6 +316,18 @@ class MainWindow(unittest.TestCase):
                             writes.assert_not_called()
                         self.assertTrue(any('Restauración finalizada' in t for t in labels()),labels())
                         self.assertFalse(pending.inspect(db).blocked(name))
+                        parent=version
+                        for progress in ('continued','later again'):
+                            wait_history(root)
+                            live.write_text(progress)
+                            with patch.object(ProfileDB,'save_games') as writes:
+                                click('Respaldar ahora')
+                                writes.assert_not_called()
+                            child=db.load_games()[name]['id']
+                            self.assertEqual(Partidas.info(cache/child)['parent'],parent)
+                            self.assertEqual(set(Partidas.graph(games[name])[0]),{current,child})
+                            parent=child
+                        for p,data in copies.items():self.assertEqual(p.read_bytes(),data)
                         self.assertEqual(db.load_games()['Second'],games['Second'])
                 elif case=='partial':
                     self.assertFalse(live.exists())

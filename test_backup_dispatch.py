@@ -29,6 +29,111 @@ class Dispatch(unittest.TestCase):
     def submit(self):
         return self.dispatch.submit(self.pool,self.session,'A')
 
+    def restored(self,latest=False):
+        from recovery_protocol import staging,continuation,retirement,prepared,archive,closure
+        args=dict(guard=lambda:True,confirm=lambda _:True)
+        db=self.db
+        retirement.install_schema(db)
+        version=self.old if latest else self.version
+        staging.stage(db,staging.review(db,'A',version),**args)
+        continuation.resume(db,'A',prepared.plan(db,'A'),**args)
+        retirement.begin(db,'A',retirement.plan(db,'A'),**args)
+        archived=archive.archive(db,'A',archive.plan(db,'A'),**args)
+        closure.close(db,'A',archived,**args)
+        self.session=Session(db)
+        self.previous=archived.objects[0][1]/'slot'
+        self.peer=db.load_games()['B']
+        return version
+
+    def cycle(self,outcome):
+        with patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False}):
+            req,f=self.submit()
+            f.exception(5)
+            receipt=self.dispatch.finish(req,f)
+        self.assertEqual(receipt.outcome,outcome)
+        self.session.adopt_backup('A',receipt,ticket=req.ticket)
+        self.assertEqual(self.db.load_games()['B'],self.peer)
+        self.assertEqual(self.previous.read_text(),'unsaved')
+        for p,data in self.before.items():self.assertEqual(p.read_bytes(),data)
+        return receipt.version
+
+    def check_cycles(self,latest):
+        parent=self.restored(latest)
+        self.assertEqual(self.cycle('unchanged'),parent)
+        for i in range(2):
+            self.files[0].write_text('advanced'+str(i))
+            child=self.cycle('created')
+            self.assertEqual(d.b.c.app.info(self.cache/child)['parent'],parent)
+            self.session=Session(self.db)
+            self.assertEqual(self.cycle('unchanged'),child)
+            parent=child
+        heads,_=d.b.c.app.archive_graph(self.cache.glob('PG-*.zip'))
+        self.assertEqual(set(heads),{child} if latest else {child,self.old})
+        self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),4)
+
+    def test_historical_cycles(self):self.check_cycles(False)
+    def test_latest_cycles(self):self.check_cycles(True)
+
+    def test_historical_reconcile_and_ack(self):
+        parent=self.restored()
+        self.files[0].write_text('level2')
+        with patch.object(d.b.archive,'_move',side_effect=OSError),self.assertRaises(OSError):
+            self.cycle('created')
+        self.assertTrue(self.pending())
+        self.files[0].write_text('level3')
+        self.session=Session(self.db)
+        child=self.cycle('reconciled')
+        self.assertEqual(d.b.c.app.info(self.cache/child)['parent'],parent)
+        cas=d.b._cas
+        def lost(*args,**kwargs):
+            cas(*args,**kwargs)
+            if args[4] is None:raise OSError('lost ack')
+        with patch.object(d.b,'_cas',lost),self.assertRaisesRegex(OSError,'lost ack'):
+            self.cycle('created')
+        self.assertEqual(self.session.model['A']['id'],child)
+        self.session=Session(self.db)
+        tip=self.cycle('unchanged')
+        self.assertEqual(d.b.c.app.info(self.cache/tip)['parent'],child)
+        self.assertEqual(len(list(self.cache.glob('PG-*.zip'))),4)
+
+    def test_historical_observation(self):
+        games=self.db.load_games()
+        games['A']['observe']=True
+        self.db.save_games(games)
+        parent=self.restored()
+        for progress in (None,'advanced'):
+            self.session.commit('A',self.session.model['A'],kind='observe')
+            if progress:self.files[0].write_text(progress)
+            child=self.cycle('created' if progress else 'unchanged')
+            with patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False}):
+                req,job=self.complete()
+                job.result(5)
+                result=self.dispatch.finish(req,job)
+            self.session.adopt_backup('A',result,ticket=req.ticket)
+            self.assertIs(self.session.before['A']['pending_backup'],False)
+        self.assertEqual(d.b.c.app.info(self.cache/child)['parent'],parent)
+
+    def test_historical_drift(self):
+        self.restored()
+        self.files[0].write_text('level2')
+        self.cycle('created')
+        self.files[0].write_text('level3')
+        before=self.db.load_games()
+        # A new, valid child of the other branch invalidates the inventory.
+        d.b.c.app.backup(dict(self.g))
+        copies={p:p.read_bytes() for p in self.cache.iterdir()}
+        with self.assertRaises(ValueError):self.cycle('created')
+        self.assertEqual(before,self.db.load_games())
+        self.assertIsNone(self.pending())
+        self.assertEqual(copies,{p:p.read_bytes() for p in self.cache.iterdir()})
+
+    def test_historical_selection_race(self):
+        self.restored()
+        self.files[0].write_text('level2')
+        games=self.db.load_games()
+        games['A'].update(id=self.old,base=self.g['base'])
+        self.queued_change(lambda _:self.db.save_games(games),expected=games)
+
     def test_denied(self):
         raw = str(self.exe)
         for state in ({raw:True},{raw:None},{},{raw:0},PermissionError()):
@@ -67,8 +172,8 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(receipt.row_json,d.b.c.encode(self.db.load_games()['A']))
         self.assertEqual(self.session.model['A']['id'],self.old)
 
-    def queued_change(self,change):
-        before = self.db.load_games()
+    def queued_change(self,change,expected=None):
+        before = expected or self.db.load_games()
         ready = Event()
         self.pool.submit(ready.wait,4)
         with patch.object(d.vigilancia,'snapshot',return_value={str(self.exe):False}):

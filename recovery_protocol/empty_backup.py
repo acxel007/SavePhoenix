@@ -69,7 +69,7 @@ def _inspect(db,name,conn,partial=False,*,observed=False):
         else:
             require(attrs and stat.S_ISDIR(attrs[0]) and b._chains(p)==intent['claims'][i])
     stamps.update(lineage._inventory(folder))
-    require(b._history(g,excluded=excluded)==(intent['parent'],intent['history']))
+    require(b._history(g,excluded=excluded,conn=conn,owner=owner)[:2]==(intent['parent'],intent['history']))
     require(b._context(db,name,conn,observed=observed)==context and b._raw(conn,key)==raw)
     require(all(r._stamp(p)==stamp for p,stamp in stamps.items()))
     require(conn.execute('PRAGMA data_version').fetchone()==revision)
