@@ -198,3 +198,140 @@ class Download(unittest.TestCase):
         self.change=inject
         with self.assertRaises(ValueError):self.fetch()
         self.assertEqual((self.home/'.savephoenix-alias').read_bytes(),b'')
+
+
+class CatalogDownload(unittest.TestCase):
+    """A new PC with unrelated local title/key and existing live progress."""
+    scan=Download.scan
+    disk=Download.disk
+
+    def setUp(self):
+        Download.setUp(self)
+        self.name='Luna Deluxe'
+        self.game=self.games.pop('A')
+        self.game.update(game_name=self.name,game_key='f'*64,game_id='f'*64)
+        self.games[self.name]=self.game
+        self.db.save_games(self.games)
+        self.prepare()
+        self.original=self.disk()
+
+    def prepare(self):
+        from recovery_protocol import drive_catalog, drive_eligibility, operations
+        catalog=drive_catalog.discover(self.db,self.link,guard=lambda:True)
+        library,=catalog.libraries
+        selected,=(v for v in library.versions if v.name==self.child)
+        self.view=operations.inspect(self.db,self.name)
+        self.plan=drive_eligibility.plan(self.db,self.view,self.link,catalog,library,selected,guard=lambda:True)
+
+    def fetch(self,guard=lambda:True):
+        return stage.download_catalog(self.db,self.plan,self.link,guard=guard)
+
+    def test_distinct_keys(self):
+        from recovery_protocol import drive_plan
+        result=self.fetch()
+        self.assertEqual(result.plan.local_key,'f'*64)
+        self.assertEqual(result.plan.library.game_key,'a'*64)
+        self.assertTrue(result.recheck(self.db,self.link,guard=lambda:True))
+        self.assertEqual(self.media,[self.by_name[n].tag for n in (self.child,self.first)])
+        self.assertEqual(result.parts[0].parents,(self.first,))
+        for i,p in enumerate(result.parts):
+            self.assertEqual(stage._path(result.folder,i).read_bytes(),self.payloads[p.version.tag])
+        with self.assertRaises(ValueError):
+            drive_plan.review(self.db,self.view,self.link,result,self.child,guard=lambda:True)
+        self.assertEqual(self.disk(),self.original)
+        self.assertEqual(self.db.load_games(),self.games)
+        self.games['B']['device']='peer'
+        self.db.save_games(self.games)
+        self.assertTrue(result.recheck(self.db,self.link,guard=lambda:True))
+        stage._path(result.folder,1).write_bytes(b'changed')
+        with self.assertRaises(ValueError):result.recheck(self.db,self.link,guard=lambda:True)
+
+    def test_before_media(self):
+        with self.assertRaises(ValueError):self.fetch(lambda:1)
+        with self.assertRaises(ValueError):
+            stage.download_catalog(self.db,self.plan._replace(version=self.by_name[self.latest]),
+                                   self.link,guard=lambda:True)
+        with self.assertRaises(ValueError):
+            stage.download_catalog(self.db,self.plan,(object(),self.link[1]),guard=lambda:True)
+        self.payloads[self.by_name[self.first].tag]+=b'changed'
+        with self.assertRaises(ValueError):self.fetch()
+        self.assertEqual(self.media,[])
+        self.assertEqual(self.disk(),self.original)
+
+    def test_ineligible_during_media(self):
+        path=Path(self.game['cloud'])/'peer'
+        self.change=lambda reply:path.write_bytes(b'peer')
+        with self.assertRaises(ValueError):self.fetch()
+        self.assertEqual(self.media,[self.by_name[self.child].tag])
+        self.assertEqual(path.read_bytes(),b'peer')
+        self.assertFalse(list(self.home.glob('.savephoenix-download-*/*')))
+
+    def test_owner_during_media(self):
+        self.change=lambda reply:self.db.remember_account('other')
+        with self.assertRaises(ValueError):self.fetch()
+        self.assertEqual(self.media,[self.by_name[self.child].tag])
+        self.assertFalse(list(self.home.glob('.savephoenix-download-*/*')))
+
+    def test_wrong_manifest(self):
+        tag=self.by_name[self.child].tag
+        original=self.payloads[tag]
+        for fields in (dict(game_key=self.game['game_key']),dict(layout=['wrong']),dict(parent=self.child)):
+            buf=io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(original)) as src,zipfile.ZipFile(buf,'w') as dst:
+                for name in src.namelist():
+                    data=src.read(name)
+                    if name=='index.json':
+                        index=json.loads(data)
+                        index.update(fields)
+                        data=json.dumps(index).encode()
+                    dst.writestr(name,data)
+            self.payloads[tag]=buf.getvalue()
+            self.prepare()
+            with self.subTest(fields=fields),self.assertRaises(ValueError):self.fetch()
+        self.assertEqual(self.disk(),self.original)
+
+    def test_remote_drift_before_ancestor(self):
+        def drift(reply):
+            self.service.entries[self.parent]['name']='other'
+        self.change=drift
+        with self.assertRaises(ValueError):self.fetch()
+        self.assertEqual(self.media,[self.by_name[self.child].tag])
+        self.assertEqual(self.disk(),self.original)
+
+    def test_media_and_limits(self):
+        with patch.object(stage,'_COUNT',1),self.assertRaises(ValueError):self.fetch()
+        self.change=lambda reply:setattr(reply,'blob',b'x'+reply.blob[1:])
+        with self.assertRaises(ValueError):self.fetch()
+        self.assertEqual(self.media,[self.by_name[self.child].tag]*2)
+        self.assertEqual(self.disk(),self.original)
+
+    def test_final_files_context(self):
+        original=stage.Receipt._files
+        for mode in ('issue','recheck'):
+            for case in ('account','profile','cache','guard','peer'):
+                with self.subTest(mode=mode,case=case):
+                    fixture=CatalogDownload()
+                    self.addCleanup(fixture.doCleanups)
+                    fixture.setUp()
+                    if mode=='recheck':receipt=fixture.fetch()
+                    calls=0
+                    active=True
+                    def files(chain):
+                        nonlocal calls,active
+                        calls+=1
+                        if calls==2:  # after final remote selection
+                            if case=='account':fixture.db.remember_account('other')
+                            elif case=='cache':(Path(fixture.game['cloud'])/'peer').write_bytes(b'new')
+                            elif case=='guard':active=False
+                            else:
+                                fixture.games['B' if case=='peer' else fixture.name]['device']='peer'
+                                fixture.db.save_games(fixture.games)
+                        original(chain)
+                    def run():
+                        if mode=='issue':return fixture.fetch(lambda:active)
+                        return receipt.recheck(fixture.db,fixture.link,guard=lambda:active)
+                    with patch.object(stage.Receipt,'_files',files):
+                        if case=='peer':self.assertTrue(run())
+                        else:self.assertRaises(ValueError,run)
+                    self.assertEqual(calls,2)
+                    self.assertEqual(fixture.db.load_games(),fixture.games)

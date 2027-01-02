@@ -21,6 +21,7 @@ import drive_folders as drive
 from ubicaciones import check_private_name
 from . import archive, classifier as c, drive_review as remote, local_backup as b, operations, portable, registry
 from .classifier import require
+from . import drive_catalog, drive_eligibility as eligibility
 
 _FILE=16*1024**3
 _TOTAL=32*1024**3
@@ -33,8 +34,42 @@ class Part(NamedTuple):
     stamp: tuple
 
 
+class _CatalogSource(NamedTuple):
+    """The remote identity is never substituted into the local game row."""
+    plan: eligibility.Plan
+
+    @property
+    def view(self):return self.plan.view
+
+    @property
+    def versions(self):return self.plan.library.versions
+
+    @property
+    def game_key(self):return self.plan.library.game_key
+
+    @property
+    def account(self):return self.plan.catalog.context[3]
+
+    def client(self):return self.plan.catalog.client()
+
+    def select(self,db,connection,name,*,guard):
+        fresh=self.plan.recheck(db,connection,guard=guard)
+        item,=(v for v in fresh.library.versions if v.name==name)
+        return item
+
+    def local(self,db):
+        p=self.plan
+        require(eligibility._local(db,p.view,p.catalog,p.library,p.version)==p)
+
+    def finish(self,db,valid):
+        # Local observation after the final file checks, not a new Drive snapshot.
+        require(valid() is True)
+        self.local(db)
+        require(drive_catalog._context(db,self.account)==self.plan.catalog.context)
+
+
 class Receipt(NamedTuple):
-    inventory: remote.Inventory
+    inventory: remote.Inventory | _CatalogSource
     selected: str
     folder: Path
     pin: tuple
@@ -48,6 +83,7 @@ class Receipt(NamedTuple):
             def check():
                 require(guard() is True)
                 lease()
+                if type(inv) is _CatalogSource:inv.local(db)
                 _isolated(db,self.folder,self.pin,inv.view.name)
             check()
             game=db.restore_context(inv.view.name)[0][inv.view.name]
@@ -135,7 +171,11 @@ def _verify(path,stamp,v,game,inv,check,remaining):
                     for m in z.infolist()))
             index=c.app._read_index(z)
             require(set(index)<={'created','device','layout','game_key','files','parent','parents'})
-            require(index.get('layout')==c.app.layout(game) and index.get('game_key')==inv.game_key==game['game_key'])
+            require(index.get('layout')==c.app.layout(game) and index.get('game_key')==inv.game_key)
+            if type(inv) is _CatalogSource:
+                require(game['game_key']==inv.plan.local_key and tuple(index['layout'])==inv.plan.layout)
+            else:
+                require(inv.game_key==game['game_key'])
             for field in ('device','created'):
                 require(not any(x in index.get(field,'') for x in '/\\'))
             for rel in index['files']:
@@ -151,6 +191,45 @@ def _verify(path,stamp,v,game,inv,check,remaining):
 
 def download(db,inventory,connection,selected,*,guard):
     require(type(inventory) is remote.Inventory and type(selected) is str)
+    return _download(db,inventory,connection,selected,guard)
+
+
+class CatalogReceipt(NamedTuple):
+    """Pre-association evidence only. Deliberately not an import receipt."""
+    plan: eligibility.Plan
+    folder: Path
+    pin: tuple
+    parts: tuple[Part,...]
+
+    def recheck(self,db,connection,*,guard):
+        require(type(self.plan) is eligibility.Plan and type(self.parts) is tuple and self.parts)
+        source=_CatalogSource(self.plan)
+        selected=self.plan.version
+        require(all(type(p) is Part and type(p.version) is remote.Version and type(p.version.size) is int
+                    and type(p.parents) is tuple for p in self.parts))
+        require(self.parts[0].version==selected)
+        session,user=connection
+        def valid():
+            return (guard() is True and connection[0] is session is source.client()
+                    and connection[1] is user and user['permissionId']==source.account)
+        source.select(db,connection,selected.name,guard=valid)
+        chain=Receipt(source,selected.name,self.folder,self.pin,self.parts)
+        chain.recheck(db,guard=valid)
+        source.select(db,connection,selected.name,guard=valid)
+        _isolated(db,self.folder,self.pin,source.view.name)
+        chain._files()
+        source.finish(db,valid)
+        return True
+
+
+def download_catalog(db,plan,connection,*,guard):
+    """Stage only the exact choice in an eligible plan and its PG ancestors."""
+    require(type(plan) is eligibility.Plan)
+    result=_download(db,_CatalogSource(plan),connection,plan.version.name,guard)
+    return CatalogReceipt(plan,result.folder,result.pin,result.parts)
+
+
+def _download(db,inventory,connection,selected,guard):
     session,user=connection
     view=inventory.view
     def valid():
@@ -172,6 +251,7 @@ def download(db,inventory,connection,selected,*,guard):
             def check():
                 require(valid())
                 lease()
+                if type(inventory) is _CatalogSource:inventory.local(db)
                 _isolated(db,folder,pin,view.name)
                 if pin[-1] is not None:
                     _members(folder,pin,stamps)
@@ -242,4 +322,5 @@ def download(db,inventory,connection,selected,*,guard):
     inventory.select(db,connection,selected,guard=valid)
     _isolated(db,folder,pin,view.name)
     result._files()
+    if type(inventory) is _CatalogSource:inventory.finish(db,valid)
     return result
