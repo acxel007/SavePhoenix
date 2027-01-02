@@ -1037,6 +1037,128 @@ class MainWindow(unittest.TestCase):
                 self.assertNotIn('fake@example.invalid',data[5]())
                 self.assertEqual(db.load_games(),rows)
 
+    def test_drive_copy_selected(self):
+        import nube
+        from test_drive_export import Service
+        service=Service()
+        link=service,dict(permissionId='owner')
+        with self.monitor_window(False,True,exact=True,history='local',connected=link) as data:
+            snapshot,_,_,_,_,labels,key,cache,tmp=data
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            profiles=db.load_games()
+            profiles['Second']['device']='peer'
+            db.save_games(profiles)
+            copies={p.name:p.read_bytes() for p in cache.glob('PG-*.zip')}
+            old=next(n for n in copies if n!=profiles['PrivateGame']['id'])
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def invoke(action,answer):
+                with patch('tkinter.messagebox.askyesno',side_effect=answer) as ask:
+                    action.invoke()
+                    end=time.monotonic()+6
+                    while action.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    self.assertFalse(action.instate(['disabled']))
+                    return ask.call_count
+            listing=next(w for w in descendants(root) if isinstance(w,tk.Listbox) and w.size()==2)
+            def select(index):
+                listing.selection_clear(0,'end')
+                listing.selection_set(index)
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+            select(1)
+            action=button('Copiar a Drive')
+            self.assertTrue(action.winfo_viewable())
+            def yes(title,text,**kwargs):
+                self.assertEqual(kwargs['default'],'no')
+                self.assertIn(old,text)
+                return True
+            with patch.object(ProfileDB,'save_games') as write,patch.object(nube,'sync') as sync:
+                self.assertEqual(invoke(action,yes),0)
+                self.assertFalse(service.entries)
+                button('Usuario actual').invoke()
+                root.update()
+                self.assertEqual(invoke(button('Configurar carpeta de Drive'),lambda *a,**k:True),1)
+                self.assertIsNotNone(db.root_for('owner'))
+                for answer in (False,1):
+                    self.assertEqual(invoke(action,lambda *a,**k:answer),1)
+                    self.assertFalse(service.payloads)
+                def reopened(*a,**k):
+                    snapshot.return_value={key:True}
+                    return True
+                self.assertEqual(invoke(action,reopened),1)
+                self.assertFalse(service.payloads)
+                snapshot.return_value={key:False}
+                service.lose=nube.UPLOAD
+                self.assertEqual(invoke(action,yes),1)
+                self.assertTrue(any('No se pudo confirmar la copia' in t for t in labels()),labels())
+                self.assertEqual(list(service.payloads.values()),[copies[old]])
+                self.assertEqual(invoke(action,yes),1)
+                self.assertIn('Copia verificada en Drive. '+old,labels())
+                self.assertEqual(len(service.payloads),1)
+                select(0)
+                self.assertEqual(invoke(action,lambda *a,**k:True),1)
+                self.assertEqual({service.entries[k]['name']:v for k,v in service.payloads.items()},copies)
+                self.assertIn('Copia verificada en Drive. '+profiles['PrivateGame']['id'],labels())
+                self.assertEqual(profiles,db.load_games())
+                self.assertEqual(copies,{p.name:p.read_bytes() for p in cache.glob('PG-*.zip')})
+                self.assertEqual((Path(tmp)/'save'/'level').read_text(),'later')
+                write.assert_not_called()
+                sync.assert_not_called()
+
+    def test_drive_copy_context(self):
+        from test_drive_export import Service
+        from recovery_protocol import drive_export
+        for case in ('offline','selection','owner','root','game','late','newest'):
+            service=Service()
+            link=service,dict(permissionId='owner')
+            with self.subTest(case=case),self.monitor_window(False,True,exact=True,history='local',
+                    connected=None if case=='offline' else link) as data:
+                root=self.editor_root
+                wait_history(root)
+                db=ProfileDB()
+                before=db.load_games()
+                def button(title):
+                    return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+                def invoke(action):
+                    action.invoke()
+                    end=time.monotonic()+5
+                    while action.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                if case!='offline':
+                    button('Usuario actual').invoke()
+                    root.update()
+                    with patch('tkinter.messagebox.askyesno',return_value=True):
+                        invoke(button('Configurar carpeta de Drive'))
+                listing=next(w for w in descendants(root) if isinstance(w,tk.Listbox) and w.size()==2)
+                listing.selection_set(0)
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                def consent(*args,**kw):
+                    if case=='selection':
+                        listing.config(state='normal')
+                        listing.selection_clear(0,'end')
+                        listing.selection_set(1)
+                    if case=='owner':db.remember_account('other')
+                    if case=='root':db.save_root('owner','other','Elsewhere')
+                    if case=='game':link[1]['permissionId']='other'
+                    return True
+                check=drive_export.CopyReceipt.recheck
+                def late(receipt,*args):
+                    check(receipt,*args)
+                    if case=='late':db.remember_account('other')
+                with patch('tkinter.messagebox.askyesno',side_effect=consent) as ask, \
+                        patch.object(drive_export.CopyReceipt,'recheck',late):
+                    invoke(button('Copiar a Drive'))
+                self.assertEqual(ask.call_count,int(case!='offline'))
+                self.assertEqual(len(service.payloads),2 if case in ('late','newest') else 0)
+                self.assertEqual(any('Copia verificada en Drive.' in t for t in data[5]()),case=='newest')
+                self.assertEqual(db.load_games(),before)
+
     def test_private_drive_root(self):
         for case in ('new','existing','drift','ack','offline','empty','late','foreign','invented','nonbool','hidden'):
             with self.subTest(case=case):self.private_folder(case)

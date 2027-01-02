@@ -4239,6 +4239,90 @@ def _window(cfg,marker,*,connection=None):
                 retry_external.pop(pick.get(),None)
         finally:
             zip_job=False
+    def copy_drive():
+        nonlocal zip_job,stage_pin
+        from recovery_protocol import dispatch,drive_export,lineage,operations
+        from recovery_protocol.classifier import require
+        if active or zip_job or login_job or upload_job is not None or closing_window or root.grab_current():
+            return status.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
+        name=pick.get()
+        link=connection
+        choice=versions.curselection()
+        if name not in games:return status.config(text=tr('Agregá un juego primero.'))
+        if not link:return status.config(text=tr('Usuario actual')+' → '+tr('Conectar con Google'))
+        if not choice:return status.config(text=tr('Seleccioná una versión.'))
+        g=games[name]
+        raw=g.get('exe')
+        if not raw:return status.config(text=tr('No encuentro el ejecutable. Elegilo de nuevo.'))
+        failure=tr('No se pudo confirmar la copia. Revisá Drive y el historial local.')
+        try:
+            require(supported and not manual_data(g) and not g.get('trial') and g.get('mode')!='off')
+            guard_restore(g)
+            request=edit_session.backup_request(name)
+            uid=drive_folders._id(link[1]['permissionId'])
+            require(request.ticket.owner[0]==(uid,) and not request.observed and request.row_json==canonical_row(g))
+            target=[r for r in request.ticket.owner[1] if r[0]==uid]
+            if not target:return status.config(text=tr('Usuario actual')+' → '+tr('Configurar carpeta de Drive'))
+            (_,folder,title),=target
+            gate=operations.inspect(db,name)
+            require(gate.allows('transfer') and not gate.excluded)
+            context=inventory_context
+            path=rows[choice[0]]
+            pin=checked_row(g,path,context)
+            local=lineage._inventory(path.parent)
+            require(set(local)==set(inventory_files) and all(_same_archive(st,p.stat()) for p,st in inventory_files.items()))
+            closed_guard=dispatch._closed_guard(db,request,raw,dispatch._image(raw),
+                                               canonical_row(edit_session.pins[name]),pin.cancelled)
+            def valid():
+                return (connection is link and link[1].get('permissionId')==uid
+                        and closed_guard() and lineage._inventory(path.parent)==local)
+            def current():
+                require(not edit_session.waiting and pick.get()==name and versions.curselection()==choice
+                        and rows[choice[0]]==path and checked_row(g,path,context)==pin
+                        and request==edit_session.backup_request(name) and canonical_row(g)==request.row_json
+                        and operations.inspect(db,name)==gate and valid())
+            current()
+        except Exception:
+            status.config(text=failure)
+            return
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        zip_job=True
+        stage_pin=pin
+        issued=None
+        def release(text):
+            nonlocal zip_job,stage_pin
+            stage_pin=None
+            zip_job=False
+            for w,state in states:w.config(state=state)
+            transfer_selection()
+            status.config(text=text)
+        def send():
+            nonlocal issued
+            issued=drive_export.export_history(db,gate,link,guard=valid,selected=path.name)
+            require(valid())
+            return issued
+        def finish(result):
+            try:
+                require(type(result) is drive_export.CopyReceipt and result is issued
+                        and result[:5]==(gate,uid,folder,path.name,local[path]))
+                result.recheck(db,g['game_key'])
+                current()
+            except Exception:
+                release(failure)
+                return
+            release(tr('Copia verificada en Drive.')+' '+path.name)
+        try:
+            for w,_ in states:w.config(state='disabled')
+            prompt='\n'.join((name,path.name,link[1].get('emailAddress') or uid,title,folder,'',
+                              tr('¿Copiar esta versión y las anteriores necesarias para reconstruir su historial?')))
+            if msg.askyesno(tr('Copiar a Drive'),prompt,parent=root,default='no') is not True:
+                release(tr('Cancelado'))
+                return
+            current()
+            status.config(text=tr('Verificando respaldos…'))
+            background(send,finish)
+        except Exception:release(failure)
+
     def export_history(review=False):
         nonlocal zip_job,stage_pin
         from types import SimpleNamespace
@@ -4887,6 +4971,7 @@ def _window(cfg,marker,*,connection=None):
         action='Finalizar restauración' if pick.get() in committed_names else 'Aplicar versión preparada'
         restore_btn.config(text=action if apply else tr('Restaurar versión seleccionada'),
                            state='normal' if allowed or (available and apply and path.name==applicable[pick.get()]) else 'disabled')
+        drive_copy.config(state='normal' if allowed else 'disabled')
         export_zip.config(state='normal' if allowed else 'disabled')
         resolve_btn.config(state='normal' if allowed and path.name in branch_names else 'disabled')
         if path is not None:
@@ -4927,6 +5012,7 @@ def _window(cfg,marker,*,connection=None):
     ui.book.bind('<<NotebookTabChanged>>',transfer_selection)
     # Preparation alone must not count as a completed restore.
     restore_btn=button('Restaurar versión seleccionada',lambda:recover(metricas.noop),actions,standalone=True)
+    drive_copy=button('Copiar a Drive',copy_drive,actions,standalone=True)
     resolve_btn=button('Restaurar esta rama',choose,actions,pack=False)
     resolve_btn.config(state='disabled')
     retry_read=button('Reintentar lectura',refresh,actions,pack=False,standalone=True)

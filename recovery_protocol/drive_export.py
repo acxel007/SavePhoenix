@@ -16,6 +16,7 @@ import io
 import json
 import os
 from pathlib import Path
+from typing import NamedTuple
 import sqlite3
 import tempfile
 import re
@@ -150,8 +151,25 @@ def _large(session,meta,body,total,check):
     raise OSError('Drive upload incomplete')
 
 
-def export_history(db,view,connection,*,guard):
-    """Return (Drive game folder ID, created, verified existing) after readback."""
+class CopyReceipt(NamedTuple):
+    view: operations.View
+    account: str
+    root: str
+    version: str
+    stamp: tuple
+    remote_id: str
+    sha256: str
+
+    def recheck(self,db,key):
+        scope=drive._scope(self.account,self.root,key)
+        slot='drive-export-v1/'+c.digest([scope,self.version])
+        with archive._reader(db) as reader:
+            require(reader.execute('SELECT value FROM meta WHERE key=?',(slot,)).fetchone()==
+                    (c.encode([self.remote_id,c.digest([slot,self.remote_id,self.sha256])]),))
+
+
+def export_history(db,view,connection,*,guard,selected=None):
+    """Copy all, or just a selected PG and its required ancestors with a receipt."""
     session,user=connection
     account=drive._id(user['permissionId'])
     with operations.admit(db,view,'transfer') as check, archive._reader(db) as conn:
@@ -167,6 +185,9 @@ def export_history(db,view,connection,*,guard):
         local=lineage._inventory(cache)
         require(local and all(0<s[1][1]<=16*1024**3 for s in local.values()))
 
+        if selected is not None:
+            require(type(selected) is str and selected in {p.name for p in local})
+
         def live():
             require(guard() is True and user['permissionId']==account)
             check()
@@ -179,7 +200,7 @@ def export_history(db,view,connection,*,guard):
                 reply.raise_for_status()
                 require(reply.json()['user']['permissionId']==account)
             row=_exact(session,root)
-            require(drive._writable(row) and
+            require(drive._writable(row) and (selected is None or row['name']==dict(owner[3])[account][1]) and
                     row['appProperties']=={'sp_root':'1','sp_default':drive._default_marker(account)})
             live()
 
@@ -241,10 +262,21 @@ def export_history(db,view,connection,*,guard):
 
         existing=inventory()
         initial=len(existing)
-        ids={n:_reserve(db,view,session,scope,n,hashes[n],existing.get(n),live) for n in graph}
+        wanted=set(graph)
+        if selected is not None:
+            wanted=set(existing)
+            todo=[selected]
+            seen=set()
+            while todo:
+                node=todo.pop()
+                if node not in seen:
+                    seen.add(node)
+                    todo.extend(graph[node])
+            wanted.update(seen)
+        ids={n:_reserve(db,view,session,scope,n,hashes[n],existing.get(n),live) for n in graph if n in wanted}
         require(len(set(ids.values()))==len(ids))
         for name in TopologicalSorter(graph).static_order():
-            if name in existing:continue
+            if name not in wanted or name in existing:continue
             path=cache/name
             meta=dict(id=ids[name],name=name,parents=[parent],mimeType='application/zip',
                       appProperties={'pg':key})
@@ -278,4 +310,7 @@ def export_history(db,view,connection,*,guard):
                     (c.encode([tag,c.digest([slot,tag,hashes.get(name)])]),))
         check()
         require(lineage._inventory(cache)==local)
+        if selected is not None:
+            live()
+            return CopyReceipt(view,account,root,selected,local[cache/selected],ids[selected],hashes[selected])
         return parent,len(ids)-initial,initial

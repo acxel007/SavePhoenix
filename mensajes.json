@@ -1,4 +1,36 @@
 {
+  "Copiar a Drive": {
+    "en": "Copy to Drive",
+    "pt": "Copiar para o Drive",
+    "fr": "Copier vers Drive",
+    "de": "Nach Drive kopieren",
+    "ja": "Drive にコピー",
+    "zh-CN": "复制到云端硬盘"
+  },
+  "¿Copiar esta versión y las anteriores necesarias para reconstruir su historial?": {
+    "en": "Copy this version and the earlier versions needed for its history?",
+    "pt": "Copiar esta versão e as anteriores necessárias para seu histórico?",
+    "fr": "Copier cette version et les versions antérieures nécessaires à son historique ?",
+    "de": "Diese Version und die für ihren Verlauf benötigten Vorgänger kopieren?",
+    "ja": "このバージョンと履歴に必要な以前のバージョンをコピーしますか？",
+    "zh-CN": "复制此版本和重建其历史记录所需的早期版本吗？"
+  },
+  "No se pudo confirmar la copia. Revisá Drive y el historial local.": {
+    "en": "Could not confirm the copy. Check Drive and local history.",
+    "pt": "Não foi possível confirmar a cópia. Confira o Drive e o histórico local.",
+    "fr": "Copie non confirmée. Vérifiez Drive et l’historique local.",
+    "de": "Kopie nicht bestätigt. Prüfe Drive und den lokalen Verlauf.",
+    "ja": "コピーを確認できません。Drive とローカル履歴を確認してください。",
+    "zh-CN": "无法确认复制。请检查云端硬盘和本地历史记录。"
+  },
+  "Copia verificada en Drive.": {
+    "en": "Copy verified in Drive.",
+    "pt": "Cópia verificada no Drive.",
+    "fr": "Copie vérifiée dans Drive.",
+    "de": "Kopie in Drive geprüft.",
+    "ja": "Drive のコピーを確認しました。",
+    "zh-CN": "已验证云端硬盘中的副本。"
+  },
   "Configurar carpeta de Drive": {
     "en": "Set up Drive folder",
     "pt": "Configurar pasta do Drive",
