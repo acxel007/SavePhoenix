@@ -110,7 +110,11 @@ class MainWindow(unittest.TestCase):
                     g=games['PrivateGame']
                     old=next(p.name for p in cache.glob('PG-*.zip') if p.name!=g['id'])
                     Partidas.backup(dict(g,id=old))
-            if not empty and not restart:ProfileDB().save_games(games)
+            if history=='legacy_usb':
+                import json
+                games['PrivateGame'].pop('device')
+                (Path(tmp)/'.partidas-pg.json').write_text(json.dumps(games))
+            elif not empty and not restart:ProfileDB().save_games(games)
             if interruption:
                 from recovery_protocol import local_backup as b
                 peer=ProfileDB()
@@ -590,6 +594,46 @@ class MainWindow(unittest.TestCase):
                 yes.side_effect=remove
                 root.after(10,pick,'Elegir carpeta en la unidad',1)
                 with self.assertRaises(ValueError):Partidas._history_folder(root)
+
+    def test_usb_migrated_without_device(self):
+        with self.monitor_window(False,True,exact=True,history='legacy_usb') as data:
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            before=db.load_games()
+            self.assertNotIn('device',before['PrivateGame'])
+            self.assertIn('Second',before)
+            cache,tmp=data[-2:]
+            archives={p.name:p.read_bytes() for p in cache.glob('PG-*.zip')}
+            self.assertEqual(len(archives),2)
+            folder=Path(tmp)/'USB'
+            folder.mkdir()
+            book=next(w for w in descendants(root) if isinstance(w,ttk.Notebook))
+            book.select(next(t for t in book.tabs() if book.tab(t,'text')=='Recuperación y USB'))
+            root.update()
+            def button(parent,text):
+                return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w['text']==text)
+            copy=button(root,'Copiar historial')
+            with (patch.object(Partidas,'_usb_drives',return_value=([],False)) as detect,
+                  patch('tkinter.filedialog.askdirectory',return_value=str(folder)) as ask,
+                  patch('tkinter.messagebox.askyesno',return_value=True) as confirm,
+                  patch('tkinter.messagebox.showerror') as error,
+                  patch.object(ProfileDB,'save_games',side_effect=AssertionError)):
+                root.after(20,lambda:button(root.grab_current(),'Explorar otra carpeta').invoke())
+                copy.invoke()
+                detect.assert_called_once()
+                ask.assert_called_once()
+                confirm.assert_called_once()
+                deadline=time.monotonic()+5
+                while copy.instate(['disabled']) and time.monotonic()<deadline:
+                    root.update()
+                    time.sleep(.01)
+                error.assert_not_called()
+                self.assertTrue(any('Copias nuevas: 2' in t for t in data[5]()))
+            self.assertEqual({p.name:p.read_bytes() for p in folder.rglob('*.zip')},archives)
+            self.assertEqual({p.name:p.read_bytes() for p in cache.glob('PG-*.zip')},archives)
+            self.assertEqual((Path(tmp)/'save'/'level').read_text(),'later')
+            self.assertEqual(db.load_games(),before)
 
     def test_copy_history(self):
         with self.monitor_window(False,True,exact=True,history='local') as data:

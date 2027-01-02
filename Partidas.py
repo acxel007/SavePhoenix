@@ -1969,7 +1969,8 @@ def _window(cfg,marker,*,connection=None):
         raise PermissionError('legacy profile persistence disabled')
     alias=next((g['device'] for g in games.values() if g.get('device')),'PC-'+uuid.uuid4().hex[:5].upper())
     for n,g in games.items():
-        g.setdefault('device',alias)
+        # Keep keyed rows exact. A missing display alias is valid after migration.
+        if "game_key" not in g:g.setdefault("device",alias)
         g.setdefault('game_key',digest(n.strip().casefold().encode()))
     edit_session.model=deepcopy(games)  # Include display defaults, keep durable before unchanged.
     ui=arcade.shell(root)
