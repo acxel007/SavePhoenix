@@ -1126,6 +1126,9 @@ class MainWindow(unittest.TestCase):
                     self.assertTrue(any('No se pudo verificar la descarga' in s for s in data[5]()))
                 with patch.dict(fixture.service.entries,{'root1':fixture.service.entries['root1']},clear=True):
                     action.invoke()
+                    search=button('Descargar y revisar')
+                    until(lambda:search.cget('text')=='Buscar otras bibliotecas')
+                    search.invoke()
                     until(idle)
                     self.assertIn('No hay copias de este juego en Drive.',data[5]())
                 import threading
@@ -1144,6 +1147,152 @@ class MainWindow(unittest.TestCase):
                 self.assertFalse(any('Descarga verificada' in s for s in data[5]()))
                 self.assertEqual(db.load_games(),peer)
                 self.assertFalse(list(data[7].iterdir()))
+
+    def test_drive_other_library(self):
+        import threading
+        import arcade
+        import test_drive_stage
+        from recovery_protocol import drive_catalog
+        f=test_drive_stage.Download()
+        self.addCleanup(f.doCleanups)
+        f.setUp()
+        with self.monitor_window(False,True,empty=True,connected=f.link,library=True) as data:
+            root=self.editor_root
+            db=ProfileDB()
+            self.assertEqual(db.load_games(),{})
+            def button(title,parent=root):
+                return next(w for w in descendants(parent) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def until(predicate):
+                end=time.monotonic()+10
+                while time.monotonic()<end:
+                    root.update()
+                    if predicate():return
+                    time.sleep(.01)
+                self.fail(str(data[5]())[-800:])
+            def add(win):
+                try:
+                    next(w for w in descendants(win) if type(w) is ttk.Entry).insert(0,'Luna Deluxe')
+                    button('...',win).invoke()
+                    button('+ Carpeta',win).invoke()
+                    button('Guardar configuración',win).invoke()
+                finally:
+                    if win.winfo_exists():win.destroy()
+            save=Path(data[-1])/'save'
+            with (patch.object(root,'wait_window',side_effect=add),
+                  patch('arcade.fd.askdirectory',return_value=str(save)),
+                  patch('arcade.fd.askopenfilename',return_value=data[6]),
+                  patch('arcade.msg.showerror') as error):
+                button('Agregar').invoke()
+                error.assert_not_called()
+            wait_history(root)
+            rows=db.load_games()
+            game=rows['Luna Deluxe']
+            self.assertNotEqual(game['game_key'],f.inv.game_key)
+            cache=Path(game['cloud'])
+            action=button('Copias en Drive')
+            def idle():return action.instate(['!disabled'])
+            def search():
+                action.invoke()
+                select=button('Descargar y revisar')
+                until(lambda:select.cget('text')=='Buscar otras bibliotecas')
+                select.invoke()
+                return select
+            def choose():
+                select=search()
+                listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+                until(lambda:listing.size()==3)
+                self.assertTrue(select.instate(['disabled']))
+                self.assertIn(f.inv.game_key[:16],listing.get(0))
+                self.assertTrue(any('sin título verificado' in t for t in data[5]()))
+                self.assertLessEqual(select.winfo_rooty()+select.winfo_height(),root.winfo_screenheight())
+                listing.selection_set(sorted(f.by_name,reverse=True).index(f.child))
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                return select
+            peer_write=ProfileDB().save_games
+            with patch.object(ProfileDB,'save_games',side_effect=AssertionError):
+                with patch.object(drive_catalog,'discover',side_effect=OSError):
+                    search()
+                    until(idle)
+                    self.assertTrue(any('No se pudo consultar' in t for t in data[5]()))
+                ui=threading.current_thread()
+                context=drive_catalog._context
+                changed=[]
+                def edit(*args):
+                    value=context(*args)
+                    if threading.current_thread() is ui and not changed:
+                        peer_write({'Luna Deluxe':dict(game,observe=not game.get('observe'))})
+                        changed.append(True)
+                    return value
+                with patch.object(drive_catalog,'_context',edit):
+                    control=search()
+                    until(lambda:idle() or control.cget('text')=='Descargar y revisar')
+                    self.assertTrue(changed and idle())
+                    self.assertFalse(f.media)
+                peer_write(rows)
+                choose()
+                button('Cancelar').invoke()
+                until(idle)
+                self.assertFalse(f.media)
+                select=choose()
+                select.invoke()
+                button('Cancelar').invoke()
+                until(idle)
+                self.assertIn('Cancelado',data[5]())
+                self.assertFalse(f.media)
+                select=choose()
+                rows['Second']=dict(save=str(Path(data[-1])/'other'),cloud=str(Path(data[-1])/'second-cache'),
+                                    mode='manual',game_key='b'*64)
+                peer_write(rows)
+                select.invoke()
+                select.invoke()
+                until(lambda:any('Descarga verificada. Sin vincular' in t for t in data[5]()))
+                close=button('Cerrar')
+                self.assertLessEqual(close.winfo_rooty()+close.winfo_height(),root.winfo_screenheight())
+                details=next(w for w in descendants(close.master) if isinstance(w,tk.Text)).get('1.0','end')
+                for value in (str(save),str(cache),f.child):self.assertIn(value,details)
+                self.assertEqual(f.media,[f.by_name[n].tag for n in (f.child,f.first)])
+                self.assertFalse(any(isinstance(w,ttk.Button) and w.cget('text')=='Añadir al historial'
+                                     for w in descendants(close.master)))
+                close.invoke()
+                until(idle)
+                select=choose()
+                from recovery_protocol import drive_stage
+                listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+                finish=drive_stage._CatalogSource.finish
+                moved=[]
+                def switch(*args,**kwargs):
+                    result=finish(*args,**kwargs)
+                    if threading.current_thread() is ui and not moved:
+                        listing.config(state='normal')
+                        listing.selection_clear(0,'end')
+                        listing.selection_set(sorted(f.by_name,reverse=True).index(f.first))
+                        listing.config(state='disabled')
+                        moved.append(True)
+                    return result
+                with patch.object(drive_stage._CatalogSource,'finish',switch):
+                    select.invoke()
+                    until(lambda:idle() or (moved and any('Descarga verificada' in t for t in data[5]())))
+                    self.assertTrue(moved and idle())
+                    self.assertTrue(any('No se pudo verificar la descarga' in t for t in data[5]()))
+                self.assertEqual(len(f.media),4)
+                select=choose()
+                ready=threading.Event()
+                check=drive_stage.CatalogReceipt.recheck
+                def late(*args,**kwargs):
+                    result=check(*args,**kwargs)
+                    ready.set()
+                    return result
+                with patch.object(drive_stage.CatalogReceipt,'recheck',late):
+                    select.invoke()
+                    self.assertTrue(ready.wait(10))
+                    db.remember_account('other')
+                    until(idle)
+                self.assertEqual(len(f.media),6)
+                self.assertFalse(any('Descarga verificada' in t for t in data[5]()))
+                self.assertEqual(db.load_games(),rows)
+                self.assertFalse(list(cache.iterdir()))
+                self.assertEqual((save/'level').read_text(),'1')
 
     def test_drive_two_pcs(self):
         import json, zipfile, drive_folders

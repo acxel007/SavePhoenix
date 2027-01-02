@@ -1,4 +1,36 @@
 {
+  "Buscar otras bibliotecas": {
+    "en": "Find other libraries",
+    "pt": "Buscar outras bibliotecas",
+    "fr": "Chercher d’autres bibliothèques",
+    "de": "Andere Bibliotheken suchen",
+    "ja": "他のライブラリを探す",
+    "zh-CN": "查找其他库"
+  },
+  "Bibliotecas sin título verificado. Elegí por código y fecha.": {
+    "en": "No verified library titles. Choose by code and date.",
+    "pt": "Bibliotecas sem título verificado. Escolha por código e data.",
+    "fr": "Titres non vérifiés. Choisissez par code et date.",
+    "de": "Keine bestätigten Titel. Nach Code und Datum auswählen.",
+    "ja": "タイトルは未確認です。コードと日付で選んでください。",
+    "zh-CN": "库名称未经验证。请按代码和日期选择。"
+  },
+  "Descarga verificada. Sin vincular, importar ni restaurar.": {
+    "en": "Download verified. Nothing linked, imported or restored.",
+    "pt": "Download verificado. Nada foi vinculado, importado ou restaurado.",
+    "fr": "Téléchargement vérifié. Aucune association, importation ou restauration.",
+    "de": "Download geprüft. Nichts verknüpft, importiert oder wiederhergestellt.",
+    "ja": "ダウンロードを検証しました。リンク、インポート、復元は行っていません。",
+    "zh-CN": "下载已验证。尚未关联、导入或恢复。"
+  },
+  "Destinos locales": {
+    "en": "Local destinations",
+    "pt": "Destinos locais",
+    "fr": "Destinations locales",
+    "de": "Lokale Ziele",
+    "ja": "ローカルの保存先",
+    "zh-CN": "本地目标位置"
+  },
   "Añadir al historial": {
     "en": "Add to history",
     "pt": "Adicionar ao histórico",

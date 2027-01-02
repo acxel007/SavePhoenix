@@ -4306,7 +4306,23 @@ def _window(cfg,marker,*,connection=None):
             nonlocal issued
             issued=drive_review.review(db,gate,link,guard=valid)
             return issued
-        def finish(inv):
+        from recovery_protocol import drive_catalog,drive_eligibility,drive_stage
+        catalog=None
+        def search():
+            nonlocal busy
+            if busy:return
+            try:
+                current()
+                busy=True
+                select.config(state='disabled')
+                hint.config(text=tr('Consultando Drive…'))
+                def discover():
+                    nonlocal catalog
+                    catalog=drive_catalog.discover(db,link,guard=valid)
+                    return catalog
+                background(discover,lambda result:finish(issued,result))
+            except Exception:release(failure)
+        def finish(inv,remote=False):
             nonlocal busy
             busy=False
             if cancelled:return release(tr('Cancelado'))
@@ -4315,14 +4331,39 @@ def _window(cfg,marker,*,connection=None):
                 current()
                 require(type(inv) is drive_review.Inventory and inv is issued and inv.client() is client
                         and inv[:5]==(gate,uid,folder,title,key))
-                if not inv.versions:return release(tr('No hay copias de este juego en Drive.'))
-                items=inv.versions[::-1]
+                if not inv.versions and remote is False:
+                    g=games[name]
+                    empty=tr('No hay copias de este juego en Drive.')
+                    if (inv.folder or g.get('id') or g.get('base') or any(Path(g['cloud']).iterdir())):
+                        return release(empty)
+                    box.pack_forget()
+                    hint.config(text=empty)
+                    select.config(text=tr('Buscar otras bibliotecas'),state='normal',command=search)
+                    return
+                choices=None
+                if remote is not False:
+                    require(type(remote) is drive_catalog.Catalog and remote is catalog and remote.client() is client
+                            and remote.context==drive_catalog._context(db,uid) and remote.context[3:]==(uid,folder,title)
+                            and all(lib.game_key!=key for lib in remote.libraries))
+                    choices=[(lib,v) for lib in remote.libraries for v in reversed(lib.versions)]
+                    current()
+                    if not choices:return release(tr('No hay copias de este juego en Drive.'))
+                    box.pack(before=back,fill='both',expand=True,padx=12,pady=8)
+                    select.config(text=tr('Descargar y revisar'))
+                    items=[v for lib,v in choices]
+                else:items=inv.versions[::-1]
                 for i,v in enumerate(items,1):
                     date=datetime.datetime.strptime(v.name[3:18],'%Y%m%d-%H%M%S')
-                    listing.insert('end',f'{i} · {date:%d/%m/%Y  %H:%M:%S} · {v.size:,} B')
+                    if choices:
+                        code=choices[i-1][0].game_key[:16]
+                        listing.config(width=62)
+                        listing.insert('end',f'{i} · {code} · {date:%d/%m/%Y %H:%M:%S} · {v.size:,} B')
+                    else:listing.insert('end',f'{i} · {date:%d/%m/%Y  %H:%M:%S} · {v.size:,} B')
                 rendered=listing.get(0,'end')
                 listing.focus_set()
                 hint.config(text=tr('Elegí una versión. Las fechas provienen del nombre de la copia.')+'\n'+tr('Se descargarán temporalmente esta copia y sus anteriores necesarias.'))
+                if choices:
+                    hint.config(text=tr('Bibliotecas sin título verificado. Elegí por código y fecha.')+'\n'+hint.cget('text'))
                 def choose():
                     nonlocal busy
                     if busy:return
@@ -4332,7 +4373,7 @@ def _window(cfg,marker,*,connection=None):
                         item=items[index]
                         select.config(state='disabled')
                         listing.config(state='disabled')
-                        from recovery_protocol import drive_stage,drive_plan,lineage,portable
+                        from recovery_protocol import drive_plan,lineage,portable
                         require(listing.get(0,'end')==rendered)
                         label=rendered[index]
                         cache=Path(games[name]['cloud'])
@@ -4341,6 +4382,61 @@ def _window(cfg,marker,*,connection=None):
                         hint.config(text=tr('Descargando y verificando…'))
                         busy=True
                         issued_plan=receipt=None
+                        if choices:
+                            lib,version=choices[index]
+                            def download_other():
+                                nonlocal issued_plan,receipt
+                                issued_plan=drive_eligibility.plan(db,gate,link,remote,lib,version,guard=valid)
+                                require(type(issued_plan) is drive_eligibility.Plan and not local
+                                        and portable.destination(cache)==pin and issued_plan.library==lib and issued_plan.version==item and issued_plan.view==gate
+                                        and issued_plan.local_key==key and issued_plan.cache==str(cache)
+                                        and issued_plan.catalog==remote)
+                                receipt=drive_stage.download_catalog(db,issued_plan,link,guard=valid)
+                                require(type(receipt) is drive_stage.CatalogReceipt and receipt.plan is issued_plan
+                                        and receipt.recheck(db,link,guard=valid) is True)
+                                return receipt
+                            def reviewed(result):
+                                nonlocal busy
+                                if cancelled:return release(tr('Cancelado'))
+                                if not stage_pin or stage_pin.cancelled is not stop:return
+                                error=tr('No se pudo verificar la descarga. Revisá Drive y volvé a intentar.')
+                                try:
+                                    require(result is receipt and type(result) is drive_stage.CatalogReceipt
+                                            and result.plan is issued_plan and result.parts[0].version==item)
+                                    def checked():
+                                        current()
+                                        require(listing.curselection()==(index,) and listing.get(0,'end')==rendered
+                                                and choices[index]==(lib,item) and stage_pin and stage_pin.cancelled is stop)
+                                        drive_stage._isolated(db,result.folder,result.pin,name)
+                                        drive_stage._members(result.folder,result.pin,{
+                                            drive_stage._path(result.folder,i):part.stamp for i,part in enumerate(result.parts)})
+                                        drive_stage._CatalogSource(issued_plan).finish(db,valid)
+                                        current()
+                                        require(result is receipt and result.plan is issued_plan
+                                                and result.parts[0].version==item and choices[index]==(lib,item)
+                                                and listing.curselection()==(index,) and listing.get(0,'end')==rendered
+                                                and stage_pin and stage_pin.cancelled is stop)
+                                    checked()
+                                    busy=False
+                                    box.pack_forget()
+                                    select.pack_forget()
+                                    summary=tr('Descarga verificada. Sin vincular, importar ni restaurar.')
+                                    hint.config(text=summary+'\n'+label)
+                                    details=tk.Text(panel,height=6,width=48,wrap='char')
+                                    details.insert('end',item.name+'\n'+tr('Destinos locales')+'\n'+
+                                                   '\n'.join(path for path,kind in issued_plan.destinations)+
+                                                   '\n'+tr('Destino del historial')+'\n'+str(cache))
+                                    details.config(state='disabled')
+                                    details.pack(before=back,fill='both',expand=True,padx=12,pady=8)
+                                    def close():
+                                        try:checked()
+                                        except Exception:return release(error)
+                                        release(summary)
+                                    back.config(text=tr('Cerrar'),command=close)
+                                    panel.protocol('WM_DELETE_WINDOW',close)
+                                    panel.bind('<Escape>',lambda e:close())
+                                except Exception:release(error)
+                            return background(download_other,reviewed)
                         def prepare():
                             nonlocal issued_plan,receipt
                             receipt=drive_stage.download(db,inv,link,item.name,guard=valid)
