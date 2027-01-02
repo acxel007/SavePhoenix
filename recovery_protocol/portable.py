@@ -372,12 +372,8 @@ def _review(db,view,folder,pin,guard,selected,receipt,approved,boundary=None):
         return result
 
 
-def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assigned_base):
-    from graphlib import TopologicalSorter
-    _,cache,versions,_,_=preview.summary
-    graph={name:parents for name,parents,_ in versions}
-    hashes={name:sha for name,_,sha in versions}
-    stamps=dict(preview.stamps)
+def _check_subset(game,cache,graph,hashes,heads,local,excluded,guard,checkpoint,conn,owner,assigned_base):
+    """Read-only preflight shared by USB publication and Drive review."""
     existing={p.name for p in local}
     missing=graph.keys()-existing
     if existing-graph.keys():
@@ -390,7 +386,7 @@ def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assign
         # The verified DAG has no missing parents. One tip and no merges make
         # every parent-closed local subset a prefix, even after a lost move ACK.
         current=game.get('id')
-        if (not isinstance(current,str) or current not in existing or 'local_branch' in game or len(preview.summary[3])!=1
+        if (not isinstance(current,str) or current not in existing or 'local_branch' in game or len(heads)!=1
                 or any(len(parents)>1 for parents in graph.values())
                 or c.encode(game.get('base'))!=c.encode(assigned_base)):
             raise HistoryConflict()
@@ -399,6 +395,17 @@ def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assign
                 not b._restored(conn,owner,game,c.state(cache/current,'file'))):
             raise HistoryConflict()
         checkpoint()
+    return existing,missing
+
+
+def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assigned_base):
+    from graphlib import TopologicalSorter
+    _,cache,versions,_,_=preview.summary
+    graph={name:parents for name,parents,_ in versions}
+    hashes={name:sha for name,_,sha in versions}
+    stamps=dict(preview.stamps)
+    existing,missing=_check_subset(game,cache,graph,hashes,preview.summary[3],local,excluded,
+                                   guard,checkpoint,conn,owner,assigned_base)
     def source(name):
         return preview.folder/Path(name).stem/name
     required=sum(stamps[source(name)][1][1]+4096 for name in missing)
