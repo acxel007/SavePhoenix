@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import datetime
 import json
 import re
+import weakref
 from typing import NamedTuple
 
 import drive_folders as drive
@@ -32,12 +33,14 @@ class Inventory(NamedTuple):
     game_key: str
     folder: str | None
     versions: tuple[Version,...]
+    client: weakref.ReferenceType
 
     def select(self,db,connection,name,*,guard):
         """Re-read even siblings. Return only the explicitly selected metadata."""
         require(type(name) is str)
+        require(self.client() is connection[0])
         fresh=review(db,self.view,connection,guard=guard)
-        require(fresh.view==self.view and c.encode(fresh[1:])==c.encode(self[1:]))
+        require(fresh.view==self.view and c.encode(fresh[1:-1])==c.encode(self[1:-1]))
         item,=(v for v in fresh.versions if v.name==name)
         return item
 
@@ -151,4 +154,4 @@ def review(db,view,connection,*,guard):
         check()
         return Inventory(view,uid,root,title,key,parent,tuple(
             Version(name,row['id'],int(row['size']),row['sha256Checksum'])
-            for name,row in sorted(versions.items())))
+            for name,row in sorted(versions.items())),weakref.ref(session))
