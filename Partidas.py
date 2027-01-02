@@ -4315,8 +4315,9 @@ def _window(cfg,marker,*,connection=None):
                 for i,v in enumerate(items,1):
                     date=datetime.datetime.strptime(v.name[3:18],'%Y%m%d-%H%M%S')
                     listing.insert('end',f'{i} · {date:%d/%m/%Y  %H:%M:%S} · {v.size:,} B')
+                rendered=listing.get(0,'end')
                 listing.focus_set()
-                hint.config(text=tr('Elegí una versión. Las fechas provienen del nombre de la copia.'))
+                hint.config(text=tr('Elegí una versión. Las fechas provienen del nombre de la copia.')+'\n'+tr('Se descargarán temporalmente esta copia y sus anteriores necesarias.'))
                 def choose():
                     nonlocal busy
                     if busy:return
@@ -4326,18 +4327,68 @@ def _window(cfg,marker,*,connection=None):
                         item=items[index]
                         select.config(state='disabled')
                         listing.config(state='disabled')
-                        hint.config(text=tr('Consultando Drive…'))
+                        from recovery_protocol import drive_stage,drive_plan,lineage,portable
+                        require(listing.get(0,'end')==rendered)
+                        label=rendered[index]
+                        cache=Path(games[name]['cloud'])
+                        pin=portable.destination(cache)
+                        local=lineage._inventory(cache)
+                        hint.config(text=tr('Descargando y verificando…'))
                         busy=True
+                        issued_plan=receipt=None
+                        def prepare():
+                            nonlocal issued_plan,receipt
+                            receipt=drive_stage.download(db,inv,link,item.name,guard=valid)
+                            require(type(receipt) is drive_stage.Receipt and receipt.inventory is inv
+                                    and receipt.selected==item.name and receipt.parts[0].version==item)
+                            result=drive_plan.review(db,gate,link,receipt,item.name,guard=valid)
+                            require(type(result) is drive_plan.Plan and result.receipt is receipt
+                                    and result.cache==cache and result.pin==pin
+                                    and result.local==tuple(sorted(local.items())))
+                            require(result.recheck(db,gate,link,item.name,guard=valid) is True)
+                            issued_plan=result
+                            return result
                         def confirm(result):
+                            nonlocal busy
                             if cancelled:return release(tr('Cancelado'))
                             if not stage_pin or stage_pin.cancelled is not stop:return
                             try:
-                                current()
-                                require(type(result) is drive_review.Version and result==item
-                                        and listing.curselection()==(index,))
-                                release(name+' · '+tr('Selección consultada. Sin descarga.')+' '+listing.get(index))
-                            except Exception:release(failure)
-                        background(lambda:inv.select(db,link,item.name,guard=valid),confirm)
+                                require(type(result) is drive_plan.Plan and result is issued_plan
+                                        and result.receipt is receipt and receipt.inventory is inv
+                                        and receipt.selected==item.name and receipt.parts[0].version==item)
+                                state={'new':'Historial local vacío.','compatible':'Historial compatible.',
+                                       'existing':'Estas copias ya están en el historial.',
+                                       'divergent':'El historial local tiene otras versiones. No se pueden combinar.',
+                                       'conflict':'Las copias no coinciden. Revisá el historial local.'}[result.status]
+                                count=len({p.version.name for p in receipt.parts}-{p.name for p in local})
+                                def checked_download():
+                                    # Drive was observed by the worker. Only recheck local evidence on Tk.
+                                    current()
+                                    receipt._files()
+                                    require(stage_pin and stage_pin.cancelled is stop and result is issued_plan
+                                            and receipt.inventory is inv and receipt.selected==item.name
+                                            and receipt.parts[0].version==item and items[index] is item
+                                            and rendered[index]==label and portable.destination(cache)==pin
+                                            and lineage._inventory(cache)==local)
+                                    current()
+                                checked_download()
+                                require(listing.curselection()==(index,) and listing.get(index)==label)
+                                busy=False
+                                box.destroy()
+                                select.destroy()
+                                hint.config(text='\n\n'.join((label,tr('Descarga verificada. Sin importar ni restaurar.'),
+                                    tr(state),tr('Copias ausentes en este equipo')+f' · {count}',tr('Destino del historial')+'\n'+str(cache))))
+                                def close():
+                                    try:
+                                        checked_download()
+                                    except Exception:
+                                        return release(tr('No se pudo verificar la descarga. Revisá Drive y volvé a intentar.'))
+                                    release(tr('Descarga verificada. Sin importar ni restaurar.'))
+                                back.config(text=tr('Cerrar'),command=close)
+                                panel.protocol('WM_DELETE_WINDOW',close)
+                                panel.bind('<Escape>',lambda e:close())
+                            except Exception:release(tr('No se pudo verificar la descarga. Revisá Drive y volvé a intentar.'))
+                        background(prepare,confirm)
                     except Exception:release(failure)
                 select.config(command=choose)
                 listing.bind('<<ListboxSelect>>',lambda e:select.config(state='normal'
@@ -4360,8 +4411,9 @@ def _window(cfg,marker,*,connection=None):
             listing.config(yscrollcommand=scroll.set)
             scroll.pack(side='right',fill='y')
             listing.pack(fill='both',expand=True)
-            ttk.Button(panel,text=tr('Cancelar'),command=cancel).pack(side='left',padx=12,pady=8)
-            select=ttk.Button(panel,text=tr('Elegir versión'),state='disabled')
+            back=ttk.Button(panel,text=tr('Cancelar'),command=cancel)
+            back.pack(side='left',padx=12,pady=8)
+            select=ttk.Button(panel,text=tr('Descargar y revisar'),state='disabled')
             select.pack(side='right',padx=12,pady=8)
             panel.update_idletasks()
             panel.geometry(f'+{max(0,root.winfo_rootx()+(root.winfo_width()-panel.winfo_reqwidth())//2)}'

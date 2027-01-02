@@ -1058,9 +1058,9 @@ class MainWindow(unittest.TestCase):
                 self.assertIn('Usuario actual → '+expected,data[5]())
 
     def test_drive_library(self):
-        import test_drive_review
+        import test_drive_stage
         from recovery_protocol import drive_review
-        fixture=test_drive_review.Review()
+        fixture=test_drive_stage.Download()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
         with self.monitor_window(False,True,exact=True,connected=fixture.link,library=True) as data:
@@ -1084,18 +1084,23 @@ class MainWindow(unittest.TestCase):
             db.save_games(peer)
             with patch.object(ProfileDB,'save_games',side_effect=AssertionError):
                 action.invoke()
-                select=button('Elegir versión')
+                select=button('Descargar y revisar')
                 listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
                 until(lambda:listing.winfo_exists() and listing.size()==3)
                 self.assertTrue(select.instate(['disabled']))
                 self.assertNotIn('PG-',listing.get(0))
                 self.assertLessEqual(select.master.winfo_height(),root.winfo_screenheight())
-                listing.selection_set(1)
+                index=sorted(fixture.by_name,reverse=True).index(fixture.child)
+                listing.selection_set(index)
                 listing.event_generate('<<ListboxSelect>>')
                 root.update()
+                self.assertEqual(fixture.media,[])
                 select.invoke()
+                until(lambda:not listing.winfo_exists())
+                self.assertTrue(any('Historial local vacío.' in s for s in data[5]()),data[5]())
+                self.assertEqual(fixture.media,[fixture.by_name[n].tag for n in (fixture.child,fixture.first)])
+                button('Cerrar').invoke()
                 until(idle)
-                self.assertTrue(any('Sin descarga' in s for s in data[5]()),data[5]())
                 action.invoke()
                 button('Cancelar').invoke()
                 until(idle)
@@ -1105,7 +1110,7 @@ class MainWindow(unittest.TestCase):
                     until(idle)
                     self.assertTrue(any('No se pudo consultar' in s for s in data[5]()))
                 action.invoke()
-                select=button('Elegir versión')
+                select=button('Descargar y revisar')
                 listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
                 until(lambda:listing.winfo_exists() and listing.size()==3)
                 listing.selection_set(0)
@@ -1116,7 +1121,7 @@ class MainWindow(unittest.TestCase):
                     fixture.service.payloads[tag]+=b'changed'
                     select.invoke()
                     until(idle)
-                    self.assertTrue(any('No se pudo consultar' in s for s in data[5]()))
+                    self.assertTrue(any('No se pudo verificar la descarga' in s for s in data[5]()))
                 with patch.dict(fixture.service.entries,{'root1':fixture.service.entries['root1']},clear=True):
                     action.invoke()
                     until(idle)
@@ -1134,9 +1139,145 @@ class MainWindow(unittest.TestCase):
                     db.remember_account('other')
                     until(idle)
                     self.assertTrue(any('No se pudo consultar' in s for s in data[5]()))
-                self.assertFalse(any('Sin descarga' in s for s in data[5]()))
+                self.assertFalse(any('Descarga verificada' in s for s in data[5]()))
                 self.assertEqual(db.load_games(),peer)
                 self.assertFalse(list(data[7].iterdir()))
+
+    def test_drive_stage_owner(self):self.drive_stage_adoption('owner')
+    def test_drive_stage_profile(self):self.drive_stage_adoption('A')
+    def test_drive_stage_close(self):self.drive_stage_adoption('close')
+    def test_drive_stage_peer(self):self.drive_stage_adoption('B')
+
+    def drive_stage_adoption(self,case):
+        import threading
+        import test_drive_stage
+        from recovery_protocol import drive_stage
+        fixture=test_drive_stage.Download()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        original=drive_stage.Receipt._files
+        with self.monitor_window(False,True,exact=True,connected=fixture.link,library=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            profiles=db.load_games()
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def until(test):
+                end=time.monotonic()+15
+                while not test() and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                self.assertTrue(test(),data[5]())
+            action=button('Copias en Drive')
+            action.invoke()
+            select=button('Descargar y revisar')
+            listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+            until(lambda:listing.size()==3)
+            listing.selection_set(sorted(fixture.by_name,reverse=True).index(fixture.first))
+            listing.event_generate('<<ListboxSelect>>')
+            root.update()
+            calls=[]
+            def drift(receipt):
+                if threading.current_thread() is threading.main_thread():
+                    calls.append(True)
+                    if len(calls)==(2 if case=='close' else 1):
+                        if case in ('owner','close'):db.remember_account('other')
+                        else:
+                            profiles['Second' if case=='B' else 'PrivateGame']['device']='peer'
+                            db.save_games(profiles)
+                return original(receipt)
+            with patch.object(drive_stage.Receipt,'_files',drift):
+                select.invoke()
+                until(lambda:not listing.winfo_exists())
+                self.assertTrue(calls)
+                if case in ('close','B'):button('Cerrar').invoke()
+                self.assertEqual(any('Descarga verificada.' in s for s in data[5]()),case=='B')
+                self.assertTrue(action.instate(['!disabled']))
+                self.assertEqual(db.load_games(),profiles)
+                self.assertFalse(list(data[7].iterdir()))
+
+    def test_drive_stage_states(self):
+        import test_drive_stage
+        import threading
+        from recovery_protocol import drive_plan
+        fixture=test_drive_stage.Download()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        with self.monitor_window(False,True,exact=True,connected=fixture.link,library=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            cache=data[7]
+            db=ProfileDB()
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def until(test):
+                end=time.monotonic()+15
+                while not test() and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                self.assertTrue(test(),data[5]())
+            action=button('Copias en Drive')
+            def start():
+                action.invoke()
+                select=button('Descargar y revisar')
+                listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+                until(lambda:listing.size()==3)
+                listing.selection_set(sorted(fixture.by_name,reverse=True).index(fixture.child))
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                select.invoke()
+                return listing
+            profiles=db.load_games()
+            live=Path(profiles['PrivateGame']['save'])/'level'
+            original=dict(fixture.payloads)
+            for name,message in [(fixture.first,'Historial compatible.'),(fixture.child,'Estas copias ya'),
+                                 (fixture.latest,'El historial local tiene otras versiones.'),(None,'Las copias no coinciden.')]:
+                if name:
+                    (cache/name).write_bytes(original[fixture.by_name[name].tag])
+                else:
+                    (cache/fixture.latest).unlink()
+                    (cache/fixture.child).write_bytes(b'conflict')
+                before={p:p.read_bytes() for p in cache.iterdir()}
+                listing=start()
+                until(lambda:not listing.winfo_exists())
+                root.update()
+                self.assertTrue(any(message in s and str(cache) in s for s in data[5]()),data[5]())
+                close=button('Cerrar')
+                self.assertLessEqual(close.winfo_rooty()+close.winfo_height(),root.winfo_screenheight())
+                close.invoke()
+                self.assertEqual(before,{p:p.read_bytes() for p in cache.iterdir()})
+            entered=threading.Event()
+            resume=threading.Event()
+            fixture.change=lambda r:(entered.set(),resume.wait(8))
+            start()
+            self.assertTrue(entered.wait(8))
+            button('Cancelar').invoke()
+            resume.set()
+            until(lambda:action.instate(['!disabled']))
+            self.assertIn('Cancelado',data[5]())
+            fixture.change=lambda r:None
+            original_check=drive_plan.Plan.recheck
+            for case in ('selection','stage','root'):
+                ready=threading.Event()
+                def late(plan,*args,**kwargs):
+                    ok=original_check(plan,*args,**kwargs)
+                    if case=='stage':(plan.receipt.folder/'part-000.zip').write_bytes(b'drift')
+                    ready.set()
+                    return ok
+                with patch.object(drive_plan.Plan,'recheck',late):
+                    listing=start()
+                    self.assertTrue(ready.wait(15))
+                    if case=='selection':
+                        listing.config(state='normal')
+                        listing.selection_clear(0,'end')
+                    if case=='root':db.save_root('owner','different','SavePhoenix')
+                    until(lambda:action.instate(['!disabled']))
+                    self.assertTrue(any('No se pudo verificar la descarga' in s for s in data[5]()),data[5]())
+            self.assertEqual(profiles,db.load_games())
+            self.assertEqual(live.read_text(),'1')
+            self.assertEqual(fixture.payloads,original)
+            self.assertEqual(before,{p:p.read_bytes() for p in cache.iterdir()})
 
     def test_drive_copy_selected(self):
         import nube

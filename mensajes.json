@@ -1,4 +1,100 @@
 {
+  "Destino del historial": {
+    "en": "History destination",
+    "pt": "Destino do histórico",
+    "fr": "Destination de l’historique",
+    "de": "Verlaufsordner",
+    "ja": "履歴の保存先",
+    "zh-CN": "历史记录保存位置"
+  },
+  "Descargar y revisar": {
+    "en": "Download and review",
+    "pt": "Baixar e revisar",
+    "fr": "Télécharger et vérifier",
+    "de": "Herunterladen und prüfen",
+    "ja": "ダウンロードして確認",
+    "zh-CN": "下载并检查"
+  },
+  "Se descargarán temporalmente esta copia y sus anteriores necesarias.": {
+    "en": "This backup and its required predecessors will be downloaded temporarily.",
+    "pt": "Esta cópia e as anteriores necessárias serão baixadas temporariamente.",
+    "fr": "Cette copie et les copies antérieures nécessaires seront téléchargées temporairement.",
+    "de": "Diese Kopie und benötigte Vorgänger werden vorübergehend heruntergeladen.",
+    "ja": "このコピーと必要な過去のコピーを一時的にダウンロードします。",
+    "zh-CN": "将临时下载此备份及所需的早期备份。"
+  },
+  "Descargando y verificando…": {
+    "en": "Downloading and verifying…",
+    "pt": "Baixando e verificando…",
+    "fr": "Téléchargement et vérification…",
+    "de": "Download und Prüfung laufen…",
+    "ja": "ダウンロードして検証中…",
+    "zh-CN": "正在下载并验证…"
+  },
+  "Historial local vacío.": {
+    "en": "Local history is empty.",
+    "pt": "Histórico local vazio.",
+    "fr": "Historique local vide.",
+    "de": "Lokaler Verlauf ist leer.",
+    "ja": "ローカル履歴は空です。",
+    "zh-CN": "本地历史为空。"
+  },
+  "Historial compatible.": {
+    "en": "Compatible history.",
+    "pt": "Histórico compatível.",
+    "fr": "Historique compatible.",
+    "de": "Verlauf ist kompatibel.",
+    "ja": "履歴に互換性があります。",
+    "zh-CN": "历史记录兼容。"
+  },
+  "Estas copias ya están en el historial.": {
+    "en": "These backups are already in local history.",
+    "pt": "Estas cópias já estão no histórico.",
+    "fr": "Ces copies figurent déjà dans l’historique.",
+    "de": "Diese Kopien sind bereits im Verlauf.",
+    "ja": "これらのコピーはすでに履歴にあります。",
+    "zh-CN": "这些备份已在历史记录中。"
+  },
+  "El historial local tiene otras versiones. No se pueden combinar.": {
+    "en": "Local history contains other versions. The histories can’t be merged.",
+    "pt": "O histórico local tem outras versões. Não é possível combiná-las.",
+    "fr": "L’historique local contient d’autres versions. Fusion impossible.",
+    "de": "Der lokale Verlauf enthält andere Versionen. Zusammenführen nicht möglich.",
+    "ja": "ローカル履歴に別のバージョンがあり、統合できません。",
+    "zh-CN": "本地历史中有其他版本，无法合并。"
+  },
+  "Las copias no coinciden. Revisá el historial local.": {
+    "en": "Backups don’t match. Check local history.",
+    "pt": "As cópias não correspondem. Confira o histórico local.",
+    "fr": "Les copies diffèrent. Vérifiez l’historique local.",
+    "de": "Kopien stimmen nicht überein. Lokalen Verlauf prüfen.",
+    "ja": "コピーが一致しません。ローカル履歴を確認してください。",
+    "zh-CN": "备份不匹配，请检查本地历史。"
+  },
+  "Descarga verificada. Sin importar ni restaurar.": {
+    "en": "Download verified. Nothing imported or restored.",
+    "pt": "Download verificado. Nada foi importado ou restaurado.",
+    "fr": "Téléchargement vérifié. Aucune importation ni restauration.",
+    "de": "Download geprüft. Nichts importiert oder wiederhergestellt.",
+    "ja": "ダウンロードを検証しました。インポートや復元はしていません。",
+    "zh-CN": "下载已验证，未导入或恢复。"
+  },
+  "Copias ausentes en este equipo": {
+    "en": "Backups missing on this PC",
+    "pt": "Cópias ausentes neste computador",
+    "fr": "Copies absentes de ce PC",
+    "de": "Auf diesem PC fehlende Kopien",
+    "ja": "この PC にないコピー数",
+    "zh-CN": "此电脑缺少的备份数"
+  },
+  "No se pudo verificar la descarga. Revisá Drive y volvé a intentar.": {
+    "en": "Couldn’t verify the download. Check Drive and try again.",
+    "pt": "Não foi possível verificar o download. Confira o Drive e tente novamente.",
+    "fr": "Vérification du téléchargement impossible. Vérifiez Drive et réessayez.",
+    "de": "Download nicht verifizierbar. Drive prüfen und erneut versuchen.",
+    "ja": "ダウンロードを検証できません。Drive を確認して再試行してください。",
+    "zh-CN": "无法验证下载，请检查云端硬盘并重试。"
+  },
   "Cancelado": {
     "en": "Canceled",
     "pt": "Cancelado",
