@@ -1,5 +1,5 @@
 """Run on a real Tk display at both 1024x576 and 1280x800."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import gc
 import sqlite3
 import os
@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False,connected=None,library=False):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False,connected=None,library=False,home=None):
         import diagnostico
         try:
             root=tk.Tk()
@@ -49,7 +49,7 @@ class MainWindow(unittest.TestCase):
                 return
             return after(ms,fn,*args)
 
-        with (tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,LOCALAPPDATA=tmp,HOME=tmp),
+        with ((nullcontext(home) if home else tempfile.TemporaryDirectory()) as tmp, patch.dict(os.environ,LOCALAPPDATA=tmp,HOME=tmp),
               patch.object(Path,'home',return_value=Path(tmp)),patch.object(idiomas,'current','es'),
               patch.object(idiomas,'settings',Path(tmp)/'language'),patch.object(tk,'Tk',return_value=root),
               patch.object(root,'mainloop'),patch.object(root,'after',side_effect=schedule),
@@ -58,10 +58,12 @@ class MainWindow(unittest.TestCase):
               patch('vigilancia.snapshot') as snapshot,patch.dict(diagnostico._counts,clear=True),
               patch.object(Partidas,'backup_on_close',wraps=Partidas.backup_on_close) as backup):
             save,cache,exe=(Path(tmp)/n for n in ('save','history','private.exe'))
-            save.mkdir()
-            cache.mkdir()
-            exe.touch()
-            (save/'level').write_text('1')
+            restart=save.exists()
+            save.mkdir(exist_ok=True)
+            cache.mkdir(exist_ok=True)
+            if not restart:
+                exe.touch()
+                (save/'level').write_text('1')
             key=str(exe)
             games={'PrivateGame':dict(save=str(save),cloud=str(cache),exe=key,
                 mode='manual',observe=True,pending_backup=pending)}
@@ -69,7 +71,7 @@ class MainWindow(unittest.TestCase):
                 self.editor_root=root
                 games['PrivateGame']['device']='Initial'
                 games['Second']=dict(save=str(Path(tmp)/'other'),cloud=str(Path(tmp)/'second-cache'),mode='manual')
-                for path in ('other','second-cache'):(Path(tmp)/path).mkdir()
+                for path in ('other','second-cache'):(Path(tmp)/path).mkdir(exist_ok=True)
             if exact:games['PrivateGame']['game_key']='a'*64
             if both:
                 second=Path(tmp)/'second.exe'
@@ -89,7 +91,7 @@ class MainWindow(unittest.TestCase):
                     g=games['PrivateGame']
                     old=next(p.name for p in cache.glob('PG-*.zip') if p.name!=g['id'])
                     Partidas.backup(dict(g,id=old))
-            if not empty:ProfileDB().save_games(games)
+            if not empty and not restart:ProfileDB().save_games(games)
             if interruption:
                 from recovery_protocol import local_backup as b
                 peer=ProfileDB()
@@ -126,8 +128,8 @@ class MainWindow(unittest.TestCase):
                         else:archive._move(*plan.objects[0][:2])
             snapshot.return_value={key:False}
             window=Partidas._window
-            if connected:ProfileDB().remember_account(connected[1]['permissionId'])
-            if library:ProfileDB().save_root('owner','root1','SavePhoenix')
+            if connected and not restart:ProfileDB().remember_account(connected[1]['permissionId'])
+            if library and not restart:ProfileDB().save_root('owner','root1','SavePhoenix')
             with patch.object(Partidas,'_window',side_effect=lambda *a:window(*a,connection=connected)), \
                     patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -1142,6 +1144,115 @@ class MainWindow(unittest.TestCase):
                 self.assertFalse(any('Descarga verificada' in s for s in data[5]()))
                 self.assertEqual(db.load_games(),peer)
                 self.assertFalse(list(data[7].iterdir()))
+
+    def test_drive_two_pcs(self):
+        import json, zipfile, drive_folders
+        from test_drive_export import Service
+        from test_drive_folders import Reply
+        from recovery_protocol import classifier as c, pending
+        service=Service()
+        link=service,dict(permissionId='owner')
+        drive_folders.create_root(link,'SavePhoenix',default=True)
+        service.entries['root1']=service.entries.pop('created_0')
+        service.entries['root1']['id']='root1'
+        get=service.get
+        def read(url,params,timeout,stream=False,allow_redirects=None):
+            if allow_redirects is None:return get(url,params,timeout,stream)
+            self.assertFalse(allow_redirects)
+            if params=={'alt':'media'}:
+                reply=Reply(blob=service.payloads[url.split('/')[-1]])
+            else:
+                reply=get(url,params,timeout)
+                reply.blob=json.dumps(reply.json()).encode()
+            reply.status_code=200
+            return reply
+        service.get=read
+        name='PrivateGame'
+        def button(title):
+            return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+        def until(test):
+            end=time.monotonic()+10
+            while time.monotonic()<end:
+                root.update()
+                if test():return
+                time.sleep(.01)
+            self.fail(str(labels())[-800:])
+        def click(title):
+            action=button(title)
+            action.invoke()
+            until(lambda:not action.instate(['disabled']) and not any('Verificando respaldos' in t for t in labels()))
+            wait_history(root)
+        def select(widget):
+            widget.selection_clear(0,'end')
+            widget.selection_set(0)
+            widget.event_generate('<<ListboxSelect>>')
+            root.update()
+        def latest(n):
+            wait_history(root)
+            select(next(w for w in descendants(root) if isinstance(w,tk.Listbox) and w.size()==n))
+        copies={}
+        pc1=self.enterContext(tempfile.TemporaryDirectory())
+        for pc in (1,2,3):
+            with self.monitor_window(False,True,exact=True,connected=link,library=True,home=pc1 if pc!=2 else None) as data, \
+                    patch('tkinter.messagebox.askyesno',return_value=True) as ask, \
+                    patch('tkinter.messagebox.showerror') as error,patch.object(ProfileDB,'save_games') as write, \
+                    patch.object(Partidas,'restore') as legacy:
+                root=self.editor_root
+                labels,cache=data[5],data[7]
+                wait_history(root)
+                db=ProfileDB()
+                before=db.load_games()
+                live=Path(before[name]['save'])/'level'
+                if pc>1:
+                    prior=live.read_bytes()
+                    button('Copias en Drive').invoke()
+                    download=button('Descargar y revisar')
+                    listing=next(w for w in descendants(download.master) if isinstance(w,tk.Listbox))
+                    until(lambda:listing.size()==pc-1)
+                    select(listing)
+                    download.invoke()
+                    until(lambda:not listing.winfo_exists())
+                    button('Añadir al historial').invoke()
+                    until(lambda:button('Copias en Drive').instate(['!disabled']))
+                    self.assertEqual({p.name:p.read_bytes() for p in cache.glob('PG-*.zip')},copies)
+                    self.assertEqual(db.load_games(),before)
+                    self.assertEqual(live.read_bytes(),prior)
+                    latest(pc-1)
+                    click('Restaurar versión seleccionada')
+                    previous=c.paths(c.roots(before[name]))[1][0]/'level'
+                    ask.return_value=False
+                    click('Aplicar versión preparada')
+                    self.assertEqual(ask.call_args.kwargs['default'],'no')
+                    self.assertEqual(live.read_bytes(),prior)
+                    ask.return_value=True
+                    click('Aplicar versión preparada')
+                    self.assertEqual(previous.read_bytes(),prior)
+                    self.assertEqual(live.read_bytes(),f'pc{pc-1}'.encode())
+                    self.assertEqual(db.load_games()[name]['id'],parent)
+                    click('Finalizar restauración')
+                    self.assertFalse(pending.inspect(db).blocked(name))
+                    self.assertTrue(any(p.read_bytes()==prior for p in live.parent.parent.rglob('level') if p!=live))
+                if pc==3:
+                    self.assertEqual(db.load_games()['Second'],before['Second'])
+                    write.assert_not_called()
+                    legacy.assert_not_called()
+                    error.assert_not_called()
+                    break
+                live.write_bytes(f'pc{pc}'.encode())
+                click('Respaldar ahora')
+                version=db.load_games()[name]['id']
+                with zipfile.ZipFile(cache/version) as z:
+                    self.assertEqual(json.loads(z.read('index.json')).get('parent'),parent if pc==2 else None)
+                copies[version]=(cache/version).read_bytes()
+                parent=version
+                latest(pc)
+                click('Copiar a Drive')
+                self.assertIn('Copia verificada en Drive. '+version,labels())
+                self.assertEqual({service.entries[k]['name']:v for k,v in service.payloads.items()},copies)
+                self.assertEqual(db.load_games()['Second'],before['Second'])
+                write.assert_not_called()
+                legacy.assert_not_called()
+                error.assert_not_called()
 
     def test_drive_import_retry(self):self.drive_import_case('retry')
     def test_drive_import_owner(self):self.drive_import_case('owner')
