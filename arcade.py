@@ -542,11 +542,11 @@ def editor(parent, original, profile, connection, accept, background, search_gua
         return var,widget
     new_drive_key=secrets.token_hex(32)
     linking=not original and bool(profile.get('drive_folder'))
-    name,title=field(0,tr('Nombre del juego'),original or profile.get('game_name',''))
+    name,title=field(1,tr('Nombre del juego'),original or profile.get('game_name',''))
     if original: title.configure(state='readonly')
-    device,_=field(1,tr('Alias del dispositivo'),profile.get('device','PC'))
+    device,_=field(2,tr('Alias del dispositivo'),profile.get('device','PC'))
     exe_label=tk.StringVar(win)
-    exe,_=field(2,exe_label,profile.get('exe',''),
+    exe,_=field(3,exe_label,profile.get('exe',''),
                 browse=lambda:fd.askopenfilename(parent=win,filetypes=[(tr('Juego'),'*.exe')]))
     policies=('manual','auto','off','launcher')
     modes=[tr('Al pulsar Respaldar ahora'),tr('Automático al cerrar'),tr('Desactivado'),
@@ -554,10 +554,10 @@ def editor(parent, original, profile, connection, accept, background, search_gua
     previous=profile.get('mode') or ('auto' if profile.get('observe') else
                                     'launcher' if profile.get('on_exit') else 'manual')
     if previous not in policies:previous='auto' if profile.get('observe') else 'manual'
-    mode,mode_choice=field(3,tr('Cuándo crear una copia'),modes[policies.index(previous)],modes)
+    mode,mode_choice=field(4,tr('Cuándo crear una copia'),modes[policies.index(previous)],modes)
     if linking:mode_choice.configure(state='disabled')
     guidance=ttk.Label(block,wraplength=660)
-    guidance.grid(row=4,columnspan=3,sticky='w')
+    guidance.grid(row=5,columnspan=3,sticky='w')
     ttk.Label(block,text=tr('Elegí los datos de progreso. Evitá la instalación del juego y la carpeta de los ZIP.'),
               wraplength=640).grid(row=8,columnspan=3,sticky='w',pady=(0,4))
     header=ttk.Frame(block)
@@ -653,8 +653,8 @@ def editor(parent, original, profile, connection, accept, background, search_gua
                 finish(None)
                 return
             question=tr('¿Agregar esta carpeta al perfil? Revisá la ruta antes de guardar.')
-            ok=msg.askyesno(pane.title(),game+'\n\n'+question,parent=pane,default=msg.NO)
-            finish(row if ok else None)
+            ok=msg.askyesno(pane.title(),game+'\n'+str(path)+'\n\n'+question,parent=pane,default=msg.NO)
+            finish(row if ok is True else None)
         def done(rows):
             if not pane.winfo_exists():return
             if isinstance(rows,Exception):
@@ -732,8 +732,11 @@ def editor(parent, original, profile, connection, accept, background, search_gua
         items.append(dict(path=str(path),kind='folder'))
         redraw()
     if not original and not linking:
-        known_button=ttk.Button(header,text=tr('Buscar partidas conocidas'),command=known)
-        known_button.pack(side='right',padx=5)
+        discovery=ttk.Frame(block)
+        discovery.grid(row=0,columnspan=3,sticky='ew',pady=(0,6))
+        known_button=ttk.Button(discovery,text=tr('Buscar partidas conocidas'),command=known)
+        known_button.pack(side='left',padx=(0,10))
+        ttk.Label(discovery,wraplength=370,text=tr('Opcional: detectá juegos compatibles de Steam o elegí por nombre sin Steam.')).pack(side='left')
     ttk.Label(block,text=tr('2. Dónde guarda SavePhoenix las copias'),foreground=AQUA,
               font=HEAVY).grid(row=12,columnspan=3,sticky='w',pady=(12,4))
     target=tk.StringVar(win,value='drive' if 'account' in profile else 'mirror' if profile.get('mirror') else 'pc')

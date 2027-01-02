@@ -1,4 +1,20 @@
 {
+  "Opcional: detectá juegos compatibles de Steam o elegí por nombre sin Steam.": {
+    "en": "Optional: find supported Steam games or choose by name without Steam.",
+    "pt": "Opcional: detecte jogos compatíveis do Steam ou escolha pelo nome sem o Steam.",
+    "fr": "Facultatif : détectez les jeux Steam compatibles ou choisissez par nom sans Steam.",
+    "de": "Optional: Unterstützte Steam-Spiele erkennen oder ohne Steam nach Namen auswählen.",
+    "ja": "Steam の対応ゲームを検出するか、Steam なしで名前から選べます（任意）。",
+    "zh-CN": "可选：检测支持的 Steam 游戏，或不使用 Steam 按名称选择。"
+  },
+  "Juego agregado. ¿Tenés copias anteriores? Abrí Copias en Drive o Revisar historial USB.": {
+    "en": "Game added. Have earlier backups? Open Drive backups or Review USB history.",
+    "pt": "Jogo adicionado. Tem cópias anteriores? Abra Cópias no Drive ou Revisar histórico USB.",
+    "fr": "Jeu ajouté. Des sauvegardes antérieures ? Ouvrez « Copies sur Drive » ou « Vérifier l’historique USB ».",
+    "de": "Spiel hinzugefügt. Frühere Sicherungen? Öffne „Drive-Kopien“ oder „USB-Verlauf prüfen“.",
+    "ja": "ゲームを追加しました。以前のバックアップは「Drive のバックアップ」または「USB 履歴を確認」で確認できます。",
+    "zh-CN": "游戏已添加。如有以前的备份，请打开“云端硬盘备份”或“检查 USB 历史记录”。"
+  },
   "Drive al cerrar": {
     "en": "Drive on game exit",
     "pt": "Drive ao fechar",

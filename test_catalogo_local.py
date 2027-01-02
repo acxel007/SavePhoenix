@@ -360,7 +360,10 @@ class CatalogTests(unittest.TestCase):
     def test_tk_offline_add(self):
         self.offline_add()
 
-    def offline_add(self):
+    def test_first_add_detection(self):
+        self.offline_add(first=True)
+
+    def offline_add(self,first=False):
         from idiomas import tr
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
@@ -402,6 +405,11 @@ class CatalogTests(unittest.TestCase):
                 try:
                     self.assertTrue(any(isinstance(w,ttk.Label) and tr('SavePhoenix crea el historial local automáticamente. No hace falta indicar una ruta.') in w.cget('text') for w in tree(win)))
                     if known:
+                        if first:
+                            win.update_idletasks()
+                            invite=next(w for w in tree(win) if isinstance(w,ttk.Label) and 'detectá juegos compatibles' in w.cget('text'))
+                            self.assertTrue(invite.winfo_viewable())
+                            self.assertLess(invite.winfo_rooty(),next(w for w in tree(win) if type(w) is ttk.Entry).winfo_rooty())
                         box=next(w for w in tree(win) if isinstance(w,tk.Listbox))
                         self.assertFalse(scan.called)
                         root.after(40,lambda:click('Cancelar'))
@@ -429,6 +437,7 @@ class CatalogTests(unittest.TestCase):
                         root.after(500,lambda:choose('Factorio','Revisar carpeta'))
                         click('Buscar partidas conocidas')
                         self.assertLess(ticks[0],.25)
+                        self.assertIn(str(self.save),consent.call_args.args[1])
                         self.assertIn(str(self.save),box.get(0))
                         self.assertFalse(db.load_games())
                         self.assertFalse((self.home/'.partidas-cache').exists())
@@ -447,7 +456,7 @@ class CatalogTests(unittest.TestCase):
                     errors.append(exc)
                     win.destroy()
             root.after(120,edit)
-            click('Agregar')
+            click('Agregar juego' if first else 'Agregar')
             if errors:raise errors[0]
         self.manifest()
         errors=[]
@@ -468,6 +477,15 @@ class CatalogTests(unittest.TestCase):
                 Partidas.main()
             root.update()
             add(True)
+            if first:
+                self.assertTrue(any(isinstance(w,ttk.Label) and '¿Tenés copias anteriores?' in w.cget('text') for w in tree(root)))
+                self.assertEqual(db.load_games()['Factorio']['save'],str(self.save))
+                self.assertEqual(self.slot.read_bytes(),b'example')
+                self.assertFalse(list(self.home.rglob('*.zip')))
+                connect.assert_not_called()
+                network.assert_not_called()
+                error.assert_not_called()
+                return
             with patch.object(steam_local,'installed',side_effect=AssertionError) as steam:
                 add(False)
                 steam.assert_not_called()
