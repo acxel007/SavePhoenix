@@ -167,7 +167,8 @@ def profile_menu(root, top):
             panel.place(in_=top,relx=1,rely=1,y=4,anchor='ne')
             panel.lift()
             buttons['phoenix'].focus_set()
-    trigger=ttk.Button(top,image=images['phoenix'],command=toggle,cursor='hand2',takefocus=True)
+    trigger=ttk.Button(top,image=images['phoenix'],compound='left',width=0,style='Toolbar.TButton',
+                       command=toggle,cursor='hand2',takefocus=True)
     trigger.pack(side='right',padx=(8,0))
     def dismiss(event):
         widget=event.widget

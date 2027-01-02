@@ -32,6 +32,25 @@ def wait_history(root):
 
 
 class MainWindow(unittest.TestCase):
+    def test_visible_user_menu(self):
+        with self.monitor_window(False,True) as data:
+            root=self.editor_root
+            def button(text):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                            and w.winfo_viewable() and w['text']==text)
+            user=button('Usuario actual')
+            self.assertEqual(str(user['compound']),'left')
+            for w in user.master.winfo_children():
+                self.assertTrue(w.winfo_viewable())
+                self.assertGreaterEqual(w.winfo_width(),w.winfo_reqwidth())
+            user.invoke()
+            root.update_idletasks()
+            self.assertLessEqual(button('Conectar con Google').winfo_rooty()+40,root.winfo_screenheight())
+            with patch('tkinter.simpledialog.askstring',return_value='Luna'):
+                button('Editar nombre').invoke()
+            self.assertEqual(ProfileDB().profile_name(None),'Luna')
+            self.assertIn('Luna',data[5]())
+
     @contextmanager
     def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False,connected=None,library=False,home=None):
         import diagnostico
