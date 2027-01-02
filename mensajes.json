@@ -1,4 +1,44 @@
 {
+  "Activar…": {
+    "en": "Enable…",
+    "pt": "Ativar…",
+    "fr": "Activer…",
+    "de": "Aktivieren…",
+    "ja": "有効にする…",
+    "zh-CN": "启用…"
+  },
+  "Desactivar…": {
+    "en": "Disable…",
+    "pt": "Desativar…",
+    "fr": "Désactiver…",
+    "de": "Deaktivieren…",
+    "ja": "無効にする…",
+    "zh-CN": "禁用…"
+  },
+  "Revisar ruta…": {
+    "en": "Review path…",
+    "pt": "Revisar caminho…",
+    "fr": "Vérifier le chemin…",
+    "de": "Pfad prüfen…",
+    "ja": "パスを確認…",
+    "zh-CN": "检查路径…"
+  },
+  "El estado cambió. Revisalo y volvé a pulsar el botón.": {
+    "en": "The status changed. Check it and press the button again.",
+    "pt": "O estado mudou. Confira e pressione o botão novamente.",
+    "fr": "L’état a changé. Vérifiez-le et appuyez à nouveau sur le bouton.",
+    "de": "Der Status hat sich geändert. Prüfe ihn und drücke die Taste erneut.",
+    "ja": "状態が変わりました。確認してからもう一度ボタンを押してください。",
+    "zh-CN": "状态已改变。请检查后再次点击按钮。"
+  },
+  "Windows bloquea el inicio. Registrar la app no quita el bloqueo. Habilitala en Configuración de Windows → Aplicaciones → Inicio.": {
+    "en": "Windows is blocking startup. Registration does not remove the block. Enable the app in Windows Settings → Apps → Startup.",
+    "pt": "O Windows bloqueia a inicialização. Registrar o aplicativo não remove o bloqueio. Ative-o em Configurações do Windows → Aplicativos → Inicialização.",
+    "fr": "Windows bloque le démarrage. L’enregistrement ne lève pas ce blocage. Activez l’application dans Paramètres Windows → Applications → Démarrage.",
+    "de": "Windows blockiert den Autostart. Die Registrierung hebt die Sperre nicht auf. Aktiviere die App unter Windows-Einstellungen → Apps → Autostart.",
+    "ja": "Windows が起動をブロックしています。登録だけでは解除されません。Windows の設定 → アプリ → スタートアップで有効にしてください。",
+    "zh-CN": "Windows 已阻止自动启动。注册应用不会解除阻止。请在 Windows 设置 → 应用 → 启动中启用此应用。"
+  },
   "Vincular a este juego": {
     "en": "Link to this game",
     "pt": "Vincular a este jogo",

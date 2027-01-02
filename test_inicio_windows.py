@@ -176,7 +176,8 @@ class Startup(unittest.TestCase):
                   patch('nube.credentials_path',return_value=self.home/'absent'),
                   patch('first_use.pending',return_value=(False,False)),patch.object(Partidas,'monitor_supported',return_value=False),
                   patch.object(start,'inspect',fake),patch.object(start,'apply',lambda state,**kw:apply(state,self.reg,**kw)),
-                  patch.object(messagebox,'showinfo'),patch.object(messagebox,'askyesno',side_effect=[False,True,True]) as ask):
+                  patch.object(messagebox,'showinfo') as info,patch.object(messagebox,'showwarning') as warning,
+                  patch.object(messagebox,'askyesno',side_effect=[False,1,True,True]) as ask):
                 Partidas.main()
                 root.update()
                 def button(parent,key):
@@ -187,14 +188,28 @@ class Startup(unittest.TestCase):
                     pane = root.grab_current()
                     try:
                         b = button(pane,'Inicio con Windows')
+                        pane.update_idletasks()
                         self.assertTrue(b.winfo_viewable())
+                        self.assertIn(idiomas.tr('Activar…'),b.cget('text'))
+                        self.assertFalse(self.reg.writes)
                         self.assertLessEqual(pane.winfo_rooty()+pane.winfo_height(),pane.winfo_screenheight())
-                        for label in ('Desactivado','Registrado','Desactivado'):
+                        for label in ('Desactivado','Desactivado','Registrado','Desactivado'):
                             b.invoke()
                             self.assertIn(idiomas.tr(label),b.cget('text'))
                             self.assertIn(idiomas.tr('Bloqueado por Windows'),b.cget('text'))
                             self.assertIn(idiomas.tr('Bloqueado por Windows'),ask.call_args.args[1])
                             self.assertEqual(ask.call_args.kwargs['default'],'no')
+                            action='Desactivar…' if label=='Registrado' else 'Activar…'
+                            self.assertIn(idiomas.tr(action),b.cget('text'))
+                        warning.assert_called_once()
+                        self.assertIn(idiomas.tr('Bloqueado por Windows'),warning.call_args.args[1])
+                        # The entry changed outside the dialog. Never invert the displayed action.
+                        self.reg.values[start.RUN]=(self.cmd,self.reg.REG_SZ)
+                        b.invoke()
+                        self.assertEqual(ask.call_count,4)
+                        self.assertIn(idiomas.tr('Desactivar…'),b.cget('text'))
+                        self.assertIn(idiomas.tr('El estado cambió. Revisalo y volvé a pulsar el botón.'),info.call_args.args[1])
+                        self.reg.values[start.RUN]=None
                     except Exception as exc: errors.append(exc)
                     finally: pane.destroy()
                 root.after(80,check)

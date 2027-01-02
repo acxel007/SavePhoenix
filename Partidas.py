@@ -2487,26 +2487,37 @@ def _window(cfg,marker,*,connection=None):
             if state.status in questions and (state.approval or state.status!='off'):
                 label+=' · '+states[state.permission]
             return label
+        blocked_help=tr('Windows bloquea el inicio. Registrar la app no quita el bloqueo. Habilitala en Configuración de Windows → Aplicaciones → Inicio.')
+        actions={'off':tr('Activar…'),'registered':tr('Desactivar…'),'moved':tr('Revisar ruta…')}
+        displayed=None
         def refresh_start():
+            nonlocal displayed
             state=startup.inspect()
-            start.config(text=title+' · '+summary(state))
+            displayed=state
+            action=actions.get(state.status)
+            start.config(text=title+' · '+summary(state)+('  →  '+action if action else ''))
             return state
         def configure_start():
+            before=displayed
             state=refresh_start()
+            if state!=before:
+                return msg.showinfo(title,summary(state)+'\n\n'+tr('El estado cambió. Revisalo y volvé a pulsar el botón.'),parent=pane)
             if state.status=='unavailable':
                 return msg.showinfo(title,tr('Se requiere Windows y un lanzador válido en una ruta corta y permanente.'),parent=pane)
             if state.status in questions:
                 notice=tr('Esto solo cambia el registro de inicio de SavePhoenix. Windows conserva su decisión.')
+                if state.permission=='blocked' and state.status!='registered':
+                    notice+='\n'+blocked_help
                 prompt=summary(state)+'\n'+notice+'\n\n'+questions[state.status]+'\n'+state.command
                 remove=False
                 if state.status=='moved':
                     options=tr('Sí para reparar, No para quitar la entrada anterior o Cancelar para conservarla.')
                     answer=msg.askyesnocancel(title,prompt+'\n\n'+options,parent=pane,default='cancel')
-                    if answer is None:return
+                    if type(answer) is not bool:return
                     remove=not answer
-                    if remove and not msg.askyesno(title,questions['registered']+'\n'+state.previous[0],parent=pane,default='no'):
+                    if remove and msg.askyesno(title,questions['registered']+'\n'+state.previous[0],parent=pane,default='no') is not True:
                         return
-                elif not msg.askyesno(title,prompt,parent=pane,default='no'):
+                elif msg.askyesno(title,prompt,parent=pane,default='no') is not True:
                     return
                 try:
                     startup.apply(state,remove_stale=remove)
@@ -2514,6 +2525,8 @@ def _window(cfg,marker,*,connection=None):
                     refresh_start()
                     return msg.showwarning(title,tr('No se pudo verificar el cambio. Revisá los permisos y volvé a abrir Configuración.'),parent=pane)
                 state=refresh_start()
+            if state.status=='registered' and state.permission=='blocked':
+                return msg.showwarning(title,summary(state)+'\n\n'+blocked_help,parent=pane)
             msg.showinfo(title,summary(state)+'\n\n'+help_text,parent=pane)
         start=ttk.Button(panel,command=configure_start)
         start.pack(fill='x',pady=(6,0))
