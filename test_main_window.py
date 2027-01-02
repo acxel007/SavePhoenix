@@ -804,6 +804,239 @@ class MainWindow(unittest.TestCase):
             self.assertEqual(invoke(True),0)
             self.assertEqual(list(service.entries),[db.root_for('owner')['id']])
 
+    def test_google_browser_injected(self):
+        from unittest.mock import MagicMock
+        from test_drive_export import Service
+        import nube
+        with self.monitor_window(False,True,exact=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            vault,flow,credentials=MagicMock(),MagicMock(),MagicMock()
+            service=Service()
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            with (patch.object(nube,'credentials_path',return_value=Path(__file__)),
+                  patch.object(nube,'_read_client',return_value=(b'synthetic',{})),
+                  patch.object(nube,'_oauth_components',return_value=(vault,flow,lambda _:service,None,None)),
+                  patch.object(nube,'_browser_login',return_value=credentials) as browser):
+                button('Usuario actual').invoke()
+                root.update()
+                browser.assert_not_called()
+                action=button('Conectar con Google')
+                action.invoke()
+                action.invoke()
+                end=time.monotonic()+3
+                while action.instate(['disabled']) and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                browser.assert_called_once()
+                flow.from_client_config.assert_called_once_with({},['https://www.googleapis.com/auth/drive.file'],
+                                                               autogenerate_code_verifier=True)
+                self.assertFalse(vault.mock_calls)
+                self.assertEqual(ProfileDB().last_account(),'owner')
+                self.assertIsNone(ProfileDB().root_for('owner'))
+                self.assertFalse(service.entries)
+
+    def test_google_current_user(self):
+        from test_drive_export import Service
+        import nube
+        with self.monitor_window(False,True,exact=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            rows=db.load_games()
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def click(title):
+                button('Usuario actual').invoke()
+                root.update()
+                self.assertTrue(button(title).winfo_viewable())
+                button(title).invoke()
+            def attempt(result):
+                with patch.object(nube,'connect',side_effect=lambda *a,**kw:result()) as oauth:
+                    click('Conectar con Google')
+                    end=time.monotonic()+3
+                    while button('Conectar con Google').instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    self.assertFalse(button('Conectar con Google').instate(['disabled']))
+                    oauth.assert_called_once_with(True,expected,allow_legacy=False,persist=False)
+            def good():return Service(),dict(permissionId='owner',emailAddress='fake@example.invalid')
+            def fail():raise OSError()
+            expected=None
+            with patch.object(ProfileDB,'save_games') as save:
+                for result in (lambda:None,fail,lambda:(Service(),{}),lambda:(Service(),dict(permissionId='other'))):
+                    attempt(result)
+                    self.assertIsNone(db.last_account())
+                attempt(good)
+                self.assertEqual(db.last_account(),'owner')
+                self.assertIsNone(db.root_for('owner'))
+                self.assertIn('fake@example.invalid',data[5]())
+                with patch('tkinter.messagebox.askyesno',return_value=True):
+                    click('Cerrar sesión')
+                expected='owner'
+                self.assertEqual(db.last_account(),expected)
+                other=Service()
+                other.account='other'
+                attempt(lambda:(other,dict(permissionId='other')))
+                self.assertNotIn('fake@example.invalid',data[5]())
+                attempt(good)
+                self.assertIn('fake@example.invalid',data[5]())
+                self.assertEqual(db.load_games(),rows)
+                save.assert_not_called()
+
+    def test_google_handoff(self):
+        import queue
+        from unittest.mock import Mock
+        from test_drive_export import Service
+        for case in ('uid','email','foreign','refresh'):
+            with self.subTest(case=case),self.monitor_window(False,True,exact=True) as data:
+                root=self.editor_root
+                wait_history(root)
+                db=ProfileDB()
+                rows=db.load_games()
+                service=Service()
+                service.close=Mock()
+                changes=[]
+                class Delivery(queue.SimpleQueue):
+                    def put(self,value):
+                        if case!='refresh':
+                            if type(value) is tuple:
+                                if case=='uid':value[1]['permissionId']='other'
+                                elif case=='email':value[1]['emailAddress']=123
+                                else:value=(Service(),dict(permissionId='owner'))
+                            elif case=='uid':value=value._replace(uid='other')
+                            elif case=='email':value=value._replace(email=123)
+                            else:value=value._replace()
+                            changes.append(case)
+                        super().put(value)
+                def button(title):
+                    return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+                def attempt():
+                    button('Usuario actual').invoke()
+                    root.update()
+                    action=button('Conectar con Google')
+                    self.assertTrue(action.winfo_viewable())
+                    action.invoke()
+                    end=time.monotonic()+3
+                    while action.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    self.assertFalse(action.instate(['disabled']))
+                original=ProfileDB.root_for
+                def read(db,uid):
+                    if case=='refresh' and db.last_account()=='owner':raise OSError('busy')
+                    return original(db,uid)
+                with patch('nube.connect',return_value=(service,dict(permissionId='owner'))), \
+                        patch.object(queue,'SimpleQueue',Delivery),patch.object(ProfileDB,'root_for',read):
+                    attempt()
+                self.assertEqual(db.last_account(),'owner' if case=='refresh' else None)
+                self.assertEqual(changes,[] if case=='refresh' else [case])
+                self.assertTrue(button('Cerrar sesión').instate(['disabled']))
+                self.assertNotIn('Google Drive conectado.',data[5]())
+                service.close.assert_called_once()
+                with patch('nube.connect',return_value=(Service(),dict(permissionId='owner'))):
+                    attempt()
+                self.assertEqual(db.last_account(),'owner')
+                self.assertIn('Google Drive conectado.',data[5]())
+                self.assertEqual(db.load_games(),rows)
+
+    def test_google_disconnect_panel_failure(self):
+        from inspect import getclosurevars
+        from unittest.mock import Mock
+        from test_drive_export import Service
+        for case in ('avatar','partial','expired'):
+            service=Service()
+            service.close=Mock()
+            email='owner@example.invalid'
+            link=service,dict(permissionId='owner',emailAddress=email)
+            with self.subTest(case=case),self.monitor_window(False,True,exact=True,history='local',connected=link) as data:
+                root=self.editor_root
+                wait_history(root)
+                db=ProfileDB()
+                rows=db.load_games()
+                def history():return {p.name:p.read_bytes() for p in data[-2].glob('PG-*.zip')}
+                copies=history()
+                self.assertTrue(copies)
+                def button(title):
+                    return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+                def click(title):
+                    button('Usuario actual').invoke()
+                    root.update()
+                    button(title).invoke()
+                for answer in (False,1):
+                    with patch('tkinter.messagebox.askyesno',return_value=answer):
+                        click('Cerrar sesión')
+                    service.close.assert_not_called()
+                    self.assertIn(email,data[5]())
+                ticks=getclosurevars(data[3]).nonlocals['ticks']
+                frame=getclosurevars(ticks[-1]).nonlocals['monitor_frame_tick']
+                cells=getclosurevars(frame).nonlocals
+                account=next(w for w in descendants(root) if isinstance(w,ttk.Label) and w.cget('text')==email)
+                original=account.config
+                def partial(**kw):
+                    if account.cget('text')==email:
+                        original(text='…')
+                        raise OSError('busy')
+                    original(**kw)
+                fault=(patch.object(account,'config',side_effect=partial)
+                       if case=='partial' else patch.object(ProfileDB,'avatar',side_effect=OSError('busy')))
+                with patch('tkinter.messagebox.askyesno',return_value=True),patch('tkinter.messagebox.showerror') as error:
+                    if case!='expired':
+                        button('Usuario actual').invoke()
+                        root.update()
+                    with fault:
+                        if case=='expired':cells['require_authorization']()
+                        else:button('Cerrar sesión').invoke()
+                service.close.assert_called_once()
+                self.assertEqual(db.last_account(),'owner')
+                self.assertTrue(button('Cerrar sesión').instate(['disabled']))
+                self.assertEqual(account.cget('text'),'Volvé a autorizar Google Drive.' if case=='expired'
+                                 else 'Google Drive pendiente de reconexión.')
+                error.assert_not_called()
+                button('Usuario actual').invoke()
+                root.update()
+                action=button('Conectar con Google')
+                self.assertTrue(action.winfo_viewable())
+                with patch('nube.connect',return_value=(Service(),dict(permissionId='owner',emailAddress=email))) as oauth:
+                    action.invoke()
+                    end=time.monotonic()+3
+                    while action.instate(['disabled']) and time.monotonic()<end:
+                        root.update()
+                        time.sleep(.01)
+                    oauth.assert_called_once_with(True,'owner',allow_legacy=False,persist=False)
+                self.assertIn(email,data[5]())
+                self.assertEqual(db.load_games(),rows)
+                self.assertEqual(history(),copies)
+                self.assertEqual((Path(data[-1])/'save'/'level').read_text(),'later')
+                service.close.assert_called_once()
+
+    def test_google_late_peer(self):
+        from test_drive_export import Service
+        with self.monitor_window(False,True,exact=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            rows=db.load_games()
+            def authorize(*args,**kwargs):
+                ProfileDB().remember_account('peer')
+                return Service(),dict(permissionId='owner',emailAddress='fake@example.invalid')
+            with patch('nube.connect',side_effect=authorize):
+                def button(title):
+                    return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+                button('Usuario actual').invoke()
+                root.update()
+                action=button('Conectar con Google')
+                action.invoke()
+                end=time.monotonic()+3
+                while action.instate(['disabled']) and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                self.assertFalse(action.instate(['disabled']))
+                self.assertEqual(db.last_account(),'peer')
+                self.assertNotIn('fake@example.invalid',data[5]())
+                self.assertEqual(db.load_games(),rows)
+
     def test_private_drive_root(self):
         for case in ('new','existing','drift','ack','offline','empty','late','foreign','invented','nonbool','hidden'):
             with self.subTest(case=case):self.private_folder(case)

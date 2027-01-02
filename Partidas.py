@@ -2127,7 +2127,7 @@ def _window(cfg,marker,*,connection=None):
         closed=True
         invalidate_row()
         inventory_request=None
-        for timer in (inventory_timer,monitor_timer,login_timer):
+        for timer in (inventory_timer,monitor_timer):
             if timer is not None:root.after_cancel(timer)
     root.bind('<Destroy>',stop_inventory,add='+')
     def refresh(*args,prepared=None,lock=None):
@@ -2313,7 +2313,6 @@ def _window(cfg,marker,*,connection=None):
     account_state='pending' if db.last_account() else 'local'
     account.config(wraplength=320)
     login_job=False
-    login_results=queue.SimpleQueue()
     def choose_avatar(name):
         try:
             db.save_avatar(db.last_account(),name)
@@ -2364,9 +2363,9 @@ def _window(cfg,marker,*,connection=None):
         ui.profile.render(db.avatar(db.last_account()))
         try:display_name.config(text=saved_name(db.last_account()))
         except ValueError as exc:display_name.config(text=str(exc))
-        (link_drive if connection else switch_drive).pack_forget()
-        (switch_drive if connection else link_drive).pack(before=sign_out,fill='x',pady=3)
-        sign_out.config(state='normal' if connection or db.last_account() else 'disabled')
+        link_drive.pack_forget()
+        if not connection:link_drive.pack(before=sign_out,fill='x',pady=3)
+        sign_out.config(state='normal' if connection else 'disabled')
         if connection:
             user=connection[1]
             folder=db.root_for(user['permissionId'])
@@ -2382,16 +2381,30 @@ def _window(cfg,marker,*,connection=None):
             account.config(text=tr('Google Drive pendiente de reconexión.'))
         else:
             account.config(text=tr('Modo local'))
-    def require_authorization():
+    def render_disconnected():
+        # This fallback must also work after a partially rendered panel.
+        link_drive.pack_forget()
+        link_drive.pack(before=sign_out,fill='x',pady=3)
+        link_drive.config(state='normal')
+        sign_out.config(state='disabled')
+        notice=(tr('Volvé a autorizar Google Drive.') if account_state=='authorize'
+                else tr('Google Drive pendiente de reconexión.'))
+        account.config(text=notice)
+        return notice
+    def disconnect(state):
         nonlocal connection,account_state
-        if connection:
-            try:connection[0].close()
+        old,connection=connection,None
+        account_state=state
+        if old:
+            try:old[0].close()
             except Exception:diagnostico.record('sin_conexion')
-            connection=None
-        account_state='authorize'
-        retry_drive.pack_forget()
-        show_account()
-        show_monitor()
+        try:
+            show_account()
+            if state=='authorize':show_monitor()
+        except Exception:
+            render_disconnected()
+    def require_authorization():
+        disconnect('authorize')
         notice=tr('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.')
         status.config(text=notice)
         return notice
@@ -2823,160 +2836,96 @@ def _window(cfg,marker,*,connection=None):
             show_monitor()
         login_job=True
         background(lambda:drive_folders.prepare_game(session,profile,guard,allowed=db.allows_drive),done)
-    def finish_login():
-        nonlocal connection,login_job,account_state
-        try: result,failure,interactive=login_results.get_nowait()
-        except queue.Empty:
-            root.after(300,finish_login)
-            return
-        login_job=False
-        retry_drive.pack_forget()
-        if result is not None:
-            try:
-                db.remember_account(result[1]['permissionId'])
-            except Exception:
-                result[0].close()
-                status.config(text=tr('No se pudo guardar la sesión de Google.'))
-                return
-            previous=connection
-            connection=result
-            account_state='connected'
-            if previous:
-                try:previous[0].close()
-                except Exception:diagnostico.record('sin_conexion')
-            retry_folder.clear()
-            retry_upload.clear()
-            steam_cache.clear()
-            show_account()
-            status.config(text=tr('Google Drive conectado.'))
-            owner=connection[1]['permissionId']
-            if interactive:
-                login_job=True
-                try:
-                    if db.name_prompt(owner):
-                        local=db.profile_name(None)
-                        try:suggestion=export_alias(local) if local else ''
-                        except ValueError:suggestion=''
-                        name=_ask_profile_name(root,suggestion)
-                        if connection is not result or account_state!='connected' or result[1]['permissionId']!=owner:
-                            return
-                        if not db.name_prompt(owner,answered=True,name=name):return
-                        show_account()
-                except sqlite3.Error:
-                    msg.showerror('SavePhoenix',tr('No se pudo acceder al nombre del perfil. Volvé a intentar.'),parent=root)
-                    return
-                finally:
-                    login_job=False
-            current=db.root_for(owner)
-            if interactive and not current:
-                run(choose_cloud_root,standalone=True)
-            elif interactive:
-                session=connection
-                def verified(value):
-                    nonlocal login_job
-                    login_job=False
-                    if session is not connection or current!=db.root_for(owner):return
-                    if isinstance(value,Exception) and nube.login_failure(value)=='authorization':
-                        require_authorization()
-                    elif isinstance(value,Exception):
-                        status.config(text=tr('No se pudo verificar el destino. Revisá la conexión o usá Configuración → Google Drive → Cambiar carpeta.'))
-                    else:prepare_pending()
-                exes=tuple(observed())
-                def verify_guard():
-                    if session is not connection or active or not db.allows_drive(owner,current['id']):
-                        raise PermissionError()
-                    guard_processes(exes)
-                login_job=True
-                background(lambda:drive_folders.verify_root(session,current['id'],verify_guard),verified)
-            elif any(g.get('folder_pending') and g.get('account')==owner for g in games.values()):
-                root.after(1,prepare_pending)
-            else:library(invite=True)
-        elif failure or interactive:
-            diagnostico.record('sin_conexion')
-            if account_state!='authorize':
-                account_state='pending' if db.last_account() else 'local'
-            if failure=='authorization' and not connection:
-                account_state='authorize'
-            show_account()
-            if failure=='cancelled':
-                status.config(text=tr('Conexión con Google cancelada. Las copias locales siguen funcionando.'))
-            elif failure=='network':
-                if not interactive:
-                    retry_drive.pack(before=link_drive,fill='x',pady=3)
-                status.config(text=tr('Sin conexión con Drive. Las copias locales siguen funcionando.'))
-            elif failure=='authorization':
-                status.config(text=tr('Autorización vencida o revocada. Volvé a vincular Google Drive. Las copias locales siguen funcionando.'))
-            else:
-                status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
-        elif not connection and db.last_account():
-            account_state='missing'
-            show_account()
-    login_timer=None
-    def reconnect():
-        nonlocal login_timer
-        if not legacy_writes_enabled:return
-        login_timer=None
-        login(False)
-    def login(interactive=True):
-        nonlocal login_job,account_state,login_timer
-        if not legacy_writes_enabled:return legacy_paused()
-        if zip_job or touring or editing_name:
-            if not interactive and login_timer is None:login_timer=root.after(500,reconnect)
-            return
-        try:
-            guard_idle()
-        except ValueError:
-            if not interactive:return
-            raise
-        if upload_job is not None or login_job:
-            if not interactive:return
-            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-        if interactive and not nube.credentials_path().is_file():
-            raise ValueError(tr('Sin cliente configurado, esta edición no permite usar Drive directo. Voluntarios de la beta, usen copias locales o USB. Solo el mantenedor autorizado configura OAuth. No compartas el JSON.'))
-        if not interactive and (connection or account_state=='authorize' or not db.allows_drive()):return
-        expected=None if interactive else db.last_account()
-        if interactive:
-            status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
-        elif expected:
-            account_state='reconnecting'
-            show_account()
-        login_job=True
+    def login():
+        nonlocal login_job,zip_job,stage_pin
+        from recovery_protocol import drive_root
+        from recovery_protocol.classifier import require
+        from types import SimpleNamespace
+        if connection or active or login_job or upload_job is not None or closing_window or editing_name:return
+        guard_idle()
+        identity,owner=edit_session.identity,edit_session.owner
+        generation=dict(edit_session.generation)
+        profile=canonical_row(games)
+        selected=pick.get()
+        expected=owner[0][0] if owner[0] else None
+        stopped=threading.Event()
+        stage_pin=SimpleNamespace(cancelled=stopped)
+        zip_job=login_job=True
+        link_drive.config(state='disabled')
+        status.config(text=tr('Completá la autorización de Google Drive en el navegador.'))
+        # Only this request can issue the accepted receipt. Keep the client
+        # outside the queue, paired with the original immutable result.
+        from collections import namedtuple
+        Verified=namedtuple('Verified','uid email')
+        issued=None
         def authorize():
-            try: result=nube.connect(interactive,expected,allow_legacy=expected is None)
-            except Exception as exc:login_results.put((None,nube.login_failure(exc),interactive))
-            else:login_results.put((result,None,interactive))
-        threading.Thread(target=authorize,daemon=True,name='SavePhoenix-OAuth').start()
-        root.after(300,finish_login)
+            nonlocal issued
+            link=nube.connect(True,expected,allow_legacy=False,persist=False)
+            if link is None:return None
+            try:
+                require(type(link) is tuple and len(link)==2 and type(link[1]) is dict)
+                uid=drive_folders._id(link[1]['permissionId'])
+                require(type(uid) is str and expected in (None,uid))
+                email=link[1].get('emailAddress','')
+                require(type(email) is str and (not email or email.isprintable()))
+                drive_root._account(link,uid)
+                require(link[1]['permissionId']==uid)
+                issued=(link[0],Verified(uid,email))
+                return issued[1]
+            except Exception:
+                try:link[0].close()
+                except Exception:pass
+                raise
+        def finish(result):
+            nonlocal connection,account_state,login_job,zip_job,stage_pin
+            if stage_pin is None or stage_pin.cancelled is not stopped:return
+            try:
+                if result is None or isinstance(result,Exception) and nube.login_failure(result)=='cancelled':
+                    status.config(text=tr('Conexión con Google cancelada. Las copias locales siguen funcionando.'))
+                    return
+                require(type(result) is Verified and issued is not None and result is issued[1])
+                require(connection is None and not stopped.is_set()
+                        and not closing_window and pick.get()==selected and canonical_row(games)==profile)
+                guard_idle()
+                require(edit_session.identity==identity and edit_session.owner==owner
+                        and edit_session.generation==generation)
+                edit_session.change_owner(result.uid,login=True)
+                observed_proofs.clear()
+                connection=issued[0],dict(permissionId=result.uid,emailAddress=result.email)
+                account_state='connected'
+                try:
+                    show_account()
+                except Exception:
+                    # The binding is confirmed. Disconnect only the live client
+                    # and restore a retryable panel without another DB read.
+                    connection=None
+                    account_state='pending'
+                    status.config(text=render_disconnected())
+                    return
+                status.config(text=tr('Google Drive conectado.'))
+            except Exception:
+                status.config(text=tr('Drive no disponible. Las copias locales siguen funcionando.'))
+            finally:
+                if issued is not None and connection is None:
+                    try:issued[0].close()
+                    except Exception:pass
+                stage_pin=None
+                login_job=zip_job=False
+                link_drive.config(state='normal')
+        try:background(authorize,finish)
+        except Exception as exc:finish(exc)
     def logout():
-        nonlocal connection,account_state,login_job
-        if not legacy_writes_enabled:return legacy_paused()
-        if login_job or upload_job is not None:
-            raise ValueError(tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-        owner=connection[1]['permissionId'] if connection else db.last_account()
-        if not owner:return
-        # Tk confirmation runs a nested event loop. Block startup and monitor jobs too.
-        login_job=True
+        nonlocal connection,account_state,login_job,zip_job
+        if not connection or login_job or upload_job is not None:return
+        login_job=zip_job=True
         try:
-            if not msg.askyesno('SavePhoenix',tr('¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.')):
-                return
-            try:
-                db.remember_account(None)
-            except Exception:
-                msg.showerror('SavePhoenix',tr('No se pudo guardar el cierre de sesión. Volvé a intentarlo.'))
-                return
-            session=connection[0] if connection else None
-            connection=None
-            account_state='local'
-            retry_drive.pack_forget()
-            show_account()
-            try:
-                if session is not None:session.close()
-                nube.forget_account(owner,session)
-            except Exception:
-                msg.showwarning('SavePhoenix',tr('Sesión cerrada. No se pudo eliminar la credencial local. La reconexión automática está bloqueada.'))
+            if msg.askyesno('SavePhoenix',tr('¿Cerrar sesión en esta PC? Se conservan los juegos y las copias.'),
+                            parent=root,default='no') is not True:return
+            # Disconnect this in-memory session only. Keep the owner and root bound.
+            disconnect('pending')
             status.config(text=tr('Sesión cerrada en esta PC. Las copias locales siguen funcionando.'))
         finally:
-            login_job=False
+            login_job=zip_job=False
     def create_account():
         import webbrowser
         if not webbrowser.open('https://accounts.google.com/signup',new=2):
@@ -4840,8 +4789,6 @@ def _window(cfg,marker,*,connection=None):
     button('Editar nombre',edit_name,ui.profile.panel,standalone=True)
     button('Configurar carpeta de Drive',configure_private_root,ui.profile.panel,standalone=True)
     link_drive=button('Conectar con Google',login,ui.profile.panel,standalone=True)
-    retry_drive=button('Reintentar conexión',lambda:login(False),ui.profile.panel,pack=False,standalone=True)
-    switch_drive=button('Cambiar de cuenta de Google',login,ui.profile.panel,pack=False,standalone=True)
     sign_out=button('Cerrar sesión',logout,ui.profile.panel,standalone=True)
     button('Crear una cuenta de Google',create_account,ui.profile.panel,standalone=True)
     add_btn=button('Agregar',edit,ui.side,standalone=True)
@@ -5433,8 +5380,6 @@ def _window(cfg,marker,*,connection=None):
     for name,g in games.items():
         if g.get('pending_backup'): retry_backup[name]=time.monotonic()+7
     if watcher:monitor_timer=root.after(500,watch_tick)
-    if (not games or any(not manual_data(g) for g in games.values())) and db.allows_drive() and nube.credentials_path().is_file():
-        login_timer=root.after(700,reconnect)
     if '--minimized' in sys.argv[1:]:root.iconify()
     if marker.pending:
         def offer_recovery():

@@ -308,7 +308,7 @@ class OAuthTests(unittest.TestCase):
             error.assert_not_called()
             connect.assert_not_called()
 
-    def test_startup_shows_current_user_only_after_verified_refresh(self):
+    def test_startup_never_reconnects_without_user_action(self):
         import os
         import tkinter as tk
         from tkinter import ttk
@@ -335,26 +335,21 @@ class OAuthTests(unittest.TestCase):
                 with patch('first_use.pending', return_value=(False, False)):
                     Partidas.main()
                 texts=[c.kwargs.get('text') for c in ttk.Label.return_value.config.call_args_list]
-                expected=('No se encontró la sesión guardada. Elegí «Conectar con Google».'
+                expected=('Google Drive pendiente de reconexión.'
                           if remembered else 'Modo local')
                 self.assertEqual(sum(c.kwargs.get('text')=='Usuario actual'
                                      for c in ttk.Label.call_args_list),1)
-                if remembered:
-                    self.assertIn('Reconectando con Google…',texts)
-                if secret:
-                    self.personal.refresh.assert_called_once()
-                    self.assertLess(texts.index('Reconectando con Google…'),texts.index('fake@example.invalid'))
-                else:
-                    self.assertNotIn('fake@example.invalid',texts)
-                    self.assertEqual(texts[-1],expected)
+                self.personal.refresh.assert_not_called()
+                self.assertNotIn('fake@example.invalid',texts)
+                self.assertEqual(texts[-1],expected)
                 with patch.object(nube,'connect') as connect:
                     shell.return_value.profile.choose('robot')
                     connect.assert_not_called()
                 self.assertEqual(ProfileDB().avatar('A' if remembered else None),'robot')
-                self.vault.get_password.assert_called()
+                self.vault.get_password.assert_not_called()
                 self.flow.from_client_config.assert_not_called()
 
-    def test_logout_waits_for_login_and_upload_then_survives_vault_failure(self):
+    def test_logout_waits_for_login_and_preserves_binding_without_upload(self):
         import os
         import tkinter as tk
         from tkinter import messagebox, ttk
@@ -390,26 +385,29 @@ class OAuthTests(unittest.TestCase):
             self.vault.get_password.return_value='dummy-refresh'
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
-            timers[700]()
+            self.assertNotIn(700,timers)
+            self.assertNotIn('Cambiar de cuenta de Google',buttons)
+            before=db.load_games()
+            buttons['Conectar con Google']()
             buttons['Cerrar sesión']()
             confirm.assert_not_called()
-            workers['SavePhoenix-OAuth']()
-            timers[300]()
+            with patch.object(nube,'_browser_login',return_value=self.personal):
+                workers['SavePhoenix-Worker']()
+            timers[100]()
             timers[500]()
-            buttons['Cerrar sesión']()
-            buttons['Cambiar de cuenta de Google']()
-            self.assertEqual(error.call_count,3)
-            confirm.assert_not_called()
             self.session.return_value.close.assert_not_called()
-            workers['SavePhoenix-Sync']()
-            exchange.assert_called_once()
-            timers[3500]()
-            self.vault.delete_password.side_effect=OSError('private')
+            self.assertNotIn('SavePhoenix-Sync',workers)
+            exchange.assert_not_called()
             buttons['Cerrar sesión']()
             self.session.return_value.close.assert_called_once()
-            warning.assert_called_once()
-            self.assertNotIn('private',str(warning.call_args))
-            self.assertFalse(ProfileDB().allows_drive())
+            self.assertEqual(confirm.call_args.kwargs['default'],'no')
+            self.assertFalse(self.vault.mock_calls)
+            self.assertEqual(db.last_account(),'A')
+            self.assertEqual(db.load_games(),before)
+            warning.assert_not_called()
+            error.assert_not_called()
+            self.flow.from_client_config.assert_called_once()
+            self.flow.reset_mock()
             timers.clear()
             workers.clear()
             with patch('first_use.pending', return_value=(False, False)):

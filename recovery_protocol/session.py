@@ -380,7 +380,7 @@ class Session:
         self.before[name] = deepcopy(exact)
         self.model[name] = deepcopy(visible)
 
-    def change_owner(self,account,folder=None):
+    def change_owner(self,account,folder=None,*,login=False):
         db = self.db
         if account is not None:db._text(account,'account ID')
         with archive._reader(db) as reader:
@@ -390,6 +390,16 @@ class Session:
             # A different account may have acquired a folder before first login.
             # Never accept changes to a previously bound folder.
             require(set(self.owner[1])<=set(owner[1]))
+            if login:
+                # OAuth can establish the first binding or reconnect it, never switch.
+                require(folder is None and account and owner==self.owner and
+                        (not owner[0] or owner[0][0] in (None,account)))
+                require(not self.waiting and not self.conflicts and not self.unconfirmed)
+                require(c.encode(games)==c.encode(self.before))
+                for name,g in games.items():
+                    self._expected(name,games,owner)
+                    if not owner[0] or owner[0][0] is None:require(g.get('account') in (None,account))
+                require(op._revision(reader)==rev)
             if folder:require(owner==self.owner)
             active,roots = owner
             if folder:
@@ -400,7 +410,7 @@ class Session:
             if (active,roots)==owner==self.owner:return
             require(not self.waiting and not self.conflicts and not self.unconfirmed)
             index = pending.inspect(db,expected=games,owner=active[0])
-            require(not index.rejected and not index.parent_review and not any(index.reasons.values()))
+            require(not index.review and not index.rejected and not index.parent_review and not any(index.reasons.values()))
             require(not any(g.get('pending_backup') for g in games.values()))
             require(not reader.execute('SELECT 1 FROM meta WHERE key GLOB ? LIMIT 1',(b.PREFIX+'*',)).fetchone())
             stamps = {}
@@ -420,5 +430,8 @@ class Session:
                 else:
                     conn.execute('INSERT INTO settings VALUES (?,?) ON CONFLICT(device_id) DO UPDATE SET '
                                  'last_account=excluded.last_account',(db.device,account))
+            if login:
+                rows,who=_read(db,reader)
+                require(who==(active,roots) and self._identity()==self.identity and c.encode(rows)==c.encode(games))
         self.owner = active,roots
         for name in self.generation:self.generation[name]+=1

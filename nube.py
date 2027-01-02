@@ -300,7 +300,7 @@ def _browser_login(flow, timeout=180):
     return flow.credentials
 
 
-def connect(interactive, expected_account=None, *, allow_legacy=True):
+def connect(interactive, expected_account=None, *, allow_legacy=True, persist=True):
     """Use the browser only on request. Verify the Drive account before saving access."""
     client = credentials_path()
     if not client.is_file():
@@ -339,7 +339,7 @@ def connect(interactive, expected_account=None, *, allow_legacy=True):
         if expected_account and owner != expected_account:
             raise ValueError(tr('Conectá la cuenta de Google original.'))
         session._savephoenix_service = service
-        keyring.set_password(service, 'drive:' + owner, c.refresh_token)
+        if persist: keyring.set_password(service, 'drive:' + owner, c.refresh_token)
         return session, account
     except Exception:
         session.close()
