@@ -1,6 +1,6 @@
-"""Read-only review of one explicitly selected, downloaded Drive chain.
+"""Review and explicit history import of one explicitly selected, downloaded Drive chain.
 
-No publication authority. A later writer must revalidate under its own lease.
+A plan alone never authorizes publication. No restore or profile writes.
 """
 from graphlib import TopologicalSorter
 import os
@@ -27,6 +27,30 @@ class Plan(NamedTuple):
 
 
 def review(db,view,connection,receipt,selected,*,guard):
+    return _review(db,view,connection,receipt,selected,guard,None)
+
+
+class ImportReceipt(NamedTuple):
+    approved: Plan
+    local: tuple
+
+    def recheck(self,db,view,connection,selected,*,guard):
+        current=review(db,view,connection,self.approved.receipt,selected,guard=guard)
+        require(current.status=='existing' and current.local==self.local
+                and current.pin==self.approved.pin and current.cache==self.approved.cache)
+        return True
+
+
+def import_history(db,view,connection,plan,selected,*,consent,guard):
+    """Consent outside locks. After any failure review again, never infer rollback."""
+    require(type(plan) is Plan and plan.status in ('new','compatible','existing'))
+    require(type(plan.receipt) is drive_stage.Receipt and plan.receipt.selected==selected
+            and plan.receipt.inventory.view==view)
+    require(guard() is True and consent(plan) is True)
+    return _review(db,view,connection,plan.receipt,selected,guard,plan)
+
+
+def _review(db,view,connection,receipt,selected,guard,approved):
     require(type(receipt) is drive_stage.Receipt and type(receipt.inventory) is drive_review.Inventory)
     inv=receipt.inventory
     require(type(view) is operations.View and view==inv.view and type(selected) is str
@@ -77,6 +101,28 @@ def review(db,view,connection,receipt,selected,*,guard):
             missing=tuple(n for n in TopologicalSorter(graph).static_order() if n in needed)
             status='existing' if not missing else ('compatible' if existing else 'new')
         checkpoint(lease)
+        if approved is not None:
+            fresh=Plan(receipt,cache,pin,tuple(sorted(local.items())),status,missing)
+            require(fresh==approved and status in ('new','compatible','existing'))
+            paths={part.version.name:drive_stage._path(receipt.folder,i)
+                   for i,part in enumerate(receipt.parts)}
+            stamps={paths[p.version.name]:p.stamp for p in receipt.parts}
+
+            def check():
+                checkpoint(lease)
+                return True
+
+            def boundary():
+                current=drive_review._locked_review(db,view,connection,valid,lease)
+                require(c.encode(current[1:-1])==c.encode(inv[1:-1]))
+                check()
+
+            portable._publish(cache,pin,missing,paths.__getitem__,stamps,hashes,local,
+                              view.excluded,check,check,boundary,'.drive-')
+            archive._sync(cache)
+            boundary()
+            require({p.name for p in local}==graph.keys())
+            return ImportReceipt(fresh,tuple(sorted(local.items())))
     remote()
     with operations.admit(db,view,'transfer') as lease:
         checkpoint(lease)

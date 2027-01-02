@@ -1,6 +1,7 @@
 """PC1 fake Drive export and unrelated PC2 paths, SQLite and real PG bytes."""
 import json
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import test_drive_stage as fixtures
@@ -100,3 +101,109 @@ class Review(unittest.TestCase):
         result=self.review()
         self.db.remember_account('different')
         with self.assertRaises(ValueError):self.check(result)
+
+    def apply(self,approved,consent=lambda p:True,guard=lambda:True):
+        return plan.import_history(self.db,self.view,self.link,approved,self.child,consent=consent,guard=guard)
+
+    def test_apply_and_repeat(self):
+        fresh=self.review()
+        for answer in (False,1,None):
+            with self.assertRaises(ValueError):self.apply(fresh,lambda p:answer)
+        self.assertEqual(self.disk(),self.original)
+        def consent(p):
+            self.assertIs(p,fresh)
+            self.games['B']['observe']=False
+            self.db.save_games(self.games)
+            self.after_peer=self.disk()
+            return True
+        result=self.apply(fresh,consent)
+        self.assertTrue(result.recheck(self.db,self.view,self.link,self.child,guard=lambda:True))
+        expected=self.after_peer.copy()
+        for name in (self.first,self.child):
+            expected[self.cache/name]=self.payloads[self.by_name[name].tag]
+        self.assertEqual(self.disk(),expected)
+        self.assertEqual(self.media,self.gets)
+        with self.assertRaises(ValueError):self.apply(fresh)
+        same=self.review()
+        with patch.object(plan.archive,'_move',side_effect=AssertionError):
+            self.assertEqual(self.apply(same).local,result.local)
+        self.assertEqual(self.disk(),expected)
+        (self.cache/self.child).write_bytes(b'changed')
+        with self.assertRaises(ValueError):result.recheck(self.db,self.view,self.link,self.child,guard=lambda:True)
+
+    def test_lost_ack(self):
+        fresh=self.review()
+        move=plan.archive._move
+        def lost(src,dst):
+            move(src,dst)
+            raise OSError('lost ack')
+        with patch.object(plan.archive,'_move',lost),self.assertRaises(OSError):self.apply(fresh)
+        previous=self.cache/self.first
+        self.assertEqual(previous.read_bytes(),self.payloads[self.by_name[self.first].tag])
+        stamp=previous.stat()
+        with self.assertRaises(ValueError):self.apply(fresh)
+        prefix=self.review()
+        self.assertEqual(prefix.status,'compatible')
+        self.assertEqual(self.apply(prefix).approved.missing,(self.child,))
+        self.assertEqual(stamp,previous.stat())
+
+    def test_remote_before_publish(self):
+        fresh=self.review()
+        def drift(url,params,obj):
+            if list(self.cache.glob('*.partial')) and url.endswith('/about'):
+                obj['user']['permissionId']='other'
+        self.hook=drift
+        with self.assertRaises(ValueError):self.apply(fresh)
+        self.assertFalse(list(self.cache.glob('*.zip')))
+        partial,=self.cache.glob('*.partial')
+        self.assertEqual(partial.read_bytes(),self.payloads[self.by_name[self.first].tag])
+        self.hook=lambda *args:None
+        self.apply(self.review())
+        self.assertTrue(partial.exists())
+
+    def test_reject(self):
+        fresh=self.review()
+        with self.assertRaises(ValueError):self.apply(fresh._replace(missing=()))
+        def change(p):
+            (p.receipt.folder/'part-000.zip').write_bytes(b'drift')
+            return True
+        with self.assertRaises(ValueError):self.apply(fresh,change)
+        self.assertEqual(self.disk(),self.original)
+
+    def test_collision(self):
+        fresh=self.review()
+        move=plan.archive._move
+        def collide(src,dst):
+            dst.write_bytes(b'foreign')
+            move(src,dst)
+        with patch.object(plan.archive,'_move',collide),self.assertRaises(OSError):self.apply(fresh)
+        for status in ('conflict','divergent'):
+            if status=='divergent':self.install(self.latest)
+            bad=self.review()
+            self.assertEqual(bad.status,status)
+            with self.assertRaises(ValueError):self.apply(bad)
+        self.assertEqual((self.cache/self.first).read_bytes(),b'foreign')
+
+    def test_final_remote_drift(self):
+        fresh=self.review()
+        def drift(url,params,obj):
+            if (self.cache/self.child).exists() and url.endswith('/about'):
+                obj['user']['permissionId']='other'
+        self.hook=drift
+        with self.assertRaises(ValueError):self.apply(fresh)
+        self.hook=lambda *args:None
+        self.assertEqual(self.review().status,'existing')
+        for name in (self.child,self.first):
+            self.assertEqual((self.cache/name).read_bytes(),self.payloads[self.by_name[name].tag])
+
+    def test_invalidated_during_copy(self):
+        fresh=self.review()
+        with self.assertRaises(ValueError):
+            self.apply(fresh,guard=lambda:not list(self.cache.glob('*.partial')))
+        partial,=self.cache.glob('*.partial')
+        self.assertEqual(partial.stat().st_size,0)
+        def peer(p):
+            self.db.remember_account('other')
+            return True
+        with self.assertRaises(ValueError):self.apply(fresh,peer)
+        self.assertEqual(list(self.cache.iterdir()),[partial])

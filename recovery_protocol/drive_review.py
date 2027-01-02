@@ -83,9 +83,14 @@ def _private(row):
 
 def review(db,view,connection,*,guard):
     require(type(view) is operations.View)
+    with operations.admit(db,view,'transfer') as lease:
+        return _locked_review(db,view,connection,guard,lease)
+
+
+def _locked_review(db,view,connection,guard,lease):
     session,user=connection
     uid=drive._id(user['permissionId'])
-    with operations.admit(db,view,'transfer') as lease, archive._reader(db) as conn:
+    with archive._reader(db) as conn:
         games,owner=db._restore_context(conn,view.name)
         game=games[view.name]
         require(owner[2]==(uid,) and 'account' not in game and not c.app.manual_data(game))

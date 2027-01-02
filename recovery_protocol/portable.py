@@ -408,19 +408,25 @@ def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assign
                                    guard,checkpoint,conn,owner,assigned_base)
     def source(name):
         return preview.folder/Path(name).stem/name
-    required=sum(stamps[source(name)][1][1]+4096 for name in missing)
+    order=tuple(n for n in TopologicalSorter(graph).static_order() if n in missing)
+    _publish(cache,preview.context[2],order,source,stamps,hashes,local,excluded,guard,checkpoint,checkpoint,'.usb-')
+    return cache,len(missing),len(existing)
+
+
+def _publish(cache,pin,order,source,stamps,hashes,local,excluded,guard,checkpoint,boundary,prefix):
+    """Publish a verified parent-first subset. Preserve partials on every error."""
+    required=sum(stamps[source(name)][1][1]+4096 for name in order)
     if shutil.disk_usage(cache).free<required:raise OSError('insufficient space')
-    for name in TopologicalSorter(graph).static_order():
-        if name not in missing:continue
-        checkpoint()
+    for name in order:
+        boundary()
         src=source(name)
-        tmp=cache/('.usb-'+uuid.uuid4().hex+'.partial')
+        tmp=cache/(prefix+uuid.uuid4().hex+'.partial')
         dst=cache/name
-        with _new_file(tmp,preview.context[2]) as write:
+        with _new_file(tmp,pin) as write:
             require(_stream(src,stamps[src],excluded,guard,write)==hashes[name])
         staged=registry._stamp(tmp)
         require(_stream(tmp,staged,excluded,guard)==hashes[name])
-        checkpoint()
+        boundary()
         require(registry._stamp(tmp)==staged)
         archive._move(tmp,dst)
         archive._sync(cache)
@@ -430,4 +436,3 @@ def _copy_history(game,preview,local,excluded,guard,checkpoint,conn,owner,assign
     for path,stamp in local.items():
         require(_stream(path,stamp,excluded,guard)==hashes[path.name])
     checkpoint()
-    return cache,len(missing),len(existing)
