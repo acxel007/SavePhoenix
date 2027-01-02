@@ -23,6 +23,15 @@ APP = ("Partidas.py", "rescate_local.py", "rescate_ui.py", "first_use.py", "idio
        "ubicaciones.py", "intercambio.py", "arcade.py", "perfil_db.py", "drive_folders.py", "diagnostico.py", "metricas.py", "version_savephoenix.py", "report_ui.py")
 
 
+RECOVERY = (
+    "abandon", "archive", "classifier", "closure", "continuation", "coordination",
+    "decision", "dispatch", "drive_binding", "drive_catalog", "drive_eligibility",
+    "drive_export", "drive_plan", "drive_review", "drive_root", "drive_stage",
+    "empty_backup", "lineage", "local_backup", "metadata", "operations", "pending",
+    "portable", "prepared", "registry", "rescue", "retirement", "session", "staging",
+)
+
+
 def hash_file(p):
     with p.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -78,6 +87,18 @@ def stage_resources(stage, desktop=None):
     app.mkdir()
     for name in APP:
         shutil.copy2(SOURCE / name, app / name)
+    package = app / "recovery_protocol"
+    package.mkdir()
+    # The source uses a namespace package. Keep packaged imports local to app.
+    (package / "__init__.py").touch(exist_ok=False)
+    source = SOURCE / package.name
+    if source.is_symlink():
+        raise ValueError("Unexpected recovery package link")
+    for module in RECOVERY:
+        path = source / (module + ".py")
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Invalid recovery module: " + module)
+        shutil.copy2(path, package)
     shutil.copy2(HERE / "boot_savephoenix.py", app)
     if desktop:
         (app / "credentials.desktop.json").write_bytes(desktop)

@@ -1,5 +1,8 @@
 """Check the portable layout without building binaries or loading OAuth data."""
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 import re
 import tempfile
@@ -20,6 +23,42 @@ class PortableBuild(unittest.TestCase):
         self.stage = self.root / 'SavePhoenix'
         self.stage.mkdir()
 
+    def test_isolated_stage_startup(self):
+        build.stage_resources(self.stage)
+        app = self.stage/'app'
+        env = dict(os.environ, HOME=str(self.root), USERPROFILE=str(self.root),
+                   LOCALAPPDATA=str(self.root), APPDATA=str(self.root))
+        script = """
+import os, sys
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, str(Path.cwd()))
+import Partidas, first_use
+from recovery_protocol import session
+assert Path(session.__file__).resolve() == Path.cwd()/'recovery_protocol'/'session.py'
+if sys.platform != 'linux' or not os.environ.get('DISPLAY'):
+    sys.exit(0)
+import tkinter as tk
+from tkinter import ttk
+def widgets(parent):
+    for w in parent.winfo_children():
+        yield w
+        yield from widgets(w)
+def smoke(root):
+    root.update_idletasks()
+    assert any(isinstance(w, ttk.Button) and w.winfo_viewable() and
+               w['text']==Partidas.tr('Agregar juego') for w in widgets(root))
+    root.destroy()
+with patch.object(first_use,'pending',return_value=(False,False)), patch.object(
+        Partidas,'monitor_supported',return_value=False), patch('socket.socket.connect',
+        side_effect=AssertionError), patch('nube.connect',side_effect=AssertionError), patch.object(
+        tk.Tk,'mainloop',autospec=True,side_effect=smoke) as loop:
+    Partidas.main()
+    loop.assert_called_once()
+"""
+        subprocess.run([sys.executable, '-I', '-B', '-c', script], cwd=app,
+                       env=env, check=True, timeout=15)
+
     def test_standard_resources_and_guides(self):
         self.assertEqual(VERSION, 'Beta privada - Rescate 01')
         build.stage_resources(self.stage)
@@ -32,7 +71,15 @@ class PortableBuild(unittest.TestCase):
             z.extractall(self.root/'extracted')
         tree = self.root/'extracted'/'SavePhoenix'
         app = tree/'app'
-        self.assertEqual({p.name for p in app.iterdir()}, set(build.APP)|{'boot_savephoenix.py'})
+        self.assertEqual({p.name for p in app.iterdir()}, set(build.APP)|{'boot_savephoenix.py','recovery_protocol'})
+        package = app/'recovery_protocol'
+        source = build.SOURCE/package.name
+        expected = {name+'.py' for name in build.RECOVERY}
+        self.assertEqual(expected, {p.name for p in source.glob('*.py')})
+        self.assertEqual({p.name for p in package.iterdir()}, expected|{'__init__.py'})
+        self.assertEqual((package/'__init__.py').read_bytes(), b'')
+        for name in expected:
+            self.assertEqual((package/name).read_bytes(), (source/name).read_bytes())
         modules = {p.name for p in build.SOURCE.glob('*.py') if not p.name.startswith('test_')}
         self.assertEqual(modules - {'Demo.py','prueba.py'}, set(build.APP)-{'mensajes.json'})
         catalog = json.loads((app/'mensajes.json').read_text(encoding='utf-8'))
