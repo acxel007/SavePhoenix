@@ -1373,7 +1373,11 @@ class MainWindow(unittest.TestCase):
                 self.assertFalse(list(cache.iterdir()))
                 self.assertEqual((save/'level').read_text(),'1')
 
-    def test_drive_two_pcs(self):
+    def test_drive_two_pcs(self):self.drive_roundtrip(False)
+
+    def test_drive_two_new_pcs(self):self.drive_roundtrip(True)
+
+    def drive_roundtrip(self,fresh):
         import json, zipfile, drive_folders
         from test_drive_export import Service
         from test_drive_folders import Reply
@@ -1395,7 +1399,21 @@ class MainWindow(unittest.TestCase):
             reply.status_code=200
             return reply
         service.get=read
-        name='PrivateGame'
+        def add(title,path,exe):
+            def edit(win):
+                try:
+                    widgets=list(descendants(win))
+                    next(w for w in widgets if type(w) is ttk.Entry).insert(0,title)
+                    for text in ('...','+ Carpeta','Guardar configuración'):
+                        next(w for w in widgets if isinstance(w,ttk.Button) and w.cget('text')==text).invoke()
+                finally:
+                    if win.winfo_exists():win.destroy()
+            with patch.object(root,'wait_window',side_effect=edit), patch('arcade.fd.askdirectory',return_value=str(path)), patch('arcade.fd.askopenfilename',return_value=str(exe)):
+                button('Agregar').invoke()
+            wait_history(root)
+            self.assertFalse(error.called,error.call_args)
+            self.assertIn(title,db.load_games())
+
         def button(title):
             return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
         def until(test):
@@ -1421,7 +1439,7 @@ class MainWindow(unittest.TestCase):
         copies={}
         pc1=self.enterContext(tempfile.TemporaryDirectory())
         for pc in (1,2,3):
-            with self.monitor_window(False,True,exact=True,connected=link,library=True,home=pc1 if pc!=2 else None) as data, \
+            with self.monitor_window(False,True,exact=not fresh,empty=fresh,connected=link,library=True,home=pc1 if pc!=2 else None) as data, \
                     patch('tkinter.messagebox.askyesno',return_value=True) as ask, \
                     patch('tkinter.messagebox.showerror') as error,patch.object(ProfileDB,'save_games') as write, \
                     patch.object(Partidas,'restore') as legacy:
@@ -1429,10 +1447,56 @@ class MainWindow(unittest.TestCase):
                 labels,cache=data[5],data[7]
                 wait_history(root)
                 db=ProfileDB()
+                name='Luna Deluxe' if fresh and pc==2 else 'PrivateGame'
+                home=Path(data[-1])
+                other=home/'other'/'slot'
+                if fresh:data[0].return_value[str(home/'second.exe')]=False
+                if fresh and pc!=3:
+                    self.assertEqual(db.load_games(),{})
+                    other.write_bytes(b'independent')
+                    second=home/'second.exe'
+                    second.touch()
+                    add('Second',other.parent,second)
+                    add(name,home/'save',data[6])
                 before=db.load_games()
+                if fresh:
+                    cache=Path(before[name]['cloud'])
+                    self.assertEqual(before[name]['game_name'],name)
+                    if pc==1:original=before
+                    if pc==3:
+                        self.assertEqual(before['Second'],original['Second'])
+                        tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+                        tree.selection_set(next(i for i in tree.get_children() if tree.item(i,'values')[0]==name))
+                        wait_history(root)
                 live=Path(before[name]['save'])/'level'
                 if pc>1:
                     prior=live.read_bytes()
+                    if fresh and pc==2:
+                        key=original['PrivateGame']['game_key']
+                        self.assertNotEqual(before[name]['game_key'],key)
+                        self.assertNotEqual(before[name]['save'],original['PrivateGame']['save'])
+                        button('Copias en Drive').invoke()
+                        search=button('Descargar y revisar')
+                        until(lambda:search.cget('text')=='Buscar otras bibliotecas')
+                        search.invoke()
+                        choices=next(w for w in descendants(search.master) if isinstance(w,tk.Listbox))
+                        until(lambda:choices.size()==1)
+                        self.assertIn(key[:16],choices.get(0))
+                        select(choices)
+                        search.invoke()
+                        until(lambda:any(isinstance(w,ttk.Button) and w.cget('text')=='Vincular a este juego' for w in descendants(root)))
+                        self.assertEqual(db.load_games(),before)
+                        ask.reset_mock()
+                        button('Vincular a este juego').invoke()
+                        until(lambda:button('Copias en Drive').instate(['!disabled']))
+                        ask.assert_called_once()
+                        self.assertEqual(ask.call_args.kwargs['default'],'no')
+                        for value in (name,parent,str(live.parent)):self.assertIn(value,ask.call_args.args[1])
+                        before[name]=dict(before[name],game_key=key,game_id=key)
+                        self.assertEqual(db.load_games(),before)
+                        self.assertFalse(list(cache.iterdir()))
+                        self.assertEqual(live.read_bytes(),prior)
+
                     button('Copias en Drive').invoke()
                     download=button('Descargar y revisar')
                     listing=next(w for w in descendants(download.master) if isinstance(w,tk.Listbox))
@@ -1440,7 +1504,11 @@ class MainWindow(unittest.TestCase):
                     select(listing)
                     download.invoke()
                     until(lambda:not listing.winfo_exists())
+                    ask.reset_mock()
                     button('Añadir al historial').invoke()
+                    ask.assert_called_once()
+                    self.assertEqual(ask.call_args.kwargs['default'],'no')
+                    self.assertIn(parent,ask.call_args.args[1])
                     until(lambda:button('Copias en Drive').instate(['!disabled']))
                     self.assertEqual({p.name:p.read_bytes() for p in cache.glob('PG-*.zip')},copies)
                     self.assertEqual(db.load_games(),before)
@@ -1460,6 +1528,10 @@ class MainWindow(unittest.TestCase):
                     click('Finalizar restauración')
                     self.assertFalse(pending.inspect(db).blocked(name))
                     self.assertTrue(any(p.read_bytes()==prior for p in live.parent.parent.rglob('level') if p!=live))
+                if fresh:
+                    self.assertEqual(other.read_bytes(),b'independent')
+                    for field in ('game_name','game_key','game_id','save','cloud','exe','mode','locations'):
+                        self.assertEqual(db.load_games()[name].get(field),before[name].get(field))
                 if pc==3:
                     self.assertEqual(db.load_games()['Second'],before['Second'])
                     write.assert_not_called()
