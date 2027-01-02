@@ -1143,6 +1143,105 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(db.load_games(),peer)
                 self.assertFalse(list(data[7].iterdir()))
 
+    def test_drive_import_retry(self):self.drive_import_case('retry')
+    def test_drive_import_owner(self):self.drive_import_case('owner')
+    def test_drive_import_profile(self):self.drive_import_case('profile')
+    def test_drive_import_after_refresh(self):self.drive_import_case('refresh')
+    def test_drive_import_file(self):self.drive_import_case('file')
+    def test_drive_import_new(self):self.drive_import_case('new')
+
+    def drive_import_case(self,case):
+        import threading
+        import test_drive_stage
+        from recovery_protocol import archive,drive_stage
+        fixture=test_drive_stage.Download()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        with self.monitor_window(False,True,exact=True,connected=fixture.link,library=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            cache=data[7]
+            db=ProfileDB()
+            profiles=db.load_games()
+            live=Path(profiles['PrivateGame']['save'])/'level'
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            def until(test):
+                end=time.monotonic()+20
+                while not test() and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                self.assertTrue(test(),data[5]())
+            action=button('Copias en Drive')
+            def attempt(answer=True):
+                action.invoke()
+                select=button('Descargar y revisar')
+                listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+                until(lambda:listing.size()==3)
+                listing.selection_set(sorted(fixture.by_name,reverse=True).index(fixture.child))
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                select.invoke()
+                until(lambda:not listing.winfo_exists())
+                add=button('Añadir al historial')
+                root.update()
+                self.assertLessEqual(add.winfo_rooty()+add.winfo_height(),root.winfo_screenheight())
+                def confirm(title,text,**kw):
+                    add.invoke()
+                    if case=='profile':
+                        profiles['PrivateGame']['device']='peer'
+                        db.save_games(profiles)
+                    if case=='new':
+                        profiles['Second']['device']='peer'
+                        db.save_games(profiles)
+                    return answer
+                with patch('tkinter.messagebox.askyesno',side_effect=confirm) as ask:
+                    add.invoke()
+                    until(lambda:action.instate(['!disabled']))
+                    self.assertEqual(ask.call_count,1)
+                    self.assertEqual(ask.call_args.kwargs['default'],'no')
+                    for value in ('PrivateGame',fixture.child,str(cache),'No reemplaza'):
+                        self.assertIn(value,ask.call_args.args[1])
+                wait_history(root)
+            def uncertain():
+                self.assertTrue(any('Importación sin confirmar' in t for t in data[5]()),data[5]())
+            if case=='retry':
+                attempt(False)
+                self.assertEqual(list(cache.iterdir()),[])
+                move=archive._move
+                def lost(src,dst):
+                    move(src,dst)
+                    raise OSError('ACK')
+                with patch.object(archive,'_move',lost):attempt()
+                uncertain()
+                self.assertEqual([p.name for p in cache.iterdir()],[fixture.first])
+                attempt()
+            elif case in ('file','owner','refresh'):
+                check=drive_stage.Receipt._files
+                changed=[]
+                def late(receipt):
+                    if threading.current_thread() is threading.main_thread() and (cache/fixture.child).exists():
+                        changed.append(True)
+                        if len(changed)==(3 if case=='refresh' else 1):
+                            if case=='file':(cache/fixture.child).write_bytes(b'changed')
+                            else:db.remember_account('other')
+                    check(receipt)
+                with patch.object(drive_stage.Receipt,'_files',late):attempt()
+                self.assertTrue(changed)
+                uncertain()
+            else:attempt()
+            if case=='profile':
+                uncertain()
+                self.assertFalse(list(cache.iterdir()))
+            if case in ('retry','new'):
+                self.assertTrue(any('Copias nuevas:' in t for t in data[5]()),data[5]())
+                self.assertTrue(any(isinstance(w,tk.Listbox) and w.size()==2 for w in descendants(root)))
+                for n in (fixture.first,fixture.child):
+                    self.assertEqual((cache/n).read_bytes(),fixture.payloads[fixture.by_name[n].tag])
+                self.assertEqual(len(fixture.media),6 if case=='retry' else 2)
+            self.assertEqual(db.load_games(),profiles)
+            self.assertEqual(live.read_text(),'1')
+
     def test_drive_stage_owner(self):self.drive_stage_adoption('owner')
     def test_drive_stage_profile(self):self.drive_stage_adoption('A')
     def test_drive_stage_close(self):self.drive_stage_adoption('close')
@@ -1244,6 +1343,8 @@ class MainWindow(unittest.TestCase):
                 root.update()
                 self.assertTrue(any(message in s and str(cache) in s for s in data[5]()),data[5]())
                 close=button('Cerrar')
+                self.assertEqual(any(isinstance(w,ttk.Button) and w.cget('text')=='Añadir al historial'
+                                     for w in descendants(close.master)),name==fixture.first)
                 self.assertLessEqual(close.winfo_rooty()+close.winfo_height(),root.winfo_screenheight())
                 close.invoke()
                 self.assertEqual(before,{p:p.read_bytes() for p in cache.iterdir()})

@@ -1,4 +1,20 @@
 {
+  "Añadir al historial": {
+    "en": "Add to history",
+    "pt": "Adicionar ao histórico",
+    "fr": "Ajouter à l’historique",
+    "de": "Zum Verlauf hinzufügen",
+    "ja": "履歴に追加",
+    "zh-CN": "添加到历史记录"
+  },
+  "¿Añadir estas copias al historial? No reemplaza partidas activas ni las restaura.": {
+    "en": "Add these backups to history? This won’t replace or restore active saves.",
+    "pt": "Adicionar estas cópias ao histórico? Isso não substitui nem restaura partidas ativas.",
+    "fr": "Ajouter ces copies à l’historique ? Les sauvegardes actives ne seront ni remplacées ni restaurées.",
+    "de": "Diese Kopien zum Verlauf hinzufügen? Aktive Spielstände werden weder ersetzt noch wiederhergestellt.",
+    "ja": "これらのコピーを履歴に追加しますか？現在のセーブデータの上書きや復元は行いません。",
+    "zh-CN": "将这些备份添加到历史记录？不会覆盖或恢复当前存档。"
+  },
   "Destino del historial": {
     "en": "History destination",
     "pt": "Destino do histórico",

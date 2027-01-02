@@ -4287,14 +4287,19 @@ def _window(cfg,marker,*,connection=None):
             if busy:
                 hint.config(text=tr('Cancelando…'))
             else:release(tr('Cancelado'))
-        def release(text):
+        def release(text,adopt=None):
             nonlocal zip_job,stage_pin
             if not stage_pin or stage_pin.cancelled is not stop:return
-            stop.set()
             if panel and panel.winfo_exists():panel.destroy()
-            stage_pin=None
-            zip_job=False
             for w,state in states:w.config(state=state)
+            try:
+                if adopt:adopt()
+            except Exception:
+                text=tr('Importación sin confirmar. Revisá el historial antes de volver a intentarlo.')
+            finally:
+                stop.set()
+                stage_pin=None
+                zip_job=False
             transfer_selection()
             status.config(text=text)
         def read():
@@ -4361,7 +4366,7 @@ def _window(cfg,marker,*,connection=None):
                                        'divergent':'El historial local tiene otras versiones. No se pueden combinar.',
                                        'conflict':'Las copias no coinciden. Revisá el historial local.'}[result.status]
                                 count=len({p.version.name for p in receipt.parts}-{p.name for p in local})
-                                def checked_download():
+                                def checked_download(expected=local):
                                     # Drive was observed by the worker. Only recheck local evidence on Tk.
                                     current()
                                     receipt._files()
@@ -4369,7 +4374,7 @@ def _window(cfg,marker,*,connection=None):
                                             and receipt.inventory is inv and receipt.selected==item.name
                                             and receipt.parts[0].version==item and items[index] is item
                                             and rendered[index]==label and portable.destination(cache)==pin
-                                            and lineage._inventory(cache)==local)
+                                            and lineage._inventory(cache)==expected)
                                     current()
                                 checked_download()
                                 require(listing.curselection()==(index,) and listing.get(index)==label)
@@ -4379,6 +4384,7 @@ def _window(cfg,marker,*,connection=None):
                                 hint.config(text='\n\n'.join((label,tr('Descarga verificada. Sin importar ni restaurar.'),
                                     tr(state),tr('Copias ausentes en este equipo')+f' · {count}',tr('Destino del historial')+'\n'+str(cache))))
                                 def close():
+                                    if busy:return
                                     try:
                                         checked_download()
                                     except Exception:
@@ -4387,6 +4393,56 @@ def _window(cfg,marker,*,connection=None):
                                 back.config(text=tr('Cerrar'),command=close)
                                 panel.protocol('WM_DELETE_WINDOW',close)
                                 panel.bind('<Escape>',lambda e:close())
+                                if result.status in ('new','compatible'):
+                                    def add_history():
+                                        nonlocal busy
+                                        if busy or not stage_pin or stage_pin.cancelled is not stop:return
+                                        busy=True
+                                        add.config(state='disabled')
+                                        uncertain=tr('Importación sin confirmar. Revisá el historial antes de volver a intentarlo.')
+                                        issued_import=None
+                                        def publish():
+                                            nonlocal issued_import
+                                            saved=drive_plan.import_history(db,gate,link,result,item.name,
+                                                consent=lambda candidate:candidate is result,guard=valid)
+                                            require(type(saved) is drive_plan.ImportReceipt and saved.approved==result and saved.approved.receipt is receipt
+                                                    and saved.recheck(db,gate,link,item.name,guard=valid) is True)
+                                            issued_import=saved
+                                            return saved
+                                        def imported(saved):
+                                            if not stage_pin or stage_pin.cancelled is not stop:return
+                                            try:
+                                                require(type(saved) is drive_plan.ImportReceipt and saved is issued_import
+                                                        and saved.approved==result and saved.approved.receipt is receipt and result.receipt is receipt)
+                                                published=dict(saved.local)
+                                                require(len(published)==len(saved.local)
+                                                        and set(published)=={cache/p.version.name for p in receipt.parts}
+                                                        and all(published[p]==s for p,s in local.items()))
+                                                checked_download(published)
+                                                def adopt():
+                                                    checked_download(published)
+                                                    refresh()
+                                                    checked_download(published)
+                                                text=tr('Copias nuevas: {n} · Ya verificadas: {k}').format(n=count,k=len(local))
+                                                release(text+' · '+tr('Elegí una versión en Historial para restaurarla.'),adopt)
+                                            except Exception:release(uncertain)
+                                        try:
+                                            checked_download()
+                                            require(count==len(result.missing)>0)
+                                            prompt='\n'.join((name,label,item.name,str(cache),
+                                                tr('Copias ausentes en este equipo')+f' · {count}','',
+                                                tr('¿Añadir estas copias al historial? No reemplaza partidas activas ni las restaura.')))
+                                            answer=msg.askyesno(tr('Añadir al historial'),prompt,parent=panel,default='no')
+                                            if answer is not True:return release(tr('Cancelado'))
+                                            checked_download()
+                                            hint.config(text=tr('Importando…'))
+                                            back.config(text=tr('Cancelar'),command=cancel)
+                                            panel.protocol('WM_DELETE_WINDOW',cancel)
+                                            panel.bind('<Escape>',lambda e:cancel())
+                                            background(publish,imported)
+                                        except Exception:release(uncertain)
+                                    add=ttk.Button(panel,text=tr('Añadir al historial'),command=add_history)
+                                    add.pack(side='right',padx=12,pady=8)
                             except Exception:release(tr('No se pudo verificar la descarga. Revisá Drive y volvé a intentar.'))
                         background(prepare,confirm)
                     except Exception:release(failure)
