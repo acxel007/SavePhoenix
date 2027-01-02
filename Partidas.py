@@ -2177,6 +2177,7 @@ def _window(cfg,marker,*,connection=None):
             else:resume_btn.pack_forget()
             heading=(category_label(g['category'])+' · ' if manual else '')+pick.get()
             title.config(text=heading,wraplength=630,font=('Segoe UI',-16 if len(heading)>32 else -24,'bold'))
+            close_drive.config(text=tr('Drive al cerrar')+' · '+tr('Desactivar…' if 'drive_on_close' in g else 'Activar…'))
             auto.set(g.get('auto',False))
             trial_button.config(text=tr('Terminar prueba · volver o conservar') if g.get('trial') else tr('Crear respaldo e iniciar modo de prueba'))
             on_exit.set(g.get('on_exit',True))
@@ -4155,6 +4156,14 @@ def _window(cfg,marker,*,connection=None):
                 }[idiomas.current]
             if reviewed:
                 success=tr('Copia recuperada. Los avances posteriores necesitan otro respaldo.')
+            if complete and g.get('drive_on_close'):
+                if not edit_session.waiting and pick.get()==name:
+                    try:refresh()
+                    except Exception:view_pending=True
+                elif edit_session.waiting:view_pending=True
+                try:copy_drive((name,receipt,archives,auto_link))
+                except Exception:status.config(text=name+' · '+tr('Respaldo local confirmado. Copia en Drive sin confirmar.'))
+                return
             if edit_session.waiting or pick.get()!=name:
                 status.config(text=name+' · '+success)
                 if not edit_session.waiting:return
@@ -4164,6 +4173,13 @@ def _window(cfg,marker,*,connection=None):
                 status.config(text=success)
                 try:refresh()
                 except Exception:status.config(text=review)
+        auto_link=connection
+        archives=None
+        if complete and g.get('drive_on_close'):
+            try:
+                from recovery_protocol import lineage
+                archives=lineage._inventory(Path(g['cloud']))
+            except Exception:pass  # Drive must never prevent local completion.
         proof=observed_proofs.pop(name,None)
         if complete and proof is None:return 'cancel'
         zip_job=True
@@ -4665,22 +4681,66 @@ def _window(cfg,marker,*,connection=None):
             background(read,finish)
         except Exception:release(failure)
 
-    def copy_drive():
+    def drive_scope(g,uid,folder):
+        return digest(canonical_row([uid,folder,g['game_key'],g['cloud'],g['save'],g.get('locations'),g.get('exe')]).encode())
+
+    def configure_close_drive():
+        from recovery_protocol.classifier import require
+        name=pick.get()
+        g=game()
+        guard_idle()
+        link=connection
+        request=edit_session.backup_request(name)
+        require(request.row_json==canonical_row(g) and not request.observed)
+        after=deepcopy(g)
+        if 'drive_on_close' in g:
+            prompt=tr('¿Desactivar la copia a Drive al cerrar este juego?')
+            after.pop('drive_on_close')
+        else:
+            if not link:return status.config(text=tr('Usuario actual')+' → '+tr('Conectar con Google'))
+            if not supported or not g.get('exe') or g.get('observe') is not True:
+                return status.config(text=tr('Configurá la detección de cierre en Configurar juego.'))
+            uid=drive_folders._id(link[1]['permissionId'])
+            require(request.ticket.owner[0]==(uid,) and not manual_data(g) and not g.get('trial') and 'account' not in g)
+            targets=[r for r in request.ticket.owner[1] if r[0]==uid]
+            if not targets:return status.config(text=tr('Usuario actual')+' → '+tr('Configurar carpeta de Drive'))
+            (_,folder,title),=targets
+            prompt='\n'.join((link[1].get('emailAddress') or uid,title,folder,
+                tr('¿Copiar a Drive el respaldo local y sus versiones anteriores necesarias al cerrar este juego?')))
+            after['drive_on_close']=drive_scope(g,uid,folder)
+        if msg.askyesno(tr('Drive al cerrar'),name+'\n'+prompt,parent=root,default='no') is not True:return
+        guard_idle()
+        require(not zip_job and not login_job and not edit_session.waiting and connection is link
+                and name==pick.get() and request==edit_session.backup_request(name)
+                and canonical_row(games[name])==request.row_json)
+        if 'drive_on_close' in after:require(link[1]['permissionId']==uid)
+        edit_session.commit(name,after,kind='update')
+        games[name]=deepcopy(edit_session.model[name])
+        refresh()
+
+    def copy_drive(completed=None):
         nonlocal zip_job,stage_pin
         from recovery_protocol import dispatch,drive_export,lineage,operations
         from recovery_protocol.classifier import require
+        if completed:
+            from types import SimpleNamespace
+            name,receipt,archives,original_link=completed
+            status.config(text=name+' · '+tr('Respaldo local confirmado. Copia en Drive sin confirmar.'))
+            if not connection or connection is not original_link or not archives or edit_session.waiting:return
         if active or zip_job or login_job or upload_job is not None or closing_window or root.grab_current():
+            if completed:return
             return status.config(text=tr('Hay una transferencia en curso. Esperá un momento y volvé a intentar.'))
-        name=pick.get()
+        if not completed:name=pick.get()
         link=connection
-        choice=versions.curselection()
+        choice=None if completed else versions.curselection()
         if name not in games:return status.config(text=tr('Agregá un juego primero.'))
         if not link:return status.config(text=tr('Usuario actual')+' → '+tr('Conectar con Google'))
-        if not choice:return status.config(text=tr('Seleccioná una versión.'))
+        if not completed and not choice:return status.config(text=tr('Seleccioná una versión.'))
         g=games[name]
         raw=g.get('exe')
         if not raw:return status.config(text=tr('No encuentro el ejecutable. Elegilo de nuevo.'))
         failure=tr('No se pudo confirmar la copia. Revisá Drive y el historial local.')
+        if completed:failure=name+' · '+tr('Respaldo local confirmado. Copia en Drive sin confirmar.')
         try:
             require(supported and not manual_data(g) and not g.get('trial') and g.get('mode')!='off')
             guard_restore(g)
@@ -4688,23 +4748,34 @@ def _window(cfg,marker,*,connection=None):
             uid=drive_folders._id(link[1]['permissionId'])
             require(request.ticket.owner[0]==(uid,) and not request.observed and request.row_json==canonical_row(g))
             target=[r for r in request.ticket.owner[1] if r[0]==uid]
+            if completed:require(target)
             if not target:return status.config(text=tr('Usuario actual')+' → '+tr('Configurar carpeta de Drive'))
             (_,folder,title),=target
             gate=operations.inspect(db,name)
             require(gate.allows('transfer') and not gate.excluded)
-            context=inventory_context
-            path=rows[choice[0]]
-            pin=checked_row(g,path,context)
-            local=lineage._inventory(path.parent)
-            require(set(local)==set(inventory_files) and all(_same_archive(st,p.stat()) for p,st in inventory_files.items()))
+            if completed:
+                require(receipt.outcome=='completed' and receipt.row_json==request.row_json
+                        and receipt.version==g['id'] and g['drive_on_close']==drive_scope(g,uid,folder))
+                path=Path(g['cloud'])/receipt.version
+                local=archives
+                require(path in local and lineage._inventory(path.parent)==local)
+                pin=SimpleNamespace(cancelled=threading.Event())
+            else:
+                context=inventory_context
+                path=rows[choice[0]]
+                pin=checked_row(g,path,context)
+                local=lineage._inventory(path.parent)
+                require(set(local)==set(inventory_files) and all(_same_archive(st,p.stat()) for p,st in inventory_files.items()))
             closed_guard=dispatch._closed_guard(db,request,raw,dispatch._image(raw),
                                                canonical_row(edit_session.pins[name]),pin.cancelled)
             def valid():
                 return (connection is link and link[1].get('permissionId')==uid
                         and closed_guard() and lineage._inventory(path.parent)==local)
             def current():
-                require(not edit_session.waiting and pick.get()==name and versions.curselection()==choice
-                        and rows[choice[0]]==path and checked_row(g,path,context)==pin
+                if not completed:
+                    require(pick.get()==name and versions.curselection()==choice
+                            and rows[choice[0]]==path and checked_row(g,path,context)==pin)
+                require(not edit_session.waiting and games.get(name) is g
                         and request==edit_session.backup_request(name) and canonical_row(g)==request.row_json
                         and operations.inspect(db,name)==gate and valid())
             current()
@@ -4736,14 +4807,15 @@ def _window(cfg,marker,*,connection=None):
             except Exception:
                 release(failure)
                 return
-            release(tr('Copia verificada en Drive.')+' '+path.name)
+            release((name+' · ' if completed else '')+tr('Copia verificada en Drive.')+' '+path.name)
         try:
             for w,_ in states:w.config(state='disabled')
-            prompt='\n'.join((name,path.name,link[1].get('emailAddress') or uid,title,folder,'',
-                              tr('¿Copiar esta versión y las anteriores necesarias para reconstruir su historial?')))
-            if msg.askyesno(tr('Copiar a Drive'),prompt,parent=root,default='no') is not True:
-                release(tr('Cancelado'))
-                return
+            if not completed:
+                prompt='\n'.join((name,path.name,link[1].get('emailAddress') or uid,title,folder,'',
+                                  tr('¿Copiar esta versión y las anteriores necesarias para reconstruir su historial?')))
+                if msg.askyesno(tr('Copiar a Drive'),prompt,parent=root,default='no') is not True:
+                    release(tr('Cancelado'))
+                    return
             current()
             status.config(text=tr('Verificando respaldos…'))
             background(send,finish)
@@ -5335,6 +5407,7 @@ def _window(cfg,marker,*,connection=None):
     button('Ver rutas',show_paths,settings_bar,standalone=True)
     button('Elegir ejecutable del juego',configure_exe,settings_bar)
     button('Copia externa al cerrar',configure_external,settings_bar)
+    close_drive=button('Drive al cerrar',configure_close_drive,ui.settings,standalone=True)
     def option(title,key,var):
         def update():
             g=game()

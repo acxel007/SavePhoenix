@@ -1,4 +1,44 @@
 {
+  "Drive al cerrar": {
+    "en": "Drive on game exit",
+    "pt": "Drive ao fechar",
+    "fr": "Drive à la fermeture",
+    "de": "Drive beim Beenden",
+    "ja": "ゲーム終了時の Drive",
+    "zh-CN": "退出游戏时复制到云端硬盘"
+  },
+  "¿Desactivar la copia a Drive al cerrar este juego?": {
+    "en": "Stop copying to Drive when this game closes?",
+    "pt": "Desativar a cópia para o Drive ao fechar este jogo?",
+    "fr": "Désactiver la copie sur Drive à la fermeture de ce jeu ?",
+    "de": "Kopieren nach Drive beim Beenden dieses Spiels deaktivieren?",
+    "ja": "このゲームの終了時に Drive へのコピーを停止しますか？",
+    "zh-CN": "停止在退出此游戏时复制到云端硬盘？"
+  },
+  "Configurá la detección de cierre en Configurar juego.": {
+    "en": "Enable exit detection in Game settings.",
+    "pt": "Ative a detecção de fechamento em Configurar jogo.",
+    "fr": "Activez la détection de fermeture dans les paramètres du jeu.",
+    "de": "Aktiviere die Erkennung des Spielendes in den Spieleinstellungen.",
+    "ja": "ゲーム設定で終了検出を有効にしてください。",
+    "zh-CN": "请在游戏设置中启用退出检测。"
+  },
+  "¿Copiar a Drive el respaldo local y sus versiones anteriores necesarias al cerrar este juego?": {
+    "en": "Copy the local backup and required earlier versions to Drive when this game closes?",
+    "pt": "Copiar o backup local e as versões anteriores necessárias para o Drive ao fechar este jogo?",
+    "fr": "Copier la sauvegarde locale et les versions antérieures nécessaires sur Drive à la fermeture de ce jeu ?",
+    "de": "Beim Beenden dieses Spiels die lokale Sicherung und benötigte Vorgängerversionen nach Drive kopieren?",
+    "ja": "このゲームの終了時にローカルのバックアップと必要な過去のバージョンを Drive にコピーしますか？",
+    "zh-CN": "退出此游戏时，将本地备份和所需的历史版本复制到云端硬盘？"
+  },
+  "Respaldo local confirmado. Copia en Drive sin confirmar.": {
+    "en": "Local backup confirmed. Drive copy unconfirmed.",
+    "pt": "Backup local confirmado. Cópia no Drive não confirmada.",
+    "fr": "Sauvegarde locale confirmée. Copie sur Drive non confirmée.",
+    "de": "Lokale Sicherung bestätigt. Drive-Kopie nicht bestätigt.",
+    "ja": "ローカルのバックアップを確認しました。Drive へのコピーは未確認です。",
+    "zh-CN": "本地备份已确认。云端硬盘副本未确认。"
+  },
   "Activar…": {
     "en": "Enable…",
     "pt": "Ativar…",

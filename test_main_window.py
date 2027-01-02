@@ -2671,6 +2671,89 @@ class MainWindow(unittest.TestCase):
                 legacy.assert_not_called()
                 write.assert_not_called()
 
+    def test_drive_on_close(self):
+        for case in ('yes','no','off','failure','account','offline'):
+            with self.subTest(case=case):self.drive_close_case(case)
+
+    def drive_close_case(self,case):
+        import drive_folders
+        from test_drive_export import Service
+        service=Service()
+        link=service,dict(permissionId='owner')
+        drive_folders.create_root(link,'SavePhoenix',default=True)
+        service.entries['root1']=service.entries.pop('created_0')
+        service.entries['root1']['id']='root1'
+        with self.monitor_window(False,True,exact=True,connected=link,library=True) as data:
+            snapshot,legacy,clock,tick,_,labels,key,cache,tmp=data
+            root=self.editor_root
+            wait_history(root)
+            db=ProfileDB()
+            rows=db.load_games()
+            rows['Second']['device']='peer'
+            db.save_games(rows)
+            action=next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text').startswith('Drive al cerrar'))
+            book=next(w for w in descendants(root) if isinstance(w,ttk.Notebook))
+            book.select(action.master)
+            root.update()
+            self.assertTrue(action.winfo_viewable())
+            def sample(state=False):
+                snapshot.return_value={key:state}
+                clock.monotonic.return_value+=9
+                with patch('vigilancia.time',clock):tick()
+                end=time.monotonic()+6
+                while time.monotonic()<end:
+                    root.update()
+                    if state or not action.instate(['disabled']):return
+                    time.sleep(.01)
+                self.fail(str(labels())[-550:])
+            with patch('tkinter.messagebox.askyesno',return_value=case!='no') as ask,patch.object(ProfileDB,'save_games') as write:
+                action.invoke()
+                self.assertEqual(ask.call_args.kwargs['default'],'no')
+                if case=='off':action.invoke()
+                enabled=case not in ('no','off')
+                self.assertEqual('drive_on_close' in db.load_games()['PrivateGame'],enabled)
+                tree=next(w for w in descendants(root) if isinstance(w,ttk.Treeview))
+                tree.selection_set(tree.get_children()[1])
+                wait_history(root)
+                if case=='offline':
+                    next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')=='Cerrar sesión').invoke()
+                if case=='account':service.account='other'
+                if case=='failure':service.get=lambda *a,**k:(_ for _ in ()).throw(OSError())
+                sample(True)
+                sample()
+                sample()
+                self.assertFalse(service.payloads)
+                sample()
+                games=db.load_games()
+                g=games['PrivateGame']
+                self.assertFalse(g['pending_backup'])
+                version=g['id']
+                archive=(cache/version).read_bytes()
+                self.assertEqual(games['Second'],rows['Second'])
+                self.assertEqual((Path(tmp)/'save'/'level').read_text(),'1')
+                self.assertEqual(tree.selection(),(tree.get_children()[1],))
+                if case=='yes':
+                    self.assertIn('PrivateGame · Copia verificada en Drive. '+version,labels())
+                    self.assertEqual(list(service.payloads.values()),[archive])
+                    tree.selection_set(tree.get_children()[0])
+                    wait_history(root)
+                    sample(True)
+                    (Path(tmp)/'save'/'level').write_text('2')
+                    sample()
+                    sample()
+                    sample()
+                    latest=db.load_games()['PrivateGame']['id']
+                    self.assertNotEqual(latest,version)
+                    self.assertIn('PrivateGame · Copia verificada en Drive. '+latest,labels())
+                    self.assertEqual({service.entries[k]['name']:v for k,v in service.payloads.items()},
+                                     {version:archive,latest:(cache/latest).read_bytes()})
+                    self.assertEqual(db.load_games()['Second'],rows['Second'])
+                else:
+                    self.assertFalse(service.payloads)
+                    if enabled:self.assertTrue(any('Copia en Drive sin confirmar' in t for t in labels()))
+                write.assert_not_called()
+                legacy.assert_not_called()
+
     def test_monitor_dispatch_peer(self):
         for case in ('prepared','reserved'):
             with self.subTest(case=case):self.monitor_dispatch_case(case)
