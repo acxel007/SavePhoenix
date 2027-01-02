@@ -3749,7 +3749,9 @@ def _window(cfg,marker,*,connection=None):
             retry_upload.pop(name,None)
             notices.pop(name,None)
             status.config(text=tr('Configuración guardada.') if original or remote else
-                          tr('Juego agregado. ¿Tenés copias anteriores? Abrí Copias en Drive o Revisar historial USB.'))
+                          tr('Juego agregado. ¿Tenés copias anteriores? Abrí Copias en Drive o Revisar historial USB.') +
+                          (' '+tr('Restaurar puede reemplazar tu progreso. Requiere una copia previa y tu confirmación.')
+                           if len(games)==1 else ''))
             if g.get('folder_pending'):
                 retry_folder.pop(name,None)
                 root.after(1,prepare_pending)

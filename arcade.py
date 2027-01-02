@@ -126,7 +126,10 @@ def welcome(parent):
         for t in (0,.09,.22,.42,.68,1):
             y=sky+int(t*(horizon-sky))
             panel.create_line(0,y,w,y,fill='#8658c4')
-        panel.create_text(mid,h*.76,text=tr('Elegí tus partidas. El historial local se crea automáticamente.'),
+        invite=tr('¿Querés buscar juegos compatibles instalados y recuperar partidas anteriores?')
+        instructions=tr('En «{add}», elegí «{find}» o agregá la carpeta manualmente.').format(
+            add=tr('Agregar juego'),find=tr('Buscar partidas conocidas'))
+        panel.create_text(mid,h*.76,text=invite+'\n'+instructions,tags='invite',
                           font=FONT,fill=TEXT,width=w-52,justify='center')
     panel.bind('<Configure>',draw)
     panel.redraw=draw

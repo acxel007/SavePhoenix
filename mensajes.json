@@ -1,4 +1,28 @@
 {
+  "¿Querés buscar juegos compatibles instalados y recuperar partidas anteriores?": {
+    "en": "Find supported installed games and recover earlier saves?",
+    "pt": "Quer buscar jogos compatíveis instalados e recuperar partidas anteriores?",
+    "fr": "Rechercher les jeux compatibles installés et récupérer vos anciennes sauvegardes ?",
+    "de": "Installierte unterstützte Spiele suchen und frühere Spielstände wiederherstellen?",
+    "ja": "インストール済みの対応ゲームを探して、以前のセーブデータを復元しますか？",
+    "zh-CN": "要查找已安装的受支持游戏并恢复以前的存档吗？"
+  },
+  "En «{add}», elegí «{find}» o agregá la carpeta manualmente.": {
+    "en": "In “{add}”, choose “{find}” or add the folder manually.",
+    "pt": "Em “{add}”, escolha “{find}” ou adicione a pasta manualmente.",
+    "fr": "Dans « {add} », choisissez « {find} » ou ajoutez le dossier manuellement.",
+    "de": "Unter „{add}“ wähle „{find}“ oder füge den Ordner manuell hinzu.",
+    "ja": "「{add}」で「{find}」を選ぶか、フォルダーを手動で追加してください。",
+    "zh-CN": "在“{add}”中选择“{find}”，或手动添加文件夹。"
+  },
+  "Restaurar puede reemplazar tu progreso. Requiere una copia previa y tu confirmación.": {
+    "en": "Restoring may replace your progress. A prior backup and your confirmation are required.",
+    "pt": "Restaurar pode substituir seu progresso. É preciso fazer uma cópia antes e confirmar.",
+    "fr": "La restauration peut écraser votre progression. Une copie préalable et votre confirmation sont nécessaires.",
+    "de": "Die Wiederherstellung kann deinen Fortschritt überschreiben. Vorher sind eine Sicherung und deine Bestätigung erforderlich.",
+    "ja": "復元すると進行状況が上書きされる場合があります。事前のバックアップと確認が必要です。",
+    "zh-CN": "恢复可能覆盖当前进度。必须先备份并确认。"
+  },
   "Opcional: detectá juegos compatibles de Steam o elegí por nombre sin Steam.": {
     "en": "Optional: find supported Steam games or choose by name without Steam.",
     "pt": "Opcional: detecte jogos compatíveis do Steam ou escolha pelo nome sem o Steam.",

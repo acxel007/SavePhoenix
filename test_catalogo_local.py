@@ -363,7 +363,10 @@ class CatalogTests(unittest.TestCase):
     def test_first_add_detection(self):
         self.offline_add(first=True)
 
-    def offline_add(self,first=False):
+    def test_first_add_manual(self):
+        self.offline_add(first=True,manual_only=True)
+
+    def offline_add(self,first=False,manual_only=False):
         from idiomas import tr
         try:root=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
@@ -476,10 +479,30 @@ class CatalogTests(unittest.TestCase):
             with patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
             root.update()
-            add(True)
             if first:
-                self.assertTrue(any(isinstance(w,ttk.Label) and '¿Tenés copias anteriores?' in w.cget('text') for w in tree(root)))
-                self.assertEqual(db.load_games()['Factorio']['save'],str(self.save))
+                button=next(w for w in tree(root) if isinstance(w,ttk.Button) and w['text']==tr('Agregar juego'))
+                panel=button.master
+                self.assertTrue(button.winfo_viewable())
+                self.assertIn(tr('Buscar partidas conocidas'),panel.itemcget('invite','text'))
+                x,y,r,b=panel.bbox('invite')
+                self.assertGreaterEqual(y,button.winfo_y()+button.winfo_height())
+                self.assertLessEqual(b,panel.winfo_height())
+                scan.assert_not_called()
+                consent.assert_not_called()
+            add(not manual_only)
+            if first:
+                root.update_idletasks()
+                self.assertFalse(panel.winfo_viewable())
+                note=next(w for w in tree(root) if isinstance(w,ttk.Label) and '¿Tenés copias anteriores?' in w.cget('text'))
+                self.assertIn('copia previa y tu confirmación',note['text'])
+                self.assertTrue(note.winfo_viewable())
+                self.assertGreaterEqual(note.winfo_height(),note.winfo_reqheight())
+                if manual_only:
+                    scan.assert_not_called()
+                    consent.assert_not_called()
+                    self.assertEqual(db.load_games()['Manual']['save'],str(manual))
+                else:
+                    self.assertEqual(db.load_games()['Factorio']['save'],str(self.save))
                 self.assertEqual(self.slot.read_bytes(),b'example')
                 self.assertFalse(list(self.home.rglob('*.zip')))
                 connect.assert_not_called()
