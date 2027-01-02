@@ -1148,7 +1148,18 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(db.load_games(),peer)
                 self.assertFalse(list(data[7].iterdir()))
 
+    def test_drive_bind_cancel(self):
+        for scenario in ('queued','committed','queued_owner'):
+            with self.subTest(scenario=scenario):self.other_library(scenario)
+
+    def test_drive_bind_library(self):
+        for scenario in ('yes','no','cancel','drift','error','ack'):
+            with self.subTest(scenario=scenario):self.other_library(scenario)
+
     def test_drive_other_library(self):
+        self.other_library(None)
+
+    def other_library(self,scenario):
         import threading
         import arcade
         import test_drive_stage
@@ -1254,6 +1265,74 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(f.media,[f.by_name[n].tag for n in (f.child,f.first)])
                 self.assertFalse(any(isinstance(w,ttk.Button) and w.cget('text')=='Añadir al historial'
                                      for w in descendants(close.master)))
+                if scenario:
+                    from recovery_protocol import drive_binding
+                    bind=drive_binding.bind
+                    paused,resume=threading.Event(),threading.Event()
+                    def pause():
+                        paused.set()
+                        self.assertTrue(resume.wait(10))
+                    def run(*args,**kw):
+                        self.assertIsNot(threading.current_thread(),ui)
+                        if scenario=='error':raise OSError()
+                        if scenario.startswith('queued'):pause()
+                        saved=bind(*args,**kw)
+                        if scenario=='committed':pause()
+                        if scenario=='ack':raise drive_binding.UnconfirmedBinding()
+                        return saved
+                    connect=button('Vincular a este juego')
+                    self.assertLessEqual(connect.winfo_rooty()+connect.winfo_height(),root.winfo_screenheight())
+                    def answer(title,prompt,**kw):
+                        self.assertIs(threading.current_thread(),ui)
+                        self.assertEqual(kw['default'],'no')
+                        for value in ('Luna Deluxe',str(save),str(cache),f.child,f.inv.game_key[:16]):
+                            self.assertIn(value,prompt)
+                        if scenario=='drift':db.remember_account('other')
+                        if scenario=='cancel':close.invoke()
+                        return scenario!='no'
+                    with patch('tkinter.messagebox.askyesno',side_effect=answer) as ask, patch.object(drive_binding,'bind',side_effect=run) as call:
+                        connect.invoke()
+                        if scenario.startswith('queued') or scenario=='committed':
+                            try:
+                                self.assertTrue(paused.wait(10))
+                                rows['Second']['observe']=True
+                                peer_write({**db.load_games(),'Second':rows['Second']})
+                                if scenario=='queued_owner':db.remember_account('other')
+                                button('Cancelar').invoke()
+                            finally:resume.set()
+                        until(idle)
+                        ask.assert_called_once()
+                        self.assertEqual(call.call_count,int(scenario not in ('no','cancel','drift')))
+                    if scenario in ('yes','ack','committed'):
+                        rows['Luna Deluxe']=dict(game,game_key=f.inv.game_key,game_id=f.inv.game_key)
+                    self.assertEqual(db.load_games(),rows)
+                    if scenario=='yes':
+                        self.assertTrue(any('Juego vinculado.' in t for t in data[5]()))
+                        action.invoke()
+                        review=button('Descargar y revisar')
+                        versions=next(w for w in descendants(review.master) if isinstance(w,tk.Listbox))
+                        until(lambda:versions.size()==3)
+                        versions.selection_set(sorted(f.by_name,reverse=True).index(f.child))
+                        versions.event_generate('<<ListboxSelect>>')
+                        root.update()
+                        review.invoke()
+                        until(lambda:any(isinstance(w,ttk.Button) and w.cget('text')=='Añadir al historial' for w in descendants(root)))
+                        button('Cerrar').invoke()
+                        until(idle)
+                    else:
+                        self.assertFalse(any('Juego vinculado.' in t for t in data[5]()))
+                        if scenario=='error':self.assertTrue(any('No se pudo consultar Drive' in t for t in data[5]()))
+                        if scenario=='queued':
+                            self.assertIn('Cancelado',data[5]())
+                            choose()
+                            button('Cancelar').invoke()
+                            until(idle)
+                        if scenario in ('ack','committed','queued_owner'):
+                            self.assertTrue(any('Vínculo sin confirmar' in t for t in data[5]()))
+                    self.assertFalse(list(cache.iterdir()))
+                    self.assertEqual((save/'level').read_text(),'1')
+                    self.assertEqual(db.load_games(),rows)
+                    return
                 close.invoke()
                 until(idle)
                 select=choose()

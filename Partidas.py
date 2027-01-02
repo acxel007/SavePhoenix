@@ -4264,13 +4264,18 @@ def _window(cfg,marker,*,connection=None):
         except Exception:
             return status.config(text=failure)
         stop=threading.Event()
-        def valid():
-            return (not stop.is_set() and connection is link and link[0] is client and link[1] is user
+        def same_session():
+            return (connection is link and link[0] is client and link[1] is user
                     and user.get('permissionId')==uid)
-        def current():
-            require(valid() and not edit_session.waiting and pick.get()==name
+        def valid():
+            return not stop.is_set() and same_session()
+        def check_context():
+            require(same_session() and not edit_session.waiting and pick.get()==name
                     and request==edit_session.backup_request(name) and canonical_row(games[name])==request.row_json
                     and operations.inspect(db,name)==gate)
+        def current():
+            require(valid())
+            check_context()
         try:current()
         except Exception:return status.config(text=failure)
         states=[(w,w.cget('state')) for w in [*controls,versions]]
@@ -4428,7 +4433,80 @@ def _window(cfg,marker,*,connection=None):
                                                    '\n'+tr('Destino del historial')+'\n'+str(cache))
                                     details.config(state='disabled')
                                     details.pack(before=back,fill='both',expand=True,padx=12,pady=8)
+                                    from recovery_protocol import drive_binding as binding
+                                    choice=binding.Review(result,name,uid,folder,lib.folder,item.name,
+                                                          lib.game_key,issued_plan.destinations,str(cache))
+                                    description=details.get('1.0','end-1c')
+                                    def associate():
+                                        nonlocal busy
+                                        if busy or not valid():return
+                                        busy=True
+                                        connect.config(state='disabled')
+                                        uncertain=tr('Vínculo sin confirmar. Reiniciá y revisá Copias en Drive.')
+                                        issued_binding=approved=None
+                                        def consent(candidate):
+                                            nonlocal approved
+                                            require(approved is None and type(candidate) is binding.Review
+                                                    and candidate.receipt is result and candidate==choice and valid())
+                                            approved=candidate
+                                            return True
+                                        def apply():
+                                            nonlocal issued_binding
+                                            issued_binding=binding.bind(db,result,link,consent=consent,guard=valid)
+                                            return issued_binding
+                                        def bound(saved):
+                                            if not stage_pin or stage_pin.cancelled is not stop:return
+                                            try:
+                                                if isinstance(saved,Exception) and not isinstance(saved,binding.UnconfirmedBinding):
+                                                    if cancelled:
+                                                        # Read-only preimage check. The operation guard stays cancelled.
+                                                        drive_stage._CatalogSource(issued_plan).finish(db,same_session)
+                                                        check_context()
+                                                        return release(tr('Cancelado'))
+                                                    current()
+                                                    return release(failure)
+                                                require(type(saved) is binding.Binding and saved is issued_binding
+                                                        and approved is not None and saved.approved is approved
+                                                        and approved==choice and approved.receipt is result)
+                                                exact=dict(games[name],game_key=lib.game_key,game_id=lib.game_key)
+                                                require(saved.row_json==canonical_row(exact))
+                                                drive_stage._members(result.folder,result.pin,{
+                                                    drive_stage._path(result.folder,i):part.stamp for i,part in enumerate(result.parts)})
+                                                require(portable.destination(cache)==pin and not any(cache.iterdir())
+                                                        and saved.view==operations.inspect(db,name) and saved.view.allows('transfer')
+                                                        and edit_session._backup_ticket(name)==request.ticket
+                                                        and canonical_row(games[name])==request.row_json
+                                                        and not edit_session.waiting and pick.get()==name and valid()
+                                                        and listing.curselection()==(index,) and listing.get(0,'end')==rendered)
+                                                edit_session.accepted(name,exact,exact)
+                                                games[name]=exact
+                                                require(saved.view==operations.inspect(db,name)
+                                                        and edit_session.backup_request(name).row_json==saved.row_json
+                                                        and not edit_session.waiting and valid() and pick.get()==name
+                                                        and listing.curselection()==(index,) and listing.get(0,'end')==rendered)
+                                            except Exception:
+                                                edit_session.conflicts.add(name)
+                                                return release(uncertain)
+                                            release(tr('Juego vinculado. Volvé a abrir Copias en Drive para elegir qué importar.'))
+                                        try:
+                                            checked()
+                                            require(details.get('1.0','end-1c')==description)
+                                            prompt='\n'.join((name,label,description,'',
+                                                tr('¿Vincular esta biblioteca al juego local? Tu partida se conserva. No se importan ni restauran copias.')))
+                                            answer=msg.askyesno(tr('Vincular a este juego'),prompt,parent=panel,default='no')
+                                            if answer is not True or cancelled:return release(tr('Cancelado'))
+                                            checked()
+                                            require(details.get('1.0','end-1c')==description)
+                                            hint.config(text=tr('Vinculando…'))
+                                            back.config(text=tr('Cancelar'),command=cancel)
+                                            panel.protocol('WM_DELETE_WINDOW',cancel)
+                                            panel.bind('<Escape>',lambda e:cancel())
+                                            background(apply,bound)
+                                        except Exception:release(error)
+                                    connect=ttk.Button(panel,text=tr('Vincular a este juego'),command=associate)
+                                    connect.pack(side='right',padx=12,pady=8)
                                     def close():
+                                        if busy:return cancel()
                                         try:checked()
                                         except Exception:return release(error)
                                         release(summary)

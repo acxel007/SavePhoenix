@@ -1,4 +1,44 @@
 {
+  "Vincular a este juego": {
+    "en": "Link to this game",
+    "pt": "Vincular a este jogo",
+    "fr": "Associer à ce jeu",
+    "de": "Mit diesem Spiel verknüpfen",
+    "ja": "このゲームにリンク",
+    "zh-CN": "关联到此游戏"
+  },
+  "Vinculando…": {
+    "en": "Linking…",
+    "pt": "Vinculando…",
+    "fr": "Association en cours…",
+    "de": "Verknüpfung läuft…",
+    "ja": "リンク中…",
+    "zh-CN": "正在关联…"
+  },
+  "¿Vincular esta biblioteca al juego local? Tu partida se conserva. No se importan ni restauran copias.": {
+    "en": "Link this library to the local game? Your save will be kept. No backups will be imported or restored.",
+    "pt": "Vincular esta biblioteca ao jogo local? Seu progresso será mantido. Nenhuma cópia será importada ou restaurada.",
+    "fr": "Associer cette bibliothèque au jeu local ? Votre progression sera conservée. Aucune copie ne sera importée ni restaurée.",
+    "de": "Diese Bibliothek mit dem lokalen Spiel verknüpfen? Dein Spielstand bleibt erhalten. Es werden keine Sicherungen importiert oder wiederhergestellt.",
+    "ja": "このライブラリをローカルのゲームにリンクしますか？セーブデータは保持されます。バックアップの取り込みや復元は行いません。",
+    "zh-CN": "将此库关联到本地游戏？将保留存档，不会导入或恢复备份。"
+  },
+  "Juego vinculado. Volvé a abrir Copias en Drive para elegir qué importar.": {
+    "en": "Game linked. Reopen Drive backups to choose what to import.",
+    "pt": "Jogo vinculado. Reabra as cópias no Drive para escolher o que importar.",
+    "fr": "Jeu associé. Rouvrez les sauvegardes Drive pour choisir quoi importer.",
+    "de": "Spiel verknüpft. Öffne die Drive-Sicherungen erneut, um den Import auszuwählen.",
+    "ja": "リンクしました。Drive のバックアップを再度開き、取り込むものを選んでください。",
+    "zh-CN": "游戏已关联。请重新打开云端硬盘备份，选择要导入的内容。"
+  },
+  "Vínculo sin confirmar. Reiniciá y revisá Copias en Drive.": {
+    "en": "Link unconfirmed. Restart the app and check Drive backups.",
+    "pt": "Vínculo não confirmado. Reinicie o aplicativo e confira as cópias no Drive.",
+    "fr": "Association non confirmée. Redémarrez l’application et vérifiez les sauvegardes Drive.",
+    "de": "Verknüpfung unbestätigt. Starte die App neu und prüfe die Drive-Sicherungen.",
+    "ja": "リンクを確認できません。アプリを再起動し、Drive のバックアップを確認してください。",
+    "zh-CN": "无法确认关联。请重启应用并查看云端硬盘备份。"
+  },
   "Buscar otras bibliotecas": {
     "en": "Find other libraries",
     "pt": "Buscar outras bibliotecas",
