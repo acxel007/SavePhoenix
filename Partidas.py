@@ -4239,6 +4239,137 @@ def _window(cfg,marker,*,connection=None):
                 retry_external.pop(pick.get(),None)
         finally:
             zip_job=False
+    def drive_library():
+        nonlocal zip_job,stage_pin
+        from types import SimpleNamespace
+        from recovery_protocol import drive_review,operations
+        from recovery_protocol.classifier import require
+        if active or zip_job or login_job or upload_job is not None or closing_window or root.grab_current():return
+        name=pick.get()
+        link=connection
+        if name not in games:return status.config(text=tr('Agregá un juego primero.'))
+        if not link:return status.config(text=tr('Usuario actual')+' → '+tr('Conectar con Google'))
+        failure=tr('No se pudo consultar Drive. Revisá la conexión y volvé a intentar.')
+        try:
+            request=edit_session.backup_request(name)
+            client,user=link
+            uid=drive_folders._id(user['permissionId'])
+            require(request.ticket.owner[0]==(uid,))
+            targets=[r for r in request.ticket.owner[1] if r[0]==uid]
+            if not targets:return status.config(text=tr('Usuario actual')+' → '+tr('Configurar carpeta de Drive'))
+            (_,folder,title),=targets
+            gate=operations.inspect(db,name)
+            require(gate.allows('transfer'))
+            key=games[name]['game_key']
+        except Exception:
+            return status.config(text=failure)
+        stop=threading.Event()
+        def valid():
+            return (not stop.is_set() and connection is link and link[0] is client and link[1] is user
+                    and user.get('permissionId')==uid)
+        def current():
+            require(valid() and not edit_session.waiting and pick.get()==name
+                    and request==edit_session.backup_request(name) and canonical_row(games[name])==request.row_json
+                    and operations.inspect(db,name)==gate)
+        try:current()
+        except Exception:return status.config(text=failure)
+        states=[(w,w.cget('state')) for w in [*controls,versions]]
+        zip_job=True
+        stage_pin=SimpleNamespace(cancelled=stop)
+        panel=None
+        issued=None
+        busy=True
+        cancelled=False
+        def cancel():
+            nonlocal cancelled
+            cancelled=True
+            stop.set()
+            if busy:
+                hint.config(text=tr('Cancelando…'))
+            else:release(tr('Cancelado'))
+        def release(text):
+            nonlocal zip_job,stage_pin
+            if not stage_pin or stage_pin.cancelled is not stop:return
+            stop.set()
+            if panel and panel.winfo_exists():panel.destroy()
+            stage_pin=None
+            zip_job=False
+            for w,state in states:w.config(state=state)
+            transfer_selection()
+            status.config(text=text)
+        def read():
+            nonlocal issued
+            issued=drive_review.review(db,gate,link,guard=valid)
+            return issued
+        def finish(inv):
+            nonlocal busy
+            busy=False
+            if cancelled:return release(tr('Cancelado'))
+            if not stage_pin or stage_pin.cancelled is not stop:return
+            try:
+                current()
+                require(type(inv) is drive_review.Inventory and inv is issued and inv.client() is client
+                        and inv[:5]==(gate,uid,folder,title,key))
+                if not inv.versions:return release(tr('No hay copias de este juego en Drive.'))
+                items=inv.versions[::-1]
+                for i,v in enumerate(items,1):
+                    date=datetime.datetime.strptime(v.name[3:18],'%Y%m%d-%H%M%S')
+                    listing.insert('end',f'{i} · {date:%d/%m/%Y  %H:%M:%S} · {v.size:,} B')
+                listing.focus_set()
+                hint.config(text=tr('Elegí una versión. Las fechas provienen del nombre de la copia.'))
+                def choose():
+                    nonlocal busy
+                    if busy:return
+                    try:
+                        current()
+                        index,=listing.curselection()
+                        item=items[index]
+                        select.config(state='disabled')
+                        listing.config(state='disabled')
+                        hint.config(text=tr('Consultando Drive…'))
+                        busy=True
+                        def confirm(result):
+                            if cancelled:return release(tr('Cancelado'))
+                            if not stage_pin or stage_pin.cancelled is not stop:return
+                            try:
+                                current()
+                                require(type(result) is drive_review.Version and result==item
+                                        and listing.curselection()==(index,))
+                                release(name+' · '+tr('Selección consultada. Sin descarga.')+' '+listing.get(index))
+                            except Exception:release(failure)
+                        background(lambda:inv.select(db,link,item.name,guard=valid),confirm)
+                    except Exception:release(failure)
+                select.config(command=choose)
+                listing.bind('<<ListboxSelect>>',lambda e:select.config(state='normal'
+                    if listing.curselection() and listing.cget('state')=='normal' else 'disabled'))
+            except Exception:release(failure)
+        try:
+            for w,_ in states:w.config(state='disabled')
+            panel=tk.Toplevel(root)
+            panel.title(tr('Copias en Drive'))
+            panel.transient(root)
+            panel.protocol('WM_DELETE_WINDOW',cancel)
+            panel.bind('<Escape>',lambda e:cancel())
+            ttk.Label(panel,text=name,wraplength=420).pack(pady=6)
+            hint=ttk.Label(panel,text=tr('Consultando Drive…'),wraplength=420)
+            hint.pack(padx=12)
+            box=ttk.Frame(panel)
+            box.pack(fill='both',expand=True,padx=12,pady=8)
+            listing=tk.Listbox(box,height=6,width=48,exportselection=False,font=('Consolas',-15))
+            scroll=ttk.Scrollbar(box,command=listing.yview)
+            listing.config(yscrollcommand=scroll.set)
+            scroll.pack(side='right',fill='y')
+            listing.pack(fill='both',expand=True)
+            ttk.Button(panel,text=tr('Cancelar'),command=cancel).pack(side='left',padx=12,pady=8)
+            select=ttk.Button(panel,text=tr('Elegir versión'),state='disabled')
+            select.pack(side='right',padx=12,pady=8)
+            panel.update_idletasks()
+            panel.geometry(f'+{max(0,root.winfo_rootx()+(root.winfo_width()-panel.winfo_reqwidth())//2)}'
+                           f'+{max(0,root.winfo_rooty()+(root.winfo_height()-panel.winfo_reqheight())//2)}')
+            panel.grab_set()
+            background(read,finish)
+        except Exception:release(failure)
+
     def copy_drive():
         nonlocal zip_job,stage_pin
         from recovery_protocol import dispatch,drive_export,lineage,operations
@@ -5012,6 +5143,7 @@ def _window(cfg,marker,*,connection=None):
     ui.book.bind('<<NotebookTabChanged>>',transfer_selection)
     # Preparation alone must not count as a completed restore.
     restore_btn=button('Restaurar versión seleccionada',lambda:recover(metricas.noop),actions,standalone=True)
+    button('Copias en Drive',drive_library,actions,standalone=True)
     drive_copy=button('Copiar a Drive',copy_drive,actions,standalone=True)
     resolve_btn=button('Restaurar esta rama',choose,actions,pack=False)
     resolve_btn.config(state='disabled')

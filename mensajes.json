@@ -1,4 +1,76 @@
 {
+  "Cancelado": {
+    "en": "Canceled",
+    "pt": "Cancelado",
+    "fr": "Annulé",
+    "de": "Abgebrochen",
+    "ja": "キャンセルしました",
+    "zh-CN": "已取消"
+  },
+  "Copias en Drive": {
+    "en": "Drive backups",
+    "pt": "Cópias no Drive",
+    "fr": "Copies sur Drive",
+    "de": "Drive-Kopien",
+    "ja": "Drive のバックアップ",
+    "zh-CN": "云端硬盘备份"
+  },
+  "No se pudo consultar Drive. Revisá la conexión y volvé a intentar.": {
+    "en": "Couldn’t check Drive. Check your connection and try again.",
+    "pt": "Não foi possível consultar o Drive. Verifique a conexão e tente novamente.",
+    "fr": "Drive est inaccessible. Vérifiez la connexion et réessayez.",
+    "de": "Drive nicht erreichbar. Verbindung prüfen und erneut versuchen.",
+    "ja": "Drive に接続できません。接続を確認して再試行してください。",
+    "zh-CN": "无法访问云端硬盘，请检查连接并重试。"
+  },
+  "No hay copias de este juego en Drive.": {
+    "en": "No backups for this game in Drive.",
+    "pt": "Não há cópias deste jogo no Drive.",
+    "fr": "Aucune copie de ce jeu sur Drive.",
+    "de": "Keine Kopien dieses Spiels in Drive.",
+    "ja": "このゲームのバックアップは Drive にありません。",
+    "zh-CN": "云端硬盘中没有此游戏的备份。"
+  },
+  "Elegí una versión. Las fechas provienen del nombre de la copia.": {
+    "en": "Choose a version. Dates come from backup names.",
+    "pt": "Escolha uma versão. As datas vêm dos nomes das cópias.",
+    "fr": "Choisissez une version. Les dates proviennent des noms des copies.",
+    "de": "Version wählen. Die Daten stammen aus den Dateinamen.",
+    "ja": "バージョンを選択してください。日時はファイル名に基づきます。",
+    "zh-CN": "请选择版本。日期来自备份文件名。"
+  },
+  "Selección consultada. Sin descarga.": {
+    "en": "Selection reviewed. Nothing downloaded.",
+    "pt": "Seleção consultada. Nada foi baixado.",
+    "fr": "Sélection consultée. Aucun téléchargement.",
+    "de": "Auswahl geprüft. Nichts heruntergeladen.",
+    "ja": "選択を確認しました。ダウンロードはしていません。",
+    "zh-CN": "已查看所选版本，未下载。"
+  },
+  "Consultando Drive…": {
+    "en": "Checking Drive…",
+    "pt": "Consultando o Drive…",
+    "fr": "Consultation de Drive…",
+    "de": "Drive wird abgefragt…",
+    "ja": "Drive を確認中…",
+    "zh-CN": "正在查询云端硬盘…"
+  },
+  "Elegir versión": {
+    "en": "Choose version",
+    "pt": "Escolher versão",
+    "fr": "Choisir la version",
+    "de": "Version wählen",
+    "ja": "バージョンを選択",
+    "zh-CN": "选择版本"
+  },
+  "Cancelando…": {
+    "en": "Canceling…",
+    "pt": "Cancelando…",
+    "fr": "Annulation…",
+    "de": "Wird abgebrochen…",
+    "ja": "キャンセル中…",
+    "zh-CN": "正在取消…"
+  },
   "Copiar a Drive": {
     "en": "Copy to Drive",
     "pt": "Copiar para o Drive",

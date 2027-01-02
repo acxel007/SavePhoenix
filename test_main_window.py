@@ -33,7 +33,7 @@ def wait_history(root):
 
 class MainWindow(unittest.TestCase):
     @contextmanager
-    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False,connected=None):
+    def monitor_window(self,pending=True,pair=False,both=False,exact=False,history=False,interruption=None,empty=False,connected=None,library=False):
         import diagnostico
         try:
             root=tk.Tk()
@@ -127,6 +127,7 @@ class MainWindow(unittest.TestCase):
             snapshot.return_value={key:False}
             window=Partidas._window
             if connected:ProfileDB().remember_account(connected[1]['permissionId'])
+            if library:ProfileDB().save_root('owner','root1','SavePhoenix')
             with patch.object(Partidas,'_window',side_effect=lambda *a:window(*a,connection=connected)), \
                     patch('first_use.pending', return_value=(False, False)):
                 Partidas.main()
@@ -1036,6 +1037,106 @@ class MainWindow(unittest.TestCase):
                 self.assertEqual(db.last_account(),'peer')
                 self.assertNotIn('fake@example.invalid',data[5]())
                 self.assertEqual(db.load_games(),rows)
+
+    def test_drive_cancel_languages(self):
+        import json
+        expected={'en':'Canceled','pt':'Cancelado','fr':'Annulé','de':'Abgebrochen',
+                  'ja':'キャンセルしました','zh-CN':'已取消'}
+        catalog=json.loads(Path(__file__).with_name('mensajes.json').read_text(encoding='utf8'))
+        self.assertEqual(catalog['Cancelado'],expected)
+        for code,text in expected.items():
+            with self.subTest(code=code),patch.object(idiomas,'current',code):
+                self.assertEqual(Partidas.tr('Cancelado'),text)
+
+    def test_drive_library_requirements(self):
+        for link,expected in [(None,'Conectar con Google'),((object(),dict(permissionId='owner')),'Configurar carpeta de Drive')]:
+            with self.monitor_window(False,True,exact=True,connected=link) as data:
+                root=self.editor_root
+                wait_history(root)
+                next(w for w in descendants(root) if isinstance(w,ttk.Button)
+                     and w.cget('text')=='Copias en Drive').invoke()
+                self.assertIn('Usuario actual → '+expected,data[5]())
+
+    def test_drive_library(self):
+        import test_drive_review
+        from recovery_protocol import drive_review
+        fixture=test_drive_review.Review()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        with self.monitor_window(False,True,exact=True,connected=fixture.link,library=True) as data:
+            root=self.editor_root
+            wait_history(root)
+            def button(title):
+                return next(w for w in descendants(root) if isinstance(w,ttk.Button) and w.cget('text')==title)
+            action=button('Copias en Drive')
+            def until(predicate):
+                end=time.monotonic()+6
+                while not predicate() and time.monotonic()<end:
+                    root.update()
+                    time.sleep(.01)
+                self.assertTrue(predicate(),data[5]())
+            def idle():return action.instate(['!disabled'])
+            self.assertTrue(action.winfo_viewable())
+            self.assertLessEqual(action.winfo_rootx()+action.winfo_width(),root.winfo_screenwidth())
+            db=ProfileDB()
+            peer=db.load_games()
+            peer['Second']['device']='peer'
+            db.save_games(peer)
+            with patch.object(ProfileDB,'save_games',side_effect=AssertionError):
+                action.invoke()
+                select=button('Elegir versión')
+                listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+                until(lambda:listing.winfo_exists() and listing.size()==3)
+                self.assertTrue(select.instate(['disabled']))
+                self.assertNotIn('PG-',listing.get(0))
+                self.assertLessEqual(select.master.winfo_height(),root.winfo_screenheight())
+                listing.selection_set(1)
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                select.invoke()
+                until(idle)
+                self.assertTrue(any('Sin descarga' in s for s in data[5]()),data[5]())
+                action.invoke()
+                button('Cancelar').invoke()
+                until(idle)
+                self.assertIn('Cancelado',data[5]())
+                with patch.object(drive_review,'review',side_effect=OSError):
+                    action.invoke()
+                    until(idle)
+                    self.assertTrue(any('No se pudo consultar' in s for s in data[5]()))
+                action.invoke()
+                select=button('Elegir versión')
+                listing=next(w for w in descendants(select.master) if isinstance(w,tk.Listbox))
+                until(lambda:listing.winfo_exists() and listing.size()==3)
+                listing.selection_set(0)
+                listing.event_generate('<<ListboxSelect>>')
+                root.update()
+                with patch.dict(fixture.service.payloads):
+                    tag=next(iter(fixture.service.payloads))
+                    fixture.service.payloads[tag]+=b'changed'
+                    select.invoke()
+                    until(idle)
+                    self.assertTrue(any('No se pudo consultar' in s for s in data[5]()))
+                with patch.dict(fixture.service.entries,{'root1':fixture.service.entries['root1']},clear=True):
+                    action.invoke()
+                    until(idle)
+                    self.assertIn('No hay copias de este juego en Drive.',data[5]())
+                import threading
+                ready=threading.Event()
+                real=drive_review.review
+                def late(*args,**kwargs):
+                    result=real(*args,**kwargs)
+                    ready.set()
+                    return result
+                with patch.object(drive_review,'review',late):
+                    action.invoke()
+                    self.assertTrue(ready.wait(5))
+                    db.remember_account('other')
+                    until(idle)
+                    self.assertTrue(any('No se pudo consultar' in s for s in data[5]()))
+                self.assertFalse(any('Sin descarga' in s for s in data[5]()))
+                self.assertEqual(db.load_games(),peer)
+                self.assertFalse(list(data[7].iterdir()))
 
     def test_drive_copy_selected(self):
         import nube
